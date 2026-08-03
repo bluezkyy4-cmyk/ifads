@@ -1,0 +1,564 @@
+<Window x:Class="Fdc.Gunline.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FDC Gunline"
+        Width="1180"
+        Height="720"
+        MinWidth="1100"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        WindowState="Normal"
+        WindowStyle="SingleBorderWindow"
+        ResizeMode="CanResize"
+        Background="#050A04"
+        Foreground="#DCD2A7"
+        FontFamily="Segoe UI"
+        Stylus.IsPressAndHoldEnabled="False"
+        Stylus.IsFlicksEnabled="False"
+        KeyDown="Window_KeyDown">
+    <Window.Resources>
+        <SolidColorBrush x:Key="PanelBrush" Color="#0D1609" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#4A6320" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#8A9674" />
+        <SolidColorBrush x:Key="YellowBrush" Color="#C4972A" />
+        <SolidColorBrush x:Key="CyanBrush" Color="#67E8F9" />
+        <SolidColorBrush x:Key="LimeBrush" Color="#84CC16" />
+        <SolidColorBrush x:Key="RedBrush" Color="#F87171" />
+        <Style x:Key="TouchButton" TargetType="Button">
+            <Setter Property="MinHeight" Value="58" />
+            <Setter Property="Padding" Value="18,10" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#050A04" />
+            <Setter Property="Background" Value="#C4972A" />
+            <Setter Property="BorderBrush" Value="#E5BF4E" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False" />
+            <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+            <EventSetter Event="PreviewTouchUp" Handler="TouchButton_PreviewTouchUp" />
+        </Style>
+        <Style x:Key="ReadyButtonStyle" TargetType="Button" BasedOn="{StaticResource TouchButton}">
+            <Setter Property="Foreground" Value="#061006" />
+            <Setter Property="Background" Value="#84CC16" />
+            <Setter Property="BorderBrush" Value="#BEF264" />
+        </Style>
+        <Style x:Key="HoldButtonStyle" TargetType="Button" BasedOn="{StaticResource TouchButton}">
+            <Setter Property="Foreground" Value="#050A04" />
+            <Setter Property="Background" Value="#C4972A" />
+            <Setter Property="BorderBrush" Value="#E5BF4E" />
+        </Style>
+        <Style x:Key="FireButtonStyle" TargetType="Button" BasedOn="{StaticResource TouchButton}">
+            <Setter Property="Foreground" Value="#FFF7ED" />
+            <Setter Property="Background" Value="#B91C1C" />
+            <Setter Property="BorderBrush" Value="#F87171" />
+        </Style>
+        <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource TouchButton}">
+            <Setter Property="Foreground" Value="#DCD2A7" />
+            <Setter Property="Background" Value="#18230F" />
+            <Setter Property="BorderBrush" Value="#4A6320" />
+        </Style>
+        <Style x:Key="HeaderButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="MinWidth" Value="70" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="FontSize" Value="18" />
+        </Style>
+        <Style x:Key="GunInput" TargetType="TextBox">
+            <Setter Property="MinHeight" Value="54" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Foreground" Value="#DCD2A7" />
+            <Setter Property="Background" Value="#050A04" />
+            <Setter Property="BorderBrush" Value="#4A6320" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style x:Key="GunPassword" TargetType="PasswordBox">
+            <Setter Property="MinHeight" Value="54" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Foreground" Value="#DCD2A7" />
+            <Setter Property="Background" Value="#050A04" />
+            <Setter Property="BorderBrush" Value="#4A6320" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style x:Key="InfoLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="InfoValue" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#DCD2A7" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="TargetListItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Background" Value="#081006" />
+            <Setter Property="BorderBrush" Value="#2B4414" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="RowBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="#84CC16" />
+                                <Setter TargetName="RowBorder" Property="Background" Value="#101C0A" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="#E5BF4E" />
+                                <Setter TargetName="RowBorder" Property="Background" Value="#1C2A10" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CommandListItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="#213513" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False" />
+            <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="RowBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RowBorder" Property="Background" Value="#101C0A" />
+                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="#4A6320" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="RowBorder" Property="Background" Value="#0D1609" />
+                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="#E5BF4E" />
+                                <Setter TargetName="RowBorder" Property="BorderThickness" Value="0,0,0,3" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RecordListItem" TargetType="ListBoxItem" BasedOn="{StaticResource CommandListItem}">
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="BorderBrush" Value="#2B4414" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style x:Key="DetailLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style x:Key="DetailValue" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#DCD2A7" />
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="RoundCountValue" TargetType="TextBlock" BasedOn="{StaticResource DetailValue}">
+            <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="FontWeight" Value="Black" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="64" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#091007" BorderBrush="#4A6320" BorderThickness="0,0,0,1" Padding="18,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="HeaderTitleText"
+                           Grid.Column="0"
+                           Text="Gunline"
+                           FontSize="26"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource YellowBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="ConnectionText" Text="Offline" FontSize="18" Foreground="{StaticResource MutedBrush}" Margin="0,0,14,0" VerticalAlignment="Center" />
+                    <Button x:Name="FiringPointButton" Content="FP" Style="{StaticResource HeaderButton}" Margin="0,0,8,0" Click="FiringPointButton_Click" />
+                    <Button x:Name="LogButton" Content="LOG" Style="{StaticResource HeaderButton}" Margin="0,0,8,0" Click="LogButton_Click" />
+                    <Button x:Name="LogoutButton" Content="ออก" Style="{StaticResource HeaderButton}" MinWidth="78" Click="LogoutButton_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Border x:Name="LoginPanel"
+                    Width="620"
+                    Padding="32"
+                    Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="เชื่อมต่อเครื่องแม่ / FDC" FontSize="32" FontWeight="Bold" Foreground="{StaticResource YellowBrush}" Margin="0,0,0,8" />
+                    <TextBlock Text="กรอก Master IP และบัญชีที่ Admin ผูกกับ Scenario + Unit + Gun No." FontSize="18" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,28" />
+
+                    <TextBlock Text="Master IP" Style="{StaticResource InfoLabel}" />
+                    <TextBox x:Name="MasterIpBox" Style="{StaticResource GunInput}" Text="127.0.0.1" Margin="0,6,0,18" />
+
+                    <TextBlock Text="ID" Style="{StaticResource InfoLabel}" />
+                    <TextBox x:Name="UsernameBox" Style="{StaticResource GunInput}" Margin="0,6,0,18" />
+
+                    <TextBlock Text="Password" Style="{StaticResource InfoLabel}" />
+                    <PasswordBox x:Name="PasswordBox" Style="{StaticResource GunPassword}" Margin="0,6,0,26" />
+
+                    <Button x:Name="ConnectButton" Content="เชื่อมต่อ" Style="{StaticResource TouchButton}" Click="ConnectButton_Click" />
+                    <TextBlock x:Name="LoginMessage" Text="" FontSize="18" Foreground="{StaticResource RedBrush}" TextWrapping="Wrap" Margin="0,18,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Grid x:Name="CommandPanel" Visibility="Collapsed" Margin="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="330" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" Padding="12" Margin="0,0,12,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Margin="0,0,0,12">
+                            <TextBlock Text="TARGET LIST" FontSize="22" FontWeight="Bold" Foreground="{StaticResource YellowBrush}" />
+                        </StackPanel>
+                        <ListBox x:Name="CommandList"
+                                 Grid.Row="1"
+                                 ItemContainerStyle="{StaticResource CommandListItem}"
+                                 Background="Transparent"
+                                 Foreground="#DCD2A7"
+                                 BorderThickness="0"
+                                 FontSize="18"
+                                 Stylus.IsPressAndHoldEnabled="False"
+                                 Stylus.IsFlicksEnabled="False"
+                                 PreviewTouchDown="CommandList_PreviewTouchDown"
+                                 SelectionChanged="CommandList_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="6,11">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="86" />
+                                            <ColumnDefinition Width="86" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding TargetLabel}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource YellowBrush}" TextTrimming="CharacterEllipsis" TextAlignment="Center" HorizontalAlignment="Stretch" />
+                                        <TextBlock Grid.Column="1" Text="{Binding DfLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" HorizontalAlignment="Stretch" />
+                                        <TextBlock Grid.Column="2" Text="{Binding QeLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" HorizontalAlignment="Stretch" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" Padding="16">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="70" />
+                            <RowDefinition Height="150" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="92" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="170" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="CommandHeaderText"
+                                       Grid.Column="1"
+                                       Text="-"
+                                       FontSize="38"
+                                       FontWeight="Bold"
+                                       TextAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                            <Button x:Name="RecordButton"
+                                    Grid.Column="2"
+                                    Content="บันทึกการยิง"
+                                    Style="{StaticResource HeaderButton}"
+                                    FontSize="16"
+                                    MinWidth="140"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed"
+                                    Click="RecordButton_Click" />
+                        </Grid>
+
+                        <UniformGrid x:Name="DetailGrid" Grid.Row="1" Columns="4" Rows="2" Margin="0,4,0,12">
+                            <StackPanel x:Name="UnitToFireDetailPanel" Margin="5">
+                                <TextBlock x:Name="UnitToFireLabelText" Text="หน่วยยิง" Style="{StaticResource DetailLabel}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="UnitToFireText" Style="{StaticResource DetailValue}" />
+                            </StackPanel>
+                            <StackPanel x:Name="RoundsToFireDetailPanel" Margin="5">
+                                <TextBlock x:Name="RoundsToFireLabelText" Text="จำนวน" Style="{StaticResource DetailLabel}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="RoundsToFireText" Style="{StaticResource RoundCountValue}" />
+                            </StackPanel>
+                            <StackPanel x:Name="ProjectileDetailPanel" Margin="5">
+                                <TextBlock x:Name="ProjectileLabelText" Text="กส." Style="{StaticResource DetailLabel}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="ProjectileText" Style="{StaticResource DetailValue}" />
+                            </StackPanel>
+                            <StackPanel x:Name="LotDetailPanel" Margin="5">
+                                <TextBlock x:Name="LotLabelText" Text="งวดงาน" Style="{StaticResource DetailLabel}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="LotText" Style="{StaticResource DetailValue}" />
+                            </StackPanel>
+                            <StackPanel x:Name="ChargeDetailPanel" Margin="5">
+                                <TextBlock x:Name="ChargeLabelText" Text="บจ." Style="{StaticResource DetailLabel}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="ChargeText" Style="{StaticResource DetailValue}" />
+                            </StackPanel>
+                            <StackPanel x:Name="FuzeDetailPanel" Margin="5">
+                                <TextBlock x:Name="FuzeLabelText" Text="ชนวน" Style="{StaticResource DetailLabel}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="FuzeText" Style="{StaticResource DetailValue}" />
+                            </StackPanel>
+                            <StackPanel x:Name="FuzeSettingDetailPanel" Margin="5">
+                                <TextBlock x:Name="FuzeSettingLabelText" Text="ว." Style="{StaticResource DetailLabel}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="FuzeSettingText" Style="{StaticResource DetailValue}" />
+                            </StackPanel>
+                            <StackPanel x:Name="TimeOfFlightDetailPanel" Margin="5">
+                                <TextBlock x:Name="TimeOfFlightLabelText" Text="ว.แล่น" Style="{StaticResource DetailLabel}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="TimeOfFlightText" Style="{StaticResource DetailValue}" />
+                            </StackPanel>
+                        </UniformGrid>
+
+                        <Grid Grid.Row="2" Margin="0,8,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" BorderBrush="#4A6320" BorderThickness="1" Background="#050A04" Padding="14" Margin="0,0,8,0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="DF" FontSize="22" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Left" />
+                                    <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,-8,0,0">
+                                        <TextBlock x:Name="DfText" Text="----" FontSize="76" FontWeight="Black" Foreground="{StaticResource LimeBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Viewbox>
+                                </Grid>
+                            </Border>
+                            <Border Grid.Column="1" BorderBrush="#4A6320" BorderThickness="1" Background="#050A04" Padding="14" Margin="8,0,0,0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="QE" FontSize="22" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Left" />
+                                    <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,-8,0,0">
+                                        <TextBlock x:Name="QeText" Text="----" FontSize="76" FontWeight="Black" Foreground="{StaticResource LimeBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Viewbox>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <Grid Grid.Row="3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="ReadyButton" Grid.Column="0" Content="READY" Style="{StaticResource ReadyButtonStyle}" FontSize="28" Margin="0,0,8,0" Click="ReadyButton_Click" />
+                            <Button x:Name="FireButton" Grid.Column="1" Content="FIRE" Style="{StaticResource FireButtonStyle}" FontSize="28" Margin="8,0,0,0" Click="FireButton_Click" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Grid x:Name="ModalOverlay" Grid.RowSpan="2" Background="#B0000000" Visibility="Collapsed">
+            <Border x:Name="FiringPointModal"
+                    Width="620"
+                    MaxHeight="560"
+                    Padding="22"
+                    Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="FIRING POINT" FontSize="28" FontWeight="Bold" Foreground="{StaticResource YellowBrush}" />
+                            <TextBlock Text="เลือก FP เพื่อกรอง TARGET LIST บนเครื่องปืน" FontSize="16" Foreground="{StaticResource MutedBrush}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="ปิด" Style="{StaticResource HeaderButton}" Click="CloseModalButton_Click" />
+                    </Grid>
+
+                    <ListBox x:Name="FiringPointList"
+                             Grid.Row="1"
+                             Margin="0,18,0,18"
+                             ItemContainerStyle="{StaticResource TargetListItem}"
+                             Background="#050A04"
+                             BorderBrush="#4A6320"
+                             Foreground="#DCD2A7"
+                             Stylus.IsPressAndHoldEnabled="False"
+                             Stylus.IsFlicksEnabled="False"
+                             PreviewTouchDown="FiringPointList_PreviewTouchDown"
+                             SelectionChanged="FiringPointList_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="12,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="132" />
+                                        <ColumnDefinition Width="86" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource YellowBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GridText}" FontSize="20" FontWeight="Bold" Foreground="#DCD2A7" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="2" Text="{Binding AltText}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource LimeBrush}" HorizontalAlignment="Right" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock x:Name="SelectedFiringPointText"
+                               Grid.Row="2"
+                               Text="FP -"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="#DCD2A7"
+                               TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+
+            <Border x:Name="LogModal"
+                    Width="820"
+                    Height="520"
+                    Padding="18"
+                    Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="GUNLINE LOG" FontSize="28" FontWeight="Bold" Foreground="{StaticResource YellowBrush}" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="ปิด" Style="{StaticResource HeaderButton}" Click="CloseModalButton_Click" />
+                    </Grid>
+                    <TextBox x:Name="LogBox"
+                             Grid.Row="1"
+                             Text=""
+                             Background="#050A04"
+                             Foreground="#8A9674"
+                             BorderBrush="#4A6320"
+                             BorderThickness="1"
+                             Padding="10"
+                             FontSize="16"
+                             IsReadOnly="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto" />
+                </Grid>
+            </Border>
+
+            <Border x:Name="RecordModal"
+                    Width="900"
+                    Height="520"
+                    Padding="18"
+                    Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}"
+                    BorderThickness="1"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="บันทึกการยิง" FontSize="28" FontWeight="Bold" Foreground="{StaticResource YellowBrush}" />
+                            <TextBlock Text="เลือกนัดเพื่อแสดงค่าบนหน้าหลัก" FontSize="16" Foreground="{StaticResource MutedBrush}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="ปิด" Style="{StaticResource HeaderButton}" Click="CloseModalButton_Click" />
+                    </Grid>
+                    <ListBox x:Name="RecordList"
+                             Grid.Row="1"
+                             ItemContainerStyle="{StaticResource RecordListItem}"
+                             Background="#050A04"
+                             BorderBrush="#4A6320"
+                             Foreground="#DCD2A7"
+                             Stylus.IsPressAndHoldEnabled="False"
+                             Stylus.IsFlicksEnabled="False"
+                             PreviewTouchDown="RecordList_PreviewTouchDown"
+                             SelectionChanged="RecordList_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="10,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="95" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="110" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding ShotLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource YellowBrush}" TextAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding CountLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource CyanBrush}" TextAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="{Binding AmmoTypeLabel}" FontSize="18" FontWeight="Bold" Foreground="#DCD2A7" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="3" Text="{Binding ChtDfLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" />
+                                    <TextBlock Grid.Column="4" Text="{Binding RangeLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" />
+                                    <TextBlock Grid.Column="5" Text="{Binding DfLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" />
+                                    <TextBlock Grid.Column="6" Text="{Binding QeLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

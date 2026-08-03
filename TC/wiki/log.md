@@ -1,0 +1,2108 @@
+# Change Log
+
+## 2026-08-03 | repository | initial GitHub publication prep
+- เพิ่ม `.gitignore` สำหรับ environment secrets, dependencies, build output, local editor/agent state, runtime databases และ OS metadata
+- เพิ่ม `backend/.env.example` พร้อมค่าพัฒนาแบบปลอดภัย โดยไม่เผยแพร่ `backend/.env`
+- ตรวจ frontend production build, JavaScript syntax ฝั่ง backend และ Prisma schema ผ่าน
+
+## 2026-07-29 | ui/xo | target and charge selector
+- เพิ่มปุ่มเต็มความกว้าง `เป้าหมาย | ส่วนบรรจุ` ใน XO sticky footer เหนือปุ่ม `HIP SHOOT` และ `M17`
+- เพิ่ม modal เลือกเป้าหมายจาก CFF ทุก record ใน mapped Scenario รวมรายการที่ยังไม่มี Fire Order/Gunline command และเลือกส่วนบรรจุจาก Firing Table/command ที่มีอยู่
+- การเลือก CFF สลับ mission ที่ XO กำลังดูและ bind command อัตโนมัติเมื่อมี command ตรง Gun#/FP; ถ้ายังไม่มีจะแสดง `รอคำสั่งยิง`; M17 อ่าน projection จาก selected CFF mission โดยตรง
+- ส่วนบรรจุส่งเป็น transient `primaryCharge` ให้ Hip Shoot/Safety เท่านั้น ไม่ persist กลับ Fire Order หรือ mission และไม่ override M17 backend projection
+- รองรับ mobile safe area, ชดเชยพื้นที่ footer, touch target อย่างน้อย 44px; ตรวจ frontend production build ผ่าน โดยเหลือ Vite warning เดิมเรื่อง chunk มากกว่า 500 kB
+- ตรวจฐานข้อมูล mapping ของ `xo1`: พบ CFF 5 รายการ (`CFF #1–#5`) และ Gunline commands 16 รายการใน mapped Scenario/Firing Unit
+
+## 2026-07-29 | auth/xo | create XO operational account
+- สร้างบัญชี role `XO`: username `xo1`, display name `XO ร้อย.ป.472`
+- ผูกบัญชีกับ Scenario `ร้อย.ป.472` และ Firing Unit `Bravo / ร้อย.ป.472`; mapping active
+- ตรวจ password hash ด้วย bcrypt สำเร็จ
+
+## 2026-07-29 | ui/xo | XO command surface with Hip Shoot and M17
+- เพิ่ม role `XO`, `xo_user_mappings`, migration และ Admin `XO Users` สำหรับ map ผู้ใช้ต่อ Scenario + Firing Unit
+- เพิ่ม route `/xo` แสดง Gunline command surface, สลับ Gun# ของหน่วย, ดูสถานะ/Record rows โดยไม่ให้ XO กด READY/FIRE แทนเครื่องปืน
+- เพิ่ม mode `HIP SHOOT` ที่ reuse canonical FP/Safety flow และ `M17` แบบ read-only จาก backend projection
+- จำกัด XO writes ตาม mapped Scenario + Firing Unit; อัปเดต Hip Shoot/M17/Safety standing rules และ Safety changelog
+- ใช้ migration สำเร็จ; ตรวจ Prisma validate/generate, frontend production build, XO API smoke test 12 commands ครบ Gun 1–4 และ M17 projection
+
+## 2026-07-29 | auth | concurrent sessions
+- เปลี่ยน `AUTH_REPLACE_SESSIONS_ON_LOGIN=false` เพื่อให้ user เดียว Login พร้อมกันหลายเครื่อง/หลาย Browser ได้
+- เปลี่ยน default session policy ให้ยกเลิก session เก่าเฉพาะเมื่อกำหนด flag เป็น `true` อย่างชัดเจน
+
+## 2026-07-29 | frontend/ngrok | API warning bypass header
+- เพิ่ม `ngrok-skip-browser-warning: true` ใน Axios API client สำหรับทุก request ที่ Frontend ส่ง
+- Header ครอบคลุม API หลัง Frontend โหลดแล้ว; หน้าเตือน Ngrok Free ของ top-level browser navigation ยังต้องกด `Visit Site` หรือใช้แผน paid
+- เพิ่ม `woodcock-golden-wrongly.ngrok-free.app` ใน Vite `server.allowedHosts` เพื่อให้ dev server รับ Host จาก Ngrok โดยไม่เปิด wildcard
+- เพิ่ม dev flag `CORS_ALLOW_NGROK=true` ให้ Backend รับเฉพาะ HTTPS origin ใต้ `.ngrok-free.app` และปรับ Vite `allowedHosts` เป็น suffix เดียวกัน เพื่อรองรับ URL tunnel ที่เปลี่ยน
+
+## 2026-07-11 | safety | manual GTL/AOL source and Safety Box verdict
+- เพิ่ม Safety AOL/GTL source แบบ `AUTO` / `MANUAL` ต่อ Firing Point โดยเก็บใน `gtlModeByPoint` และ `manualGtlAolByPoint`
+- Manual AOL เป็นแกน GTL จริงสำหรับ regenerate Safety Box; AUTO ยังใช้ FP → Safety Center ปัดเต็ม 100
+- เพิ่ม Safety-T verdict states: `SAFE`, `UNSAFE`, `VERIFYING`, `INVALID GTL`, และ `NO SAFETY BOX`
+
+## 2026-07-10 | fix/tpq36 | fire type toggle single-line
+- ขยาย segmented toggle ช่อง `ประเภท` ใน Modal `AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง` ให้ label ทั้ง 4 ค่าอยู่บรรทัดเดียว
+- ปรับ desktop type column และ mobile Block 2 upper line ให้ช่อง `ประเภท` มีพื้นที่มากขึ้นโดยไม่เปลี่ยน payload/backend
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-03 | fix/tpq36 | AA1023 frontend method recognition
+- เพิ่ม shared frontend resolver สำหรับ Adjust Fire method ให้ `ScenarioPage`, `HubSurface`, และ `useMissionComputation` ใช้กฎเดียวกัน
+- Resolver อ่าน active pair Fire Order, active pair setup, mission setup list, mission `fireOrder`, mission `computedData`, และ `cff.adjustFireMethod`; รองรับ alias `AN/TPQ-36`, `AN_TPQ_36`, `AN-TPQ-36`, `antpq`, `tpq36`
+- AA1023 ที่ persist `an-tpq-36` แล้วต้องเปิด Modal `AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง` ไม่ตกกลับ legacy/M17 modal
+
+## 2026-07-03 | fix/cff | Transmission 1 desktop row mobile stack
+- ปรับ `CALL FOR FIRE` Transmission 1 ให้ desktop/window browser คง 5 field ในบรรทัดเดียวสำหรับ `ADJUST FIRE`
+- แก้ mobile browser ให้ stack เป็น 1 field ต่อ 1 row เฉพาะ breakpoint `max-width: 640px` และถอด rule เดิมที่ stack ตั้งแต่ `860/1024px`
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-03 | ui/tpq36 | mobile record modal tighter blocks
+- ปรับ Mobile Browser ของ Modal `AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง` ให้กระชับใน 2 block: `Block 1 Record` และ `Block 2 Input`
+- `Block 2 Input` ใช้ upper line `ประเภท` + stepper-only `จำนวนนัด`, lower line เป็น numeric input `E/N`, upper footer `แก้ไข / บันทึก / ยกเลิก`, และ footer ปุ่มเต็มกว้าง `บันทึกผลการยิง`
+- คง desktop table, backend projection/save payload, `MissionRound`, และ Chart Preview TPQ behavior เดิม
+
+## 2026-07-03 | ui/tpq36 | coordinate-only record input
+- ปรับ Modal `AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง` ให้ column พิกัดแสดง/กรอกเฉพาะ `E | N` และเอา `ALT` ออกจาก UI ทั้ง desktop/mobile
+- คง backend projection/save payload เดิมเพื่อให้ Chart Preview และ round persistence ไม่เสีย พร้อม preserve `burstAltitude` เดิมถ้ามี
+- อัปเดต `antpq36adjustfiringmode.md`, mirror, และ `CFF.md`
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-03 | content | responsive web display-surface rule
+- เพิ่ม [[Agentic/responsive-web|Responsive Web Rule — Display Surface Lock]] เป็น rule กลางสำหรับถาม/ล็อกว่า UI/display จะแสดงผลที่ route/page/modal/panel ไหน และแยก Desktop/Mobile/Tablet ก่อนออกแบบหรือแก้ frontend
+- เพิ่ม standing-rule trigger ใน `TC/wiki/Agentic/schema.md`, `AGENTS.md`, และ `CLAUDE.md` สำหรับ responsive browser, desktop-mobile layout, modal/table overflow, และ user-visible API output
+- อัปเดต [[index|index.md]] และ `responsive/README.md`; ไม่แตะ `frontend/` หรือ `backend/`
+
+## 2026-07-03 | fix/cff | mobile transmission 1 stack
+- แก้ `CALL FOR FIRE` Transmission 1 บน mobile browser ให้แตกเป็น 1 field ต่อ 1 row จริง โดยย้าย column count ออกจาก JSX utility class ไปให้ CSS responsive คุม
+- เพิ่ม rule สำหรับหน้าจอไม่เกิน 1024px และ touch device เพื่อไม่ให้ `grid-cols-5/grid-cols-4` ทำให้ mobile ยังอยู่บรรทัดเดียว
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-03 | ui/tpq36 | mobile compact record modal
+- ปรับ Mobile Browser ของ Modal `AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง` เป็น 2 block: `Block 1 Record` และ `Block 2 Input`
+- ซ่อน desktop table บน mobile; เพิ่ม record list compact, input upper/lower line, action footer, และปุ่ม `บันทึกผลการยิง` เต็มกว้าง
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-03 | ui/cff | transmission 1 single-row fields
+- ปรับ `CALL FOR FIRE` Transmission 1 ให้ `ปลายทาง / FDC`, `DE / Observer`, `Warning Order`, `ประเภทการปรับการยิง`, และ `หน่วยยิง` อยู่บรรทัดเดียวกันใน `ADJUST FIRE`
+- เปลี่ยน `ประเภทการปรับการยิง` เป็น column แยก ไม่ span รวมกับ `Warning Order`; mobile ยัง stack 1 column
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-02 | ui/tpq36 | stable record table shots count
+- ปรับ TPQ record table เป็น `นัด | ประเภท | พิกัดตำบลระเบิด | นัดที่จะยิง | ปุ่มจัดการ`
+- เพิ่ม `นัดที่จะยิง` จาก `shotsCount/ammo.count`, ให้ `จบภารกิจ` เป็นช่องว่างและ count `0`
+- ปรับ TPQ record แรกให้เริ่มที่ `นัด = 2` และลด flicker จาก preview recalculation ระหว่างแก้ไข
+- ตรวจผ่าน `node --check backend/src/services/tpq36AdjustFiring.js` และ `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-02 | ui/cff | warning order adjust method inline
+- ปรับ `CALL FOR FIRE` เฉพาะ `ADJUST FIRE` ให้ DDL `ประเภทการปรับการยิง` แสดงข้าง `Warning Order` ใน Transmission 1
+- เพิ่ม responsive layout สำหรับ window browser และ mobile browser โดย mobile stack เป็น 1 column เพื่อไม่ให้ล้นจอ
+- คง `cff.adjustFireMethod`, option, preview/confirm และ Primary Computation seed behavior เดิม
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-02 | ui/tpq36 | record display single-line row
+- ปรับ saved record display ใน Modal `AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง` เป็น flat single-line table row
+- ปรับปุ่มใน cell `Action` ให้เรียงเป็น row เดียวแบบ `inline-flex nowrap`
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-01 | ui/tpq36 | compact record modal table
+- ตัด summary block `CFF TGT / FP / GTL / RG` และ helper text ออกจาก Modal `AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง`
+- ปรับ table TPQ เหลือ `นัด | TYPE | พิกัดตำบลระเบิด | Action`, รวม `ALT` ใน cell พิกัด และจัดทุกองค์ประกอบกลาง cell
+- เพิ่ม action `แก้ไข / บันทึก / ลบ`; saved TPQ row เปิดแก้ไขและบันทึกทับผ่าน endpoint round update เดิม
+- อัปเดต `CFF.md`, `antpq36adjustfiringmode.md`, และ mirror
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-01 | fix/firing-sheet | shifted saved body repair
+- เพิ่ม repair normalization สำหรับ saved `FiringSheet.cellValues` ที่เคยถูก footer-marker bug shift ค่า body ไป `+1`
+- Repair จำกัดเฉพาะ source `Cell 122` ถึง `Cell 352` ให้กลับหนึ่งช่อง เพื่อคืน `Cell 121` และ record cells เช่น `Cell 159`; ไม่แตะ footer `Cell 353+`
+- อัปเดต `firingsheet.md` และ [[Agentic/firing-sheet|Firing Sheet]]
+
+## 2026-07-01 | ui/tpq36 | fire type controls in record modal
+- ปรับ Modal `AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง` ให้ TYPE เป็นปุ่ม segmented `ปรับการยิง / ยิงหาผล / ยิงซ้ำ / จบภารกิจ`
+- `ยิงหาผล` ใช้พิกัดตำบลระเบิด `E/N/ALT` เพื่อคำนวณและ plot เหมือน `ปรับการยิง`; `ยิงซ้ำ`/`จบภารกิจ` ยังเป็น lifecycle row ไม่ plot burst
+- การ save `จบภารกิจ` จาก row set mission status เป็น `END_OF_MISSION`; อัปเดต `CFF.md`, `antpq36adjustfiringmode.md`, และ mirror
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-01 | ui/cff | adjust-fire method DDL
+- เปลี่ยน `ประเภทการปรับการยิง` ใน `CALL FOR FIRE` เฉพาะ `ADJUST FIRE` จาก segmented toggle เป็น DDL `<select>`
+- คง field เดิม `cff.adjustFireMethod`, option ชุดเดิม, preview/confirm, และ Primary Computation seed behavior
+- อัปเดต `CFF.md`; ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-01 | feature/adjust-fire | AN/TPQ-36 burst-grid workflow
+- เพิ่ม `AN/TPQ-36` ใน `PRIMARY COMPUTATION` adjust-fire method และ persist เป็น `adjustFireMethod = "an-tpq-36"` โดยไม่ใช้ M17 direct CHT rule และไม่แสดง `Lazy Z`
+- เพิ่ม backend projection `tpq36-adjust-firing` สำหรับ reverse correction จาก burst grid กลับเข้า target ด้วย GTL และ persist ผ่าน `MissionRound.corrections.adjustSource = "AN_TPQ_36"`
+- เพิ่ม TPQ modal `บันทึกผลการยิง` สำหรับกรอกพิกัดตำบลระเบิด `E/N/ALT`, preview correction, save row, delete row, และ EOM canonical
+- เพิ่ม Chart Preview overlay สำหรับ TPQ burst point และ relation line target → burst
+- สร้าง `antpq36adjustfiringmode.md` และ mirror `TC/wiki/Agentic/antpq36adjustfiringmode.md`; อัปเดต Fire Mission Processing docs/index
+- เพิ่ม AN/TPQ-36 เข้า standing-rule trigger ใน `TC/wiki/Agentic/schema.md`, `AGENTS.md`, และ `CLAUDE.md`
+- ตรวจผ่าน `node --check backend/src/services/tpq36AdjustFiring.js`, `node --check backend/src/routes/missions.js`, และ `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-01 | ui/cff | adjust-fire method seed from CFF
+- เพิ่ม DDL `ประเภทการปรับการยิง` ใน `CALL FOR FIRE` สำหรับ `ADJUST FIRE` และบันทึกค่าเป็น `cff.adjustFireMethod`
+- ค่า CFF ใช้ seed `PRIMARY COMPUTATION` ของ Active FP ก่อนมี setup/fire order เท่านั้น; setup และ issued snapshot ยังเป็น source-of-truth หลัง FDO เลือกหรือออก Fire Order
+- อัปเดต `FireMissionProcessing.md`, `TC/wiki/Agentic/fire-mission-processing.md`, และ `CFF.md`
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-07-01 | fix/runtime | Vite WS proxy EPIPE noise
+- ปรับ `frontend/vite.config.js` ให้ custom Vite logger suppress benign `ws proxy socket error` สำหรับ `EPIPE` / `ECONNRESET` / `ECONNABORTED`
+- ขยาย uncaught socket reset guard ให้ครอบคลุมทั้ง read/write socket reset เพื่อไม่ให้ dev server แสดง stack trace จากการปิด WebSocket ระหว่าง reconnect/refresh
+- ตรวจผ่าน `node --check frontend/vite.config.js` และ `cd frontend && npm run build`
+
+## 2026-07-01 | fix/auth | replace stale sessions on login
+- ปรับ `/api/auth/login` ให้ revoke active session เก่าของ username เดียวกันก่อนออก token ใหม่ โดยควบคุมด้วย `AUTH_REPLACE_SESSIONS_ON_LOGIN`
+- ลดอาการเครื่องหนึ่ง logout แล้วอีกเครื่องยังติด token/session เก่า; multi-user ยังรองรับผ่านคนละ user account และ Gun/Observer mapping เดิม
+- เคลียร์ active stale session ใน local DB หลังตรวจพบ session ค้าง
+
+## 2026-07-01 | fix/runtime | LAN CORS origin
+- ปรับ backend CORS ให้รองรับ frontend ที่เปิดผ่าน LAN เช่น `http://192.168.1.4:5173` โดยเพิ่ม `CORS_ALLOW_PRIVATE_NETWORK` และ `CORS_PRIVATE_NETWORK_PORTS`
+- ใช้ CORS origin guard เดียวกันกับ Socket.IO handshake เพื่อให้ HTTP login และ realtime connection ทำงานจากเครื่อง client ในวง LAN เดียวกัน
+- origin ที่ไม่อนุญาตจะตอบ `403` แทนการตกเป็น `500 Internal server error` ใน error middleware
+
+## 2026-07-01 | ui/gunline | adjust fire multi-shot status
+- ปรับหน้า `/gunline` ให้การเลือก record ในภารกิจ `ADJUST FIRE` เปลี่ยนเฉพาะ header นัดและ DF/QE โดย detail block หลักยังคง `หน่วยยิง`, `จำนวน`, `กส.`, `งวดงาน`, `บจ.`, `ชนวน`, `ว.`, `ว.แล่น`
+- เพิ่ม `recordFireType` และ per-shot `shotStatuses` ใน `GunlineCommand.commandData` เพื่อให้ READY/HOLD/FIRE แยกราย shot โดยไม่เพิ่ม migration
+- กำหนด record `ยิงหาผล` ให้ DF/QE เป็นสีเขียวและ FIRE ได้หลัง READY สำหรับทุก gun ที่ได้รับ command ส่วน adjust shot ปกติยังใช้ Adjusting Element guard เดิม
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-07-01 | backend/frontend | production multi-user stability
+- เพิ่ม shared Prisma client, global async error handling, controlled `EADDRINUSE` startup error, graceful shutdown, และ Redis-backed Socket.IO adapter สำหรับ scale-out (`REDIS_URL`; production ต้องมี Redis เว้นแต่ตั้ง `ALLOW_SINGLE_INSTANCE=true`)
+- เพิ่ม `AuthSession` และ `AuditLog` พร้อม JWT `sid`, session validation/revoke/logout APIs, session-aware socket auth, scenario access guard ตอน `join:scenario`, และ generic `entity:changed` / `sync:required` broadcast หลัง mutation สำเร็จ
+- ปรับ frontend ให้ API/socket URL config ผ่าน env, socket เป็น per-token พร้อม cleanup/reconnect/rejoin, presence list, และสถานะ ONLINE/SYNC/OFFLINE โดยคง Last Write Wins และ domain guard เดิม
+- เพิ่ม Redis service ใน `docker-compose.yml`; ตรวจผ่าน `npx prisma validate`, backend `node --check`, `npm run build`, migration deploy, auth/session smoke test, และ controlled `EADDRINUSE` test
+
+## 2026-07-01 | ui/observer | record row filled correction values
+- ปรับแถว `Record` ใน modal `บันทึกผลการยิง` ของ `/observer` ให้แสดง filled correction value พร้อมตัวเลขจริง เช่น `ซ้าย 20`, `เพิ่ม 100`, และ `สูงขึ้น 10`
+- คง row-click-to-edit, footer sticky `บันทึกผลการยิง`/`ลบ`/`END OF MISSION`, `MissionRound` payload, backend route, schema, และ Observer permission guard เดิม
+- อัปเดต `responsive/obs.md`, `FireMissionProcessing.md`, และ mirror [[Agentic/fire-mission-processing|Fire Mission Processing]]
+
+## 2026-07-01 | fix/firing-sheet | legacy normalization guard
+- แยก Firing Sheet legacy normalization ให้ global pre-Cell-119 shift ใช้เฉพาะ marker ต้น sheet/record (`120`, `143`, `147`) ไม่ใช้ footer marker
+- จำกัด temporary footer layout normalization ให้ shift เฉพาะ footer keys ตั้งแต่ `Cell 354` เพื่อไม่ให้ค่า current-layout เช่น `Cell 121` เลื่อนไป `Cell 122` หรือ record value เช่น `Cell 159` เลื่อนไป `Cell 160`
+- อัปเดต `firingsheet.md` และ [[Agentic/firing-sheet|Firing Sheet]] ให้บันทึก guard นี้เป็น rule
+
+## 2026-07-01 | ui/observer | vertical record rows locked footer
+- ปรับ modal `บันทึกผลการยิง` ของ `/observer` ให้แบ่ง `Record` และ `Input` ชัดเจน โดย Record rows เรียงลงแนวตั้ง นัดแรกอยู่บนสุด และแตะ row เพื่อโหลดข้อมูลเข้า Input
+- ถอด action ในแต่ละ record row ออก; footer sticky ของ modal มี `บันทึกผลการยิง`, `ลบ`, และ `END OF MISSION` โดย `ลบ` ทำงานกับ selected record เท่านั้น
+- Record row แสดง `<นัดที่> <กส./ชนวน> <จำนวนนัดวงกลม> <ซ้าย/ขวา/ไม่แก้> <เพิ่ม/ลด> <สูงขึ้น/ต่ำลง>` และ reuse `formatFuzeLabel()`/`formatCircledNumber()` โดยไม่เปลี่ยน backend, schema, route, หรือ permission guard
+
+## 2026-07-01 | ui/gunline | logout confirmation modal
+- ปรับปุ่ม `ออก` ของหน้า `/gunline` ให้เปิด modal ยืนยันก่อน logout จริง เพื่อกันการแตะพลาดบนโทรศัพท์
+- ใช้ modal กลางจอพร้อม black shade และปุ่ม `ยกเลิก` / `ออกจากระบบ` โดยไม่เปลี่ยน backend, auth flow, READY/HOLD/FIRE หรือ command status flow
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-07-01 | ui/observer | single-line correction record remap
+- ปรับ modal `บันทึกผลการยิง` ของ `/observer` ให้ saved record แต่ละ row เป็น single-line `ผลการแก้` พร้อม label/value สีตัด และ action เฉพาะ `แก้ไข`/`ลบ`
+- Remap editor เป็น `ผลการแก้ นัดที่` แบบ read-only computed range เช่น `2 - 3 - 4`, `ประเภทการยิง` toggle, `นัด` stepper, `กส./ชนวน`, และ numeric correction controls `แก้ทางทิศ/ทางระยะ/สกต.`
+- คง `MissionRound` payload, backend route, schema, และ Observer permission guard เดิม; อัปเดต `responsive/obs.md`, `FireMissionProcessing.md`, และ mirror
+
+## 2026-06-30 | ui/observer | correction-only record modal
+- ปรับ modal `บันทึกผลการยิง` ของ `/observer` ให้เป็น `ผลการแก้` only โดยเรียง input เป็น `นัดที่`, `ประเภท/กส./ชนวน/นัด`, `แก้ทางทิศ/แก้ทางระยะ`, และ `แก้ตำบลกระสุน`
+- คง `MissionRound` payload เดิมสำหรับ `corrections.*` และ `ammo.*`; ไม่เปลี่ยน backend, API, schema, หรือ Observer permission guard
+- ปรับ saved rounds ใน modal ให้เป็น compact divider list สำหรับเลือกแก้/ลบ record เดิม และ non-own `ADJUST FIRE` ยังเปิดดู read-only ไม่มี mutation controls
+- อัปเดต `responsive/obs.md`, `FireMissionProcessing.md`, และ `TC/wiki/Agentic/fire-mission-processing.md`
+
+## 2026-06-30 | ui/observer | observer-record ownership
+- เปลี่ยนนิยาม `own CFF` ของ `/observer` จาก `createdById` เป็น CFF ที่มี `cff.observerId` หรือ legacy `cff.observer.id` ตรงกับ `ObserverUserMapping.observerId`
+- ปรับ backend Observer guard ให้ edit CFF, add/update/delete rounds, และ EOM ได้เฉพาะ CFF ที่ observer record match; direct API ที่ไม่ match ได้ `403`
+- ปรับ `/observer` summary ให้ `WARNING ORDER` ใช้สีเต็ม grid block, `Target Location Method` แสดง filled value อย่างเดียว, และ `ADJUST FIRE` เปิด modal `บันทึกผลการยิง` ได้ โดย non-own เป็น read-only
+- อัปเดต `responsive/obs.md` เพื่อบันทึก behavior ใหม่ของ ownership, record modal, และ summary grid
+
+## 2026-06-30 | ui/observer | target number inline warning order row
+- ปรับ `/observer` summary Line 0 ให้แสดง `Target Number : <target>` อยู่ในบรรทัดเดียวกัน พร้อม status badge ใน row เดียว
+- ย้าย `WARNING ORDER` ออกจาก row `TO/FROM` มาเป็น full-width row แยกถัดลงมา โดยคงสีตัดเด่นและ wrap ข้อความยาวได้
+- อัปเดต `responsive/obs.md`; ไม่เปลี่ยน backend, API, permission, sidebar, footer หรือ modal flow
+
+## 2026-06-30 | ui/hub | CFF list remains source inbox after fire order
+- ปรับ Hub `CFF LIST` ให้คงทุก CFF request หลัง issue Fire Order เพื่อให้ FP อื่นเลือก CFF เดิมไปออก Fire Order ของตัวเองได้
+- คง `TGT LIST` เป็นรายการ CFF targets ที่มี Fire Order ของ Active FP แล้วรวม manual target positions โดยอิง `MissionFiringPointSetup.controls.issuedFireOrder`
+- อัปเดต `FireMissionProcessing.md`, `TC/wiki/Agentic/fire-mission-processing.md`, และ `CFF.md`
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-06-30 | ui/observer | remove access row
+- เอาแถบ `Access` / `READ ONLY` ออกจาก `/observer` summary grid เพื่อให้ surface สั้นลงและไม่เพิ่มบรรทัดเกิน Line 0-6
+- คง permission เดิมทั้งหมด: other CFF ยัง read-only ผ่าน disabled actions และ backend guard
+
+## 2026-06-30 | ui/observer | centered summary grid blocks
+- จัด `/observer` summary grid block ให้ label, value, status badge, warning order และ action อยู่กึ่งกลางของแต่ละ cell/row
+- ปรับปุ่ม `บันทึกผลการยิง` ใน summary ให้จัดกลางภายใน final action row โดยไม่เปลี่ยน sidebar, footer, modal, API หรือ permission
+- อัปเดต `responsive/obs.md` เพื่อบันทึก centered grid-cell behavior
+
+## 2026-06-30 | ui/observer | summary grid block layout
+- ปรับ `/observer` summary จาก row label/value สองคอลัมน์เป็น grid block ภายใน single surface เดียว โดยใช้ `SummaryGridLine` และ `SummaryGridCell`
+- Line 1 แยกเป็น cell `TO`, `FROM`, `WARNING ORDER`; Line 3 แยก cell ตามวิธี `GRID/POLAR/SHIFT` และ `SHIFT` มี Line 3.1 สำหรับ `L/R`, `ADD/DROP`, `U/D`
+- คง CFF sidebar, footer, modal, backend permission, API และ payload เดิม พร้อมอัปเดต `responsive/obs.md`
+
+## 2026-06-30 | ui/observer | single surface CFF summary
+- ปรับ `/observer` main summary ให้เป็น Single Surface จริง ไม่มี `Field` card grid หรือการ์ดย่อยซ้อนใน `TARGET & CFF SUMMARY`
+- เรียง selected CFF ตาม Line 0-6: `Target Number`, `To/From/Warning Order`, `วิธีระบุที่ตั้งเป้าหมาย / Target Location Method`, องค์ประกอบ GRID/POLAR/SHIFT, `Target Description`, `Size`, `Fuze`
+- ย่อ `บันทึกผลการยิง` modal ให้ responsive มากขึ้นด้วย record list/divider layout และ form ที่แตกเป็นหนึ่งคอลัมน์บนมือถือ โดยไม่เปลี่ยน backend, API, payload หรือ permission
+- อัปเดต `responsive/obs.md` เพื่อบันทึก Single Surface contract และ record modal behavior
+
+## 2026-06-30 | ui/observer | CFF-only observer sidebar
+- ถอด `TGT LIST` toggle และ target-selection summary branch ออกจาก `/observer` responsive sidebar ให้เหลือ `CFF LIST` อย่างเดียว
+- ปรับ `ObserverListPanel` ให้เลือกเฉพาะ CFF และอัปเดต `TARGET & CFF SUMMARY` จาก selected CFF โดยไม่เปลี่ยน backend, API, permission หรือ CFF payload
+- อัปเดต `responsive/obs.md` ให้ระบุว่า Observer sidebar เป็น CFF-only และยังคง centered `Warning Order` กับ footer `CFF / แก้ไข / บันทึก` เดิม
+
+## 2026-06-30 | ui/hub | CFF and TGT list fire-flow semantics
+- สลับนิยาม Hub `CFF LIST` / `TGT LIST` ให้ `CFF LIST` เป็น pending Call For Fire queue ของ Active FP และ `TGT LIST` เป็น CFF targets ที่มี Fire Order ของ Active FP แล้วรวม manual target positions
+- คง source-of-truth ที่ `MissionFiringPointSetup` คู่ `missionId + firingPointId` เพื่อให้ CFF เดียวกันยิงจากหลาย FP ได้โดยไม่ reuse Fire Order ผิด FP
+- อัปเดต `FireMissionProcessing.md`, `TC/wiki/Agentic/fire-mission-processing.md`, และ `CFF.md`
+- ตรวจผ่าน `cd frontend && npm run build`; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
+
+## 2026-06-30 | ui/gunline | mobile target list left sidebar
+- ย้าย `TARGET LIST` ของหน้า `/gunline` ออกจาก body ไปเป็น left sidebar เปิดด้วยปุ่ม hamburger ซ้ายสุดของ Header
+- Sidebar ใช้ Target List เดิมตาม FP filter มี black scrim และปิดทันทีเมื่อเลือก target โดยไม่เปลี่ยน backend, schema, READY/HOLD/FIRE, FP modal หรือ Record modal
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-30 | ui/observer | centered warning order and sidebar list
+- ปรับ `Warning Order` modal ของ `/observer` ให้อยู่กึ่งกลางจอทั้ง mobile/desktop โดยไม่เปลี่ยน behavior ของ `CALL FOR FIRE`, edit, record หรือ logout modal
+- เพิ่มปุ่ม 3 ขีดซ้ายของ Observer header และ left sidebar สำหรับ toggle `CFF LIST / TGT LIST`
+- ย้ายรายการ `CFF LIST / TGT LIST` ออกจาก main content ไปอยู่ใน sidebar เป็น selector หลัก และให้ main content เริ่มที่ `TARGET & CFF SUMMARY`
+- อัปเดต `responsive/obs.md` เพื่อบันทึก behavior ของ Observer sidebar และ centered Warning Order
+
+## 2026-06-30 | ui/observer | responsive call for fire modal
+- ปรับ `CALL FOR FIRE` modal ของ `/observer` ให้ใช้ sheet สูงขึ้นและ scroll ภายใน modal ได้ แทนการบีบด้วย `h-[78dvh]` และ `overflow-hidden`
+- เพิ่ม scoped CSS ใต้ `observer-cff-sheet` ให้ Transmission 1/2/3, Grid/Polar/Shift, Target Description/Projectile/Fuze และ Suppression controls แตกเป็น mobile flow พร้อม touch target อย่างน้อย 44px
+- อัปเดต `responsive/obs.md` เพื่อบันทึก behavior ของ Observer Call For Fire responsive modal โดยไม่เปลี่ยน backend, payload, permission หรือ CFFForm submit logic
+
+## 2026-06-30 | ui/observer | responsive header footer behavior
+- ปรับหน้า `/observer` ให้ header ใช้รูปแบบ Gunline: `<observer.callSign> <observer.shortName/name> <scenario.name>` และบรรทัด `ต. <พิกัด> ความสูง <altitude>`
+- เอาการ์ด `Unit Detail` ออกจาก OBS responsive surface เพื่อให้ `CFF LIST / TGT LIST` เป็น content แรกใต้ header
+- ลด footer เหลือ `CFF`, `แก้ไข`, `บันทึก` และจำกัด `บันทึก` ให้เปิด modal `บันทึกผลการยิง` เฉพาะ own `ADJUST FIRE`
+- เพิ่มเอกสาร root `responsive/obs.md` และ link index `responsive/README.md` สำหรับบันทึก behavior ของ Observer responsive web
+
+## 2026-06-30 | fix/frontend | vite socket proxy reset guard
+- เพิ่ม Vite proxy สำหรับ `/socket.io` ไป backend `3001` พร้อม `ws: true` เพื่อให้ `socket.io-client` ไม่ชนกับ Vite dev server
+- เพิ่ม proxy error handler และ dev-only uncaught reset guard สำหรับ `ECONNRESET`/socket reset เพื่อลดอาการ frontend process crash ระหว่าง backend restart หรือ network reset
+
+## 2026-06-30 | ui/observer | mobile-first observer window
+- ปรับหน้า `/observer` จาก Hub-style wrapper เป็น mobile-first/touch-first surface แยกเองแบบ Gunline โดยไม่เพิ่ม Bootstrap dependency
+- เพิ่ม sticky header, Unit Detail read-only, segmented `CFF LIST` / `TGT LIST`, `TARGET & CFF SUMMARY`, และ fixed bottom action bar สำหรับ `CFF`, แก้ไข, บันทึกผลการยิง, `EOM`
+- ใช้ `ScenarioProvider` เป็น data/socket layer เดิม แต่ไม่ render Classic/Hub controls; own CFF เท่านั้นที่เห็น action แก้ไข/record/EOM ส่วน CFF อื่นเป็น read-only
+- เพิ่ม scoped CSS `observer-cff-sheet` ให้ CFF bottom sheet มี touch target อย่างน้อย 44px และยังใช้ FDC token/Chakra Petch เดิม
+- ตรวจผ่าน `cd frontend && npm run build`, `cd backend && npx prisma validate`, และ `cd backend && node --check src/routes/observer.js src/routes/missions.js`
+
+## 2026-06-30 | ui/gunline | selected record drives mobile DF QE
+- ปรับ modal `บันทึกผลการยิง` ของหน้า `/gunline` ให้ record แสดงเป็น single line รูปแบบ `นัดที่ <n> <ชนิด> <จำนวน> DF <xxxx> QE <xxxx>`
+- ปรับ Gunline payload ให้ `นัดที่ 2+` ใช้จำนวนจาก `MissionRound.ammo.count` ของ observer record โดย fallback เป็น worksheet count เฉพาะข้อมูลเก่า
+- เมื่อเลือก record แล้ว การ์ด DF/QE หลักบนหน้า `/gunline` แสดงค่าของ record ที่เลือก โดยไม่เปลี่ยน READY/HOLD/FIRE workflow
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-30 | ops/observer | runtime migration and dev server restore
+- ตรวจพบ `/observer` เชื่อมต่อไม่ได้เพราะ backend dev process ค้างโดยไม่มี child server และ migration `20260630000100_observer_user_mapping` ยังไม่ถูก apply กับ `fdc_db`
+- รัน `npx prisma migrate deploy` สำเร็จ, restart backend ที่ `3001`, restart frontend ที่ `5173`, และตรวจ `/api/observer/admin/users` กับ `/observer` ได้ `200`
+
+## 2026-06-30 | feature/observer | observer user window and permission split
+- เพิ่ม role `OBSERVER` พร้อม `ObserverUserMapping` สำหรับผูก `userId -> scenarioId -> observerId -> active` และเพิ่ม `/api/observer/me` กับ Admin endpoints สำหรับสร้าง/แก้/ปิดใช้งาน Observer Users
+- เพิ่ม backend guard ให้ Observer อ่านได้เฉพาะ scenario ที่ผูกไว้, ส่ง CFF ได้เฉพาะ observer record ของตัวเอง, และแก้ CFF/round/EOM ได้เฉพาะ CFF ที่ user นั้นสร้าง
+- เพิ่มหน้า `/observer` แบบ Hub-style read-only workspace: Unit Detail เฉพาะ Observer tab, CFF LIST/TGT LIST ทุก record ใน scenario, TARGET & CFF SUMMARY, และ CFF form ที่ lock DE/Observer ตาม mapping
+- เพิ่ม Admin tab `Observer Users` และ redirect login/route guard: `GUN -> /gunline`, `OBSERVER -> /observer`, role ปกติยังเข้า Hub/Classic ตามเดิม
+
+## 2026-06-30 | fix/gunline | adjust fire record modal includes initial shot
+- ปรับ Gunline command payload ให้ `recordRows` ของ `ADJUST FIRE` รวมคำสั่งยิงเริ่มแรกเป็น `นัดที่ 1` โดยอ่านจาก initial Firing Sheet cells เช่น `Cell 106` สำหรับ `DF`
+- เลื่อน record row จากพื้นที่ `Cell 144 + stride 16` ให้เริ่มแสดงเป็น `นัดที่ 2, 3, ...` เพื่อให้ modal `บันทึกผลการยิง` เห็นทั้งนัดเริ่มแรกและนัดที่ปรับถัดไป
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-30 | ui/gunline | mobile adjust fire record button and shot number
+- ย้ายปุ่ม `บันทึกผลการยิง` ของหน้า `/gunline` สำหรับ `ADJUST FIRE` ไปอยู่ใต้ detail card ใบสุดท้าย แทนตำแหน่งขวาบนของ panel
+- ปรับ Record modal ให้เปิดกลางหน้าจอพร้อม black shade โดยไม่เปลี่ยน FP modal
+- ปรับ header `ADJUST FIRE` ให้แสดงเลขนัดเสมอ เริ่มที่ `นัดที่ 1` และเปลี่ยนตาม `recordRows[].shotNumber` ที่เลือก
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-30 | ui/gunline | mobile target list and fire responsibility color
+- ปรับหน้า `/gunline` ให้ Target List แสดงแต่ละ record เป็น single line `Target | DF | QE` และใช้ underline สำหรับ selected row
+- ปรับการ์ด DF/QE ให้ใช้สีพื้นหลังตามหน้าที่ของปืน: เขียว = ตั้งหลักฐานและต้องยิง, เหลือง = ตั้งหลักฐานแต่ไม่ต้องยิง, ไม่มี target = พื้นเข้ม/กลาง
+- เอา block ข้อความ `FIRE เฉพาะปืน ...` ออกจากหน้าหลักของ Mobile Web โดยยังคง backend authorization เดิมใน `/api/gunline/commands/:id/fire`
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-30 | feature/gunline | mobile web primary path
+- เพิ่มหน้า `/gunline` ใน web application สำหรับ role `GUN` เพื่อใช้โทรศัพท์ผ่าน browser แทนการพัฒนา Windows App ต่อเป็นทางหลัก
+- ใช้ `/api/gunline` เดิมสำหรับ mapping, commands, received, ready, hold และ fire โดยไม่เพิ่ม schema และไม่แก้ computation/Fire Order workflow
+- เพิ่ม socket emit `gunline:commands:updated` จาก status update ของ Gunline command เพื่อให้ mobile refresh ได้ทันที พร้อม polling fallback เดิม
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]] ให้ระบุว่า Mobile Web เป็น primary path และ `gunline-app/` WPF เป็น legacy/fallback
+
+## 2026-06-26 | feature/gunline | adjust fire authorization and record modal
+- เพิ่มข้อมูล `isAdjustFire`, `adjustingElement`, `adjustingGunNumber`, `fireAllowedForGun`, `fireBlockedReason` และ `recordRows` ใน Gunline command payload โดยไม่เพิ่ม schema
+- ปรับ `/api/gunline/commands/:id/fire` ให้ตรวจว่า command ต้อง `READY` และถ้าเป็น `ADJUST FIRE` ต้องเป็นปืนที่ตรงกับ Adjusting Element ก่อนจึงตั้ง `FIRED`
+- เพิ่มปุ่มและ modal `บันทึกการยิง` ใน Gunline App สำหรับ `ADJUST FIRE` โดยอ่าน record row จาก Firing Sheet ล่าสุดแบบ read-only และเลือกแล้วแทน detail block บนหน้าหลัก
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-26 | ui/gunline | modal shade and fp auto close
+- ปรับ Gunline App modal overlay ให้เป็น black shade ชัดเจนสำหรับ modal ที่เปิดผ่าน `ShowModal(...)`
+- ปรับ FP modal ให้ปิดทันทีหลังเลือก FP รวมถึงกรณีแตะ FP เดิมซ้ำบน touchscreen โดยไม่เปลี่ยน Fire Order, backend workflow หรือ command status flow
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-26 | ui/gunline | header tof and touch refinement
+- ปรับ Gunline App panel ขวาให้ header แสดงรูปแบบ `AA1019 : ยิงหาผล` เป็นข้อความกลางจอ ไม่มี badge/card ซ้อน และเอา `GUN G1` ออกจาก detail block
+- เพิ่ม `unitToFireLabel`, `roundsToFireLabel`, และ `methodFullLabel` ใน Gunline command payload โดยไม่เพิ่ม schema เพื่อแสดง `หน่วยยิง` และ `จำนวน` เป็นเลขวงกลม
+- แก้ `ว.แล่น` ของ Gunline App ให้ใช้ source เดียวกับ Firing Sheet Cell 117 จาก `computationSnapshot.values.tableReadings.F.tof` ก่อน แล้ว fallback ไป `computedData.tableReadings.tof`
+- เพิ่ม touch-first handler ใน Gunline App ให้ target row และปุ่มหลักแตะครั้งเดียวทำงาน พร้อม short throttle ป้องกัน action ซ้ำจาก touch + mouse event
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]] และ graphic preview
+
+## 2026-06-26 | ui/gunline | target list and firing-sheet detail order
+- ปรับ Gunline App Panel ซ้ายเป็น single surface ไม่มี FP/grid/ALT subheader และใช้ underline สำหรับ selected target row
+- ปรับ Panel ขวาให้ target header แสดง target number ตรง, ลบเวลา `CMD`, และใช้ badge Method ไทยย่อแทน status text
+- เพิ่ม `commandData.warningOrder`, `methodBadge`, และ `worksheetDetails` ใน `/api/gunline` เพื่อแสดงรายละเอียดตามลำดับ Firing Sheet cell 95-104, 116-117 และ adjust-only 118-119 โดยไม่เพิ่ม schema
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]] และ graphic preview
+
+## 2026-06-25 | feature/gunline | HUB gunline reset status
+- เพิ่มปุ่ม `RESET` ที่ header ขวาของ HUB `GUNLINE STATUS` สำหรับ reset สถานะ Gunline command ของ active mission + active firing unit หลัง confirm
+- เพิ่ม `POST /api/gunline/status/reset` สำหรับ `ADMIN`/`FDO` เพื่อเปลี่ยนสถานะรวม `FIRED` กลับเป็น `NOT_READY` โดยไม่ลบ command และไม่แก้ Fire Order/Record of Fire/computation
+- ให้ HUB ส่ง `missionId` เข้า `/api/gunline/status` เพื่อให้ tile grid แสดงสถานะของ active mission เดียวกับปุ่ม `RESET` โดย caller เก่าที่ไม่ส่ง `missionId` ยังใช้ latest command behavior เดิม
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-25 | fix/gunline | HUB gunline grid contained
+- ปรับ HUB `GUNLINE STATUS` ให้ grid/tile อยู่ในกรอบ panel โดยลด tile min-height และ lock body/list ให้ scroll ภายใน
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-25 | ui/gunline | HUB gunline summary removed
+- เอา summary line `GUNLINE` และ `READY / FIRED / TOTAL` ออกจาก HUB `GUNLINE STATUS`
+- คงเฉพาะ tile grid รายกระบอก และอัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-25 | fix/gunline-dev | local source mirror per gun machine
+- ปรับ `Run-Gunline-Watch.ps1` จากการ override `BaseOutputPath/BaseIntermediateOutputPath` เป็นการ sync source จาก share ไป local mirror ต่อเครื่องที่ `%LOCALAPPDATA%\FDC\GunlineDev\<COMPUTERNAME>\source`
+- ให้ `dotnet build` และการ run app ทำจาก local mirror ทั้งหมด เพื่อแก้ `NETSDK1005` และลดการ lock ข้ามเครื่องบน shared `bin/obj`
+- อัปเดต `Gunline.Dev.bat` และ [[Agentic/gunapp|Gun App — Phase 2A]] ให้ตรงกับพฤติกรรม local source mirror
+
+## 2026-06-25 | fix/gunline-dev | local build output per gun machine
+- ปรับ `Run-Gunline-Watch.ps1` ให้หลายเครื่องปืนเปิด dev watcher พร้อมกันได้ โดยอ่าน source จาก share เดียวกันแต่แยก build/run output ไปที่ `%LOCALAPPDATA%\FDC\GunlineDev\<COMPUTERNAME>\`
+- เพิ่ม MSBuild properties สำหรับ local `BaseOutputPath` และ `BaseIntermediateOutputPath` เพื่อลดการ lock ข้ามเครื่องบน shared `bin/obj`
+- อัปเดต `Gunline.Dev.bat` และ [[Agentic/gunapp|Gun App — Phase 2A]] ให้ระบุว่า source อยู่บน share แต่ build output อยู่ local ต่อเครื่อง
+
+## 2026-06-25 | fix/gunline-dev | stop locked app before build
+- ปรับ `Run-Gunline-Watch.ps1` ให้ปิด process `Fdc.Gunline.App` ที่ค้างอยู่ก่อน `dotnet build` เพื่อแก้ `MSB3061 Unable to delete ... Access is denied` จากไฟล์ `.exe/.dll` ถูก lock
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]] ให้บันทึกกติกา dev watcher ต้องปิด app เก่าก่อน build และต้อง restart watcher เมื่อแก้ไฟล์ runner เอง
+
+## 2026-06-25 | ui/gunline | HUB gunline 4-column status tiles
+- ปรับ HUB `GUNLINE STATUS` เป็น grid 4 column ต่อแถว โดย wrap กระบอกที่เกิน 4 และไม่ล้น panel
+- Tile แสดงเฉพาะ `G<n>` กับสถานะ `READY` เขียว, `FIRED` แดง, หรือ `NOT READY` เทา โดยใช้ข้อมูลเดิมจาก Gun App `/api/gunline/status`
+- อัปเดต [[Agentic/gunapp|Gun App — Phase 2A]]
+
+## 2026-06-25 | docs-ui/gunline | gunapp page and header fp target list cleanup
+- สร้าง [[Agentic/gunapp|Gun App — Phase 2A]] เป็นหน้าเฉพาะสำหรับรายละเอียดเครื่องปืน, FP modal, Target List, READY/HOLD/FIRE และ dev watcher
+- เพิ่มลิงก์ `Gun App — Phase 2A` ใน [[Agentic/00-overview|Agentic Overview]] และ [[index|FDC Wiki Index]]
+- ปรับ Gunline App header ให้แสดงชื่อ FP ตามรูปแบบ `Gun#<n> <ชื่อหน่วย> | <ชื่อ FP> <พิกัด 8 หลัก> ALT <สูง>` พร้อมสีแยกบริบท และปรับ Target List ซ้ายให้ไม่มี subheader พร้อมจัดค่าแต่ละ column กึ่งกลาง
+
+## 2026-06-25 | feature/gunline | ready hold fire status flow
+- เพิ่ม Gunline API `hold` และ `fire` สำหรับ Phase 2A โดยใช้ status เดิมใน `GunlineCommand`: `NOT_READY`, `READY`, `FIRED`
+- ปรับ Gunline App ให้ Header แสดง `Gun#<n> <ชื่อหน่วย> | <พิกัด 8 หลัก> ALT <สูง>`, ลดขนาด DF/QE และเปลี่ยน footer เป็น `READY/HOLD` + `FIRE`
+- ปรับ HUB `Gunline Status` ให้แสดงสถานะ `FIRED` และ `NO CMD` จาก backend แทนการบีบทุกสถานะที่ไม่ใช่ READY เป็น NOT READY
+
+## 2026-06-25 | fix/gunline-dev | build output isolation
+- แก้ `Run-Gunline-Watch.ps1` ไม่ให้ output ของ `dotnet build` ถูกส่งกลับเป็นค่า return ของ `Build-GunlineApp` จนปนกับ path ของ `.exe` และทำให้ `Split-Path` ล้ม
+
+## 2026-06-25 | ui/gunline | window fp modal target list redesign
+- ปรับ Gunline App จาก fullscreen/borderless เป็นหน้าต่างปกติขนาดเริ่มต้น `1180x720` ที่ resize และปิดจาก title bar ได้
+- ลด Header ให้เหลือ `Gunline Gun#<n> <ชื่อหน่วย>` และย้าย FP selector ไปเป็น modal เปิดจากปุ่ม `FP`
+- เปลี่ยน `COMMAND LIST` เป็น `TARGET LIST` โดยกรองรายการตาม FP ที่ match กับ command/CFF และแสดง `Target Number | DF | QE`
+- ย้าย log panel ด้านล่างไปเป็น modal เปิดจากปุ่ม `LOG` ข้างปุ่ม `ออก`
+
+## 2026-06-25 | fix/gunline-dev | SMB watch forced rebuild
+- ปรับ `Run-Gunline-Watch.ps1` ให้ตรวจ source ด้วย content hash polling แทนการพึ่ง timestamp อย่างเดียว และ restart ด้วย `dotnet build --no-incremental` ก่อนเปิด exe ที่ build แล้ว
+- เพิ่มข้อความเตือนใน `Gunline.bat` ว่าเป็น normal run mode ไม่มี auto rebuild และเพิ่มข้อความชัดเจนใน `Gunline.Dev.bat` ว่าเป็น DEV WATCH
+
+## 2026-06-25 | ui/gunline | header gun unit firing point context
+- ปรับ `/api/gunline/me` และ `/api/gunline/commands` ให้ส่งรายการ Firing Point ของหน่วยยิงพร้อม active flag สำหรับใช้แสดงผลบนเครื่องปืน
+- ปรับ Header ของ Gunline App เป็น `Gunline Gun#<n> <ชื่อหน่วย> | <FP> <พิกัด 8 หลัก> ALT <สูง>` และให้ FP selector เป็น display-only ไม่เปลี่ยน Fire Order, active FP, computation หรือ workflow หลัก
+
+## 2026-06-25 | dev/gunline | Mac-to-Windows auto restart runner
+- เพิ่ม `Gunline.Dev.bat` และ `Run-Gunline-Watch.ps1` สำหรับเครื่องปืนให้เปิดค้างครั้งเดียว แล้ว polling source จาก SMB share เพื่อ restart app เมื่อ `.xaml/.cs/.csproj` เปลี่ยน
+- เพิ่ม dev auto-login ผ่าน environment variables เฉพาะ process (`FDC_GUNLINE_DEV_MASTER_IP`, `FDC_GUNLINE_DEV_USERNAME`, `FDC_GUNLINE_DEV_PASSWORD`) โดยไม่บันทึก password ลงไฟล์ถาวร
+- อัปเดต README และ session note ให้แยก dev watch จากโหมด run ปกติ
+
+## 2026-06-24 | fix/gunline-ui | DF QE value visibility
+- ปรับกล่อง DF/QE ใน Gunline App ให้ใช้ `Viewbox` สำหรับตัวเลข เพื่อให้ค่าที่ใช้ยิงมองเห็นชัดในกล่องใหญ่ของเครื่องปืน
+
+## 2026-06-24 | fix/gunline | active latest command display
+- ปรับ Gunline App ให้เลือก active command ล่าสุดอัตโนมัติ เพื่อให้หน้าจอหลักแสดง DF/QE ของ Fire Order ล่าสุดแทนการค้าง selection เดิม
+- เพิ่ม local log `SYNC/ACTIVE` แสดง active command พร้อม DF/QE เพื่อช่วยตรวจสอบการรับค่าที่เครื่องปืน
+
+## 2026-06-24 | fix/gunline | cffNumber JSON tolerance
+- แก้ Phase 2A Gunline App ให้รับ `commandData.cffNumber` ได้ทั้ง number/string/null เพื่อให้ command เก่าใน DB ไม่ทำให้ polling/SSE ล้ม
+- ปรับ backend Gunline command ใหม่ให้ส่ง `cffNumber` เป็น string โดยไม่เปลี่ยน endpoint, schema หรือ workflow หลัก
+
+## 2026-06-24 | docs/terminology | Phase 2A เครื่องปืน terminology
+- บันทึกคำเรียก `เครื่องปืน` ให้หมายถึง Windows machine ปลายทางที่ประจำอยู่กับปืนแต่ละกระบอกใน Phase 2A
+
+## 2026-06-24 | feature/architecture | Phase 2A Windows Gun App prototype
+- เพิ่ม backend `GUN` role, Gunline device mapping, Gunline command/status records, `/api/gunline` API, SSE realtime และ polling fallback สำหรับเครื่องประจำปืน
+- เพิ่ม Admin UI ส่วน `Gunline Devices` เพื่อ map user → scenario + unit + gun no. และเพิ่มปุ่ม Admin ใน HUB header
+- เพิ่ม HUB `Gunline Status` panel ใต้ Safety-T เพื่อแสดง readiness รายปืนพร้อม DF/QE จาก Fire Order ที่ออกแล้ว
+- สร้าง `gunline-app/` เป็น WPF .NET 10 solution แยก `Fdc.Gunline.App` และ `Fdc.Gunline.Agent` สำหรับ Phase 2A receiver/confirmation app
+- อัปเดต [[Agentic/system-development-approach|System Development Approach — Session Notes]] ให้ Phase 2A ล่าสุดเป็น Master IP + ID/Password, admin mapping, ไม่มี camera/motor/direct DB ในรอบนี้
+
+## 2026-06-24 | docs/architecture | Phase 2 Gun Line big picture
+- อัปเดต [[Agentic/system-development-approach|System Development Approach — Session Notes]] ให้บันทึก Phase 2 เป็น `Gun Line Automation Layer`
+- เพิ่ม Session Q&A behavior: หัวข้อ Big Picture/architecture ต้องถามตอบแบบ submit ก่อนสรุป และมีตัวเลือก `ไม่รู้เรียกว่าอะไร`
+- บันทึก Phase roadmap: Phase 1 FDC Computation Core, Phase 2 Gun Line Automation Layer, Phase 3 Drone Forward Observer Layer
+- บันทึก draft Phase 2A `Gun App Prototype` และ Phase 2B `Motor Bridge` พร้อม sensor/camera verification และ E-Stop/manual override
+
+## 2026-06-24 | docs/agentic | System development session note
+- สร้าง [[Agentic/system-development-approach|System Development Approach — Session Notes]] สำหรับจดข้อสรุป Session เรื่องแนวทางพัฒนาระบบและ Big Picture
+- เพิ่ม Obsidian Wiki check protocol เพื่อกำหนดว่าก่อนคุยหัวข้อที่เกี่ยวข้องต้องอ่าน Wiki/Agentic rule page ใดก่อน
+- ลิงก์หน้าใหม่จาก [[index|FDC Wiki Index]] และ [[Agentic/00-overview|Agentic Overview]]
+
+## 2026-06-24 | fix/rule | Special Correction Fire Order snapshot lock
+- ปรับ Hub `PRIMARY COMPUTATION` ให้หลังออก Fire Order แล้วใช้ `computationSnapshot.specialCorrectionFireData` เป็น source เดียวของ Special Correction `To Fire`
+- ถ้า issued snapshot มี rows จะไม่ fallback ไป current workflow/applied batch; ถ้า snapshot หายจะแสดง `ISSUED SNAPSHOT MISSING`
+- อัปเดต `FireOrder.md`, `firingsheet.md`, และ Agentic mirrors ให้ระบุ immutable Fire Data evidence ต่อคู่ `CFF + Firing Point`
+
+## 2026-06-24 | ui/rule | Firing Sheet Cell 353/354 merge
+- Merge footer `Cell 353` และ `Cell 354` เป็น `Cell 353` span `C / E` โดยใช้ค่า `Unit - FP` เดิมจาก `Cell 353`
+- เลื่อน footer ด้านขวาเป็น `Cell 354` label `วัน และ เวลา`, `Cell 355` DTG value, `Cell 356` survey label, `Cell 357` survey value, `Cell 358` height label, `Cell 359` height value, `Cell 360` target label, และ `Cell 361` target value พร้อม legacy normalization
+- อัปเดต `firingsheet.md` และ mirror `TC/wiki/Agentic/firing-sheet.md` ให้ตรงกับ runtime mapping
+
+## 2026-06-23 | ui/rule | Firing Sheet DTG label Cell 354 to 355
+- ย้าย footer label `วัน และ เวลา` จาก `Cell 354` ไป `Cell 355`; `Cell 354` เป็น blank split cell ที่ `D / E`
+- คง DTG value ที่ `Cell 356` และไม่เปลี่ยน footer cells ด้านขวา
+- อัปเดต `firingsheet.md` และ mirror `TC/wiki/Agentic/firing-sheet.md` ให้ตรงกับ runtime mapping
+
+## 2026-06-23 | fix/rule | Special Correction MET+VE DA4200 source
+- แก้ `SPECIAL CORRECTION > MET CORR > MET + VE` ให้ final Fire Data ใช้ DA4200 evidence เป็น source เดียว: Cell `237` สำหรับ `TOT RG CORR`, Cell `113` สำหรับ `TOT DF CORR`, และ Cell `314` สำหรับ `TOT FZ CORR`
+- `ENTRY RG` ใช้ `CHT RG + round(Cell 237, nearest 10m)`, `ELEV` ใช้ Table F ที่ `ENTRY RG`, และ `QE` ใช้ `ELEV + SI`
+- เลิกใช้ `/compute/concurrent-met` Step 9/Step 10 เป็น final firing source ของ Special Correction MET+VE; legacy batch ที่ไม่มี Cell 237 evidence จะ stale/ต้อง Compute ใหม่
+
+## 2026-06-23 | ui/rule | Firing Sheet DTG Cell 355 to 356
+- ย้าย footer DTG value จาก `Cell 355` ไป `Cell 356`; `Cell 355` เป็น blank split cell ที่ `E / F`
+- เพิ่ม legacy normalization ให้ saved sheet ที่ยังเก็บ DTG ที่ `Cell 355` แสดงที่ `Cell 356`
+- อัปเดต `firingsheet.md` และ mirror `TC/wiki/Agentic/firing-sheet.md` ให้ตรงกับ runtime mapping
+
+## 2026-06-23 | ui/rule | Firing Sheet Cell 355 split
+- Split footer `Cell 355` จากช่วง `E / H` เป็น `Cell 355` DTG value ที่ `E / F` และ `Cell 356` blank ที่ `F / H`
+- เลื่อน footer ด้านขวาเป็น `Cell 357` survey label, `Cell 358` survey value, `Cell 359` height label, `Cell 360` height value, `Cell 361` target label, และ `Cell 362` target value พร้อม legacy normalization
+- อัปเดต `firingsheet.md` และ mirror `TC/wiki/Agentic/firing-sheet.md` ให้ตรงกับ runtime mapping
+
+## 2026-06-23 | ui/rule | Firing Sheet Cell 359/360 merge
+- Merge footer `Cell 359` และ `Cell 360` เป็น `Cell 359` span `M / O` โดยใช้ค่าความสูงเดิมจาก `Cell 359`
+- เลื่อน footer target number เป็น `Cell 360` label `หมายเลขเป้าหมาย` และ `Cell 361` value พร้อม legacy normalization สำหรับ saved sheet ที่ยังเก็บ value ที่ `Cell 362` หรือ `Cell 363`
+- อัปเดต `firingsheet.md` และ mirror `TC/wiki/Agentic/firing-sheet.md` ให้ตรงกับ runtime mapping
+
+## 2026-06-23 | ui/rule | Firing Sheet Cell 361/362 merge
+- Merge footer `Cell 361` และ `Cell 362` เป็น `Cell 361` span `O / Q` โดยใช้ข้อความเดิมจาก `Cell 362`: `หมายเลขเป้าหมาย`
+- เลื่อน target number value กลับเป็น `Cell 362` ที่ `Q / U` พร้อม legacy normalization สำหรับ saved sheet ช่วง temporary layout ที่ยังเก็บ value ที่ `Cell 363`
+- อัปเดต `firingsheet.md` และ mirror `TC/wiki/Agentic/firing-sheet.md` ให้ตรงกับ runtime mapping
+
+## 2026-06-23 | fix/ui | Hub Special Correction Apply lock after Fire Order
+- ล็อกปุ่ม `Apply` ใน Hub `SPECIAL CORRECTION` เมื่อ CFF + Active FP นั้นออก `Fire Order` แล้ว
+- แสดงข้อความ `Fire Order issued. Fire Data cannot be modified.` และ guard callback ไม่ให้ apply batch หลังออกคำสั่งยิง
+
+## 2026-06-23 | ui/rule | Firing Sheet Cell 360 footer split
+- Split footer `Cell 360` จากช่วง `N / P` เป็น `Cell 360` blank ที่ `N / O` และ `Cell 361` blank ที่ `O / P`
+- เลื่อน footer target number เป็น `Cell 362` label `หมายเลขเป้าหมาย` และ `Cell 363` value พร้อม legacy normalization สำหรับ saved sheet ที่ยังเก็บ target number ที่ `Cell 362`
+- อัปเดต `firingsheet.md` และ mirror `TC/wiki/Agentic/firing-sheet.md` ให้ตรงกับ runtime mapping
+
+## 2026-06-23 | ui/rule | Firing Sheet Cell 359 footer split
+- Split footer `Cell 359` จากช่วง `M / P` เป็น `Cell 359` ค่า `ความสูง` ที่ `M / N` และ `Cell 360` blank ที่ `N / P`
+- เลื่อน footer target number เป็น `Cell 361` label `หมายเลขเป้าหมาย` และ `Cell 362` value พร้อม legacy normalization สำหรับ saved sheet ที่ยังเก็บ target number ที่ `Cell 361`
+- อัปเดต `firingsheet.md` และ mirror `TC/wiki/Agentic/firing-sheet.md` ให้ตรงกับ runtime mapping
+
+## 2026-06-23 | ui | CFF LIST WO METHOD spacing
+- ปรับ Hub `CFF LIST` ให้ช่อง `WO` และ `METHOD` มีพื้นที่ขั้นต่ำมากขึ้น โดยไม่เปลี่ยน order, data, sorting, visible toggle, delete button หรือ `TGT LIST`
+
+## 2026-06-23 | ui/rule | Firing Sheet Cell 133 CHT DF mapping
+- คง Firing Sheet header `Cell 133` ให้แสดง `ทข` เท่านั้น และเพิ่ม tooltip/detail ว่า `ทข = CHT DF (Chart Deflection)`
+- เติม Special Correction per-gun overlay ให้เขียน `CHT DF` ที่ `start + 2` เช่น Gun #1 Cell 149, Gun #2 Cell 181
+- อัปเดต `firingsheet.md` และ mirror `TC/wiki/Agentic/firing-sheet.md` ให้บันทึก mapping นี้เป็น rule
+
+## 2026-06-23 | feature/rule | Special Correction Fire Data worksheet snapshot
+- เพิ่ม Fire Order snapshot `computationSnapshot.specialCorrectionFireData` สำหรับ applied Special Correction batch เพื่อให้ Firing Sheet ใช้ Fire Data รายปืนจาก DB snapshot ไม่ recompute ใหม่
+- กำหนด per-gun worksheet mapping ใน `คำสั่งยิงขั้นต่อไป`: Gun #1 เริ่ม Cell 147, Gun #2 Cell 179, stride 32 พร้อม `RG/SI/ELEV/DF/TOT DF/QE`
+- ปรับ rule docs ให้ใช้คำ display `Fire Data` สำหรับหลักฐานยิง โดยไม่เปลี่ยนคำว่า `Firing Sheet` หรือ internal fields
+
+## 2026-06-22 | ui/rule | Hub Special Correction POS DDL and SUBS QE
+- ปรับ Hub Special Correction `SUBS MET` ให้ `POS CORR` DDL แสดง `CONC#x | DF | VE | FZ` โดยไม่ใส่คำว่า `POS` ใน option/selected text และแยกสีตัวเลข
+- ปรับ To Fire รายปืนใน Hub Special Correction ให้เรียง `RG | DF | QE` และ align ตรงกันทุก record
+- กำหนด final `QE` ของ Special Correction `SUBS MET` ให้ round nearest `1 mil` ด้วย Round Half to Even ก่อนบันทึก/restore
+
+## 2026-06-22 | ui | Hub Special Correction single-surface strip
+- ปรับ applied `To Fire` strip ใน Hub `PRIMARY COMPUTATION` เป็น single surface ทั้งแถว ไม่มี card ซ้อนในแต่ละปืน
+- ให้แต่ละปืนคั่นด้วย divider บาง ๆ และแสดง `DF/QE` เป็น text inline เพื่อลด overflow
+
+## 2026-06-22 | ui | Hub Special Correction strip containment
+- ปรับ applied `To Fire` strip ใน Hub `PRIMARY COMPUTATION` ให้ block อยู่ใน grid ไม่ล้ำออกนอก row
+- ลด gap/padding และเปลี่ยน neon glow เป็น inset glow เพื่อยัง highlight เขียวแต่ไม่ล้นกรอบ
+
+## 2026-06-22 | ui | Hub Special Correction applied strip highlight
+- ปรับ applied `To Fire` strip ใน Hub `PRIMARY COMPUTATION` ให้ `# / To Fire` อยู่บรรทัดเดียวกัน
+- เปลี่ยนกรอบ/glow ของ applied per-gun block เป็นเขียวนีออนให้เข้ากับ output highlight อื่น
+
+## 2026-06-22 | fix/ui | Hub Special Correction Apply gate
+- ปรับ Hub `PRIMARY COMPUTATION` ให้ `Fire Order` disabled จนกว่า Special Correction batch จะถูก `Apply`
+- ปรับ line 2 รายปืนให้แสดง applied `To Fire / DF / QE` เป็นกล่อง highlight และแสดง `Need Apply` เมื่อยังไม่ได้ Apply
+
+## 2026-06-22 | fix | Hub REG CORR saved selection restore
+- แก้ Hub `SPECIAL CORRECTION > REG CORR` ให้กลับเข้า CFF แล้วเติม Precision Registration ที่เคย Compute/save ไว้กลับเข้า DDL
+- ปรับ dedicated Special Correction batch matcher ให้ match source แบบ tolerant ตอน DDL ยังว่าง แต่ไม่ทับค่าที่ผู้ใช้เลือกไว้แล้ว
+
+## 2026-06-22 | ui | Hub DDL selected option restore
+- ปรับ custom DDL ใน Hub ให้เมื่อเปิดรายการแล้ว scroll ไปยัง option ที่เลือกไว้ทันที
+- ครอบคลุม `HubCommentSelect`, `CHG` modal list, Special Correction Met Message DDL, และ REG/POS selector โดยไม่เปลี่ยน selected state/source id
+
+## 2026-06-22 | fix/ui | Special Correction MET+VE temperature normalization
+- เพิ่ม helper normalize Met temperature กลาง: raw `>=1000` = Kelvin x10, raw `100-999` = Kelvin เพื่อให้ `296` ได้ประมาณ `103%` ไม่ใช่ `10%`
+- แก้ Special Correction `MET + VE` ให้ save evidence ของ raw temp / airTempPercent / normalization source และ mark batch เก่าที่ normalize ผิดเป็น `NEED COMPUTE`
+- รวม `Fire Data` รายปืนกับ `MET WORKSHEET` เป็น toggle ใน modal `MISSION / SETUP · #gun`
+
+## 2026-06-22 | fix/rule | Special Correction MET+VE elevation source
+- แก้ `SPECIAL CORRECTION > MET CORR > MET + VE` ให้ final `ELEV/QE` ใช้ Table F ที่ `ENTRY RG` เท่านั้น
+- `/compute/concurrent-met` Step 10 elevation เก็บเป็น worksheet evidence ได้ แต่ไม่เป็น firing `ELEV` ของ Special Correction MET+VE
+- ถ้า lookup Table F ที่ `ENTRY RG` ไม่ได้ ให้หยุด compute พร้อม error รายปืน ไม่ fallback ไป endpoint elevation
+
+## 2026-06-22 | db/rule | Special Correction dedicated persistence
+- เพิ่ม dedicated DB model สำหรับ Special Correction: `tb_spc_correction_batches`, `tb_spc_correction_gun_results`, source detail tables, และ `tb_spc_correction_applications`
+- ปรับ `Compute` ให้บันทึก snapshot ลง dedicated tables และ `Apply` ให้เลือก saved batch โดย set `FireMission.isSpecialCorrection=true`
+- เก็บ legacy `MetCorrectionRecord.mode startsWith("special-")` เป็น fallback/backfill ชั่วคราว ไม่ลบทิ้งใน migration แรก
+
+## 2026-06-22 | fix | Hub Special Correction saved batch matching
+- แก้ restore ของ Hub Special Correction ให้หา saved batch จาก source policy แบบ tolerant แทน exact key อย่างเดียว
+- เพิ่ม fallback สำหรับ batch เก่าที่ไม่มี `correctionPolicy` ครบ เช่น REG source, MET+VE met message, และ SUBS MET concurrent/met message
+- ป้องกันการสลับ `NO CORR / REG CORR / MET CORR` แล้วขึ้น `NEED COMPUTE` ทั้งที่มี batch ที่เคย Compute ไว้แล้ว
+
+## 2026-06-22 | ui/rule | Hub Special Correction Apply
+- เพิ่ม `Apply` ให้ Hub Special Correction เพื่อเลือก saved batch ที่ match กับ `missionId + specialMode + correctionPolicy` เป็นตัวแก้ที่ใช้จริง
+- ปรับ `POS CORR` DDL ใน `SUBS MET` ให้แสดง `CONC # / POS DF / VE / FZ` และอัปเดต POS metrics ตาม record ที่เลือกทันที
+- ให้ `PRIMARY COMPUTATION` แสดง per-gun `To Fire DF/QE` จาก applied batch และ highlight CORR source ที่ถูก apply
+
+## 2026-06-22 | ui | Hub Special Correction SUBS MET source lines
+- ปรับ Hub `SPECIAL CORRECTION > MET CORR > SUBS MET` ให้ `POS CORR` และ `MET MESSAGE` เป็นบรรทัด `label / DDL / action` ที่ align กัน
+- เอา selected summary text นอก DDL ออก และเพิ่มปุ่ม `Met Message` เพื่อเปิด read-only DA3677 detail ของข่าวที่เลือก
+
+## 2026-06-22 | ui/rule | Special Correction compute persistence and Hub cleanup
+- ยืนยัน Special Correction `Compute` เป็น compute+save snapshot สำหรับ Classic/Hub และ display final `To Fire` จาก saved batch
+- ปรับ Hub `SPECIAL CORRECTION` ให้ header รายปืนใช้ `Gun`, stale `To Fire` แสดง `NEED COMPUTE` แทนเลขเดิม, และ `SUBS MET` จัด POS source/Met source เป็น compact single-line
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]], root `metsection.md`, และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-22 | fix/rule | Special Correction DK sign
+- แก้ parser ของ `DK` ใน Special Correction ให้ `ขวา 4` / `R 4` normalize เป็น `-4` และ `ซ้าย 4` / `L 4` เป็น `+4`
+- Mission/Setup ของ `REG CORR` จะใช้ DK display จาก registration source ก่อน numeric snapshot เพื่อกัน batch เก่าที่บันทึก sign ผิด
+- อัปเดต root `CorrectionChoice.md` และ [[Agentic/correction-choice|Agentic Correction Choice Rule]]
+
+## 2026-06-22 | fix/rule | Special Correction MET+VE range source
+- แก้ `SPECIAL CORRECTION > MET CORR > MET + VE` ให้อ่าน `TOTAL RG CORR` จาก `/compute/concurrent-met` Step 9 (`steps[9].output.totalRangeCorr`) แทน field top-level ที่ไม่มีจริง
+- ให้ `To Fire RG / ENTRY RG = CHT RG + TOTAL RG CORR` และให้ `ELEV/QE` ใช้หลักฐาน range เดียวกัน
+- อัปเดต root `metsection.md`, [[Agentic/metsection|Agentic Met Section Rule]], และ [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]]
+
+## 2026-06-19 | fix/ui | REG CORR Mission Setup cleanup
+- ปรับ Mission/Setup ของ Special Correction `REG CORR` ให้ tile ระยะเหลือ label `ENTRY RG` เท่านั้น
+- ตัดบรรทัด visible formula/audit `REG RG ... x RK ...` และ `RG Δ AUDIT ...` ออกจากหลักฐานรายปืน
+- Normalize sign ของ `DK / DRIFT / TOT DF CORR` ตามกฎ `L/ซ้าย = +`, `R/ขวา = -`
+
+## 2026-06-19 | fix/rule | REG CORR Mission Setup evidence source
+- แก้ Special Correction `REG CORR` ให้ `To Fire RG` ใช้ `ENTRY RG = CHT RG x RK` เป็น source โดยตรง และเก็บ `TOT RG CORR` เป็น audit delta เท่านั้น
+- ปรับ Mission/Setup evidence ของ `REG CORR` ให้แสดงสูตร `CHT RG x RK = ENTRY RG` และย้าย `TOT RG CORR` ออกจาก primary grid
+- แตก deflection evidence เป็น `DK / DRIFT / TOT DF CORR` โดย `TOT DF CORR = DRIFT + DK`
+
+## 2026-06-18 | fix/rule | REG CORR range evidence clarification
+- เพิ่มหลักฐาน `RK`, `ENTRY RG`, และสูตร `CHT RG x RK = ENTRY RG` ลง Special Correction REG CORR final data/metadata
+- ปรับ Mission/Setup evidence ให้ `REG CORR` แสดง `ENTRY RG CHT×RK` และยังคง `TOT RG CORR` เป็นค่า delta เช่น `+280`
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]], root `metsection.md`, และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-18 | fix/rule | Hub Special Correction REG CORR evidence
+- เพิ่มปุ่ม `Lazy Z` ใน Hub `SPECIAL CORRECTION > REG CORR` เพื่อเปิด saved Precision Registration detail เดิม
+- แสดง `RK / TK / DK` จริงจาก registration source และ block `Compute` ถ้า factors ไม่ครบ
+- แก้ REG CORR firing evidence ให้ใช้ `DF TO FIRE = CHT DF + DRIFT + DK` โดย `DRIFT` มาจาก Table F ที่ firing range หลัง apply `RK`
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]], root `metsection.md`, และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-18 | fix | Special Correction source toggle guard
+- แก้ Hub `SPECIAL CORRECTION` source toggle ไม่ให้ `NO CORR` / `MET CORR` ถูก saved batch restore เด้งกลับเป็น `REG CORR`
+- เพิ่ม manual policy guard ให้ source selection และ mark `To Fire` เป็น `NEED COMPUTE` เมื่อ source policy ที่เลือกไม่ตรงกับ saved batch
+
+## 2026-06-18 | ui | Special Correction per-gun Fire Data button
+- เพิ่มปุ่ม `Fire Data` เป็น column สุดท้ายของ record รายปืนใน Hub `SPECIAL CORRECTION`
+- เพิ่มปุ่ม `Fire Data` รายแถวใน Classic Special Correction table เพื่อเปิด Mission/Setup evidence ของปืนกระบอกนั้นโดยตรง
+
+## 2026-06-18 | fix/rule | Special Correction MET+VE table source
+- แก้ `SPECIAL CORRECTION > MET + VE` ให้ใช้ Primary Computation firing conditions (`weaponType`, `CHG`, curve) เป็น source ของ Table F/B/K/G
+- เพิ่ม preflight รายปืนก่อน compute: Table F/B/K/G, Table K range, Table B ceiling row, และ Met Message line ต้องครบ; ไม่มี fallback line `03`
+- อัปเดต `metsection.md`, [[Agentic/metsection|Agentic Met Section Rule]], และ [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]]
+
+## 2026-06-18 | ui/rule | Hub Special Correction CHG match display
+- เพิ่ม CHG strip บน header ของ Hub `SPECIAL CORRECTION` เพื่อแสดง `PRIMARY CHG` และ `SOURCE CHG`
+- `REG CORR` และ `SUBS MET` จะ block `Compute` พร้อม `CHG MISMATCH` เมื่อ source CHG ไม่ตรง Primary CHG
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]]
+
+## 2026-06-18 | fix/rule | Hub Special Correction context scope
+- แก้ Hub `Special Correction` toggle ให้ scope ตามคู่ `missionId + activeFiringPointId`
+- เปลี่ยน CFF/TGT หรือเลือก manual target position แล้ว reset เป็น OFF เว้นแต่ issued Fire Order snapshot ของคู่ปัจจุบันระบุว่าใช้ Special Correction
+- clear workflow/preview state เมื่อ reset เพื่อไม่ให้ panel ขวา carry batch เก่าข้าม target
+- อัปเดต root/mirror Fire Mission Processing rule
+
+## 2026-06-18 | fix/rule | Revert CFF observation scope and move fire-for-effect controls to M17
+- Reverted the wrong legacy CFF Summary `ผลการตรวจ` changes: no circled shot number, no `ยิงหาผล` toggle, and no `จบภารกิจ` footer in that observation pane.
+- Restored normal worksheet record ammo count so only `ยิงซ้ำ` expands by `unitToFireGunCount`; M17 `ยิงหาผล` count now applies only through M17 Panel 3 Firing Sheet overlay.
+- Added M17 Panel 1 `นัด` circled-number display, fixed-position `ยิงหาผล` toggle, and M17 Panel 1 footer `จบภารกิจ` persistence through canonical `MissionRound`.
+- Updated `m17adjustfiringmode.md`, `firingsheet.md`, `Ammocount.md`, `FireMissionProcessing.md`, and Agentic mirrors/shared pages.
+
+## 2026-06-18 | ui/rule | CFF observation fire-for-effect and ammo count
+- ปรับ legacy CFF Summary modal `บันทึกผลการยิง` ฝั่ง `ผลการตรวจ`: column `นัด` แสดงเลขวงกลมและมี toggle `ยิงหาผล` ที่ persist ผ่าน `MissionRound`
+- เพิ่มปุ่ม `จบภารกิจ` ใน footer ฝั่ง `ผลการตรวจ` โดยใช้ canonical EOM เดียวกับ Record of Fire และ guard ไม่ให้ซ้ำ
+- ปรับ Firing Sheet ammo count ให้ row `fireType = "ยิงหาผล"` ที่เข้า worksheet source data แล้วนับ `ammo.count * unitToFireGunCount`
+- อัปเดต root `FireMissionProcessing.md`, `firingsheet.md`, `Ammocount.md`, และ Agentic mirrors/shared pages
+
+## 2026-06-18 | ui | M17 record cell text centering
+- ปรับ Panel 1 M17 Adjust record modal ให้ `นัด`, `ซ้าย/ขวา`, `เพิ่ม/ลด`, และค่าตัวเลขวางกึ่งกลาง cell สม่ำเสมอ
+- แยก display-mode correction cell เป็น centered inline pair โดยไม่แตะ edit-mode grid/input geometry
+
+## 2026-06-18 | fix/rule | M17 draft label and zero input editing
+- ตัด visible `DRAFT` ออกจาก Panel 1 และ Panel 3 ใน M17 Adjust record modal โดยยังคง slot ซ่อนเพื่อไม่ให้ row height ขยับ
+- แก้ input ผลการแก้ทางทิศ/ระยะให้ลบเลข `0` ได้ระหว่าง edit และค่อย normalize empty selected side เป็น `0` ที่ preview/save boundary
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-18 | ui/rule | Primary CHG restore guard
+- เพิ่ม dirty guard ให้ `PRIMARY COMPUTATION` CHG selection เพื่อกัน silent refresh/stale setup เขียนทับ selection ที่ผู้ใช้เพิ่งเลือก
+- `controls.setSelectedTableKey` ใน Hub path เป็น user-intent setter; context เปลี่ยนหรือ save setup สำเร็จจึง reset dirty state
+- อัปเดต root/mirror Fire Mission Processing rule
+
+## 2026-06-18 | safety | GTL Fan-Box Envelope v2 top-wide cells
+- เปลี่ยน Safety corridor generator ให้ใช้ angular side boundaries `d = K * r` เพื่อให้ขอบ far/top กว้างกว่า near/bottom ตามระยะ
+- เปลี่ยน diagram layout เป็น `gtl-fan-box-envelope-v2` และ bump Safety Block signature เป็น `safety-block-v13`
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-17 | safety | GTL Fan-Box Envelope
+- เปลี่ยน Safety corridor/Diagram จาก rectangular unfold เป็น `GTL Fan-Box Envelope`
+- กล่อง Safety ตอนนี้เก็บ near/far left/right edge และ render เป็น quadrilateral/fan-box ที่เปิด/หุบตาม Safety Area จริง
+- bump Safety Block signature เป็น `safety-block-v12` เพื่อ stale snapshot เก่าและ auto execute ใหม่
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-17 | safety | Chart-to-Diagram-to-Safety-T source alignment
+- แก้ right-panel Safety Diagram ให้ unfold จาก raw Chart corridor geometry (`r0/r1/leftD/rightD`) ไม่ใช้ displayed `L/R` มา reshape กล่อง
+- เพิ่ม Diagram range span เป็น source coverage ของ Safety-T เพื่อให้ `MAX QE`, `MIN QE`, `MIN TI` ครอบตาม boundary ที่เห็นใน Diagram
+- bump Safety Block signature เป็น `safety-block-v11` เพื่อ stale snapshot v10 และ auto execute ใหม่
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-17 | ui/rule | HUB manual target CHART DATA readout
+- เมื่อมี Active FP และเลือก manual target position จาก HUB `TGT LIST` หรือ Chart Preview ให้ panel กลางแสดง `CHART DATA` แทน `PRIMARY COMPUTATION`
+- `CHART DATA` เป็น read-only แสดงเฉพาะ `CHART RANGE`, `DIRECTION`, และ `DEFLECTION` จาก Active FP ไป manual target
+- ไม่สร้าง CFF/FireMission/MissionFiringPointSetup, ไม่เปลี่ยน active mission/computation, และอัปเดต root/mirror Fire Mission Processing rule
+
+## 2026-06-17 | ui | Adjust Fire burst toggle and link calculate
+- ปรับ Modal `บันทึกผลการยิง` ให้ `สูงกระสุนแตก` แสดง toggle คำเต็ม `แตกอากาศ / กระทบแตก` โดยไม่เปลี่ยนค่า internal `อ/ท`
+- เปลี่ยนปุ่ม `CAL` เป็น icon link สำหรับโยงผลตรวจไปผลแก้นัดถัดไป และย่อ header กระสุนเป็น `กส.`
+
+## 2026-06-17 | fix | Chart position save empty altitude
+- แก้ position create/update endpoint ให้ `altitude` ว่าง default เป็น `0` เพื่อให้ Chart Preview บันทึก manual target ได้เมื่อไม่ได้กรอกความสูง
+- คง validation ของ `type`, `easting`, และ `northing` เดิม
+
+## 2026-06-17 | ui/rule | MET DA4200 cell number toggle
+- เพิ่ม `CELL NO` toggle ใน header ของ MET Correction Detail / DA4200 sheet โดย default เป็น `OFF`
+- ใช้ toggle เดียวกันกับทั้ง MET workspace saved worksheet modal และ Hub `correction-detail` modal; `CONC MET / SUBS MET` tabs ยังอยู่
+- การซ่อน/แสดงกระทบเฉพาะ cell-number badges ไม่เปลี่ยน calculation, mapping, payload, หรือ evidence
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-17 | ui/rule | Initial Fire Data after Fire Order
+- แก้ `PRIMARY COMPUTATION` ให้ปุ่ม `INITIAL FIRE DATA` ยังเปิดดูได้หลังออก Fire Order หรือจบภารกิจ
+- เปิด detail ด้วย issued computation snapshot เมื่อมี Fire Order เพื่อให้ข้อมูลตรงกับหลักฐานที่ยิงจริง
+- อัปเดต root/mirror Fire Mission Processing rule
+
+## 2026-06-17 | ui/rule | HUB TGT LIST manual target select visibility
+- เพิ่ม `Position.visible` สำหรับ manual target positions และให้ HUB `TGT LIST` ซ่อน/แสดง manual target แบบ persist ได้
+- manual target row ใน HUB `TGT LIST` เลือก/highlight บน Chart Preview และเปิด selected object comment box โดยไม่เปลี่ยน active CFF mission
+- hidden manual target ไม่ถูกวาด/hit-test บน chart แต่ยังอยู่ใน `TGT LIST` เพื่อเปิดกลับได้
+- อัปเดต root `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]]
+
+## 2026-06-17 | ui/rule | Firing Sheet cell number default off
+- เปลี่ยน Firing Sheet worksheet header toggle `CELL NO` ให้ default เป็น `OFF`
+- คงปุ่ม header ขวาบนและ behavior show/hide cell-number badges เดิมโดยไม่แตะ mapping, snapshot, schema, หรือ persistence
+- อัปเดต root `firingsheet.md` และ [[Agentic/firing-sheet|Agentic Firing Sheet Rule]]
+
+## 2026-06-17 | ui/rule | HUB TGT LIST manual chart targets
+- ให้ manual target positions ที่ plot จาก `FIRING CHART PREVIEW` (`scenario.positions`, `type=TARGET`) แสดงเป็น record ใน HUB `TGT LIST`
+- CFF rows ยังใช้ visibility/delete cleanup เดิม ส่วน manual target rows ลบ position record เดิมผ่าน existing scenario position endpoint
+- อัปเดต root `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]]
+
+## 2026-06-17 | safety | Safety-T final DF interval coverage
+- แก้ Safety-T block coverage ให้ใช้ final DF interval จาก endpoints ของ Corridor Range Line
+- คง DF row จาก Diagram visible DF points + AOF center เท่านั้น แต่กู้ `MAX QE` ใน segment เล็ก เช่น `4507-4505`
+- bump Safety Block signature เป็น `safety-block-v10` เพื่อ stale snapshot v9 และ auto execute ใหม่
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-17 | ui/rule | Primary CHG range underline
+- เปลี่ยน CHG in-range indicator ใน modal จาก marker text `✓ RG` เป็น underline บาง ๆ ภายใน record ที่ match
+- คง tooltip/aria ความหมาย `RG Matched`, header `Chart Range` highlight, และสีเขียวอ่อนของ angle ที่ match
+- อัปเดต root/mirror Fire Mission Processing rule
+
+## 2026-06-17 | ui/rule | Primary CHG compact range marker
+- ลด CHG in-range indicator ใน modal จาก column หน้า record เป็น marker สั้นหลังชื่อ CHG `✓ RG`
+- คง tooltip/ความหมาย `RG Matched`, header `Chart Range` highlight, และสีเขียวอ่อนของ angle ที่ match
+- อัปเดต root/mirror Fire Mission Processing rule
+
+## 2026-06-17 | safety | Safety-T visible DF row restore
+- แก้ Safety-T ให้ DF row กลับมาใช้เฉพาะ DF points ที่ Diagram แสดง และ AOF center `DF` point
+- Corridor Range Line endpoints ใช้เฉพาะคำนวณ coverage ของ `MAX QE`, `MIN QE`, `MIN TI` ไม่สร้าง DF cell เพิ่ม
+- bump Safety Block signature เป็น `safety-block-v9` เพื่อ stale snapshot เก่าที่ใช้ endpoint-union
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-17 | safety | Safety-T endpoint control points
+- แก้ Safety-T ให้ DF control cells มาจาก union ของ Diagram side-stack points และ Corridor Range Line endpoints
+- ทำให้ exposed shoulder `MAX RG` segment สร้าง `MAX QE` block ได้ แม้ endpoint นั้นไม่ได้เป็น side label ใน Diagram
+- bump Safety Block signature เป็น `safety-block-v8` เพื่อ stale snapshot เก่าและ auto execute ใหม่
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-17 | safety | chart-true AZ/DF source alignment
+- ล็อก Safety AZ/DF ให้มาจาก shared chart-true direction model จาก endpoint จริงของ corridor
+- เพิ่ม endpoint offset/base DF ให้ Corridor Range Line row เพื่อให้ Safety Block และ Safety-T ไม่ต้อง nearest-match จาก AZ
+- ตัด fallback nearest DF mapping ออกจาก Safety Block table/Safety-T coverage path
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-17 | safety | AOL source clarification
+- ระบุชัดว่า Safety AOL/GTL direction มาจาก bearing FP/gun → Safety Center ที่ปัดเต็ม 100 เท่านั้น
+- projection ใช้กำหนดแค่ endpoint ของเส้น GTL และห้าม reset AOL เป็น `0`
+- invalid rounded AOL ต้อง clear/skip corridor ไม่ fallback ไป persisted AOL หรือ `0`
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-16 | safety | GTL projected aim point
+- รวมแกน visual และ compute ให้ใช้ Rounded GTL Ray เดียวกัน
+- เปลี่ยน Safety Center เป็น polygon centroid ของ sorted safety corners และ fallback เป็น average center เฉพาะกรณี polygon invalid
+- เส้น GTL ที่เห็นบน Chart จบที่ projected GTL Aim Point บน rounded ray ไม่ใช่จบที่ Safety Center โดยตรง
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-16 | safety | Safety-T segment envelope
+- แก้ Safety-T ให้ assign `MAX QE`, `MIN QE`, และ `MIN TI` ทีละ adjacent DF segment จาก executed range-line row ที่ครอบ segment นั้นจริง
+- ตัด bounded-gap fill ออกจาก source หลัก เพื่อไม่ให้ block ข้างเคียงเติมช่องที่ตัวเองไม่ได้ครอบ
+- กำหนด controlling value ต่อ segment: `MAX QE` ใช้ค่าต่ำกว่า, `MIN QE` ใช้ค่าสูงกว่า, `MIN TI` ใช้ row เดียวกับ controlling `MIN RG`
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-16 | safety | right-panel L/R visual scale
+- แก้ right-panel Safety Diagram ให้วาดความกว้างกล่องจาก displayed `L/R` mil offsets (`leftDiff/rightDiff`) ไม่ใช้ raw `leftD/rightD`
+- คง Chart overlay และ saved corridor geometry เป็น raw GTL coordinates เดิม
+- ทำให้กล่อง `L 0116` แคบกว่า `L 0124` ตามตัวเลขที่ operator อ่านจริง
+
+## 2026-06-16 | safety | Safety-T bounded gap fill
+- เติมช่องแหว่งภายใน row `MAX QE`, `MIN QE`, `MIN TI` เมื่อช่องนั้นถูกคั่นด้วย block ที่ถูกต้องทั้งซ้ายและขวา
+- แก้เคส `MAX QE` ขาดช่วงกลาง envelope แม้ DF row มี safe interval ต่อเนื่อง
+
+## 2026-06-16 | safety | Safety-T diagram DF row restore
+- แก้ Safety-T ให้ DF row กลับไปใช้ final DF (`= ####`) จาก side stack ใน Safety Diagram
+- ใช้ Corridor Range Lines เฉพาะเพื่อเลือกช่วง center-to-center ที่ `MAX QE`, `MIN QE`, `MIN TI` ต้องคร่อม
+- ป้องกัน chart-true boundary endpoints แตก DF row เป็น cell เยอะเกินจน Safety-T เพี้ยน
+
+## 2026-06-16 | safety | chart-true direction scale
+- แก้ Safety Diagram/Range Lines ให้คำนวณ `AZ/DF/L/R` จาก `atan2(d, r) * 6400 / (2π)` แทน fixed `×10`
+- คง geometry กล่องใน Chart/Diagram เป็น raw `r0/r1/leftD/rightD` เดิม
+- bump Safety Block signature เป็น `safety-block-v6` เพื่อ stale snapshot เก่าที่ใช้ fixed-scale model
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-16 | safety | shape offset x10 display scale
+- แก้ Safety Diagram/Range Lines ให้แปลง `leftD/rightD` เป็น mil ด้วย `×10` ก่อนใช้แสดง `L/R`, `AZ`, `DF`
+- คง geometry ของกล่องและ Chart corridor เป็น raw `leftD/rightD` เดิม ไม่เปลี่ยนรูปทรง
+- bump Safety Block signature เป็น `safety-block-v5` เพื่อ stale snapshot เก่าที่ใช้ scale x1
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-16 | ui/rule | Primary CHG range highlight
+- เปลี่ยน CHG in-range indicator จาก highlight ทั้ง record เป็น marker หน้า record `✓ RG Matched`
+- คง highlight ค่า `Chart Range` ใน header เมื่อมี chart ที่อยู่ในระยะยิง และคงสีเขียวอ่อนของ label/value angle ที่ match
+- อัปเดต root/mirror Fire Mission Processing rule
+
+## 2026-06-14 | safety | visible DFT controls envelope
+- แก้ Safety diagram/Safety-T ให้ใช้เฉพาะ Cell 12 `DFT` ที่แสดงจริงในการสร้าง final DF envelope
+- ตัด hidden `rawDrift` จาก row ที่ DFT เป็น `—` เพื่อไม่ให้ safe envelope แคบหรือเลื่อนผิดจาก Safety Block
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-14 | ui/rule | Primary CHG selected display
+- แก้ปุ่ม `CHG` ใน `PRIMARY COMPUTATION` ให้แสดง `Select` เฉพาะก่อนเลือก charge และแสดง `CHG X` หลังเลือกแล้ว
+- คง behavior กดได้ทั้งกล่องและเปิด modal `Select Chart | Chart Range : <CHT RANGE>`
+
+## 2026-06-14 | safety | visual GTL exact centroid
+- แก้เส้น GTL ที่มองเห็นใน Safety Chart ให้ลากจาก Firing Point ไปจบที่ centroid จริงของ safety corners โดยไม่ใช้มุมที่ปัดแล้ว
+- คงกฎคำนวณ corridor/AOL เป็น centroid bearing ที่ปัดเต็ม 100 mils
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-14 | safety | modal header formation line
+- ย้าย `Location / Grid / Alt / CHG / AOL` ไปอยู่ใน header ของ Hub Safety detail modal ข้าง `▶ SAFETY`
+- ซ่อน formation line เดิมใน body ของ SafetyPanel เมื่อเปิดจาก Hub เพื่อไม่ให้แสดงซ้ำ
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-14 | ui/rule | Primary target gate and CHG modal
+- เพิ่ม target gate ของ `PRIMARY COMPUTATION`: ถ้าไม่มี active target/CFF ให้แสดงเฉพาะ `SELECT TARGET FOR FIRE MISSION PROCESSING`
+- เปลี่ยน `CHG` จาก selector กว้างเป็น compact button ที่กดได้ทั้งกล่อง แสดงเฉพาะ `CHG` / `Select` และเปิด modal `Select Chart | Chart Range : <CHT RANGE>`
+- modal CHG แสดง range แยก `Low Angle` / `High Angle` จาก Table F curve 0/1 จัดคอลัมน์ตรงกันทุก record และคง default CHG gate เดิมหลังเลือก target
+
+## 2026-06-14 | safety | remove manual AOL
+- ตัดระบบ Safety manual AOL ออกจาก UI/runtime ให้กลับไปใช้ centroid GTL ปัดเต็ม 100 เสมอ
+- strip field เก่า `aolModeByPoint` และ `manualAolByPoint` เมื่อ save Safety config รอบถัดไป
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-14 | ui/rule | Primary CHG gate
+- เพิ่ม default gate ของ `PRIMARY COMPUTATION`: ก่อนเลือก `CHG` enable เฉพาะ `Firing Unit` และ `CHG`; glow เฉพาะ `CHG` กับ `CHT RG/CHT RANGE`
+- เปลี่ยน `CHG` เป็น custom selector ที่แสดง range `min-max` จาก Table F เป็นสีเทาอ่อน
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]]
+
+## 2026-06-14 | safety | Manual AOL drives GTL
+- แก้ Safety `MANUAL` AOL ให้ลากเส้น GTL และสร้าง corridor boxes ตาม AOL ที่กรอก ไม่ลากเข้า centroid
+- ย้ำ `AUTO` mode ให้คำนวณ GTL/corridor จาก centroid ปัจจุบันเสมอ ไม่ใช้ persisted/manual diagram เก่า
+- ปรับ Classic/Hub diagram recompute path ให้ส่ง active AOL เข้า `computeSafetyDiagram`
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-14 | safety | AOL redraw and recalculate on change
+- ปรับ Safety AOL `AUTO/MANUAL` ให้ redraw diagram labels และ recalculate Safety Block/Safety-T ทันทีหลัง save โดยใช้ local AOL override ไม่ต้องรอ scenario reload
+- reset auto-execute guard เมื่อ AOL เปลี่ยน เพื่อให้ stale Safety Block auto-execute ด้วยค่า AOL ใหม่
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-14 | ui/rule | Primary Initial Fire Data action placement
+- ย้ายปุ่มเปิด detail ของ `PRIMARY COMPUTATION` จาก header ลงในพื้นที่ว่างใต้แถว `RK/TK/DK` ของ correction selector
+- เปลี่ยน label ปุ่มเป็น `INITIAL FIRE DATA` แทน `DETAIL` / `Initiate Fire Data`
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]]
+
+## 2026-06-14 | fix/rule | Cancel Fire Order clears Record of Fire
+- แก้ `DELETE /missions/:id/fire-order` ให้ลบ `MissionRound` และส่ง `deletedRoundIds`/`worksheetSyncRequired` เมื่อ Fire Order ที่ยกเลิกเป็น Fire Order สุดท้ายของ mission
+- ถ้ายังมี Fire Order ของ FP อื่นอยู่ route จะคง `MissionRound` และส่ง warning เพราะ record ยังไม่มี per-FP owner ใน schema ปัจจุบัน
+- อัปเดต root/mirror `cleardata.md`, `FireMissionProcessing.md`, และ `firingsheet.md`
+
+## 2026-06-14 | safety | AOL Auto/Manual mode
+- เพิ่ม Safety AOL mode แบบ per Firing Point: `AUTO` ใช้ FP → Safety Area centroid ปัดเต็ม 100 mils, `MANUAL` ใช้ค่า operator ปัดเต็ม 100 mils
+- ปรับ Classic Safety, Hub active FP, และ Safety header ให้ manual AOL ไม่ถูก centroid overwrite จนกว่าจะกลับเป็น `AUTO`
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-14 | fix/rule | Existing action cleanup binding
+- ผูก cleanup/audit เข้ากับปุ่ม action เดิม: round delete ส่ง `worksheetSyncRequired`, Fire Order/CFF delete ส่ง `deletedCounts`/warnings/orphan candidates, และ direct Met delete guard references ด้วย `409 MET_RECORD_IN_USE`
+- frontend reload mission/sheets แล้ว trigger worksheet rebuild จาก builder เดิมหลังลบ saved round โดยไม่ partial clear row และไม่ overwrite Special/M17 snapshot sheets
+- อัปเดต root/mirror `cleardata.md`, `FireMissionProcessing.md`, `firingsheet.md`, และ `metsection.md`
+
+## 2026-06-14 | docs/rule | Clear Data / DB bloat audit
+- สร้าง root `cleardata.md` เป็น rule/analysis page สำหรับ Delete Record, stale Worksheet/Firing Sheet, cleanup owner map, และ DB bloat risk
+- เพิ่ม mirror [[Agentic/cleardata|Clear Data / DB Bloat Audit Rule]] พร้อม checklist และ cleanup discipline
+- อัปเดต [[Agentic/schema|Agentic Schema]], `AGENTS.md`, `CLAUDE.md`, [[Agentic/00-overview|Agentic Overview]], และ [[index|FDC Wiki Index]]
+
+## 2026-06-14 | data/import | Bulk Table K CHG 1-5/3P/4P
+- เพิ่ม/ปรับ `Table K` source CSV สำหรับ `CHG 1`, `CHG 2`, `CHG 3`, `CHG 3P`, `CHG 4`, `CHG 4P`, และ `CHG 5`
+- Map `CHG 3s` เป็น `CHG 3P` และ `CHG4s` เป็น `CHG 4P`; ใช้ explicit `Curve` โดย rows ก่อน `HA` = `0`, หลัง `HA` = `1`
+- คง `CHG 6` และ `CHG 7` Table K เดิม; อัปเดต root `firetableimport.md` และ [[Agentic/firetableimport|Agentic Fire Table Import Rule]] ให้ Table K ครบทุก supported M1 charge
+
+## 2026-06-14 | ui/rule | MET Message header removal
+- ลบ visible header `MET MESSAGE INDEX` และ `DA FORM 3677` ออกจาก MET MESSAGE workspace ใน MET modal
+- คง split panel, record list, detail panel, และ panel footers เดิม
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-14 | ui/rule | MET modal CHG and hover
+- เพิ่ม `CHG` ใน saved worksheet record rows ของ MET modal ทุก mode: `CONC`, `MET+VE`, และ `SUB`
+- เพิ่มความสว่างของ hover effect ใน MET modal record rows และ Met Message rows ให้เห็น row ที่ชี้อยู่ชัดขึ้น
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-14 | safety | Safety Block VI sign fix
+- แก้ Safety Block Cell 7 `VI` ให้ใช้ `selected safety ALT - firing unit ALT` ให้ตรงกับ Primary Computation `targetAltitude - gunAltitude`
+- bump Safety Block signature เป็น `safety-block-v4` เพื่อให้ snapshot เก่าที่ทำ VI/QE ผิดกลายเป็น stale และ auto execute ใหม่
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-12 | fix/rule | Primary Correction factor-only output
+- ปรับ `PRIMARY COMPUTATION` ให้ correction ที่ใช้ยิงจริงเป็น `RK/TK/DK` เสมอ รวม Precision, Met To Target, และ Met + VE
+- ซ่อน `TOT CORR` จาก Primary row และ Hub `CORRECTION` report แต่คง field total corrections ใน record payload
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]]
+
+## 2026-06-12 | ui/rule | POS CORR numeric DDL and MET modal ordering
+- เปลี่ยน `POS CORR` DDL ใน Hub `CORRECTION` panel ให้แสดง `CHG 7 | DF R 8.9 | VE -33.2 | FZ +0.1` โดยแยกสีตัวเลข และยังคง comment box value ขวาสุดสีเทาอ่อน
+- MET modal record lists เรียงใหม่สุดอยู่บนสุด ทั้ง worksheet records และ DA Form 3677 Met Message records
+- เมื่อ `Compute`/save worksheet ใน MET modal สำเร็จ ต้องเปิด worksheet detail ของ record ที่เพิ่งคำนวณทันที
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-12 | safety | Safety-T unsafe red pulse
+- เพิ่ม unsafe verdict ใน Safety-T เมื่อ `DEFL/QE` อยู่นอก safe envelope
+- `DEFL OUT` pulse สีแดงที่ DF boundary ใกล้สุด; `QE LOW/HIGH` pulse สีแดงที่ interval พร้อม `MIN QE/MAX QE` ที่คุมค่า
+- ข้อความ reason เป็น strip สั้น ไม่ glow และไม่เปลี่ยน geometry/snapshot/persisted data
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-12 | ui/rule | Hub Correction comment-aware DDL
+- เปลี่ยน `POS CORR` และ `Met Message` DDL ใน Hub `CORRECTION` panel เป็น custom selector เพื่อแสดง main value ด้านซ้าย และ comment box value ด้านขวาสุดสีเทาอ่อน
+- `POS CORR` อ่าน comment จาก saved Concurrent worksheet `computeMeta.comment`; `Met Message` อ่าน comment จาก `metData.comment`
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-12 | ui/rule | POS CORR DDL comment display
+- เพิ่ม comment จาก saved Concurrent worksheet (`computeMeta.comment`) ต่อท้าย option ใน `POS CORR` DDL ของ Hub `CORRECTION` panel
+- รูปแบบยังคง `CHG N | POS DF ... | POS VE ... | POS FZ ...` และ append comment เมื่อมีค่า
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-12 | feature/rule | CORRECTION panel POS CORR selector
+- เปลี่ยน Hub `CORRECTION` panel > `Met To Target` ให้เลือก saved Concurrent Met เป็น `POS CORR` แทนการคำนวณ CONC สดจาก `CONC MET` message
+- `POS CORR` DDL แสดง `CHG N | POS DF <display> | POS VE <display> | POS FZ <display>` และ `SUBS MET` selector เปลี่ยนเป็น `Met Message`
+- Compute path สร้างเฉพาะ Subsequent/Met-to-target record จาก selected POS CORR + raw Met Message; delete Met To Target ไม่ลบ POS CORR source
+- อัปเดต `metsection.md`, [[Agentic/metsection|Agentic Met Section Rule]], `FireMissionProcessing.md`, และ [[Agentic/fire-mission-processing|Fire Mission Processing Rule]]
+
+## 2026-06-12 | data/import | CHG 7 Table K
+- เพิ่ม `105mm_Charge7_TableK.csv` เป็น source CSV ใหม่ 27 rows สำหรับ `CHT RG,HEIGHT_TRAJECTORY_BASE_M,Curve`
+- ใช้ explicit `Curve`: low-angle rows `curve = 0`, high-angle rows `curve = 1`
+- อัปเดต root `firetableimport.md` และ [[Agentic/firetableimport|Agentic Fire Table Import Rule]] ให้ Table K ครอบคลุม `CHG 1`, `CHG 6`, และ `CHG 7`
+
+## 2026-06-12 | feature/rule | Hub Special Correction correction-source selector
+- เพิ่ม source selector ใต้ Hub `SPECIAL CORRECTION`: `NO CORR / REG CORR / MET CORR` พร้อม subtype `MET + VE / SUBS MET`
+- `NO CORR` ไม่ใช้ RG/DF/FZ correction, `REG CORR` ใช้ Precision Registration `RK/TK/DK`, `MET + VE` คำนวณจาก raw Met Message รายปืน, และ `SUBS MET` ใช้ saved Concurrent POS source + raw Met Message
+- ปรับ `MET + VE` ใน Special Correction ให้หา met line จาก `CHT RG -> Table K -> Table B` และบันทึก correction policy ลง snapshot สำหรับ restore
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]], root `metsection.md`, และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-12 | fix/rule | Primary Correction selector stale restore guard
+- แก้ `PRIMARY COMPUTATION` Correction DDL ที่เลือกแล้วเด้งกลับ default จาก stale setup/computedData reload
+- เพิ่ม dirty guard ให้ local correction selection ชนะ stale restore จนกว่า mission/FP/setup/fireOrder context เปลี่ยนจริง
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]]
+
+## 2026-06-12 | safety | Safety-T live CHG + box-only glow
+- ให้ Hub Safety-T live preview ใช้ Primary Computation CHG ก่อน saved charge และ auto execute/load snapshot ของ `Firing Point + CHG` ใหม่เมื่อ CHG เปลี่ยน
+- เพิ่ม CHG เข้า fire-solution highlight gate เพื่อกัน highlight ผิด snapshot
+- ปรับ highlight ให้เรืองเฉพาะกล่อง ไม่ใส่ text glow/shadow บนตัวเลข
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-11 | safety | Safety-T fire-value highlight
+- เพิ่ม Safety-T live highlight จาก Primary Computation `DEFL ที่ใช้ยิง` และ `QE`
+- ถ้า DEFL อยู่ใน adjacent DF interval และ QE อยู่ในช่วง `MIN QE` ถึง `MAX QE` ของ interval นั้น จะ pulse สีเขียวที่ DF endpoints, `MAX QE`, และ `MIN QE`
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-11 | data/import | CHG 1 Table K
+- เพิ่ม `105mm_Charge1_TableK.csv` เป็น source CSV ใหม่ 10 rows สำหรับ `CHT RG,HEIGHT_TRAJECTORY_BASE_M,Curve`
+- ใช้ explicit `Curve`: low-angle rows `curve = 0`, high-angle rows `curve = 1`
+- อัปเดต root `firetableimport.md` และ [[Agentic/firetableimport|Agentic Fire Table Import Rule]] ให้ Table K ครอบคลุม `CHG 1` และ `CHG 6`
+
+## 2026-06-11 | safety | Safety-T live RK refresh
+- เพิ่ม Hub Safety-T preview auto-execute เมื่อ Primary Computation RK context เปลี่ยนและ snapshot ของ `Firing Point + CHG` missing/stale
+- ใช้ path เดียวกับ Classic Safety Block Execute เพื่อบันทึก snapshot ใหม่ใน `safety_block_executions` แล้ว refresh scenario ให้ Safety-T เปลี่ยนตาม RK อัตโนมัติ
+- อัปเดต root `SafetyRule.md`, [[Agentic/safety/safety-rule|Safety Rule mirror]], และ [[Agentic/safety/changelog|Safety changelog]]
+
+## 2026-06-11 | compute/rule | MET+VE met line from Table K/B
+- เปลี่ยน MET+VE compute ให้หา `metLineNumber` จาก `CHT RG -> Table K HEIGHT_TRAJECTORY_BASE_M -> Table B MET_LINE` แทน hidden fallback `LINE NO 03`
+- Table K ใช้ interpolation ตาม curve ของ worksheet; Table B ใช้ ceiling row แรกที่ `HEIGHT_TRAJECTORY_BASE_M >= ค่า K`
+- บันทึก evidence ใน `computeMeta.metLineSource = "tableK-tableB"` และ `computeMeta.metLineLookup`; ถ้า Table B/K หายหรือ lookup ไม่ได้ให้หยุด compute ด้วย error ชัดเจน
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-11 | data/import | CHG 6 Table K
+- เพิ่ม `105mm_Charge6_TableK.csv` เป็น source CSV ใหม่ 22 rows สำหรับ `CHT RG,HEIGHT_TRAJECTORY_BASE_M,Curve`
+- เพิ่ม seed parser/import สำหรับ `tableType = K` และเปิด Firing Table viewer tab/labels สำหรับ Table K
+- อัปเดต root `firetableimport.md` และ [[Agentic/firetableimport|Agentic Fire Table Import Rule]]
+
+## 2026-06-11 | data/import | M1 Table B import
+- เพิ่ม `105mm_Charge{1,2,3,3P,4,4P,5,6,7}_TableB.csv` เป็น source CSV แบบ static 16 rows สำหรับ `MET_LINE,HEIGHT_TRAJECTORY_BASE_M`
+- เพิ่ม seed parser/import สำหรับ `tableType = B` และเปิด Firing Table viewer tab/labels สำหรับ Table B
+- อัปเดต root `firetableimport.md` และ [[Agentic/firetableimport|Agentic Fire Table Import Rule]]
+
+## 2026-06-11 | ui | Met Message DDL comments
+- เปลี่ยน DDL เลือก `Met Message` ใน `MetCorrectionPanel` เป็น custom dropdown เพื่อแสดง `metData.comment` ของแต่ละ record เป็น secondary text สีเทาอ่อน
+- คง selector value เป็น Met Message id เดิม ไม่เปลี่ยน API/schema/save payload
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-11 | fix | MET+VE save 413 PayloadTooLargeError (root cause)
+- พบสาเหตุจริงที่ MET+VE/Subsequent `บันทึกไม่ได้`: backend ใช้ `express.json()` default limit 100kb แต่ MET record payload (`computeResult` + `computeMeta`) ฝัง DA4200 evidence + Lazy Z `diagramSvg` ทำให้ body เกิน 100kb → POST `/met-records` ตอบ `413 PayloadTooLargeError` (body เป็น HTML จึงไม่มี `.error` ให้ frontend แสดง)
+- วัดจริงใน DB: subsequent record ใหญ่สุด ~109,622 bytes, concurrent ~99,360, metVE ~71,838; diagramSvg ถูกฝังซ้ำ 3 ที่ใน `computeMeta` (`totalCorrections`, `metVeTotals`, `lazyZSnapshot`)
+- แก้: `backend/src/index.js` ตั้ง `express.json({ limit: '10mb' })` + `express.urlencoded({ limit: '10mb' })`; reproduce 413 ก่อนแก้และยืนยันหายหลังแก้ (เหลือ 401 auth เท่านั้น = body ผ่าน parser แล้ว)
+- หมายเหตุ: สอง fix ก่อนหน้าวันนี้ (save visibility, save stability) แก้ render-loop/null-handling ไม่ใช่ payload size จึงไม่หาย
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-11 | fix | MET+VE save visibility
+- ล็อก MET workspace modal/right pane เป็น bounded `h-full/min-h-0/overflow-hidden` เพื่อให้ footer `Compute`/save ของ `MET+VE` ไม่หลุดใต้ viewport หลังเพิ่ม `COMPUTER MET MESSAGE` footer
+- เปลี่ยน hidden DA4200 reporter จาก `display:none` เป็น offscreen mounted reporter และเพิ่ม watchdog ถ้า reporter ไม่ส่งค่ากลับมา
+- หลัง save สำเร็จให้เปิด worksheet detail ของ Met record ที่เพิ่งสร้างทันทีเพื่อยืนยันว่า record ถูกบันทึกแล้ว
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-11 | fix | MET+VE save stability
+- แก้ DA4200 total-correction reporter ไม่ให้ใช้ volatile `lazyZSnapshot.savedAt` / SVG ใน change signature เพื่อตัด save/re-render loop ของ `MET+VE`
+- ปรับ Met Record save path ให้ถือ `null` response เป็น failure และส่งต่อ backend error แทนการแสดง success ผิดพลาด
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-11 | ui | Met Message Index panel footers
+- ปรับ modal `MET MESSAGE INDEX` ให้ footer แยกตาม panel: left record-list panel มี `เพิ่ม Met Message`
+- เพิ่มปุ่ม `Copy` ใน footer ของ right `COMPUTER MET MESSAGE` detail panel โดย copy packed rows แบบเดียวกับ DA Form 3677 form
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-11 | ui | Met Message per-panel footers
+- ย้ายปุ่ม `Copy` เข้า footer ของ panel `COMPUTER MET MESSAGE`
+- แยก form actions เป็น panel footer: `COMPUTER MET MESSAGE` สำหรับ copy และ `LINE DETAIL` สำหรับ `ล้าง` / `สุ่มค่า` / `บันทึก`
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-11 | ui | Met Message random scope and clipboard copy
+- จำกัด `สุ่มค่า` ของ DA Form 3677 / Met Message ให้เติม line detail เฉพาะ line no `00`-`06`
+- เพิ่มปุ่ม `Copy to clipboard` ที่ action row และ copy packed rows แบบ `xxxxxx xxxxxx` สำหรับ A/B, C/D, แล้วตามด้วย lines `00`-`06`
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | fire mission processing | CFF/TGT Unit-FP fire order ownership
+- ปรับ rule ให้ CFF/TGT หนึ่งหมายเลขเป้าหมายออก Fire Order ได้หลายที่ตั้งยิง โดยแยก canonical ด้วย `missionId + firingPointId`
+- เพิ่มกติกา `MissionFiringPointSetup.controls.issuedFireOrder` เป็น source หลักของ Active FP และให้ `mission.fireOrder` เป็น latest/legacy compatibility
+- อัปเดต `FireMissionProcessing.md`, `TC/wiki/Agentic/fire-mission-processing.md`, `firingsheet.md`, และ `TC/wiki/Agentic/firing-sheet.md`; `npm run build` ผ่าน โดยยังมี Vite chunk warning เดิม
+
+## 2026-06-10 | compute/rule | MET live CAS fallback
+- เพิ่ม fallback คำนวณ CAS สดใน `MET + VE` และ `SUBSEQUENT MET` จาก `VI`, worksheet range, และ Table G `CSF+/CSF-` เมื่อ selected CFF/target ไม่มี carried CAS
+- CAS precedence คือ carried CAS -> computed live CAS -> Registration fallback และ DA4200 Cell 85 แสดง CAS source ใน comment box
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui | Chart Preview selected label scale normalization
+- คืน coordinate tag บน canvas ของ left-click selected point แบบ compact tactical
+- ยกเลิก behavior ที่ทำให้ชื่อ plot และเลขความสูงของ selected object ขยาย/มี halo ตอนคลิก โดยยังคง selected marker highlight
+
+## 2026-06-10 | ui | Chart Preview selected point duplicate label removal
+- ลบ label box/เลขพิกัดบน canvas ของ left-click selected point เพื่อไม่ให้ซ้ำกับ `GRID E N` ใน comment box
+- คง marker/crosshair และปุ่ม `บันทึก` ของ selected point ไว้ โดยไม่เปลี่ยน coordinate math หรือ save flow
+
+## 2026-06-10 | ui/rule | MET+VE FP to TGT range basis
+- ปรับ `MET + VE` worksheet ให้เลือก `FIRING UNIT`, `FP`, `TGT LIST`, และ `MET MESSAGE` ก่อน compute
+- `TGT LIST` ใช้ CFF target list และ CHT RG ของ DA4200 Cell `3/87/89` ใช้ระยะ `selected FP -> selected TGT` เป็นหลัก โดย saved range เป็น fallback เฉพาะ legacy/incomplete geometry
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui | Chart Preview selected labels restored
+- คืน annotation/ตัวเลขบน canvas ของ selected object ให้แสดงต่อขณะเปิด selected detail box
+- เพิ่ม `GRID E N` แบบ read-only ในหัว target/position comment box เพื่อให้เลขพิกัดยังเห็นชัดหลังเปิดกล่อง
+
+## 2026-06-10 | ui | Chart Preview selected entity label toggle
+- เมื่อคลิกจุด plot แล้ว selected detail box แสดงอยู่ ให้ซ่อน annotation/ตัวเลขเดิมของจุดนั้นบน canvas โดยคง marker/crosshair ไว้
+- ใช้ behavior เดียวกันทั้ง Chart Preview ปกติและ Safety Preview เพื่อลด label ซ้อนทับ
+
+## 2026-06-10 | ui/rule | MET MESSAGE detail de-duplication
+- ตัดคำอธิบายซ้ำใต้ group label ใน `COMPUTER MET MESSAGE` detail ให้เหลือ label + packed value โดยใช้สีตัดกันแทน
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui | Chart Preview compact point comment inputs
+- ลด target comment box หลัง left-click selected point ให้เหลือ input เฉพาะ `ชื่อ`, `E`, `N`, และ `สูง`
+- ปรับความกว้าง target/position comment box เป็น compact layout เดียวกัน โดยไม่เปลี่ยน save payload หรือ coordinate math
+
+## 2026-06-10 | ui/rule | MET MESSAGE single-line records
+- ปรับ `MET MESSAGE` workspace ให้แบ่งพื้นที่ 70/30: ซ้ายเป็น single-line record list พร้อม comment/edit/delete, ขวาเป็น selected `COMPUTER MET MESSAGE`
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui | Chart Preview solid tactical comment boxes
+- เปลี่ยน target/position comment box และ selected object comment box ให้ใช้พื้น `bg-fdc-panel` ทึบแทนพื้นโปร่งแสง
+- เพิ่ม border/ring/shadow แบบ tactical เพื่อแยกกล่องจาก grid โดยไม่เปลี่ยนพิกัดหรือ save flow
+
+## 2026-06-10 | ui | Chart Preview selected point comment footer
+- เปลี่ยน left-click selected point overlay ให้เหลือปุ่ม `บันทึก` ปุ่มเดียว และซ่อน overlay เมื่อเปิด comment box
+- ย้าย action ของ target/position comment box ไปไว้ footer เป็นปุ่มข้อความ `บันทึก` / `ยกเลิก` แทน icon ✓ / ✕
+
+## 2026-06-10 | ui | Chart Preview selected point button density
+- ขยายความกว้างปุ่มยืนยัน/ยกเลิกของ left-click selected point และลดความสูงให้เป็น control แนวนอนเตี้ย
+- ลด padding ของกล่องปุ่มเป็น 2px และเลื่อนตำแหน่งปุ่มขึ้นใกล้ marker เพื่อลดระยะเลื่อนเมาส์
+
+## 2026-06-10 | ui | Chart Preview selected point action persistence
+- ปรับปุ่มยืนยัน/ยกเลิกของ left-click selected point ให้แสดงค้างจนกดใช้งาน ไม่หายระหว่างเลื่อนเมาส์จาก marker ไปที่ปุ่ม
+- ขยาย hit target และ spacing ของปุ่ม selected point เป็น tactical dark/cyan/red control เพื่อลด miss-click
+
+## 2026-06-10 | ui/rule | Primary Computation CHG selector labels
+- เปลี่ยน label `Mission CHG` ใน `PRIMARY COMPUTATION` เป็น `CHG`
+- ปรับ DDL CHG ใน Hub/Detail ให้แสดงชื่อสั้น `CHG 1` ถึง `CHG 7` โดยไม่เปลี่ยนค่า charge/table key จริง
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]]
+
+## 2026-06-10 | ui/rule | MET detail toggle mode colors
+- ปรับ detail toggle `CONC MET / SUBS MET` ให้ใช้สีประจำ mode เดียวกับ MET workspace: CONC = lime, SUB/SUBS = sky
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui | Chart Preview selected coordinate padding
+- เพิ่ม padding ของ selected coordinate label บน canvas ให้เลขพิกัดไม่ชิด/ล้นกรอบ
+- ขยับปุ่มยืนยัน/ยกเลิกของ left-click point ลงใต้ label และซ่อน hover `GRID` tooltip ระหว่างเลือกจุดเพื่อลดการซ้อนทับ
+
+## 2026-06-10 | ui/rule | MET workspace header cleanup
+- ลบ `MET INDEX`, per-mode record-list headers (`CONCURRENT MET`, `RECORDS n`), และ duplicate record header ภายใน MET Correction Detail sheet
+- ปรับ MET left mode index เป็น underline toggle เรียงรายการด้วยสี mode เดิมและ active transition ยื่นขวาเล็กน้อย
+- เปลี่ยน MET worksheet modal title ให้รวม record mode + DTG เช่น `CORRECTION DETAIL — MET TO TARGET : SUBS MET 1018090669`
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui | Chart Preview tactical object comment box bounds
+- ปรับ selected object Comment Box ให้กลับเป็น tactical dark surface พร้อม cyan/lime contrast แทน light neutral
+- ผูก top/right padding และขนาดกล่องกับ grid frame เพื่อให้อยู่ใน grid ไม่ล้นออกนอกกรอบ grid
+
+## 2026-06-10 | ui | Chart Preview selected object comment box
+- ย้าย selected object overlay ใน `FiringChart` ไปเป็น Comment Box ฝั่งขวาของ Chart Preview ด้วย top/right inset เท่ากัน
+- ปรับพื้นหลังเป็น light neutral contrast กับ chart และจัด title/grid/action ให้อยู่กึ่งกลางแนวตั้งและแนวนอน
+
+## 2026-06-10 | ui/rule | MET worksheet record detail modal
+- เปลี่ยน saved MET worksheet record click ให้เปิด DA4200 เป็น modal overlay เหนือ MET workspace แทนการแทนที่ record browser ฝั่งขวา
+- ปรับ modal ให้ใช้ Correction Detail layout และ `MetCorrectionDetail` renderer เดียวกับปุ่ม Detail ของ Correction ไม่ใช้ wrapper เฉพาะ MET
+- ปิด sheet modal แล้วกลับสู่ MET record list/filter เดิม และยังคง flow `สร้าง Worksheet` เดิม
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | fix/rule | DA4200 Cell 89 Entry RG table entry
+- ปรับ DA4200 Cell 89 `ENTRY RG` ให้แสดง raw พร้อม table entry ที่ปัดเป็น 100 เช่น `6870(6900)` โดยค่าในวงเล็บใช้สีตัดเหมือน Cell 245 entry
+- เปลี่ยน Table F และ Table I lookup ที่อ้าง Entry RG ให้ใช้ค่า rounded-to-100 จาก Cell 89 แทน raw value
+- เพิ่ม evidence/comment box ให้แสดงทั้ง raw Entry RG และ table entry rounded-to-100
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | fix/rule | CONC POS FUZE export from DA4200 cell 307
+- แก้ export path ของ Concurrent Met ให้ refresh live `concurrentMetValues` จาก DA4200 sheet รอบล่าสุดก่อน save/autosave
+- แก้ reporter ให้ส่งค่า cell 307 ซ้ำได้เมื่อ compute run ใหม่มีตัวเลขเท่าเดิม เพื่อไม่ให้ autosave ค้างหลัง silent compute
+- ย้ำ rule ว่า `POS FZ` ของ Concurrent record ต้องมาจาก DA4200 Cell 307 ไม่ fallback ไปค่า stale จาก compute result/backend
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui/rule | Subsequent Met selector prop temp input
+- เพิ่มช่อง `TEMP` ข้าง DDL `CONCURRENT MET` ใน Subsequent Met selector row โดยผูกกับ propellant temperature input เดิมที่ใช้คำนวณ Table E
+- แก้ Subsequent compute path ให้บันทึก `metData.propellantTempF` จากช่อง `TEMP` เพื่อให้ DA4200 Cell 210 และ Table E Cell 219 ใช้ค่าที่กรอกจริง
+- แก้ TotalCorrections reporter ให้ส่งค่าใหม่ทุก compute run แม้ตัวเลขซ้ำ เพื่อไม่ให้ SUBSEQUENT MET autosave ค้างหลัง silent compute
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | fix/rule | SUBS MET cell 230 sign from cell 228
+- แก้ DA4200 `COMPUTATION OF VE (SUBSEQUENT MET)` Cell 230 ให้ใช้ `abs(Cell 226) x abs(Cell 228)` และยึดเครื่องหมายจาก filled value ของ Cell 228
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | data | CHG 6 Table J replacement
+- แทน `105mm_Charge6_TableJ.csv` ด้วยชุด Table J CHG 6 ที่ผู้ใช้ให้มา
+- Header ใช้ `FS,MV DEC,MV INC,HW,TW,DEN DEC,DEN INC,TEMP DEC,TEMP INC,WT DEC,WT INC`
+- Validate source CSV ได้ 59 data rows (`FS 0-58`) และไม่มี Curve column; seed parser default `curve=0`
+
+## 2026-06-10 | fix/rule | DA4200 Cell 245 Table J floor entry
+- ปรับ DA4200 `MET FUZE CORRECTION` Cell 245 ให้แสดง `ADJ TI` จริงพร้อม entry ที่ตัดเศษลง เช่น `FS@ADJ EL(363) = 25.8(25)`
+- Table J fuze correction lookup ใช้ entry จำนวนเต็มจาก Cell 245 ด้วย floor-only rule ไม่ใช้ค่า decimal ไป interpolate
+- Product cells ของ MET FUZE CORRECTION แสดงผลเป็นทศนิยม 3 ตำแหน่ง และคงเครื่องหมายตาม Unit Correction
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | fix/rule | Table J source-order display lock
+- Supersedes confusing Table J display order: Table J source order is authoritative across DB object order, Firing Table viewer, export/debug display, and docs
+- ปรับ Firing Table viewer ให้แสดง Table J เป็น `FS, MV DEC, MV INC, HW, TW, DEN DEC, DEN INC, TEMP DEC, TEMP INC, WT DEC, WT INC`
+- ปรับ `parseJ` object insertion order ให้ `fs_dens_*` มาก่อน `fs_temp_*` โดยไม่สลับค่า
+- เพิ่ม serializer ใน `/api/firing-tables/:id` ให้ Table J detail response เรียง key ตาม source order แม้ DB JSON storage ไม่รับประกัน key order
+
+## 2026-06-10 | data | CHG 7 Table J replacement
+- แทน `105mm_Charge7_TableJ.csv` ด้วยชุด Table J CHG 7 ที่ผู้ใช้ให้มา
+- Header ใช้ `FS,MV DEC,MV INC,HW,TW,DEN DEC,DEN INC,TEMP DEC,TEMP INC,WT DEC,WT INC`
+- Validate source CSV ได้ 67 data rows (`FS 0-66`) และไม่มี Curve column; seed parser default `curve=0`
+
+## 2026-06-10 | fix/rule | Table J header-only Air Density/Air Temp order
+- Supersedes prior Table J data-swap repair entries: Table J correction is header-only, no value-column swap
+- แก้ Table J CSV headers ให้ columns 6-7 เป็น Air Density decrease/increase และ columns 8-9 เป็น Air Temp decrease/increase ทุก CHG
+- ปรับ `seed.js`, DA4200 Table J fallback, `firetableimport.md`, [[Agentic/firetableimport|Agentic Fire Table Import Rule]], `metsection.md`, [[Agentic/metsection|Agentic Met Section Rule]], และ [[TC-3-09.81/ch07-firing-tables|Ch.7 Firing Tables]]
+
+## 2026-06-10 | fix/rule | Table J Air Temp/Density data swap repair
+- แก้ Table J seed/import ให้สลับ data ของ Air Temp/Air Density จริง ไม่ใช่สลับเฉพาะ header/display
+- ปรับ DA4200 raw Table J fallback ให้ตีความ source header ที่สลับกับ data ได้ตรงกับ normalized DB fields
+- Repair DB ด้วย `backend npm run db:seed`
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | fix/rule | DA4200 Table J Air Temp and Density mapping
+- Superseded by entry above: source Table J had Air Temp/Air Density value columns reversed under the headers, so import must repair data, not only follow/display headers
+- เพิ่ม DA4200 Table J normalizer ให้รองรับ raw CSV headers หลัง data repair
+- Repair DB ด้วย `backend npm run db:seed`
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui/rule | Subsequent Met Gauge Point FP source
+- เพิ่ม `FP` selector ให้ Subsequent Met ข้าง `CONCURRENT MET` และ `GAUGE POINT CFF`
+- บังคับเลือก source Concurrent, Gauge Point CFF, และ FP ครบก่อนแสดงผล/คำนวณ worksheet
+- ปรับ Gauge Point range ให้คำนวณจาก `FP -> Gauge Point` เป็นหลัก โดย saved CHT RG เป็น fallback เมื่อ geometry ไม่ครบ
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui/rule | Subsequent Met source selectors
+- ปรับ Subsequent Met selector row ให้มี `CONCURRENT MET`, `GAUGE POINT CFF`, และ `MET MESSAGE` ในแถวเดียวกัน
+- ย้าย Gauge Point CFF DDL ขึ้นมาอยู่ข้าง Concurrent MET DDL และลบ selector ซ้ำใน summary
+- ซ่อน output/worksheet reporter ของ Subsequent Met จนเลือก source Concurrent และ Gauge Point CFF ครบ
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | fix/rule | MET record creation sequence names
+- ปรับชื่อ saved MET worksheet ใน MET workspace ให้ใช้ลำดับสร้างต่อ mode: record เก่าสุดเป็น `#1` แล้วไล่ `#2`, `#3`
+- แยกชื่อ MET ออกจากเลข Registration; source line แสดงเป็น `REG ...` / `SRC ...` ไม่ใช้ `#` เปล่าที่สับสนกับชื่อ MET
+- ปรับ Subsequent Met Concurrent-source dropdown ให้เรียงและนับเลขจากลำดับสร้างเดียวกับ MET record browser
+- บันทึก `computeMeta.metSequence` / `metName` สำหรับ record ใหม่ และ derive sequence ให้ record เก่าจาก `savedAt`
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | ui/rule | MET record inline comments
+- เพิ่มช่อง `COMMENT` แบบ inline ให้ทุก saved MET worksheet record และ Met Message record ใน MET workspace record browser
+- บันทึก worksheet comment ลง `MetCorrectionRecord.computeMeta.comment` และ Met Message comment ลง `metData.comment` ผ่าน update record เดิม ไม่เพิ่ม schema และไม่กระทบ DA4200 computation/source provenance
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | fix/rule | Registration CAS carry into MET
+- ปรับ Precision Registration / Lazy Z save path ให้ carry `siteData.cas` จาก live computation ไปกับ Registration Correction snapshot/source/siteData
+- เพิ่ม CAS ใน Precision Registration Inputs และ saved Lazy Z preview เพื่อเห็น provenance ก่อนนำไปใช้ใน MET
+- อัปเดต MET/DA4200 fallback ให้ Cell 85 อ่าน CAS จาก saved Registration snapshot ได้ครบ รวมถึง `snapshot.source.cas` และ `snapshot.diagramData.siteData.cas`
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-10 | exercise | CHG 7 Site / SI calculation set
+- สร้าง [[exercises/site-si-chg7-100|Exercise — CHG 7 Site / SI Calculation]] จำนวน 100 ข้อ โดยให้ `ALT GUN`, `ALT Target`, และ `Range` สำหรับหา `พย. (SI)`
+- สร้าง [[exercises/site-si-chg7-100-answer-key|Answer Key — CHG 7 Site / SI Calculation]] พร้อม `VI`, `angleSI`, `CSF`, `CAS`, และ `SI/พย.`
+- Validate ชุดโจทย์ให้มี `VI +` 50 ข้อ และ `VI -` 50 ข้อ; ใช้ CHG 7 Table G low-angle exact range rows `6000-9500 m`
+
+## 2026-06-09 | data/rule | Fire Table import normalization
+- เพิ่ม `firetableimport.md` และ [[Agentic/firetableimport|Agentic Fire Table Import Rule]] สำหรับ CSV naming, seed/import, Table G Curve, Table J column correction, ILLUM import, และ Primary Computation guard
+- Normalize M56 CSV filenames จาก legacy `TableTE/TH/TI/TJ` เป็น `TableE/H/I/J` สำหรับ charge tables
+- ปรับ seed/import ให้ filename-driven สำหรับ 105mm M1 charges และ ILLUM M314A3 Table A; Table G high-angle persist `curve=1`; Table J normalize source columns 6/7 กับ 8/9 ก่อนเข้า DB
+
+## 2026-06-09 | data | 105mm CHG 7 Table G reverse CSF
+- แทนค่า `CSF_plus` / `CSF_minus` ของ `105mm_Charge7_TableG.csv` ช่วง low-angle range 6000-9500 ด้วยค่า reverse avg จากตาราง SI/VI ที่ให้มา
+- สูตรฐาน: `∠SI = (VI / (RG/1000)) × 1.0186`, `CAS = SI - ∠SI`, `CSF = CAS / |∠SI|`; ค่าเฉลี่ยรวม `VI=0` เป็น `CSF=0` ตามคำสั่ง
+- seed path เก็บค่า reverse CSF ชุดนี้เป็น string ทศนิยม 3 หลัก เพื่อรักษา trailing zero ใน DB JSON (`0.050`, `0.040`, ฯลฯ)
+
+## 2026-06-09 | fix | HUB Chart Preview Fire Order FP origin
+- แก้ `FIRING CHART PREVIEW` ให้ CFF target ใช้ FP origin จาก issued Fire Order snapshot/setup ก่อน saved setup และใช้ legacy `mission.computedData.config.firingPointId` เป็น fallback สุดท้าย
+- ป้องกัน Chart Range/DF ใน preview คลาดจาก `PRIMARY COMPUTATION DETAIL` หลังออกคำสั่งยิงเริ่มแรก
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]]
+
+## 2026-06-09 | ui/rule | MET workspace single modal
+- รวม MET workflow ให้ใช้ modal/state เดียวจากทั้ง Hub และ Classic
+- Left index ของ MET เป็น `CONC`, `MET+VE`, `SUB`, และ `MET MESSAGE`; ฝั่งขวาแสดง records ของ mode ที่เลือก หรือ DA Form 3677 records เมื่อเลือก `MET MESSAGE`
+- ปุ่ม `สร้าง Worksheet` เข้า calculator ของ mode ที่เลือกทันที ไม่แสดง mode picker ซ้ำ; saved DA4200 record เปิดดูใน workspace เดิมแทน modal ซ้อน
+- อัปเดต `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]]
+
+## 2026-06-08 | ui/rule | CHG required before Fire Order
+- ปรับ `PRIMARY COMPUTATION` ให้ `Mission CHG`/`Charge` default ว่างสำหรับ CFF/setup ใหม่ ไม่ auto-select charge ตัวแรก
+- ช่อง CHG ที่ยังไม่เลือกจะ glow/กระพริบสีเขียว และปุ่ม `Fire Order` ถูก disabled พร้อม guard ใน Fire Order issue path จนกว่าจะเลือก CHG จริง
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]]
+
+## 2026-06-08 | ui/rule | Firing Sheet uses correction records only
+- ปรับ Worksheet / Firing Sheet และ Record of Fire preview ให้ใช้เฉพาะ CFF Adjust Fire Record ฝั่ง `ผลการแก้`
+- `recordKind = observation` (`ผลการตรวจ-only`) ไม่สร้าง row ใน Firing Sheet; `correction` / `combined` ยังเข้า sheet ได้ และ legacy ที่ไม่มี `recordKind` ถือเป็น `combined`
+- ค่าแก้ว่าง, `0`, หรือ `ไม่แก้` แสดงเป็น `-`
+- อัปเดต `firingsheet.md` และ [[Agentic/firing-sheet|Agentic Firing Sheet Rule]]
+
+## 2026-06-08 | data | 105mm CHG 7 Table A
+- เพิ่ม `105mm_Charge7_TableA.csv` สำหรับ `CHG 7` Table A จำนวน 6 line: `00` ถึง `05`
+- อัปเดต backend seed ให้ upsert `m56-105mm-chg7-A` และ upsert ข้อมูลเข้า database ปัจจุบันทันที
+
+## 2026-06-08 | fix | HUB Chart Preview target-only edit/delete
+- จำกัดปุ่มลบ DB ใน `FIRING CHART PREVIEW` ให้แสดงเฉพาะ target entities: CFF target (`tgt:*`) และ manual target position (`pos:*`, `type=TARGET`)
+- เพิ่มปุ่ม `แก้ไข` ข้างปุ่มลบใน selected target overlay: CFF target เปิด Hub CFF edit flow, manual target position เปิด position edit modal เดิม
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]] ให้ระบุว่า `GP`/`OP`/`KP`, FP/FU/Observer ห้ามลบจาก chart preview
+
+## 2026-06-08 | fix | HUB Chart Preview object record delete
+- ปรับปุ่มลบ object ใน `FIRING CHART PREVIEW` ให้ CFF target ลบ CFF record ด้วย cleanup endpoint เดียวกับ `CFF LIST/TGT LIST`
+- manual position record ทุกชนิดที่มี id `pos:*` (`TARGET`/`GP`/`OP`/`KP`) ลบ record ผ่าน endpoint `scenario.positions` ได้
+- ยังไม่ลบ FP/FU/Observer โดยตรงจาก chart preview; จำกัดปุ่มลบให้ตรงกับสิทธิ์ backend
+
+## 2026-06-08 | ui/rule | HUB TGT LIST record delete
+- เพิ่มปุ่มลบราย record ใน HUB `TGT LIST`
+- ปุ่มลบ reuse CFF delete cleanup เดิมของ mission นั้น เพื่อ cleanup CFF/Fire Order/setup/worksheet/records ตาม rule เดิม ไม่ใช่ลบเฉพาะแถว UI
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]] ให้ระบุว่า delete ใช้ได้จากทั้ง `CFF LIST` และ `TGT LIST`
+
+## 2026-06-08 | ui/rule | HUB Chart Preview plotted entity removal
+- เพิ่ม behavior ใน `FIRING CHART PREVIEW` ให้เลือก plotted entity แล้วลบออกจาก preview ได้
+- CFF target ลบแบบ non-destructive โดย set `cff.targetVisible=false`; manual position (`POS`) ใช้ delete position เดิมพร้อม confirmation
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]] ว่าห้ามลบ FP/FU/Observer โดยตรงจาก chart preview
+
+## 2026-06-08 | ui/rule | HUB CFF LIST / TGT LIST toggle
+- เพิ่ม toggle `CFF LIST / TGT LIST` ใน HUB CFF panel
+- `CFF LIST` ยังคงกรองเฉพาะ CFF ที่ Active FP ออก `Fire Order` ไว้แล้ว ส่วน `TGT LIST` แสดง CFF targets ทั้งหมดแบบ compact พร้อม FP/WO/Method
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]] ให้ถือว่า toggle นี้เป็น behavior มาตรฐานของ HUB CFF panel
+
+## 2026-06-07 | ui/rule | HUB CFF LIST active FP fire-order filter
+- ปรับ HUB `CFF LIST` ให้แสดงเฉพาะ CFF ที่ Active FP ปัจจุบันออก `Fire Order` ไว้แล้ว
+- ใช้ Fire Order snapshot/setup เป็นหลักในการระบุ FP และ fallback ด้วย `missionFiringPointSetups` สำหรับข้อมูลเก่าที่ไม่มี FP ใน Fire Order
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]] ให้ชี้ว่า CFF ทั้งหมดดูผ่าน `Target List` ส่วน `CFF LIST` เป็นรายการเฉพาะ Active FP
+
+## 2026-06-07 | ui/rule | HUB Target List modal
+- เพิ่ม HUB header action `Target List` ถัดจาก `Unit Detail` เพื่อเปิดบัญชีหมายจาก CFF/missions เดิม
+- เพิ่ม modal `TARGET LIST` แบบ 2 panel: ซ้ายเป็นรายการ CFF แยก row ตาม DTG, ขวาเป็น detail summary แบบ read-only
+- กำหนด rule ใน `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing]] ว่า Target List ไม่เพิ่ม backend schema/API, ใช้ `mission.targetNumber` หลังออก Fire Order, และแสดง `NO FP` เมื่อยังไม่ bind firing point
+
+## 2026-06-05 | fix/content | ร้อย.ป.472 polar plot round 2 expanded
+- ขยาย [[exercises/polar-plot-r472-t1-t2-round2|Exercise — ร้อย.ป.472 Polar Plot Round 2]] จาก 20 ข้อเป็น 40 ข้อ แบ่ง ต.1 20 ข้อ และ ต.2 20 ข้อ
+- อัปเดต [[exercises/polar-plot-r472-t1-t2-round2-answer-key|Answer Key — ร้อย.ป.472 Polar Plot Round 2]] ให้ครบ 40 ข้อ พร้อม target grid, `Gun Az`, `Chart RG (m)`, และ `CHT DF`
+- Validate เงื่อนไข `Direction 6000-1000`, `Distance 1000-1800 m`, full hundreds/full tens และไม่ซ้ำคู่ Direction/Distance กับ polar set เดิม
+
+## 2026-06-05 | exercise | ร้อย.ป.472 polar plot round 2
+- สร้าง [[exercises/polar-plot-r472-t1-t2-round2|Exercise — ร้อย.ป.472 Polar Plot Round 2]] จำนวน 20 ข้อ แบ่ง ต.1 10 ข้อ และ ต.2 10 ข้อ
+- สร้าง [[exercises/polar-plot-r472-t1-t2-round2-answer-key|Answer Key — ร้อย.ป.472 Polar Plot Round 2]] แยกจากโจทย์ พร้อม target grid, `Gun Az`, `Chart RG (m)`, และ `CHT DF`
+- คุมเงื่อนไข `Direction 6000-1000`, `Distance 1000-1800 m`, full hundreds/full tens และไม่ซ้ำคู่ Direction/Distance กับ polar set เดิม
+
+## 2026-06-05 | fix/content | Observer Shift fresh number set
+- ล้างชุดตัวเลขเดิมใน [[exercises/observer-shift-known-point-20|Exercise — Observer Shift From Known Point]] แล้วแทนด้วย OSKP-01 ถึง OSKP-40 ชุดใหม่
+- ใช้ RP labels ใหม่ `RP-1` ถึง `RP-8` และตรวจว่า problem rows ไม่ซ้ำกับชุดเดิม
+- คำนวณ [[exercises/observer-shift-known-point-20-answer-key|Answer Key — Observer Shift From Known Point]] ใหม่ตามสูตร `ระยะจาก ต. ไป RP × Lateral mils / 1000`
+
+## 2026-06-05 | fix | LLHC 88 85 AOL and Common DF
+- ปรับ [[exercises/plotting-board-llhc-88-85-40|แผ่นเรขา LLHC 88 85 — 40 ข้อ]] ให้แต่ละข้อมี AOL อยู่ในช่วง wrap `6300 - 0500`
+- ปรับ [[exercises/plotting-board-llhc-88-85-40-answer-key|Answer Key — แผ่นเรขา LLHC 88 85]] ให้ใช้ Common DF `4400`
+- คำนวณ `CHT DF = normalize(4400 + AOL - Gun Az)` ใหม่ครบ 40 ข้อ
+
+## 2026-06-05 | fix | Observer Shift RP problem format
+- ปรับ [[exercises/observer-shift-known-point-20|Exercise — Observer Shift From Known Point]] ให้โจทย์ใช้หัวตาราง `RP`, `มุมภาค RP`, `ระยะ`, `ทิศทาง`, `Lateral (mils)`, `TGT RG`, และ `ผลการแก้ทางดิ่ง (U/D)`
+- ปรับ [[exercises/observer-shift-known-point-20-answer-key|Answer Key — Observer Shift From Known Point]] ให้ label ตรงกับรูปแบบโจทย์
+- คงสูตร `LEFT/RIGHT = ระยะจาก ต. ไป RP × Lateral mils / 1000`
+
+## 2026-06-05 | exercise | LLHC 88 85 plotting board drill
+- สร้าง [[exercises/plotting-board-llhc-88-85-40|แผ่นเรขา LLHC 88 85 — 40 ข้อ]]
+- สร้าง [[exercises/plotting-board-llhc-88-85-40-answer-key|Answer Key — แผ่นเรขา LLHC 88 85]]
+- เงื่อนไข: ร้อยปืนใน `90008600 - 95008900`; ต.1/ต.2 ใน `90009200 - 96009400` และห่างกันอย่างน้อย `2,000 m`; RP/จล. ใน `92009500 - 95009700`; `LLHC 88 85`
+- Basis: `1 coordinate unit = 10 m`; range ปัด nearest 10 m; ใช้ `AHD/AOL 0000` และ common deflection `3200` เพราะโจทย์ไม่ได้ให้ AOL/Base DF
+- อัปเดต [[index|index.md]] — เพิ่ม exercise + answer key links
+
+## 2026-06-05 | fix/content | Observer Shift known point range multiplier
+- ปรับ [[exercises/observer-shift-known-point-20|Exercise — Observer Shift From Known Point]] ให้ `LEFT/RIGHT` ใช้ `RG to KP × Deviation mils / 1000` ไม่ใช้ `New TGT RG`
+- คำนวณเฉลย [[exercises/observer-shift-known-point-20-answer-key|Answer Key — Observer Shift From Known Point]] ใหม่ให้ OSKP-01 ถึง OSKP-20 ตาม rule ที่แก้
+- เพิ่ม OSKP-21 ถึง OSKP-40 พร้อมเฉลย และคง `ADD/DROP = New TGT RG − RG to KP`, `UP/DOWN` เป็น correction ทางดิ่ง
+
+## 2026-06-05 | fix | Classic chart grid label visual alignment
+- ปรับ Classic `FiringChart` ให้ grid line และเลข easting/northing ใช้ world-coordinate anchors เดียวกัน เพื่อให้พิกัดอย่าง `9200 9300` อยู่บนเส้น grid จริง
+- เปลี่ยน northing labels เป็น `textBaseline = middle` และกำหนด baseline ของ easting labels ชัดเจน โดยไม่แตะ coordinate parser หรือ mission data
+- เพิ่ม Classic grid frame alignment กับหลัก 100m เมื่อ LLHC มีเศษเมตร เพื่อให้ label `92/93` ตรงกับเส้น `9200/9300` เหมือน safety/preview path
+- แก้ Classic redraw ให้ใช้ aligned frame เดียวกับ hover/click ไม่ใช่ frame ดิบ เพื่อไม่ให้เส้นแนวนอนคลาดจาก readout
+
+## 2026-06-04 | fix | Classic chart mission line origin
+- ปรับ Classic `FiringChart` ให้เส้น GTL/mission line หา origin จาก mission-linked `FiringPoint` setup ก่อน fallback ไป `FiringUnit`
+- เพิ่ม linked FP origin เข้า chart fit bounds เพื่อไม่ให้เส้นถูก clip เมื่อ setup ใช้ FP คนละจุดกับ active unit snapshot
+
+## 2026-06-04 | content | ร้อย.ป.472 grid coordinates from firing point
+- สร้าง [[exercises/grid-coordinate-fp-data-r472-30|Exercise — ร้อย.ป.472 Grid Coordinates From Firing Point: 30 Targets]] เป็นโจทย์พิกัด 8 หลักให้ จนท. อ่าน Direction และ `CHT RG` จากที่ตั้งยิง
+- สร้าง [[exercises/grid-coordinate-fp-data-r472-30-answer-key|Answer Key — ร้อย.ป.472 Grid Coordinates From Firing Point]] แยกจากโจทย์ พร้อม `Gun Az`, `CHT RG (m)`, และ `CHT DF`
+- คุมเงื่อนไขทุกข้อให้อยู่ใน Direction จากปืน `6000-1600` และระยะ `7000-9000 m`
+
+## 2026-06-04 | ui/rule | Firing Sheet cell number remap
+- ปรับ Firing Sheet worksheet ให้ assign หมายเลขประจำ cell จาก rendered layout ที่ remap แล้ว โดยทุก rendered cell มี badge และ hidden spacer ไม่กินเลข
+- กำหนด record rows ให้ใช้ `16` visible cells ต่อแถว และผูกช่อง `ใน ยผ.` กับ `Cell 118` ตาม layout remap ปัจจุบัน
+- ลดขนาด label/value/cell badge ด้วย responsive clamp และ ellipsis/nowrap เพื่อไม่ให้ตัวอักษรล้น cell
+- อัปเดต root `firingsheet.md` และ [[Agentic/firing-sheet|Agentic Firing Sheet Rule]]
+
+## 2026-06-04 | fix | Shift from known point gun evidence
+- เพิ่มคอลัมน์ `Gun Az`, `CHT RG (m)`, และ `CHT DF` ใน [[exercises/shift-known-point-r472-t1-t2-answer-key|Answer Key — ร้อย.ป.472 Shift From Known Point]]
+- ใช้ active FP `รด.1 = 9298 8663`, `Base DF 4400`, `AOL 0000` เป็นหลักฐานปืนของ ร้อย.ป.472
+- Validate ครบ 20 แถวจาก target grid ในเฉลย
+
+## 2026-06-04 | fix/rule | M17 center-based adjustment plotting
+- เปลี่ยน backend M17 Adjust projection ให้ plottable adjustment row ทุกแถว plot จาก target center โดยตรง ไม่สะสม offset จาก previous plotted point
+- ปรับ GTL correction summary, Cell 003 source, and hover transition metadata ให้ใช้ `CENTER -> row` และ center-to-current correction
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]] ให้เลิกใช้ sequential/previous-to-current plotting rule
+
+## 2026-06-04 | fix | Observer Shift vertical correction column
+- เพิ่มคอลัมน์ `UP/DOWN (m)` ใน [[exercises/observer-shift-known-point-20|Exercise — Observer Shift From Known Point]] ตาม shift CFF vertical correction
+- อัปเดต [[exercises/observer-shift-known-point-20-answer-key|Answer Key — Observer Shift From Known Point]] ให้ call shift elements ลงท้ายด้วย `UP/DOWN`
+- คืน OSKP-12 ถึง OSKP-20 ตามค่าตารางล่าสุดของผู้ใช้ แล้วคำนวณเฉลยใหม่ให้ตรง
+
+## 2026-06-04 | fix | Observer Shift high range-difference examples
+- ปรับ [[exercises/observer-shift-known-point-20|Exercise — Observer Shift From Known Point]] ให้ OSKP-12 ถึง OSKP-20 เป็นกลุ่ม high range-difference examples
+- อัปเดต [[exercises/observer-shift-known-point-20-answer-key|Answer Key — Observer Shift From Known Point]] ให้ `LEFT/RIGHT` และ `ADD/DROP` ตรงกับระยะเป้าหมายใหม่ชุด high-difference
+
+## 2026-06-04 | content | observer shift from known point exercise
+- สร้าง [[exercises/observer-shift-known-point-20|Exercise — Observer Shift From Known Point: 20 Examples]] สำหรับผู้ตรวจการณ์คำนวณ shift elements จาก RG to KP, Direction, deviation mils, และ New TGT RG โดยไม่ผูกกับ ต.1/ต.2
+- สร้าง [[exercises/observer-shift-known-point-20-answer-key|Answer Key — Observer Shift From Known Point]] แยกจากโจทย์ พร้อม `LEFT/RIGHT`, `ADD/DROP`, และ call shift elements
+- อัปเดต [[index|index.md]] เพิ่มรายการแบบฝึกและเฉลยชุด Observer Shift From Known Point
+
+## 2026-06-04 | content | ร้อย.ป.472 shift from known point exercise
+- สร้าง [[exercises/shift-known-point-r472-t1-t2|Exercise — ร้อย.ป.472 Shift From Known Point: ต.1 / ต.2]] จาก Known Point `9200 9700` ให้ ต.1 และ ต.2 เป็นผู้ขออย่างละ 10 ตัวอย่าง
+- สร้าง [[exercises/shift-known-point-r472-t1-t2-answer-key|Answer Key — ร้อย.ป.472 Shift From Known Point]] แยกจากโจทย์ พร้อม target grid และ check OT direction/range
+- อัปเดต [[index|index.md]] เพิ่มรายการแบบฝึกและเฉลยชุด Shift From Known Point
+
+## 2026-06-04 | fix | Adjusting Element fuze and worksheet initial adjust count
+- จำกัด Fire Order Element 2 `Fuze (adj)` ในหน้า Issue Fire Order และ Fire Order SOP ให้เหลือ `ช.ไว`, `ช.เวลา`, `ช.วีที` พร้อม normalize legacy `MTSQ/PROX`
+- ปรับ `Rounds in adj` ให้ validate เป็นจำนวนเต็ม, แสดงเลขวงกลมใน worksheet, และให้ Cell 77 ของ `ADJUST FIRE` เป็นคำสั่งยิงเริ่มแรก เช่น `ร้อย.472 #2 ① รบ. ช.ไว` โดยไม่ใส่ `GFT`
+- ปรับ Cell 120 ของ initial `ADJUST FIRE` ให้นับจากกระบอกปรับ 1 กระบอก และเพิ่มเลขวงกลมจาก `Method of Fire for Effect` ในช่อง `ใน ยผ.`
+- อัปเดต root `FireOrder.md`, `firingsheet.md`, `Ammocount.md`, `FireMissionProcessing.md`, และ Agentic mirror/shared pages ที่เกี่ยวข้อง
+
+## 2026-06-04 | ui/rule | M17 cross-panel record hover
+- เพิ่ม shared hover state ใน M17 Adjust record modal เพื่อให้ hover record ใน Panel 1 หรือ Panel 3 แล้ว highlight record เดียวกันทั้งสอง panel พร้อมกัน
+- ใช้ key ร่วมจาก `roundId` สำหรับ saved rows และ `row.id` สำหรับ draft rows โดยไม่เปลี่ยน backend projection หรือ persistence
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 equal record row height
+- ล็อก body record row height ของ numbered table ใน Panel 1 และ Panel 3 ของ M17 Adjust record modal ให้ใช้ค่าเดียวกัน
+- ใช้ shared CSS variable เพื่อให้ saved/edit/draft rows และ Panel 3 solution rows มี rhythm เท่ากัน
+
+## 2026-06-03 | ui/rule | M17 floating correction controls and row hover
+- ปรับ Panel 1 ของ M17 Adjust record modal ให้ปุ่ม `ซ้าย/ขวา` และ `เพิ่ม/ลด` เป็น floating text ไม่มี boxed side button
+- หลัง saved row แล้ว numeric input ของ Panel 1 เปลี่ยนเป็น text-only value slot โดยยัง reserve geometry เดิม ไม่ให้ row/column ขยับ
+- กำหนด body row height ของ Panel 1/3 ให้เท่ากัน และเพิ่ม full-row hover highlight: Panel 1 ใช้ OTL green, Panel 3 ใช้ GTL red
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/backend/rule | M17 blank correction value means zero
+- ปรับ Panel 1 ของ M17 Adjust record modal ให้เมื่อเลือก `ซ้าย/ขวา` หรือ `เพิ่ม/ลด` แล้วไม่ใส่ตัวเลข ให้ normalize เป็นค่า `0`
+- Frontend preview/save ส่ง side-only correction เป็น `ซ้าย 0`, `ขวา 0`, `เพิ่ม 0`, หรือ `ลด 0`
+- Backend projection normalize draft/saved side-only correction เป็น `0` ด้วย เพื่อไม่ fallback เป็นค่า saved เดิมหรือมองเป็น missing data
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | M17 remove EDIT status label
+- ตัดคำว่า `EDIT` ออกจากการแสดงผลใน M17 Adjust record modal โดยยังคง reserve พื้นที่ status เพื่อไม่ให้ Panel 1 row ขยับตอนเข้า edit
+- ปรับ label ของ draft-override ให้ไม่แสดง `EDIT`; `DRAFT` ยังใช้ได้สำหรับ draft rows
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | M17 Panel 1 fixed edit toggles
+- ปรับ Panel 1 ของ `M17 ADJUST FIRING — บันทึกผลการยิง` ให้ edit/add ใช้ inline editor ตำแหน่ง fixed ไม่เกิด layout shift
+- เปลี่ยน correction ทางทิศเป็น word toggle `ซ้าย/ขวา` และ correction ทางระยะเป็น word toggle `เพิ่ม/ลด` พร้อม numeric input ใน cell เดิม
+- Reserve action-button slot และ status line ในแต่ละ row เพื่อให้เข้า edit mode แล้ว row height, column, และปุ่มไม่ขยับ
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | M17 record modal no font glow
+- ปิด text glow/text-shadow ทั้งหมดใน `M17 ADJUST FIRING — บันทึกผลการยิง` โดยให้ font ใช้สีและน้ำหนักตัดพื้นหลังแทน
+- คง panel/background/border glow เป็น structural emphasis ได้ แต่ไม่ให้ตัวหนังสือเรืองแสง
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | M17 Firing Sheet return path
+- ปรับปุ่ม `แผ่นบันทึกการยิง` จาก M17 Adjust record modal ให้เปิด Firing Sheet ซ้อนบน M17 modal ที่ยัง mounted อยู่
+- เมื่อปิด Firing Sheet จะกลับไปยัง `M17 ADJUST FIRING — บันทึกผลการยิง` state เดิม โดยไม่ reset draft/scroll/local modal state
+- อัปเดต root `m17adjustfiringmode.md`, [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]], root `firingsheet.md`, และ [[Agentic/firing-sheet|Agentic Firing Sheet Rule]]
+
+## 2026-06-03 | ui/rule | M17 Cell 007 numeric comparison display
+- ปรับ Cell 007 ใน Panel 3 ของ M17 Adjust record modal ให้แสดงตัวเลขล้วนรูปแบบ `ELEV (QE)` เช่น `722.6 (742.6)` โดยตัด label `QE` ในวงเล็บออก
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | M17 record modal panel width rebalance
+- ปรับ M17 Adjust record modal เป็นสัดส่วน Panel 1/2/3 = `30% / 30% / 40%`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/backend/rule | M17 Panel 3 ELEV QE selection
+- เพิ่ม `SI` และ `QE` ใน `firingSolutionContext.initialEvidence` ของ M17 Adjust เพื่อให้ Header Strip Panel 3 แสดง `ELEV | SI | QE` จาก backend projection
+- เพิ่ม toggle `ELEV / QE` ใน Header Strip Panel 3 default เป็น `ELEV`; Cell 007 แสดง `ELEV(QE)` และปุ่ม `แผ่นบันทึกการยิง` export selected vertical evidence ลง Cell `ย`
+- อัปเดต root `m17adjustfiringmode.md`, [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]], root `firingsheet.md`, และ [[Agentic/firing-sheet|Agentic Firing Sheet Rule]]
+
+## 2026-06-03 | ui/rule | M17 rail endpoint cleanup
+- เอาจุด/marker ที่ปลายเส้น rail ของ M17 plotting board ออก ให้เหลือเฉพาะ plain OTL/GTL line segments
+- คง active rail สว่างและ inactive rail จางตาม behavior เดิม
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | M17 inactive rail dim state
+- ปรับ M17 plotting board ให้ rail ของ mode ที่ไม่ได้เลือกจางลงเป็น reference เท่านั้น
+- Active rail ยังสว่างตาม mode ปัจจุบัน และ plotted adjustment points ยังคงสีตาม active OTL/GTL
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | M17 dual OTL GTL rails
+- ปรับ M17 plotting board ให้แสดง rail ทั้ง OTL สีเขียวและ GTL สีแดงพร้อมกันจากขอบ disk ถึงหลัก `100m`
+- เอาหัวลูกศรออกจาก plotting index marker/rail rendering
+- สี plotted adjustment points ยังตาม active mode: OTL เขียว, GTL แดง โดยไม่เปลี่ยน backend projection หรือ persistence
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | M17 active frame plotting rail
+- เพิ่ม active-frame rail บน M17 plotting board จากขอบ disk ถึงหลัก `100m` ตามแกน OTL/GTL ปัจจุบัน
+- ปรับสี plotted adjustment points และ hover transition line ใน M17 Adjust ให้ตาม mode: OTL สีเขียว, GTL สีแดง
+- Scope เฉพาะ frontend rendering ของ M17 Adjust; ไม่เปลี่ยน backend projection, coordinates, `MissionRound`, หรือ persistence
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | M17 Panel 3 DF/QE evidence export
+- เพิ่ม semantic evidence glow ให้คอลัมน์ `DF` และ `QE` ใน Panel 3 ของ M17 Adjust record modal โดยไม่ผูกกับเลข cell-counter แบบ hard-code
+- ปุ่ม `แผ่นบันทึกการยิง` ใน Panel 3 export ทุก row ที่เห็นใน Panel 3 ไป overlay ค่า `DF`/`QE` ลง Firing Sheet record rows ผ่าน `FiringSheet.cellValues`
+- Export รองรับ saved + draft rows เป็น worksheet snapshot เท่านั้น ไม่สร้างหรือ update `MissionRound`
+- อัปเดต root `m17adjustfiringmode.md`, [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]], root `firingsheet.md`, และ [[Agentic/firing-sheet|Agentic Firing Sheet Rule]]
+
+## 2026-06-03 | ui/rule | HUB Firing Chart fullscreen preview frame
+- ปรับปุ่ม `Full Screen` ของ Hub `FIRING CHART PREVIEW` ให้เปิด fullscreen chart ด้วย locked preview frame เดียวกับ panel preview
+- Fullscreen chart ใช้ grid เต็มพื้นที่ modal, pan/zoom/interaction เหมือน preview, และไม่ fallback ไป normal chart fit
+- Suppress warning `พิกัดบางจุดอยู่ต่ำกว่า/ซ้ายกว่า LLHC` ใน locked preview/fullscreen frame เพราะ frame นี้เลื่อนได้
+- อัปเดต `SafetyRule.md`, [[Agentic/safety/safety-rule|Agentic Safety Rule]], [[Agentic/safety/changelog|Safety changelog]], `FireMissionProcessing.md`, และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing Rule]]
+
+## 2026-06-03 | ui | M17 Panel 3 remove Column 008
+- เอา Column 008 / `WARN` ออกจาก Panel 3 DF/QE numbered table ใน M17 Adjust record modal
+- ปรับ colgroup เป็น 7 columns ให้จบที่ `QE` และคง row warnings ไว้เป็น hover/title metadata แทนคอลัมน์ที่มองเห็น
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui/rule | HUB preview and Safety-T action cleanup
+- ย้าย `Conduct Safety Area` จาก `FIRING CHART PREVIEW` ไปอยู่ header ของ `Safety - T` ข้าง `Detail`
+- ตัดปุ่ม `Execute` ออกจาก Hub `Safety - T` โดยคง Classic Safety manual Execute และ shared auto-execute
+- จำกัด Hub `FIRING CHART PREVIEW` ให้ `Chart` mode มีเฉพาะ `Full Screen`; แสดง toggle `Chart / M17` และปุ่ม `บันทึกผลการยิง` เฉพาะ DDL `M17 Adjust Fire`
+- อัปเดต `SafetyRule.md`, [[Agentic/safety/safety-rule|Agentic Safety Rule]], [[Agentic/safety/changelog|Safety changelog]], `FireMissionProcessing.md`, และ [[Agentic/fire-mission-processing|Agentic Fire Mission Processing Rule]]
+
+## 2026-06-03 | ui | M17 full-width OTL GTL frame toggle
+- ปรับปุ่ม `OTL` / `GTL` ใน Panel 2 ของ M17 Adjust record modal ให้เป็น toggle 50/50 เต็มความกว้าง Panel 2
+- ใช้สีตาม frame: `OTL` palette เขียว และ `GTL` palette แดง ทั้ง base/hover/active state
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 lead-left centered single-line strips
+- ปรับ Header Strip Panel 2/3 ของ M17 Adjust record modal ให้ `AA1008` / `DF/QE` ชิดซ้ายตามปกติ
+- จัด metric ที่เหลือให้อยู่กลางพื้นที่ header และแสดงเป็น label-value pair แบบ single-line พร้อม underline rail เดิม
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 centered header metric stacks
+- จัด Header Strip Panel 2/3 ของ M17 Adjust record modal ให้ metric เป็น label-over-value stack อยู่กึ่งกลาง
+- คง underline rail design เดิม, separator `|`, hard amber lead block, และ single-line fixed header row
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 underline rail evidence strips
+- เปลี่ยน Header Strip Panel 2/3 ของ M17 Adjust record modal จาก pale filled value เป็น transparent value text พร้อม underline rail
+- Panel 2 rail เปลี่ยนตาม active frame: OTL เขียว, GTL แดง; Panel 3 ใช้ amber rail สำหรับ initial evidence
+- คง hard amber lead block, muted label, separator `|`, และ single-line alignment โดยไม่แตะ backend/projection/persistence
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 hard block evidence strips
+- ปรับ Header Strip Panel 2/3 ของ M17 Adjust record modal เป็น FDC Evidence Strip: hard amber lead block, muted label, square filled value
+- Panel 2 ใช้ value fill ตาม active mode: OTL เขียว, GTL แดง; Panel 3 ใช้ amber/neutral สำหรับ initial evidence
+- ตัด `หลักฐานยิงเริ่มแรก` ออกจาก Panel 3 Header Strip และย่อ `100/CHT RG` เป็น `100/RG` เฉพาะ display
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 active table header glow
+- เพิ่ม glow ให้ Header Table Cell ใน Panel 1 และ Panel 3 ของ M17 Adjust record modal ตาม active frame
+- เปลี่ยนสีเส้นตารางของ panel active เป็นเขียว/แดงให้ตัดกับ behavior เรืองแสง และวาง override หลัง base table CSS เพื่อไม่โดนทับ
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 panel glow seam smoothing
+- ปรับ glow ของ M17 Adjust record modal จาก outer shadow ชนกัน เป็น inset glow พร้อม seam overlay ตาม active frame
+- ลดรอยต่อกระตุกระหว่าง Panel 1-2 ใน OTL และ Panel 2-3 ใน GTL ให้เนียนขึ้นโดยไม่เพิ่ม card/frame ซ้อน
+
+## 2026-06-03 | ui | M17 Panel 3 floating firing sheet button
+- ปรับปุ่ม `แผ่นบันทึกการยิง` ใน Panel 3 ของ M17 Adjust record modal ให้เป็นปุ่มลอยเต็มความกว้าง panel
+- เอา footer frame/grid border รอบปุ่มออก และเพิ่ม padding-bottom ให้ table scroll ไม่ถูกปุ่มทับ
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | fix | M17 Header Strip glow cascade
+- แก้ Header Strip glow ของ M17 Adjust record modal ที่ไม่แสดง เพราะ base header background override selector เดิม
+- เพิ่ม selector ที่ specificity สูงกว่าและอยู่หลัง base header rule เพื่อให้ Header Strip เรืองแสงตาม active panel จริง
+
+## 2026-06-03 | ui | M17 Panel 2 Header Strip target-only lead
+- ตัด `OTL` และ `GTL` ออกจาก lead ของ Header Strip Panel 2 ให้เหลือ `<TGT NUMBER> | OT RG | OT DIR` หรือ `<TGT NUMBER> | CHT DF | CHT RG`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 Panel 2 Header Strip wording
+- ตัดคำว่า `on` ออกจาก Header Strip Panel 2 ใน M17 Adjust record modal ให้เหลือ `OTL <TGT NUMBER>` และ `GTL <TGT NUMBER>`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 Panel 2 active-frame Header Strip
+- ปรับ Header Strip ของ Panel 2 ใน M17 Adjust record modal ให้แสดงตาม active frame: `OTL on <TGT NUMBER> | OT RG | OT DIR` หรือ `GTL on <TGT NUMBER> | CHT DF | CHT RG`
+- ตัด `OT FAC` ออกจาก Header Strip Panel 2 ตามรูปแบบใหม่ และยังคง single-line/fixed-row alignment
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 record modal aligned Header Strips
+- ปรับ Header Strip ของทั้ง 3 panel ใน M17 Adjust record modal ให้เป็น single-line และอยู่แนวเดียวกันบน fixed 42px header row
+- ให้ Header Strip เรืองแสงตาม active panel ของตัวเอง: `OTL` เน้น Panel 1-2 และ `GTL` เน้น Panel 2-3
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 record modal Panel 2 single-line header and stronger frame glow
+- จำกัด scope การปรับค่า `OT DIR`, `OT RG`, และ `OT FAC` ไว้ที่ Header ของ Panel 2 ใน M17 Adjust record modal
+- บังคับ Header Panel 2 ของ M17 record modal ให้เป็น single-line พร้อม overflow ที่ไม่ดัน layout
+- เพิ่มน้ำหนัก active-frame glow: `OTL` เน้น Panel 1-2 สีเขียว และ `GTL` เน้น Panel 2-3 สีแดงให้เห็นชัดขึ้นโดยไม่สร้าง card ซ้อน
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 OT header and frame glow
+- ย้าย `OT DIR`, `OT RG`, และ `OT FAC` ไปไว้ที่ Header ของ M17 `FIRING CHART PREVIEW` และ Header ของ Panel 2 ใน M17 Adjust record modal แทน meta strip ใน board body
+- สลับปุ่ม frame เป็น toggle ล่างแบบ 50/50 โดย `OTL` อยู่ซ้ายและ `GTL` อยู่ขวา
+- เพิ่ม active-frame glow: `OTL` เรืองแสงเขียวอ่อนที่ Panel 1-2 และ `GTL` เรืองแสงแดงอ่อนที่ Panel 2-3
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-03 | ui | M17 Panel 3 header evidence floats on surface
+- เอา evidence card/container ที่ซ้อนใน Header Panel 3 ออก ให้ข้อมูลหลักฐานยิงเริ่มแรกลอยบน header surface เดียวกันโดยตรง
+- คง value fill สีตัดพื้นหลังไว้ แต่ไม่สร้างกล่อง evidence ซ้อนอีกชั้น
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | ui | M17 record header opaque surface
+- ปรับ M17 Adjust record modal header และ initial evidence surface ให้เป็นพื้นทึบ ไม่ให้ grid background ของ modal ทะลุขึ้นมาใน header
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | ui | M17 Panel 2 label and Panel 3 single-line header
+- ตัด text label `PANEL 2` ออกจาก M17 Adjust record modal header โดยคง label ใช้งานจริง `M17`
+- ปรับ Header Panel 3 ให้ `DF / QE` และหลักฐานยิงเริ่มแรกอยู่ใน single-line surface เดียว คั่นด้วย `|`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | ui | M17 record modal header label cleanup
+- ตัด text label `PANEL 1` และ `PANEL 3` ออกจาก M17 Adjust record modal header โดยคง label ใช้งานจริง `ผลการแก้` และ `DF / QE`
+- ปรับหลักฐานยิงเริ่มแรกใน Header Panel 3 ให้เป็น single surface เดียว คั่นด้วย `|` และเติมพื้นหลัง value ด้วยสีตัด modal surface
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | ui | Firing Sheet cell-number toggle
+- เพิ่ม toggle `CELL NO` ที่ header ฝั่งขวาของ Firing Sheet modal ข้างปุ่มปิด เพื่อเปิด/ปิดตัวเลขประจำ cell
+- Toggle เป็น display-only: ซ่อน/แสดง `.worksheet-badge` โดยไม่เปลี่ยน cell mapping, `cellValues`, snapshot, หรือ persistence
+- อัปเดต root `firingsheet.md` และ [[Agentic/firing-sheet|Agentic Firing Sheet Rule]]
+
+## 2026-06-02 | ui | M17 Panel 3 firing sheet footer button
+- เพิ่มปุ่ม `แผ่นบันทึกการยิง` ที่ footer ของ Panel 3 ใน M17 Adjust record modal เพื่อเปิด Firing Sheet modal เดิม
+- ปุ่มนี้เป็น navigation entry เท่านั้น ไม่ recompute M17 projection, ไม่ mutate adjustment rows, และไม่สร้าง sheet model ใหม่
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | ui | M17 orthogonal hover transition line
+- ปรับ M17 hover transition ให้ลากเส้น Previous → Current เป็นแนวมุมฉาก และให้ comment box หลบทั้ง plotted points กับเส้น transition
+- Hover comment ของ OTL/GTL ใช้ single-line ตาม active mode และแสดงเฉพาะ `เพิ่ม`/`ลด` โดยไม่เติม `A`/`D`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | ui | M17 mode-specific hover transition comment
+- ปรับ M17 hover comment ให้เป็น single-line ตาม active mode เท่านั้น และลากเส้น Previous → Current โดย tooltip หลบ plotted points
+- Hover จุดปรับการยิงใน OTL/GTL จะแสดง transition เช่น `2 -> 3 | OTL: ...` หรือ `2 -> 3 | GTL: ...`; ไม่แสดง OTL/GTL พร้อมกันและไม่แสดง Cell003 ใน hover
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | fix | M17 Cell003 side display and hover transition
+- ปรับ M17 Panel 3 `ตัวแก้ทิศ` ให้ใช้ fixed `100/CHT RG` จาก initial evidence header, ปัดเป็น whole mil, และ display เป็น `ซ้าย/ขวา` พร้อมค่า แต่ยังเก็บ signed value สำหรับ DF accumulation
+- เพิ่ม transition metadata สำหรับ plottable M17 points และขยาย hover comment ให้แสดง `2 -> 3`, GTL direction/range, Add/Drop, และ Cell003
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | fix | M17 sequential OTL corrections and accumulated DF
+- Updated `m17adjustfiringmode.md` and `TC/wiki/Agentic/m17adjustfiringmode.md` to lock M17 adjustment rows as sequential OTL deltas: first row from target center, later rows from previous plotted point, with lifecycle rows not advancing the plot.
+- Backend M17 projection now reports Panel 3 GTL correction as previous-to-current delta, carries Drop/D metadata for `ลด`, signs Cell 003 as left positive/right negative, and accumulates DF from initial `CHT DF`.
+
+## 2026-06-02 | ui | M17 evidence header separators
+- ปรับ Header `PANEL 3 DF / QE` ของ M17 record modal ให้คั่นหลักฐานยิงเริ่มแรกด้วย `|` ระหว่าง `CHG`, `CHT DF`, `100/CHT RG`, `CHT RG`, และ `ELEV`
+
+## 2026-06-02 | ui/computation | M17 primary direct CHT firing data
+- ปรับ rule และ frontend path สำหรับ `PRIMARY COMPUTATION` เมื่อเลือก `M17 Adjust Fire` ให้ใช้ `CHT DF` และ `ELEV @ CHT RG` ยิงตรง
+- เพิ่ม inactive shade สำหรับ Drift/DFT และ SI/SITE พร้อม snapshot flags เพื่อให้ Fire Order/Firing Sheet ไม่ recompute ค่าที่ไม่ใช้กลับมา
+- อัปเดต root `FireMissionProcessing.md`, `m17adjustfiringmode.md`, [[Agentic/fire-mission-processing|Agentic Fire Mission Processing Rule]], และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | backend/ui | M17 initial firing evidence header
+- เพิ่ม `firingSolutionContext.initialEvidence` ใน M17 projection สำหรับ `CHG`, `CHT DF`, `100/CHT RG`, `CHT RG`, และ `ELEV`
+- เปลี่ยน Header `PANEL 3 DF / QE` ของ M17 record modal ให้ render metric chips จาก backend evidence แทน `CHT RG เริ่มแรก` / `BASE`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | ui | Primary Computation adjust-fire method DDL
+- ปรับ `PRIMARY COMPUTATION` ให้ DDL วิธีปรับการยิงเป็น source แสดงสถานะหลัก โดยไม่แสดง badge แยกหลังเลือก
+- เพิ่ม rule ว่า DDL หลัง Fire Order/EOM ต้อง disabled แต่ยังแสดงค่าที่เลือก และ `Precision Registration` ยังแสดงปุ่ม `Lazy Z`
+- อัปเดต `FireMissionProcessing.md` ให้ตรงกับ behavior ใหม่
+
+## 2026-06-02 | ui | M17 Panel 3 DF column order
+- ย้ายคอลัมน์ `DF` ใน Panel 3 มาอยู่ถัดจาก Cell 003 `ตัวแก้ทิศ` เพื่อให้ cell order เป็น `GTL ทิศ` → `ตัวแก้ทิศ` → `DF`
+
+## 2026-06-02 | backend/ui | M17 fixed initial CHT RG direction factor
+- เปลี่ยนสูตร Panel 3 `ตัวแก้ทิศ` เป็น `(((100 / CHT_RG_initial_km) * 1.0186) * Cell 002) / 100` โดย backend ใช้ `CHT RG เริ่มแรก` แบบ fixed และ magnitude จาก `GTL ทิศ`
+- เพิ่ม `firingSolutionContext.initialChartRange` ใน M17 projection และแสดง `CHT RG เริ่มแรก`/`BASE` ข้าง header `PANEL 3 DF / QE`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | backend/ui | M17 Panel 3 direction factor column
+- เพิ่ม backend field `adjustmentTableRows[].correction.gtl.directionFactor` สำหรับคอลัมน์ `ตัวแก้ทิศ` โดยใช้สูตร `(100 / Chart RG km) * 1.0186` และ Round Half to Even ที่ 0.1 mil
+- เพิ่มคอลัมน์ `ตัวแก้ทิศ` ด้านขวาของ `GTL ทิศ` ใน Panel 3 และปรับ colgroup ให้ยังเป็น single-surface numbered table
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | fix | HUB Firing Table modal viewport
+- แก้ HUB `FIRING TABLE` fullscreen modal ให้ Firing Table panel ใช้ full-height flex layout พร้อม internal table scroll
+- เพิ่ม `min-h-0` / `min-w-0` constraints และ padding ฝั่ง content เพื่อไม่ให้ตารางถูก parent `overflow-hidden` ตัดแถวล่างหรือคอลัมน์ขวา
+
+## 2026-06-02 | fix | M17 OTL direct correction plotting
+- แก้ backend M17 OTL plot offsets ให้ตาม correction command โดยตรง: `ซ้าย` = ซ้าย OTL, `ขวา` = ขวา OTL, `เพิ่ม` = forward OTL, `ลด` = back OTL
+- ปรับ observed-deflection fallback ให้ derive correction side ก่อน plot ไม่ใช้ observed side ตรง ๆ
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | fix | M17 Panel 3 preserves Panel 1 direction labels
+- ปรับ Panel 3 GTL correction display ให้คง direction labels จาก Panel 1 (`ซ้าย`/`ขวา`, `เพิ่ม`/`ลด`) และใช้เฉพาะ magnitude จาก GTL offset
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | fix | M17 Panel 3 GTL direction semantics
+- แก้ Panel 3 GTL direction display ให้ใช้ correction-command semantics เดียวกับ Panel 1: right-offset บวก = `ซ้าย`, right-offset ลบ = `ขวา`
+- คง range semantics เดิม: along-offset ลบ = `เพิ่ม`, along-offset บวก = `ลด`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-02 | ui/backend | M17 Panel 3 GTL correction display
+- เพิ่ม GTL correction summary ใน backend `adjustmentTableRows[]` โดย reproject OTL plot offset เข้า GTL และคืน row warning เมื่อ GTL geometry ไม่ครบ
+- ปรับ Panel 3 ให้แสดง `GTL ทิศ` / `GTL ระยะ` จาก backend แทน correction frame เดิม ขณะที่ DF/QE flow ยังใช้ adjusted target เดิม
+- ปรับ Panel 1/3 numbered tables เป็น single surface ใช้ panel border เป็นขอบนอก ลด row/cell density ประมาณ 30% และลบ `LINK`/`LINKED`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]]
+
+## 2026-06-01 | fix | M17 Adjust hook order
+- แก้ React error `Rendered more hooks than during the previous render` ใน `M17AdjustFiringPanel`
+- ย้าย wheel zoom `useCallback` ให้อยู่ก่อน early return branches เพื่อให้จำนวน hooks คงที่ทุก render
+
+## 2026-06-01 | ui | Hip Shoot input layout revision
+- ปรับ `HipShootFiringPointManager` ให้ reference points เป็น single-line rows บน desktop และ wrap เป็น grid responsive เมื่อพื้นที่แคบ
+- ตั้ง `Source` default ของ Hip Shoot references เป็น `Manual Grid` และให้ `Position / KP` เริ่มที่ placeholder `เลือกจุดอ้างอิง`
+- ย้าย `Altitude`, `Solved Easting`, และ `Solved Northing` มาอยู่ row เดียวกัน พร้อม missing-field red state และ solved glow เฉพาะ namespace `hip-shoot-*`
+- ลบ missing-reference status text เดิมออกจาก UI โดยยังคง validation block save และ error geometry อื่นไว้
+
+## 2026-06-01 | ui | M17 Adjust fixed 20m grid
+- ถอด toggle `1 SQ` / `5m` / `10m` / `20m` ออกจาก M17 Adjust header
+- Fix M17 Adjust board grid เป็น `1 SQ = 20m` เสมอ โดยยังคง wheel/scroll zoom แยกจาก grid scale
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]] ให้ระบุว่าไม่มี scale toggle
+
+## 2026-06-01 | ui | M17 Adjust default scale and wheel zoom
+- ปรับ M17 Adjust scale default เป็น `1 SQ = 20m`
+- ซ่อน label `1 SQ = ... M` ด้านล่างในตัว M17 board โดยให้ active scale อยู่ที่ header control เท่านั้น
+- ถอด component ปุ่ม zoom `+/-/reset` และเปลี่ยนเป็น wheel/scroll zoom บน board โดยตรง
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]] ให้ล็อก behavior ล่าสุด
+
+## 2026-06-01 | ui | M17 Adjust numbered correction tables
+- ปรับ Panel 1 ของ M17 Adjust record modal ให้เป็น numbered-cell table สำหรับ round/source, แก้ทิศ, แก้ระยะ, และ action
+- ปรับ Panel 3 ให้เป็น numbered-cell DF/QE table โดยใช้ cell-numbering convention เดียวกับ Panel 1
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]] ให้ล็อก table behavior ล่าสุด
+
+## 2026-06-01 | ui | M17 Adjust record modal single surface
+- ปรับ M17 Adjust record modal 3 panel ให้เป็น single continuous surface มี divider ภายในแทน panel cards แยกกัน
+- ปรับ Panel 1 records ให้เป็น single-line rows รวม round/source, ผลการแก้หรือ input, และ action buttons ในแถวเดียว
+- ปรับ Panel 3 DF/QE projection ให้ reuse single-line row structure แบบ Panel 1 แทน detached table block
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]] ให้ล็อก layout behavior ใหม่
+
+## 2026-06-01 | ui | M17 Adjust record modal three-panel separation
+- แยก M17 Adjust `บันทึกผลการยิง` ออกจาก CFF Summary legacy modal; M17 preview header เปิด modal 3 panel: ผลการแก้ / M17 / DF-QE table
+- ขยาย backend M17 projection response ด้วย `adjustmentTableRows[]` สำหรับ correction-only rows, adjusted target chart range, DF, QE, และ warnings เมื่อ setup/Table F/G ไม่ครบ
+- Manual M17 rows preview ผ่าน endpoint เดิมและ save ผ่าน `MissionRound`; saved CFF Summary rounds แสดงเป็น linked canonical rows
+- อัปเดต root `m17adjustfiringmode.md`, [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]], `FireMissionProcessing.md`, และ [[Agentic/fire-mission-processing|Fire Mission Processing Rule]]
+
+## 2026-06-01 | ui | M17 Adjust scale zoom and OTL/GTL checks
+- ปรับ backend M17 Adjust projection ให้ OT/GTL range ใช้ grid coordinate delta × 10m และเพิ่ม `board.frames.otl/gtl` พร้อม per-point center-distance checks
+- เพิ่ม HUB M17 display controls: `1 SQ = 5m/10m/20m`, zoom controls, และปุ่ม frame `GTL`/`OTL` บน board โดยไม่ mutate `MissionRound`
+- อัปเดต root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]] ให้ล็อก behavior ใหม่
+
+## 2026-06-01 | fix | HUB Record of Fire modal render path
+- แก้ Modal `บันทึกผลการยิง` ใน HUB ที่กดแล้วไม่ขึ้น เพราะ `ScenarioPage` return HUB branch ก่อนถึง JSX modal เดิม
+- ย้าย Modal `บันทึกผลการยิง` และ `บันทึกหลักฐานกะกำหนด` เป็น `adjustmentModals` shared JSX แล้ว render ทั้ง HUB และ Classic โดยไม่ switch กลับ Classic
+- คง M17 Adjust draft preview และ `MissionRound` save flow เดิม
+
+## 2026-06-01 | ui | M17 Adjust Firing Mode rule and backend projection
+- สร้าง root `m17adjustfiringmode.md` และ [[Agentic/m17adjustfiringmode|Agentic M17 Adjust Firing Mode Rule]] พร้อม trigger/navigation ใน schema, `AGENTS.md`, `CLAUDE.md`, index, และ overview
+- อัปเดต `FireMissionProcessing.md` และ [[Agentic/fire-mission-processing|Fire Mission Processing Rule]] ให้ M17 Adjust ใช้ backend projection, แยกจาก Special Correction, และไม่ plot `ยิงซ้ำ`/`จบภารกิจ`
+- เพิ่ม backend service/API `GET /api/missions/:id/m17-adjust-firing` และ `POST /api/missions/:id/m17-adjust-firing/preview` โดยใช้ `MissionRound`/JSON fields เดิม
+- เพิ่ม HUB switch Chart/M17 และปุ่ม Header เปิด Modal `บันทึกผลการยิง`; M17 panel render จาก backend projection/preview shape เดียวกัน
+
+## 2026-06-01 | ui | Separate FP and Hip Shoot modals
+- แยก `FiringPointManager` ให้กลับเป็น Manual FP manager เท่านั้น
+- สร้าง `HipShootFiringPointManager` เป็น component/modal เฉพาะสำหรับ Hip Shoot พร้อม design namespace `hip-shoot-*`
+- ปรับ Hub `Hip Shoot` button ให้เปิด `hub-hip-shoot` คนละ modal กับ `FP`; root `hipshoot.md` และ [[Agentic/hipshoot|Agentic Hip Shoot FP Mode Rule]] ระบุห้ามรวม design/component
+- Entry นี้ supersede layout ก่อนหน้าที่เคยทำ Hip Shoot เป็น mode ใน FP modal; ตอนนี้ FP modal และ Hip Shoot modal แยกกันคนละ design
+
+## 2026-06-01 | ui | Hip Shoot two-panel modal
+- ปรับ Hub `FIRING POINT` modal เป็น `80vw`
+- จัด Hip Shoot workflow เป็น 2 panel: ซ้าย input/reference/action และขวา Chart Preview เต็มความสูงของ modal
+- คง Manual `FP` flow เป็นฟอร์มเดิมโดยไม่แสดง chart panel
+
+## 2026-06-01 | ui | Hip Shoot separate FP header button
+- ย้าย entry point ของ Hip Shoot ออกจาก `+FP` flow ใน Hub `FIRING POINT` modal
+- เพิ่มปุ่ม `Hip Shoot` แยกข้างปุ่ม `FP` ที่ header ของ Hub `FIRING POINT` panel; `FP` เปิด Manual Grid เท่านั้น ส่วน `Hip Shoot` เปิด workflow Hip Shoot โดยตรง
+- อัปเดต root `hipshoot.md` และ [[Agentic/hipshoot|Agentic Hip Shoot FP Mode Rule]] ให้ตรงกับ interaction ใหม่
+
+## 2026-06-01 | ui | Hip Shoot FP mode
+- สร้าง root `hipshoot.md` และ [[Agentic/hipshoot|Agentic Hip Shoot FP Mode Rule]] สำหรับ emergency occupation/self-location, back-direction solve, preview constraints, และ active-FP Safety side effects
+- อัปเดต [[Agentic/schema|Agentic Schema]], `AGENTS.md`, `CLAUDE.md`, [[Agentic/00-overview|Agentic overview]], และ [[index|index.md]] ให้มี trigger/navigation ของ Hip Shoot
+- เพิ่ม frontend helper/overlay และ Hub `FIRING POINT` modal mode `Manual Grid` / `Hip Shoot` พร้อม validation, preview, save-active behavior, `DF 4400`, Safety diagram persist, และ Safety Block auto-execute เมื่อ prerequisites ครบ
+
+## 2026-05-29 | ui | Remove HUD display mode
+- เอา `HUD` ออกจาก display mode selector และ fallback localStorage `fdc-display-mode` เดิมที่เป็น `hud` ให้กลับไป `hub`
+- คง `HUB` และ `CLASSIC` เป็นสองโหมดใช้งาน โดยไม่ลบ `hud-*` CSS/modal chrome ที่โหมดอื่นยังใช้ร่วมกัน
+
+## 2026-05-29 | ui | Tactical Chakra typography revision
+- เปลี่ยนมาตรฐาน font จาก IBM Plex Pair เป็น Chakra Petch ทั้งระบบ เพื่อให้ภาพรวม tactical/HUD ชัดขึ้นและใช้ family เดียวกับไทย/อังกฤษ
+- ขยาย global typography scale +4px และ chart/canvas/SVG labels +2px ผ่าน token กลางใน frontend
+- อัปเดต root `fontset.md`, [[Agentic/fontset|Agentic Font Set]], [[Agentic/schema|Agentic Schema]], `AGENTS.md`, และ `CLAUDE.md` ให้ใช้ Chakra Petch เป็นมาตรฐานใหม่
+
+## 2026-05-29 | ui | Global FDC typography fontset
+- สร้าง root `fontset.md` และ [[Agentic/fontset|Agentic Font Set]] เป็นมาตรฐาน typography/contrast/label-value สำหรับ frontend ทั้งระบบ
+- อัปเดต [[Agentic/schema|Agentic Schema]], `AGENTS.md`, และ `CLAUDE.md` ให้ frontend typography/chart label/readability work ต้องอ่าน fontset ก่อน
+- กำหนด IBM Plex Pair เป็น font system หลัก แทน `Orbitron` และ `JetBrains Mono`
+
+## 2026-05-29 | fix | Met Message form controls and red modal tone
+- เปลี่ยนชื่อปุ่ม launcher เป็น `Met Message` และปรับ header ของ two-panel workspace `RECORD`/`INPUT` ให้ใช้ระยะเท่ากัน
+- ปรับ DA Form 3677 modal path ให้มี red-tinted Met Message treatment ตามปุ่มแดง
+- เปลี่ยน action row ของ Met Message form เป็น `ล้าง`, `สุ่มค่า`, `บันทึก` และเพิ่ม randomizer สำหรับค่า computer met message ภายใน format ที่ form รองรับ
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]] ให้ตรงกับ behavior ใหม่
+
+## 2026-05-29 | fix | Met Massage inline record/input panels
+- เอาหัวข้อ `MET TYPE` ออกจาก Met launcher panel และเปลี่ยนปุ่ม `Metmessage` เป็น `Met Massage`
+- ปรับปุ่ม `Met Massage` ให้ไม่เปิด modal แต่แสดง inline workspace สอง panel: ซ้าย `Record` รายการ Met Message และขวา `Input` สำหรับ DA Form 3677
+- แยกฟอร์ม Met Message ให้ใช้ซ้ำได้ทั้ง modal เดิมและ inline panel ใหม่ โดยไม่เปลี่ยน API/schema/persistence
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]] ให้ตรงกับ behavior ใหม่
+
+## 2026-05-29 | fix | Metmessage moved into Met Type panel
+- ย้ายปุ่มแดง `Metmessage` จาก absolute/footer placement เข้าไปอยู่ล่างสุดใน `MET TYPE` panel เดียวกับ `CONCURRENT MET`, `MET + VE`, และ `SUBSEQUENT MET`
+- ลบ bottom padding ที่กันพื้นที่ footer-style เดิม และคง behavior เปิด modal DA Form 3677 / Met Message เดิม
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]] ให้ rule ตำแหน่งปุ่มตรงกับ UI ใหม่
+
+## 2026-05-29 | fix | Metmessage quick-add button placement
+- เพิ่มปุ่มแดง `Metmessage` ที่มุมซ้ายล่างของ Met Correction panel เพื่อเปิด modal DA Form 3677 / Met Message
+- อัปเดต root `metsection.md` และ [[Agentic/metsection|Agentic Met Section Rule]] ให้บันทึก rule ตำแหน่ง/สีของปุ่ม quick-add นี้
+
+## 2026-05-29 | content | Met Section standing rule and Agentic mirror
+- สร้าง root `metsection.md` เป็น source-of-truth สำหรับ Met Section / Met Correction button, Met Message checking, Concurrent/Subsequent/Met+VE, DA Form 4200, และ `MetCorrectionRecord`
+- สร้าง [[Agentic/metsection|Agentic Met Section Rule]] เป็น mirror พร้อม doctrine references ไป Ch.1, Ch.7, Ch.10, Ch.11, Ch.17, Ch.18, และ FM 6-40 Ch.3
+- อัปเดต [[Agentic/schema|Agentic Schema]], `AGENTS.md`, `CLAUDE.md`, [[index|index.md]], และ [[Agentic/00-overview|Agentic overview]] ให้มี trigger/navigation ของ Met Section
+
+## 2026-05-29 | ui | Unit Detail modal layout
+- ปรับ `frontend/src/components/CFF/UnitDetailManager.jsx` ให้ Unit Detail modal มี section selector พร้อม icon/count และ active panel header
+- ปรับ `FiringUnitManager`, `StationManager`, และ `ObserverManager` ให้ layout แยก record list กับ edit form แบบ responsive เพื่อใช้งานใน modal ได้ง่ายขึ้น
+- เพิ่ม CSS ใน `frontend/src/index.css` สำหรับ modal workspace, manager panes, row actions, responsive breakpoints, และ day mode
+- ถอด active panel header/count (`records`) และปรับ modal ให้เป็น single surface โดยลด nested card styling ใน tab, list/form panes, rows, และ MVV gun rows
+- ปรับ Firing Unit records เป็น 3 บรรทัด (`Call Sign/Unit`, `AZ/DF`, `GUNS/MVV`) และทำ input `จำนวนกระบอกปืน (MVV)` เป็นสีเขียวเรืองแสง
+- ปรับ Firing Unit record เป็น 2 บรรทัด โดยรวม `AZ/DF/GUNS/MVV` ในบรรทัดเดียวและแยกสีค่าตัวเลขให้เด่น
+- ย้ายปุ่ม submit ของ Firing Unit form ไปชิดขวาล่าง เปลี่ยน label เป็น `บันทึก` และลดความสูงปุ่มให้พอดีเนื้อหา
+- ย้ายปุ่ม `แก้ไข`/`ลบ` ของ record ไปอยู่มุมขวาล่าง เพื่อให้ข้อมูล record ใช้ความกว้างเต็มและบรรทัด `AZ/DF/GUNS/MVV` อยู่บรรทัดเดียว
+- ปรับ Unit Detail modal ให้ height fit ตาม content โดยถอด fixed `h-[86vh]` และคง `max-height` พร้อม scroll เมื่อเนื้อหาสูงเกินจอ
+- ตั้งค่าเริ่มต้น Firing Unit MVV เป็น 4 กระบอกและปรับแต่ละแถวปืนให้เป็น single-line grid
+- ลบ helper text/summary ใต้ MVV rows และเปลี่ยนตัวเลือก `หน้า/หลัง` กับ `ซ้าย/ขวา` เป็น toggle สีตามทิศทาง
+- ถอดหัวข้อ/count `รายการหน่วยยิง`, รวมช่อง Call Sign/ชื่อหน่วย/นามย่อเป็นแถวเดียว, และแยก toggle กับช่องตัวเลข offset พร้อมลดช่อง MVV ใน gun row
+
+## 2026-05-28 | fix | Fire Order Distribution Thai sheaf labels
+- เพิ่ม mapping กลางของ Element 4 `Distribution (Sheaf)`: `PARALLEL` -> `กรวยปกติ`, `CONVERGED` -> `กรวยปิด`, `OPEN` -> `กรวยเปิด`, `SPECIAL` -> `กรวยพิเศษ`
+- ปรับ Issue Fire Order, Fire Order SOP, SOP detail, และ Firing Sheet summary ให้แสดง label ไทยตามลำดับที่กำหนด โดย payload ยังเก็บ canonical value เดิม
+- อัปเดต root `FireOrder.md`, `FireMissionProcessing.md`, `firingsheet.md`, และ Agentic mirror/shared pages ที่เกี่ยวข้อง
+
+## 2026-05-28 | fix | Fire Order Element 8 labels and Element 9 fuze DDL
+- ปรับ label DDL ของ Element 8 จาก `Lot / งวดงาน` เป็น `งวดงาน` และจาก `CHG / ส่วนบรรจุ` เป็น `ส่วนบรรจุ`
+- จำกัด Element 9 `Fuze in Effect` ในหน้า Issue Fire Order และ Fire Order SOP ให้เหลือ `ช.ไว`, `ช.เวลา`, `ช.วีที` โดย payload ยังเป็น `QUICK`, `TIME`, `VT`
+- อัปเดต root `FireOrder.md`, `FireMissionProcessing.md`, `firingsheet.md`, และ Agentic mirror/shared pages ที่เกี่ยวข้อง
+
+## 2026-05-28 | fix | Fire Order Element 8 split Lot/CHG DDL
+- ปรับหน้า Issue Fire Order และ Fire Order SOP ให้ Element 8 แยก DDL เป็น `งวดงาน` (`งวดงาน ก/ข/ค`) และ `ส่วนบรรจุ` (`บจ. X`)
+- คง payload เดิมเป็น `lotChgEffect` string โดยรวมเป็น format ใหม่ เช่น `งวดงาน ก บจ. 4`; legacy `LOT A/H CHG 4` ยัง parse ได้
+- อัปเดต root `FireOrder.md`, `FireMissionProcessing.md`, `firingsheet.md`, และ Agentic mirror/shared pages ที่เกี่ยวข้อง
+
+## 2026-05-28 | fix | Projectile Thai display mapping
+- เพิ่ม mapping กลางของ `Projectile`: `HE` ระเบิด/รบ., `WP` ควันขาว/คข., `ICM` ระเบิดปรับปรุง/ICM, `ILLUM` กระสุนส่องแสง/สส., `SMOKE` ควัน/ค., `RAP` ต่อระยะ/ต่อระยะ
+- ปรับ Fire Order/CFF/Hub/Computation/SOP/Firing Sheet display ให้ DDL แสดงไทยเต็มพร้อม canonical และ worksheet/command compact ใช้ไทยย่อ โดยยังเก็บ payload เป็น canonical value เดิม
+- อัปเดต root `FireOrder.md`, `firingsheet.md`, และ Agentic mirror pages ที่เกี่ยวข้อง
+
+## 2026-05-28 | fix | Global numeric input spinner rule
+- เพิ่ม global CSS ใน `frontend/src/index.css` เพื่อซ่อน native spinner/stepper ของ `input[type='number']` ทั้ง WebKit และ Firefox
+- เพิ่ม Frontend SOP rule ว่า numeric input ต้องเป็น typed-entry only เว้น user สั่งเฉพาะจุด และ sync compact root instructions `AGENTS.md` / `CLAUDE.md`
+
+## 2026-05-28 | fix | Fire Order Element 6 numeric round input
+- ปรับหน้า Issue Fire Order ให้ Element 6 `Method of Fire for Effect` รับเฉพาะตัวเลขจำนวนรอบยิง และแสดงหน่วย `ROUND(S)` เป็น suffix
+- เก็บ `methodOfFireEffect` เป็น count ล้วน เช่น `2`; Fire Order summary และ worksheet display เติม `ROUND(S)` ด้วย formatter
+- อัปเดต root `FireOrder.md`, `firingsheet.md`, และ Agentic mirror pages ที่เกี่ยวข้อง
+
+## 2026-05-28 | fix | Fire Order Special Instructions mils layout
+- ปรับหน้า Issue Fire Order ให้ input `mils` ของ Element 5 อยู่ฝั่งขวาใน checkbox cell เดียวกัน ไม่ขึ้น line ใหม่
+- ปรับ `ยิงกวาดเป็นเขต` (`SWEEP_ZONE`) ให้กิน 2 columns ของ Special Instructions grid โดยคง validation, lock state, และ payload เดิม
+
+## 2026-05-28 | fix | Fire Order Special Instructions auto-lock and mils
+- เพิ่ม rule ให้ Hub `Special Correction` toggle ON auto-select/lock `ตัวแก้พิเศษ` และ `Angle = มุมยิงใหญ่` auto-select/lock `มุมยิงใหญ่` ตอนออก Fire Order
+- เพิ่ม `specialInstructionDetails` สำหรับค่า `mils` ของ `มุมภาค`, `ยิงกวาด`, `ยิงเป็นเขต`, และ `ยิงกวาดเป็นเขต`
+- บังคับ validation integer mils และ mutual exclusion ของ `ยิงกวาด/ยิงเป็นเขต/ยิงกวาดเป็นเขต`; อัปเดต Fire Order display กับ worksheet Cell 85 ให้แสดงค่า mils
+- อัปเดต root `FireOrder.md`, `FireMissionProcessing.md`, `firingsheet.md` และ Agentic mirror pages ที่เกี่ยวข้อง
+
+## 2026-05-28 | fix | Fire Order Special Instructions checkbox mapping
+- เปลี่ยน Fire Order Element 5 จาก DDL เดี่ยวเป็น checkbox หลายรายการ โดย payload เก็บ `specialInstructions` เป็น canonical array และค่า default เป็น `[]`
+- เพิ่ม mapping กลาง `SPECIAL_INSTRUCTION_OPTIONS` พร้อม English, Eng Abbr, ไทย, ไทยย่อ สำหรับ 9 รายการตามลำดับที่กำหนด
+- ปรับ Fire Order issue UI, Fire Order SOP UI, SOP detail, Firing Sheet summary, worksheet Cell 85, และ High Angle marker บน Firing Chart ให้รองรับ array พร้อม legacy string normalization
+- อัปเดต root `FireOrder.md`, `FireMissionProcessing.md`, และ `firingsheet.md`
+
+## 2026-05-28 | content | Agentic standing-rule wiki — refactor + dedup root rule docs
+- สร้าง `TC/wiki/Agentic/` เป็น Obsidian-linked layer ของ program standing rules: `00-overview`, `schema`, mirror pages (`fire-order`, `fire-mission-processing`, `firing-sheet`, `correction-choice`, `rounding-rule`, `dtg`), และ `safety/safety-rule`
+- ดึงกฎที่ซ้ำหลาย root file เป็น canonical `shared/` pages: `five-requirements`, `unit-to-fire-mapping`, `ammo-count`, `issue-snapshot`, `target-number`, `element-discipline` (แต่ละ page มี `> Duplicated in:` list)
+- ย้าย Safety change log (~500 บรรทัด) จาก root `SafetyRule.md` → `TC/wiki/Agentic/safety/changelog.md`; root เหลือ rules + stub pointer
+- dedup schema ของ `CLAUDE.md` ≈ `AGENTS.md` → `TC/wiki/Agentic/schema.md`; root ทั้งคู่เหลือ compact core (scope, trigger table, FDO Standing Orders, Frontend SOP essentials) + pointer
+- เพิ่ม section `## Agentic — Program Standing Rules` ใน `index.md` และ repoint broken `[[../DTG]]`/`[[../FireOrder]]` (ชี้นอก vault) ไป in-vault Agentic mirror pages
+- root domain rule files (`FireOrder/FireMissionProcessing/Ammocount/firingsheet/CorrectionChoice/ROUNDING_RULE/DTG`) ยัง intact เป็น source-of-truth; Agentic เป็น mirror/dedup layer
+
+## 2026-05-28 | fix | Worksheet circled round count up to 50
+- ขยาย `formatCircledNumber()` ใน `ComputationPanel` ให้รองรับเลขวงกลม `①` ถึง `㊿` เพื่อให้ `30 ROUNDS` แสดงเป็น `㉚` ใน worksheet command line และ Cell 120
+- อัปเดต root `Ammocount.md` และ `firingsheet.md` ให้ระบุว่าเลขวงกลมต้องรองรับอย่างน้อยถึง `㊿`
+
+## 2026-05-28 | fix | Firing Sheet command line and Fire Order target number issue
+- แก้ worksheet command line สำหรับ non-adjust mission ไม่ให้บันทึกหรือแสดง `N/A - Not Applicable`; ให้ใช้ Fire Order Elements 6-9 แทน Element 2
+- คง `Cell 120` เป็นยอดจำหน่ายกระสุนจริงรวมทุกกระบอก โดยคำนวณ `roundsOrderedPerGun * unitToFireGunCount`
+- ปรับ Fire Order issue API ให้ assign `targetNumber` ตอนออก Fire Order, preserve `cff.targetNumber` ถ้ามี, และ increment `scenario.missionCounter` เฉพาะเมื่อออกเลขใหม่
+- อัปเดต root `Ammocount.md`, `firingsheet.md`, [[../FireOrder|FireOrder.md]], และ root `FireMissionProcessing.md`
+
+## 2026-05-28 | fix | Unit to Fire Thai DDL and ammo count mapping
+- เพิ่ม mapping กลางสำหรับ `Unit to Fire`: `BATTERY` -> `ร้อย.472`, `1ST_PLT` -> `มว.1`, `2ND_PLT` -> `มว.2`, `LEFT/CENTER/RIGHT` -> `คู่ซ้าย/คู่กลาง/คู่ขวา`, และรายกระบอก `#1` ถึง `#4`
+- ปรับ Fire Order issue DDL, Fire Order SOP DDL, SOP detail, Firing Sheet summary, worksheet label, repeat-fire label, และ Fire For Effect ammo count ให้ใช้ mapping เดียวกัน
+- ปรับการนับกระสุนให้ `ร้อย.472` ใช้ `firingUnit.gunCount` หรือ default `4`, `มว.1/มว.2/คู่ซ้าย/คู่กลาง/คู่ขวา` ใช้ `2`, และ `#1` ถึง `#4` ใช้ `1`
+- อัปเดต root `Ammocount.md`, `firingsheet.md`, [[../FireOrder|FireOrder.md]], และ root `FireMissionProcessing.md`
+
+## 2026-05-28 | fix | Fire Order adjusting element N/A for non-adjust missions
+- แก้ `frontend/src/components/FireOrder/FireOrderPanel.jsx` ให้ Element 2 แสดง `N/A - Not Applicable` / `ไม่ใช้กับภารกิจนี้` เป็นเฉดเทาเมื่อ CFF warning order ไม่ใช่ `ADJUST FIRE`
+- ปรับ payload ตอนออก Fire Order สำหรับ non-adjust missions ให้ล้าง adjusting fields และบันทึก `adjustingElementApplicable: false` เพื่อไม่ให้ค่า default ถูกใช้เป็น adjusting data
+- ปรับ `frontend/src/components/FiringSheet/FiringSheet.jsx` ให้ Fire Order summary แสดง Element 2 เป็น `N/A - Not Applicable` สำหรับ non-adjust missions
+- ปรับ `ComputationPanel` และ firing sheet option label ให้ไม่ fallback ไปใช้ adjustment projectile/fuze/charge เมื่อ warning order ไม่ใช่ `ADJUST FIRE`
+- อัปเดต [[../FireOrder|FireOrder.md]] และ root `FireMissionProcessing.md` ให้ระบุ rule นี้
+
+## 2026-05-28 | fix | Fire Order issue UI splits elements 6-9
+- แก้ `frontend/src/components/FireOrder/FireOrderPanel.jsx` ให้ Fire Order Elements 6, 7, 8, และ 9 แสดงเป็นคนละ row/control แทนการรวมเป็น `6-9 Fire for Effect`
+- อัปเดต root `FireMissionProcessing.md` ให้ rule ของ Fire Mission Processing อ้าง line discipline จาก [[../FireOrder|FireOrder.md]]
+
+## 2026-05-28 | fix | Fire Order elements 6-9 line discipline
+- อัปเดต [[../FireOrder|FireOrder.md]] เพิ่ม rule ว่า Fire Order Elements 6, 7, 8, และ 9 ต้องแยกเป็น line/control ของตัวเอง
+- ระบุว่าห้ามรวม Elements 6-9 เป็นกลุ่มเดียวแบบ `6-9 Fire for Effect` และ Element 8 แยก Lot/Charge ได้เฉพาะใต้ line ของ Element 8
+
+## 2026-05-28 | content | Fire Order root rule and gap assessment
+- สร้าง [[../FireOrder|FireOrder.md]] ที่ root เป็น standing rule และ gap assessment สำหรับ Fire Order, MTO, Fire Commands, และ Fire Mission Processing
+- สรุปข้อมูลที่โปรเจคมีอยู่จริง: doctrine/wiki, CFF JSON, Fire Order JSON, computation snapshot, firing sheets, firing tables, met records, registration corrections, safety state, และ root rule docs
+- จัดรายการสิ่งที่ยังขาดสำหรับใช้งานจริงตาม Five Requirements for Accurate Predicted Fire
+- อัปเดต [[index|index.md]] เพิ่มลิงก์ไป Fire Order root rule
+
+## 2026-05-27 | fix | Observer Grid Plot CHT RG units
+- แก้ [[exercises/observer-grid-plot-r472-t1-t2-answer-key|Answer Key — ร้อย.ป.472 Observer Grid Plot]] ให้ CHT RG เป็น meters ตาม rule `1 coordinate unit = 10m` และแสดง nearest 10m
+- ปรับ [[exercises/observer-grid-plot-r472-t1-t2|Exercise — ร้อย.ป.472 Observer Grid Plot: ต.1 / ต.2]] ให้ทุกคู่ยังอยู่ในกรอบ E 9000–9500 / N 9300–9800 และ CHT RG อยู่ในช่วง 2000–3000m
+- เพิ่มคำอธิบายหน่วยในเฉลยเพื่อป้องกันการอ่านค่า 223 เป็น 223m แทน 2230m
+- แก้ [[exercises/polar-plot-r472-t1-t2-answer-key|Answer Key — ร้อย.ป.472 Polar Plot]] ให้ใช้ Distance meters / 10 เมื่อลงพิกัด chart และให้ Chart RG เป็น meters
+
+## 2026-05-26 | fix | Observer Grid Plot bounded to 90009300-95009800
+- ปรับ [[exercises/observer-grid-plot-r472-t1-t2|Exercise — ร้อย.ป.472 Observer Grid Plot: ต.1 / ต.2]] ให้ทุกพิกัดอยู่ในกรอบ E 9000–9500 / N 9300–9800
+- ปรับ [[exercises/observer-grid-plot-r472-t1-t2-answer-key|Answer Key — ร้อย.ป.472 Observer Grid Plot]] ใหม่ทั้งหมดให้ Direction และ CHT RG ตรงกับพิกัดชุดใหม่
+- ระบุในโจทย์ว่ากรอบพิกัดใหม่นี้แทนโจทย์ระยะไกลเดิม เพราะกรอบ 500×500m ไม่รองรับระยะ 2000–3000m
+
+## 2026-05-26 | content | ร้อย.ป.472 observer grid plot exercise
+- สร้าง [[exercises/observer-grid-plot-r472-t1-t2|Exercise — ร้อย.ป.472 Observer Grid Plot: ต.1 / ต.2]] สำหรับฝึกหา Direction และ CHT RG จากคู่พิกัด ต.-ปม. ต.1 จำนวน 20 คู่ และ ต.2 จำนวน 20 คู่
+- สร้าง [[exercises/observer-grid-plot-r472-t1-t2-answer-key|Answer Key — ร้อย.ป.472 Observer Grid Plot]] แยกจากโจทย์ พร้อม Direction และ CHT RG จาก ต. ไป ปม.
+- อัปเดต [[index|index.md]] เพิ่มรายการแบบฝึกและเฉลยชุด Observer Grid Plot
+
+## 2026-05-26 | content | ร้อย.ป.472 polar plot exercise
+- สร้าง [[exercises/polar-plot-r472-t1-t2|Exercise — ร้อย.ป.472 Polar Plot: ต.1 / ต.2]] สำหรับฝึกกรุยเป้าหมายแบบ polar จาก ต.1 และ ต.2 อย่างละ 10 เป้าหมาย ตามช่วงระยะ 1000–1800m และมุมภาค 6000–1000 mils
+- สร้าง [[exercises/polar-plot-r472-t1-t2-answer-key|Answer Key — ร้อย.ป.472 Polar Plot]] แยกจากโจทย์ พร้อม target grid และ chart data จาก active FP รด.1
+- อัปเดต [[index|index.md]] เพิ่มหมวดแบบฝึก / Exercises
+
+## 2026-05-15 | fix | Special Sheaf mode for Special Correction
+- เพิ่มบริบทใน [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] สำหรับ `Special Sheaf`: ใช้ `Target Attitude` + `Lethal Radius`, right-click drag burst บน M17, snap grid 5m, และใช้ burst รายปืนเป็น aimpoint
+- ระบุ save/restore/stale behavior ของ Special Sheaf ทั้ง Classic และ Hub รวมถึง rule ว่า 1 CFF มี active Special Correction mode ได้เพียงรูปแบบเดียว
+
+## 2026-05-13 | fix | Date display without DTG prefix
+- ปรับ frontend ให้การแสดงวันที่/เวลาใช้ตัวเลขตาม root `DTG.md` โดยไม่แสดงคำว่า `DTG` ใน UI
+- เพิ่มปุ่ม `DETAIL` ที่ Hub `SPECIAL CORRECTION` header เพื่อเปิด Mission Setup evidence modal ของ Special Correction batch
+
+## 2026-05-13 | fix | DTG color palette locked
+- ระบุสี DTG global ใน root `DTG.md`: `DD/MMYY` ใช้ขาวนวล `#F5F7E8`, `TTTT` ใช้ amber `#FFD84D`
+
+## 2026-05-13 | fix | Global DTG color segmentation
+- บังคับใช้ DTG color segmentation ผ่าน component กลางใน frontend: `DD` สีขาว, `TTTT` สีตัดพื้นหลัง, `MMYY` สีขาว โดยตัวเลขยังติดกันตาม root `DTG.md`
+- อัปเดต [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]] และ [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ระบุ color rule ล่าสุด
+
+## 2026-05-13 | fix | DTG contiguous display rule
+- ปรับ root `DTG.md` ให้ UI แสดง DTG เป็นตัวเลขติดกันตาม `DDTTTTMMYY` และแยกสี 3 ช่วง `DD` / `TTTT` / `MMYY`
+- ปรับ frontend date/time announcements ให้ใช้ `formatDtgStamp()` เป็น rule เดียว และอัปเดต [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]] / [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ตรงกับ rule ล่าสุด
+
+## 2026-05-13 | fix | DTG root rule project-wide
+- ย้าย DTG source of truth ไป root `DTG.md`
+- ปรับ code/wiki references ให้ program DTG ใช้ `DDTTTTMMYY` จาก formatter กลาง และลบ competing NATO-format DTG rule จาก [[TC-3-09.81/ch09-fire-mission-processing|Ch.9 Fire Mission Processing]]
+
+## 2026-05-13 | fix | Concurrent DTG uses record saved time
+- แก้ root `DTG.md` และ [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]] ให้ชื่อ `Concurrent Met Worksheet` ใช้ DTG จาก `savedAt` ของ record ไม่ใช่ DTG ของ raw MET message
+
+## 2026-05-13 | content | DTG rule and color segmentation
+- สร้าง root `DTG.md` เป็น source of truth สำหรับ program DTG format `DDTTTTMMYY` และการแยกสี `DD / TTTT / MM / YY`
+- อัปเดต [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]] และ [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Concurrent worksheet/DDL อ้าง DTG rule ใหม่นี้
+
+## 2026-05-13 | fix | Concurrent worksheet display name
+- อัปเดต [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]] ให้ `Concurrent Met Worksheet` ใช้ชื่อแบบ `CONC #x Fire Unit / CHG N DTG DDTTTTMMYY`
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Classic/Hub Concurrent DDL ใช้ชื่อ saved concurrent record รูปแบบเดียวกัน พร้อมแยกสีใน UI ที่รองรับ
+
+## 2026-05-13 | fix | Special Correction Concurrent DDL label
+- ปรับ [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Concurrent DDL แสดง saved record ด้วย root `DTG.md`
+- ระบุว่า label สั้นนี้ใช้สำหรับการเลือกข่าว ส่วน `correctionIdentity` เต็มยังถูกเก็บไว้กับ record ตาม [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]]
+
+## 2026-05-13 | fix | Concurrent Met UCARET uses registration DHD
+- แก้ logic การสร้างชื่อ Concurrent Met ให้ `RG/EL/TI` มาจาก DHD ของ source Registration ตาม [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]]
+- เพิ่ม fallback display สำหรับ Concurrent records เก่าที่เคยบันทึกชื่อผิดจาก corrected entry range/elevation
+
+## 2026-05-13 | fix | Met records create new standard corrections
+- แก้ backend `POST /met-records` ให้ upsert by `regLabel` เฉพาะ `special-*` records เท่านั้น
+- ทำให้ `Concurrent`, `Met + VE`, และ `Subsequent` ที่กด `Compute` สร้าง `MetCorrectionRecord` ใหม่ทุกครั้ง แทนการทับ record เดิมที่มี `regLabel` เดียวกัน
+
+## 2026-05-13 | fix | Met Correction Compute saves named records
+- ปรับบริบท [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]] ให้ `Compute` ของ Met Correction บันทึก record พร้อม `correctionIdentity.displayName`
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ว่า Special Correction ใช้ saved Concurrent record ที่สร้างจาก Met Correction Compute เป็น POS source
+
+## 2026-05-13 | fix | Special Correction selects saved Concurrent Met
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Concurrent source ใน Special Correction เลือกจาก saved `MetCorrectionRecord.mode = "concurrent"` เท่านั้น
+- ระบุว่าเลือก Concurrent record แล้ว `POS CORR` และ Concurrent worksheet พร้อมทันที และ Special Correction compute เฉพาะ Subsequent รายปืนต่อจาก common POS constants
+
+## 2026-05-13 | fix | Correction identity UCARET source labels
+- อัปเดต [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]] ให้โปรแกรมเก็บ UCARET เป็น `correctionIdentity.displayName` พร้อม formation/source snapshot
+- ระบุว่า Unit token ใช้ `firingUnit.unitName` เท่านั้น ไม่ใช้ call sign และอัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Special Correction persist source correction identity สำหรับ Classic/Hub restore
+
+## 2026-05-13 | fix | Hub Special Correction compact sections and stale firing data
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Hub right panel ใช้ headers แบบ `Section : Current Selection` และลบ `Gun Position` column ออกจากรายปืน
+- ระบุว่าเมื่อแก้ Linear Target inputs หลังมี saved batch แล้ว `Adjust` update สด แต่ `To Fire` ถูกขีดทับพร้อม `NEED COMPUTE` จนกว่าจะ compute/save ใหม่
+
+## 2026-05-13 | fix | Hub Linear Target inputs and attitude line
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ระบุว่า Hub `Linear Target` มี inputs `Target Attitude`, `Target Length`, และ `Lethal Radius` เหมือน Classic
+- ระบุว่า Hub M17 แสดงเส้น `Target Attitude` จาก projection/state เดียวกับ Classic และค่า inputs ใช้กับ Compute/Save/restore batch เดียวกัน
+
+## 2026-05-13 | fix | Hub Special Correction M17 selector and single surface
+- ปรับ [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ระบุว่า Hub M17 มี selector `Converged / Linear Target`, `AOL` อยู่ล่างซ้าย และ `GTL` อยู่ล่างขวา
+- ระบุว่า Hub Special Correction panel เป็น single surface และรายปืนใช้ aligned text พร้อม abbreviations `L/R/F/B/A/D`
+
+## 2026-05-13 | fix | Hub Special Correction workflow layout refinement
+- ปรับ [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Hub M17 toggle อยู่ขวาบน และ right panel แสดง 3 sections: Registration Basis, Concurrent, Subsequent Met Per Gun
+- ระบุว่า Hub DDL/temperature inputs ผูกกับ Classic Special Correction state จริง และปุ่ม `Met Worksheet` เปิด Concurrent DA4200 หลัง compute
+
+## 2026-05-13 | fix | Hub Special Correction inline workflow
+- ปรับ [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Hub Toggle On ใช้ M17 แทน Firing Chart Preview และ right panel แสดง workflow + per-gun firing table
+- ระบุว่า Hub `Compute` เรียก Classic Special Correction compute/save flow โดยตรง ไม่ใช่เปิด modal Detail
+
+## 2026-05-13 | content | Hub Special Correction toggle
+- เพิ่มบริบทใน [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ว่า Hub `PRIMARY COMPUTATION` มี `Special Correction` toggle และ panel `CORRECTION` เปลี่ยนเป็น `SPECIAL CORRECTION` เมื่อเปิด
+- ระบุว่า Hub compact preview ใช้ latest saved Special Correction batch และปุ่ม `DETAIL` เปิด Classic `SpecialCorrectionPanel` เดิมเพื่อใช้ compute/save workflow เดียวกัน
+
+## 2026-05-12 | fix | Special Correction — one active mode per CFF
+- แก้ `SpecialCorrectionPanel` ให้ `Compute`/save Converge ล้าง saved Linear Target ของ CFF เดียวกัน และ save Linear Target ล้าง saved Converge ของ CFF เดียวกัน
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ระบุว่า CFF หนึ่งรายการมี active Special Correction ได้เพียงรูปแบบเดียว และต้องล้าง `MetCorrectionRecord`/`FiringSheet` ของ mode ตรงข้าม
+
+## 2026-05-12 | fix | Special Correction — manual mode switching after saved batch
+- แก้ `SpecialCorrectionPanel` ให้การกดสลับ `Converge / Linear Target` หลัง compute/save ไม่ถูก auto-restore batch ล่าสุดของอีก mode ทับกลับ
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] เพิ่ม rule ว่า auto-load latest batch ใช้ตอนเปิด CFF แต่ manual mode selection ต้องโหลดเฉพาะ mode ที่ผู้ใช้เลือกหรือเปิด live state ว่าง
+
+## 2026-05-12 | content | Ch.18 Special Correction — Converge shared UI behavior
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ระบุว่า Converge และ Linear Target ใช้ behavior UI ร่วมกันใน M17, table, และ shared met workflow
+- ชี้แจงว่า Converge ใช้ target center เป็น aimpoint และไม่มี Linear Axis, Target Attitude, Target Length, หรือ Lethal Radius inputs
+
+## 2026-05-12 | content | Ch.18 Special Correction — Mission Setup context and met workflow UI
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ครอบคลุม workflow card 3 ส่วน: Registration Basis, Concurrent/POS CORR, และ Subsequent Met Per Gun
+- เพิ่มบริบท Mission Setup modal แบบ all-gun evidence summary, non-destructive propellant temperature inputs, และ CAS/QE comment formulas
+
+## 2026-05-12 | content | Ch.18 Special Correction — Concurrent worksheet and per-gun SUB TEMP
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ระบุว่า Concurrent worksheet แสดงเพียงชีทเดียวจากปืนหลัก และ output POS CORR ทั้ง 3 เป็น common correction
+- ระบุว่า Subsequent Met ใช้ POS CORR common ร่วมกับ MVV และ propellant temperature รายปืนเพื่อออก Total CORR รายกระบอก
+
+## 2026-05-12 | content | Ch.18 Special Correction — Data linkage chain
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Met workflow เป็น chain ชัดเจน: Registration → Concurrent → Subsequent → Firing Data
+- ระบุว่า Registration ให้ `ADJ ELEV + CHG RG`, Concurrent ใช้ร่วมกับ MVV ปืนหลักเพื่อ isolate POS CORR ครั้งเดียว, และ Subsequent ใช้ POS CORR common กับ MVV รายปืนเพื่อออก Total CORR
+
+## 2026-05-12 | content | Ch.18 Special Correction — Linear Target default radius
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ให้ Linear Target default เป็น `Target Length 150m` และ `Lethal Radius 30m`
+- ระบุว่า `Lethal Radius 30m` ใน UI ใช้เป็นความกว้างรวม ซ้าย `15m` / ขวา `15m` และใช้เป็น nominal spacing ราย aimpoint
+
+## 2026-05-12 | fix | Save Batch upsert — overwrite existing per-gun records
+- แก้ `backend/src/routes/scenarios.js` POST `/scenarios/:id/met-records`: upsert by `(scenarioId, regLabel)` — ถ้ามี record เดิมอยู่ให้ update แทน create ใหม่
+- แก้ `backend/src/routes/missions.js` POST `/missions/:id/firing-sheets`: upsert by `(missionId, name)` — เช่นเดียวกัน
+- ไม่มีการเปลี่ยน schema / migration — ใช้ findFirst + conditional update/create
+
+## 2026-05-12 | content | Ch.18 Special Correction — Saved Batch restore
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] เพิ่ม Program Implementation Notes ว่า `Save Batch` เป็น persistent snapshot ต่อ CFF/mission
+- ระบุว่า Linear Target ต้องบันทึก `Target Attitude`, `Target Length`, และ `Lethal Radius` และเมื่อเปิด CFF เดิมให้ restore batch ล่าสุดพร้อมหลักฐานใช้ยิงรายปืน
+
+## 2026-05-12 | content | Ch.18 Special Correction — Common POS constants
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] ระบุว่า Concurrent Met สำหรับ Special Correction คำนวณจากปืนหลักครั้งเดียว
+- ชี้แจงว่า `POS DF CORR`, `POS VE`, และ `POS FUZE CORR` เป็น common position constants ที่ใช้ร่วมกันทุกปืน ส่วน Subsequent Met ยังใช้ CHT/DF และ MVV รายปืน
+
+## 2026-05-12 | content | Ch.18 Special Correction — Met Flow MVV rule
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] เพิ่ม Program Implementation Notes สำหรับ Met workflow รายปืน
+- ระบุว่า Concurrent Met ใช้ MVV ของปืนหลักเพื่อ isolate position constants และ Subsequent Met ใช้ MVV รายกระบอกสำหรับ Total CORR / DEFL / QE
+
+## 2026-05-12 | content | Ch.18 Special Correction — Linear Target workflow
+- อัปเดต [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] เพิ่ม Section V: Linear Target Workflow ครอบคลุม inputs, M17 board modes, hover/label behavior, fixed table output, และ computation notes
+- ระบุ `GTL DIR xxxx` เป็น 4 หลัก, `LINEAR AXIS` frame, `Adjust To Linear` ใน GTL frame ปัด nearest 1 meter, และ `Gun Direction to Aimpoint` ด้วย `POL(gunPosition, aimpoint)`
+- อัปเดต [[index|index.md]] เปลี่ยนชื่อ Ch.18 เป็น Converge & Linear Target
+
+## 2026-05-11 | content | Ch.18 Special Correction — Converge Correction
+- สร้าง [[TC-3-09.81/ch18-special-correction|Ch.18 Special Correction]] สรุป Converge Correction, direction rules, formulas, และ FDC implementation notes
+- อัปเดต [[index|index.md]] เพิ่ม Ch.18 ใน TC 3-09.81 catalog
+- เพิ่ม Obsidian links จาก [[TC-3-09.81/ch12-terrain-gun-position-corrections|Ch.12]], [[TC-3-09.81/ch15-techniques-of-fire|Ch.15]], และ [[M17 Plotting Board/ch-sheaf-aol|M17 Sheaf Corrections & AOL]]
+
+## 2026-05-11 | ingest | TM 9-1220-223-14 Plotting Board M17 — full ingest + sheaf/AOL synthesis
+- สร้าง [[M17 Plotting Board/00-overview|M17 Overview]] — Description, components (base/azimuth disk/vernier/pivot), scales (50m/100m per square), accuracy spec ±5 mils
+- สร้าง [[M17 Plotting Board/ch02-operation|Ch.2 Operations]] — Setup/inspection, two-position rule, azimuth determination (para 2-7), mil relation (para 2-9c): Small T 10:1 exaggeration, Problem 1 (M17 at OP), Problem 2 (FDC meters→mils), survey traverse (para 2-9d)
+- สร้าง [[M17 Plotting Board/ch-sheaf-aol|Sheaf Corrections & AOL]] — AOL geometry, r/R ratio, how Observer "LEFT/RIGHT 30m" translates to ΔDF on gun via M17; Parallel/Converged/Open/Special sheaf worked procedures; direction table (LEFT/RIGHT/ADD/DROP vs AOL)
+- อัปเดต [[index|index.md]] — เพิ่ม M17 Plotting Board section (3 links)
+
+## 2026-05-11 | ingest | FM 6-40 Field Artillery Firing (1939) — full ingest
+- สร้าง [[FM 6-40/00-overview|FM 6-40 Overview]] — TOC + ตาราง cross-reference vs TC 3-09.81
+- สร้าง [[FM 6-40/ch01-firing-battery|Ch.1 Firing Battery]] — Accuracy, Methods of fire, Posts/Duties (Recorder/Executive/Chief of Section), Organization, Fire Commands (ตารางย่อครบ), Examples; language: Thai
+- สร้าง [[FM 6-40/ch02-ballistics-dispersion|Ch.2 Ballistics & Dispersion]] — Exterior/Interior ballistics, Dispersion, Probable Error, Fork, Methods of fire, HE/Shrapnel/Chemical effects; language: Thai
+- สร้าง [[FM 6-40/ch03-preparation-of-fire|Ch.3 Preparation of Fire]] — Basic data, Data levels, Direction/Sheaf/Site formulas, Charge/Fuze selection, Firing Chart types, Survey, Data corrections (Drift/Weather/Registration/Displacement), K-transfer, VE-transfer, Concentrations, Standing/Rolling/Box Barrage (work sheet + section data sheet); language: Thai
+- สร้าง [[FM 6-40/ch04-conduct-of-fire|Ch.4 Conduct of Fire]] — Types of fire, Sensing rules, Elements to adjust, Attack of targets (Material/Personnel/Matériel tables), Axial (Precision/Bracket/Time), Lateral (d/s/c formulas, Small T/Large T Precision/Bracket, T>1300 mils), Combined (Measured Error/Axial-Lateral/Bilateral/COI/High-Burst), Sound-and-Flash, Air Observation (Bracket/Ladder/Precision/Recording/Surveillance/Balloon), Ground Observer procedure, Smoke (use/build/maintain/ammo tables), Gas (HS/CNS/CG characteristics + full neutralization tables); language: Thai
+- สร้าง [[FM 6-40/ch05-fire-direction-technique|Ch.5 Fire Direction Technique]] — Battalion FDC principles, Battalion commander functions, FDC staff structure, Plan for fire direction, Fire mission sources, Observed fire principles, Battalion observed fire chart (construction/use/plotting), Schedule fires, Ammunition allotments, Destruction/barbed-wire ammo tables; language: Thai
+- สร้าง [[FM 6-40/ch06-dead-space-visibility-calibration|Ch.6 Dead Space/Visibility/Calibration]] — Dead space definitions, QE method, Trajectory-diagram method, Dead space chart, Visibility chart construction (angle-of-site rule), Calibration procedure (2-range, VE-effect, corrections in mils); language: Thai
+- สร้าง [[FM 6-40/ch07-service-practice|Ch.7 Service Practice]] — Planning, Preparatory steps, Supervisor/Director/Range Officer/Safety Officer/Statistical Observers roles, Critiques (brief + detailed), Reports; language: Thai
+- อัปเดต [[index|index.md]] — เพิ่ม FM 6-40 section (8 links)
+
+## 2026-05-11 | content | UCARET label rules + DK formal definition
+- สร้าง [[TC-3-09.81/ch10-ucaret-label|Ch.10 UCARET Label Construction]] — กฎการสร้าง label `BTRY CHG RG EL TI`
+  - R = CHT RG (`dhd.range`, ซ้าย Lazy Z) ไม่ใช่ RG @ ELEV (บน Lazy Z)
+  - CHG deduplication rule: strip prefix ก่อนประกอบ
+  - Data source priority: registration vs met (subsequent/metVE), CHG fallback chain
+  - Format rounding: RG→10m, EL→1mil, TI→1dp
+- อัปเดต [[TC-3-09.81/ch10-registration-k-factors|Ch.10 Registration K Factors]] → เปลี่ยนชื่อเป็น RK/TK/DK
+  - เพิ่ม Section V: DK — Deflection K (formula, convention L/R→±mils, ตัวอย่าง, parsing rule)
+  - Section V เดิม (Rounding and Guardrails) → Section VI
+  - เพิ่ม cross-reference ไป ch10-ucaret-label
+
+## 2026-05-10 | content | Lazy Z diagram position map + UCARET RG clarification
+- เพิ่ม position map ตาราง (top/left/center/right/bottom) พร้อม data field ใน [[TC-3-09.81/ch10-registration|Ch.10]]
+- ยืนยัน: top = RG @ ELEV (`lazyZ.rangeAtAdjEl`), left = CHT RG (`dhd.range`)
+- UCARET R = CHT RG (`dhd.range`), ไม่ใช่ RG @ ELEV — อัปเดตทั้ง UCARET table และ software section
+
+## 2026-04-26 | fix | ADJ TI and DK display rule
+- ปรับ [[TC-3-09.81/ch10-registration-k-factors|Ch.10 Registration K Factors (RK/TK)]] ให้ `Table F @ ADJ RG` แสดง `FS` ดิบก่อนคูณ `TK`
+- เพิ่มนิยาม `ADJ_TI = TI_table × TK` และ `DF = CHT_DF + DRIFT + DK` โดย `ซ้าย = +`, `ขวา = -`
+
+## 2026-04-26 | fix | registration correction application rule
+- ปรับ [[TC-3-09.81/ch10-registration-k-factors|Ch.10 Registration K Factors (RK/TK)]] ให้การใช้ตัวแก้ใน Computation เป็น `ADJ_RG = (CHT_RG + MVV_RG_CORR + WT_RG_CORR) × RK`
+- เพิ่มนิยาม `ADJ_TI = TI_table_at_ADJ_RG × TK` และยกเลิกข้อความ select-only เดิมใน doctrine/style
+
+## 2026-04-26 | content | chart global registration correction
+- เพิ่ม doctrine ใน [[TC-3-09.81/ch10-registration-k-factors|Ch.10 Registration K Factors (RK/TK)]] ว่าปุ่ม `บันทึกตัวแก้` เก็บ correction เป็น chart-level reusable record พร้อม source mission และ firing-condition snapshot
+- ระบุ v1 behavior เป็น Manual Select / Select Only: เลือก correction set ได้แต่ยังไม่ auto-apply เข้า firing data
+
+## 2026-04-26 | fix | RK worksheet denominator
+- ปรับ [[TC-3-09.81/ch10-registration-k-factors|Ch.10 Registration K Factors (RK/TK)]] ให้ข้อยกเว้น worksheet ใช้ `RK = RG @ DHD ELEV / DHD RG`
+- ระบุว่า Lazy Z ช่อง 4 คือ corrected chart range/DHD RG ไม่ใช่ `CHT RG` เดิมเมื่อมี correction ทางระยะ
+
+## 2026-04-26 | fix | precision worksheet RK exception
+- เพิ่มข้อยกเว้นใน [[TC-3-09.81/ch10-registration-k-factors|Ch.10 Registration K Factors (RK/TK)]] ว่า worksheet ของ Precision Registration ใช้ `RK = Lazy Z ช่อง 2 / Lazy Z ช่อง 4`
+- ระบุ mapping ช่อง 2 = `RG @ DHD ELEV`, ช่อง 4 = `CHT RG`
+
+## 2026-04-26 | fix | RK denominator doctrine
+- ปรับ [[TC-3-09.81/ch10-registration-k-factors|Ch.10 Registration K Factors (RK/TK)]] ให้ `RK = RG_at_DHD_ELEV / CHT_RG`
+- เปลี่ยนคำอธิบาย RK จากหารด้วย `SHD_RG` เป็นหารด้วย `CHT_RG` ให้ตรงกับหน้า Precision Registration
+
+## 2026-04-26 | content | RK/TK registration K factors
+- สร้าง [[TC-3-09.81/ch10-registration-k-factors|Ch.10 Registration K Factors (RK/TK)]]
+- นิยาม `RK = RG_at_DHD_ELEV / SHD_RG` และ `TK = DHD_TI / TI_at_DHD_ELEV`
+- เพิ่ม cross-reference จาก [[TC-3-09.81/ch10-registration|Ch.10 Registration]] และ index
+
+## 2026-04-26 | fix | global site formula
+- ปรับสูตร Site/∠SI ใน [[TC-3-09.81/ch03-ballistics|Ch.3 Ballistics]] และ [[TC-3-09.81/ch08-site|Ch.8 Site]] ให้ใช้ `vertical angle × 1000 × 1.0186`
+- ระบุ `vertical angle = VI / RG` และคง flow `SI = ∠SI + CAS` สำหรับ computation
+
+## 2026-04-22 | block-ids — Obsidian embed anchors
+- เพิ่ม block IDs ครอบคลุมทุก 17 บท (ch01–ch17)
+- สูตรหลัก: `^vi-formula`, `^angle-si-formula`, `^cas-formula`, `^si-qe-formula`, `^mvv-formula`, `^firing-data-formulas`, `^hob-correction-formula`, `^vt-fuze-setting`, `^usda-rule`, `^tot-formula`, `^lazy-z`, `^total-corrections-formula`, `^tgpc-formulas`
+- ขั้นตอนสำคัญ: `^6-step-solution`, `^manual-site-steps`, `^he-q-adjust-steps`, `^pre-fire-check`
+- ตาราง reference: `^five-requirements`, `^battery-fdc-roles`, `^fire-order-elements`, `^fire-commands-elements`, `^lars-rals`, `^angle-t-formula`, `^chart-data-tolerance`, `^table-f-cols-1-8`, `^table-f-cols-9-19`, `^table-g-columns`, `^danger-close-distances`, `^absolute-safety-rules`, `^massing-conditions`, `^rate-of-fire`, `^fuze-projectile-combinations`, `^charge-selection-155`, `^efc-per-charge`, `^ucaret-mnemonic`, `^digital-fallback-levels`, `^feature-priority`
+- สร้าง CLAUDE.md และ AGENTS.md (wiki schema สำหรับ Claude Code และ Codex)
+
+
+
+## 2026-04-22 | wikilinks — cross-references
+- เพิ่ม [[wikilinks]] ทุก 17 บท: inline links ที่ key mentions + "ดูเพิ่มเติม / See Also" section ท้ายแต่ละบท
+- แต่ละบทเชื่อมกับ 5-9 บทอื่น — graph จาก isolated nodes → connected network
+
+## 2026-04-22 | content
+- เขียน ch09-fire-mission-processing.md — computation step-by-step, DA Form 6
+- เขียน ch10-registration.md — Precision, Mass, Calibration
+- เขียน ch11-meteorological-techniques.md — Met message, Table C, concurrent/subsequent met
+- เขียน ch12-terrain-gun-position-corrections.md — terrain masking, gun position corrections, TGPC
+- เขียน ch13-special-missions.md — ILLUM, WP/Smoke, ICM/DPICM, FASCAM, Copperhead, Excalibur
+- เขียน ch14-safety.md — Safety Fan, Danger Close, Firing Restrictions, NFA/RFA
+- เขียน ch15-techniques-of-fire.md — Sheaf types, TOT, SEAD, FPF, Massing, H&I
+- เขียน ch16-ammunition.md — Projectile types, Fuze types, Propellant, Lot/EFC
+- เขียน ch17-digital-fire-control.md — AFATDS, BTRY BUCS, GFU, Digital CFF
+
+## 2026-04-21
+- สร้าง wiki structure จาก TC 3-09.81 (April 2016)
+- สร้างไฟล์ ch01–ch08, 00-overview
+- ระบุ critical gaps ใน computation engine

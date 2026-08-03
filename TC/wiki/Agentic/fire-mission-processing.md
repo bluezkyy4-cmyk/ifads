@@ -1,0 +1,112 @@
+---
+tags: [agentic, mirror, fire-mission-processing]
+source: TC-3-09.81
+---
+
+# Fire Mission Processing Rule (Mirror)
+
+> **Root source-of-truth:** `FireMissionProcessing.md` — page นี้ mirror + cross-link
+
+## Canonical Name
+
+- ชื่ออังกฤษ canonical: **Fire Mission Processing**
+- compact: **Mission Processing** | step label: `Mission Processing Step` | workflow label: `FDC Mission Workflow`
+- ห้ามเปลี่ยนชื่อ UI/section หลักเป็น generic `Mission Flow`/`Processing Flow` เว้น user สั่งเฉพาะจุด
+
+## Trigger
+
+อ่านไฟล์นี้ก่อนเมื่อ task เกี่ยวกับ: ลำดับภารกิจยิงใน HUB/Classic, การรับ CFF/Fire Order/MTO/Fire Commands, workflow target location → chart data → firing data → corrections → FDO verification, UI checklist/status/timeline, การจัดลำดับ panel ใน HUB
+
+## Core Rules (สรุป)
+
+- ก่อนแก้ processing UI/logic → ตรวจ doctrine flow Ch.9 + [[shared/five-requirements|Five Requirements]] Ch.1
+- HUB: รักษา real-time reactivity, input change cascade downstream ไม่ต้อง save
+- Hub `CFF LIST` คือ inbox/source list ของคำขอ `Call For Fire` ทั้งหมด; CFF ต้องไม่หายจาก list นี้หลังออก `Fire Order`
+- XO footer target selector ต้องอ่าน CFF mission ทุก record ใน Scenario ที่ map ให้ XO รวม CFF ที่ยังไม่มี Fire Order/Gunline command; selection เป็น transient display context เท่านั้น ถ้ามี command ตรง mapped Firing Unit + FP + Gun# ให้ bind อัตโนมัติ ถ้ายังไม่มีต้องคง CFF ที่เลือกและแสดงสถานะรอคำสั่งยิง
+- เมื่อ CFF ถูกออก `Fire Order` สำหรับ Active FP แล้ว ให้เพิ่ม/แสดงใน Hub `TGT LIST` ของ Active FP นั้น โดยยังคงอยู่ใน `CFF LIST` เพื่อให้ FP อื่นเลือกไปออก Fire Order ได้
+- CFF/TGT หนึ่งหมายเลขเป้าหมายยิงได้จากหลาย FP; ความสัมพันธ์ canonical คือ `missionId + firingPointId` ใน `MissionFiringPointSetup`
+- เมื่อเลือก CFF จาก `CFF LIST` และ Active FP ยังไม่มี `issuedFireOrder` ของ CFF นั้น ให้เริ่ม Fire Order ใหม่ของ `Unit - FP` ปัจจุบัน ไม่ restore Fire Order ของ FP อื่น; ถ้า Active FP มี `issuedFireOrder` แล้ว ให้ restore active pair เดิม; manual target position row จาก Chart Preview เลือก/highlight ใน Chart Preview เท่านั้นและไม่เปลี่ยน active mission
+- `mission.fireOrder` เป็น latest/legacy compatibility; Active FP workflow ต้องอ่าน `MissionFiringPointSetup.controls.issuedFireOrder` ก่อน
+- Hub CFF panel มี toggle `CFF LIST / TGT LIST`: `CFF LIST` เป็น inbox/source list ของ CFF requests ทั้งหมด, `TGT LIST` เป็น CFF targets ที่ผูก Fire Order กับ Active FP แล้วรวม manual target positions ที่ plot จาก Chart Preview (`scenario.positions`, `type=TARGET`) แบบ compact; manual target visibility persist ด้วย `Position.visible`
+- Hub `TGT LIST` row เป็น single-line compact แสดงเฉพาะ `ชื่อ/หมายเลขเป้าหมาย`, `พิกัด`, `ความสูง`, และ action ที่ใช้ได้; CFF row มีปุ่มซ่อน/แสดงและปุ่มลบ, manual target position row เลือก/highlight ได้ มีปุ่มซ่อน/แสดง และมีปุ่มลบ position record; ไม่แสดง DTG, FP status, WO, METHOD หรือ linked status ใน row
+- ปุ่มลบของ CFF record ใน Hub `TGT LIST` reuse CFF delete cleanup เดิมของ mission นั้น; ปุ่มลบของ manual target position ลบ `scenario.positions` record เดิมผ่าน existing position endpoint ไม่ใช่ลบเฉพาะแถว UI; hidden manual target ต้องยังอยู่ใน `TGT LIST` เพื่อเปิดกลับได้
+- เมื่อมี Active FP และเลือก manual target position จาก Hub `TGT LIST` หรือ Chart Preview ให้ panel กลางแสดง `CHART DATA` read-only แทน `PRIMARY COMPUTATION` โดยแสดงเฉพาะ `CHART RANGE`, `DIRECTION`, `DEFLECTION` จาก Active FP ไป target; ไม่สร้าง CFF/FireMission, ไม่ผูก `MissionFiringPointSetup`, และไม่เปลี่ยน active mission/computation
+- Hub `Target List` เป็น read-only modal จาก `missions`/`cff` เดิมเท่านั้น, แสดงทุก CFF แยก row แม้ target number ซ้ำ, sort latest ก่อน, ใช้ `mission.targetNumber || mission.cff.targetNumber || missionDisplayName(mission)`, และ link/FP display จาก `scenario.missionFiringPointSetups` โดยห้ามสรุปว่า target มีเจ้าของ FP เดียวเมื่อมีหลาย setup
+- การเลือก row ใน Hub `Target List` sync active mission กับ CFF LIST/preview โดยไม่ปิด modal; detail panel เป็น summary read-only ไม่มี edit/save/delete
+- target number: assign ตอนออก Fire Order → [[shared/target-number|Target Number]]
+- ammo count/phase boundary → [[shared/ammo-count|Ammo Count]]
+- Firing Sheet/worksheet behavior → [[firing-sheet|Firing Sheet Rule]]
+- Element 2 N/A + Elements 6-9 no-merge → [[shared/element-discipline|Element Discipline]]
+- Element 2 `Rounds in adj` แสดงเลขวงกลมใน worksheet, `Fuze (adj)` จำกัด `ช.ไว/ช.เวลา/ช.วีที`, และ `ADJUST FIRE` Cell 120 นับ initial shot จากกระบอกปรับ 1 กระบอก
+- Fire Order Element 4 Distribution DDL แสดงไทยเรียง `กรวยปกติ`, `กรวยปิด`, `กรวยเปิด`, `กรวยพิเศษ` แต่ payload ยังเป็น canonical
+- Fire Order Element 5: Hub `Special Correction` ON auto-select/lock `ตัวแก้พิเศษ`; toggle นี้ต้อง scope ด้วยคู่ `missionId + activeFiringPointId` และ reset เป็น OFF เมื่อเปลี่ยน CFF/TGT, เลือก manual target position, หรือไม่มี active CFF เว้นแต่ issued Fire Order snapshot ของคู่ปัจจุบันระบุ `specialCorrectionEnabled=true`; `curve === "1"` auto-select/lock `มุมยิงใหญ่`; `มุมภาค/กวาด/เขต/กวาดเขต` รับ integer `mils`
+- `OT Factor (ฟตม.)` จากระยะ OT เป็น กม. ปัด 1 ตำแหน่ง; ผลตรวจทางทิศแก้กลับด้าน × factor (เช่น `ซ้าย 50` → `ขวา 35`)
+- M17 Adjust Firing Mode → [[m17adjustfiringmode|M17 Adjust Firing Mode Rule]]: backend owns OT direction/range/Factor, correction normalization, signed plot offsets, and `adjustmentTableRows[]` DF/QE; frontend ส่ง draft rows จาก M17 modal เพื่อ preview เท่านั้น
+- AN/TPQ-36 Adjust Fire Mode → [[antpq36adjustfiringmode|AN/TPQ-36 Adjust Fire Mode Rule]]: backend owns burst-grid to target reverse correction by GTL; frontend ส่ง draft rows จาก TPQ modal เพื่อ preview เท่านั้น
+- M17 Adjust แยกจาก Special Correction; saved rows persist ผ่าน `MissionRound`, draft preview ห้าม persist
+- CFF Summary `บันทึกผลการยิง` คง legacy full modal; Hub `FIRING CHART PREVIEW` แสดง toggle `Chart / M17` เฉพาะเมื่อ DDL `เลือกวิธีปรับการยิง` เลือก `M17 Adjust Fire`
+- เมื่อ DDL `เลือกวิธีปรับการยิง` เลือก `AN/TPQ-36`, ปุ่ม `บันทึกผลการยิง` เปิด TPQ-only modal ให้กรอกพิกัดตำบลระเบิด `E/N` และ optional `ALT`; modal นี้แยกจาก legacy Adjust Fire และ M17 modal
+- TPQ correction คำนวณจาก `burst grid -> target grid` ใน GTL frame: burst ซ้าย GTL → `ขวา`, burst ขวา GTL → `ซ้าย`, burst เลย/หน้า target → `ลด`, burst สั้น/หลัง target → `เพิ่ม`; grid delta ใช้หน่วย repo × 10m และใช้ Round Half to Even เมื่อปัด correction
+- TPQ saved rows persist ผ่าน `MissionRound` เดิมด้วย `corrections.adjustSource = "AN_TPQ_36"` และ metadata `burstGrid`, optional `burstAltitude`, `gtlDirection`, `tpq36`; ห้ามเพิ่ม schema/backend table ใหม่
+- Chart Preview ใน TPQ mode ต้อง plot burst point จากพิกัดจริงและวาด relation line จาก target ไป burst; `ยิงซ้ำ` และ `จบภารกิจ` เป็น lifecycle rows จึงห้าม plot เป็น burst point
+- Observer responsive `/observer` modal `บันทึกผลการยิง` เป็น field-use variant เฉพาะ Observer: Record rows เรียงแนวตั้งโดยนัดแรกอยู่บนสุด, แตะ row เพื่อโหลดค่าเข้า Input, ไม่มี action ในแต่ละ row, แสดง filled correction value เช่น `ซ้าย 20`, `เพิ่ม 100`, `สูงขึ้น 10`, และ footer locked มี `บันทึกผลการยิง`/`ลบ`/`END OF MISSION`; editor ใช้ read-only `ผลการแก้ นัดที่` ที่คำนวณ range ตามจำนวน `นัด`, `ประเภทการยิง` toggle, `นัด` stepper, `กส./ชนวน`, และ numeric correction controls `แก้ทางทิศ/ทางระยะ/สกต.`; persist ผ่าน `MissionRound` payload เดิมและไม่เปลี่ยน Hub/Classic legacy modal
+- Hub `FIRING CHART PREVIEW` `Chart` mode มี action เฉพาะ `Full Screen`; ไม่มี `Detail`, `Conduct Safety Area`, หรือ `บันทึกผลการยิง`
+- Hub `FIRING CHART PREVIEW` รองรับการเลือก plotted target entity แล้วมีปุ่ม `แก้ไข` และปุ่มลบใน overlay: CFF target edit CFF และลบจริงจาก DB ด้วย CFF delete cleanup เดิมของ mission นั้น, manual target position ที่มาจาก `scenario.positions` (`pos:*`, `type=TARGET`) ใช้ edit/delete position พร้อม confirmation และเลือกจาก Hub `TGT LIST` เพื่อเปิด comment box ได้; ถ้า `Position.visible=false` ห้ามวาด/hit-test บน canvas แต่ยังเปิดกลับจาก `TGT LIST` ได้; ห้ามลบ non-target position (`GP`/`OP`/`KP`) และห้ามลบ FP/FU/Observer โดยตรงจาก preview
+- Hub `FIRING CHART PREVIEW` ต้อง derive FP origin ของ CFF target จาก issued Fire Order snapshot/setup ก่อน saved setup; legacy `mission.computedData.config.firingPointId` เป็น fallback สุดท้าย เพื่อให้ Chart Range/DF ตรงกับ `PRIMARY COMPUTATION DETAIL`
+- Hub `FIRING CHART PREVIEW` `Full Screen` ต้องเปิด locked preview frame เดียวกับ panel preview: grid เต็ม modal width/height, pan/zoom เหมือน preview, และไม่ fallback ไป normal chart fit
+- Hub `FIRING CHART PREVIEW` `M17` mode เท่านั้นที่แสดง `บันทึกผลการยิง` และเปิด M17-only 3-panel modal (ผลการแก้ / M17 / DF-QE table) โดยไม่ reuse `registrationMission`
+- `จบภารกิจ` ใน modal `บันทึกผลการยิง` สร้าง record ทันที, highlight แดงทั้งแถว, EOM canonical = `corrections.fireType = "จบภารกิจ"` + status `END_OF_MISSION`, `จภ.` เป็น display-only
+- M17-only modal Panel 1 ใช้ column `นัด` เป็นเลขวงกลม (`①`–`㊿`) พร้อม toggle `ยิงหาผล`; เมื่อ save ผ่าน `MissionRound` ให้ persist `corrections.fireType = "ยิงหาผล"`
+- Footer ของ M17 Panel 1 มีปุ่ม `จบภารกิจ` ที่ create/save canonical EOM ทันที, guard ไม่ให้ซ้ำ, set `ammo.count = 0`, และ set mission status `END_OF_MISSION`
+- Firing Sheet normal record flow คูณ `unitToFireGunCount` เฉพาะ `ยิงซ้ำ`; row `ยิงหาผล` ของ M17 ใช้ M17-only Panel 3 export overlay เท่านั้น
+- `ยิงซ้ำ` และ `จบภารกิจ` ใน M17 Adjust ไม่ plot เป็น impact point
+- `ผลการแก้ > แก้ทางทิศ` มี toggle `ไม่แก้` = explicit value, ห้าม auto-compute จนผู้ใช้เปลี่ยนผลตรวจใหม่
+
+## Primary Computation Correction State
+
+- restore Correction เฉพาะจาก setup ของคู่ `missionId + activeFiringPointId` หรือ issued Fire Order snapshot
+- `CHG` default ว่างสำหรับ CFF/setup ใหม่, ห้าม auto-select charge ตัวแรก; ตอนว่างต้อง glow/กระพริบเขียวและปุ่ม `Fire Order` disabled/guard จนเลือก CHG จริง
+- `CHG` ใน `PRIMARY COMPUTATION` และ detail ต้องแสดง option เป็นชื่อ canonical สั้นเท่านั้น เช่น `CHG 1` ถึง `CHG 7`; ห้ามแสดง weapon type หรือ label รวมใน control นี้ แต่ค่า `tableKey`/`charge` จริงต้องคงเดิม
+- CHG จาก issued Fire Order หรือ saved setup/computedData restore ได้ แต่ห้ามค้างข้าม CFF/FP อื่น
+- หลังผู้ใช้เลือก `CHG` แล้ว local selection ต้องไม่ถูก stale `activeSetup/computedData` หรือ scenario silent refresh เขียนทับกลับ จนกว่า context `missionId + activeFiringPointId + setup/fireOrder` จะเปลี่ยนจริงหรือ save setup สำเร็จ
+- ไม่มี setup/link → default `ไม่ใช้ตัวแก้` (valid state, แสดงเขียว); ห้าม fallback correction จาก FP อื่น/`mission.computedData`
+- หลังลบ correction/cleanup → ห้ามดึง stale correction id กลับ; source หาย → clear เป็น `ไม่ใช้ตัวแก้`
+- หลังผู้ใช้เลือก DDL Correction แล้ว local selection ต้องไม่ถูก stale `activeSetup/computedData` หรือ scenario reload เขียนทับกลับไป default จนกว่า context `missionId + activeFiringPointId + setup/fireOrder` จะเปลี่ยนจริง
+- Synthetic Correction (`Met To Target`, `Met + VE`) ค้าง selection ระหว่าง pending/compute/reload
+- Hub `CORRECTION` panel: `Met To Target` pending workflow ใช้ saved Concurrent Met เป็น `POS CORR` + raw `Met Message` สำหรับ Subsequent; ไม่คำนวณ CONC สดใน panel นี้ และ delete Met To Target ไม่ลบ POS CORR source
+- CFF แบบ `Adjust Fire` สามารถพกค่า initial adjust-fire method ใน `cff.adjustFireMethod` ได้จากขั้นส่งคำขอยิง โดยใช้ชุดเดียวกับ `PRIMARY COMPUTATION`: `Precision Registration`, `M17 Adjust Fire`, `AN/TPQ-36`, และ `-`; ค่านี้เป็น seed เท่านั้นก่อนมี setup/fire order ของ Active FP และค่า setup/fire order snapshot ต้องชนะค่า seed จาก CFF
+- CFF แบบ `Adjust Fire` ต้องใช้ DDL header `เลือกวิธีปรับการยิง` เป็นตัวแสดง workflow หลัก (`Precision Registration`, `M17 Adjust Fire`, `AN/TPQ-36`, `-`) โดยไม่แสดง badge แยก; หลัง Fire Order/EOM ให้ DDL disabled แต่ยังแสดงค่าที่เลือก และ `Precision Registration` ยังแสดงปุ่ม `Lazy Z`
+- Frontend recognition ของวิธีปรับการยิงต้องใช้ shared resolver ลำดับ source: active pair Fire Order → active pair setup → mission setup list → mission `fireOrder` → mission `computedData` → `cff.adjustFireMethod`; alias `AN/TPQ-36`, `AN_TPQ_36`, `AN-TPQ-36`, `antpq`, และ `tpq36` ต้อง resolve เป็น `an-tpq-36`; fallback จาก text field ไป TPQ ทำได้เฉพาะ `ADJUST FIRE` ที่พบ `AN/TPQ` หรือ `ANTPQ` ชัดเจน
+- `AN/TPQ-36` ไม่ใช้ M17 direct CHT rule และไม่เกี่ยวกับ Special Correction; Primary firing data ยังคงใช้ Primary Computation path ปกติ
+- เมื่อ DDL วิธีปรับการยิงเลือก `M17 Adjust Fire` เฉพาะใน `PRIMARY COMPUTATION` ให้ใช้ `CHT DF` และ `ELEV @ CHT RG` ยิงตรง ไม่ใช้ Drift/DFT และ SI/SITE; ช่องเหล่านั้นต้อง blank พร้อม black inactive shade และ rule นี้ไม่กระทบ Special Correction
+- Glow state ผูก action จริงของ Fire Order: ไม่มี `fireOrder` = เขียว, มีแล้วยังไม่ EOM = amber, `END_OF_MISSION` = แดง; Cancel ที่ลบ `fireOrder` → กลับเขียว
+- output chip เน้น: `ENTRY RG`, direction correction, `DEFL ที่ใช้ยิง`, `QE`; direction correction อยู่ก่อน `DEFL ที่ใช้ยิง`
+- Primary correction apply ใช้ `RK/TK/DK` เสมอทั้ง Precision, Met To Target, Met + VE; ไม่มีตัวแก้ = `DFT`, มีตัวแก้ = `DFT+DK`, ห้ามใช้ `DR`/`TOT DF` เป็น Primary firing output
+- `TOT CORR` เป็น record data สำหรับ use case อื่นเท่านั้น; ห้ามแสดงใน Primary row หรือ Hub `CORRECTION` report และห้ามลบ field `totalCorrections` / `metVeTotals`
+- `ช.เวลา`: `HOB CORR = 20 / CHT RG(km)`, `TOTAL SITE = SI + HOB CORR`, `QE = ELEV + TOTAL SITE`; `TI` จาก `TI @ ADJ ELEV` แล้ว apply `TK` เมื่อมี correction
+- ปุ่มเปิด detail ของ `PRIMARY COMPUTATION` ใช้ label `INITIAL FIRE DATA` และวางในพื้นที่ว่างใต้แถว `RK/TK/DK` ของ correction selector ไม่ใช่ header `DETAIL`; หลังออก Fire Order หรือจบภารกิจแล้วปุ่มนี้ยังต้องเปิดดูได้แบบ read-only จาก issued snapshot
+- Target gate ต้องมาก่อน CHG gate: ถ้าไม่มี active target/CFF ให้ `PRIMARY COMPUTATION` แสดงเฉพาะข้อความ `SELECT TARGET FOR FIRE MISSION PROCESSING` ทั้ง panel และห้ามแสดง controls/footer/chips
+- Default CHG gate ก่อนเลือก `CHG`: enable เฉพาะ `Firing Unit` และ trigger `CHG`; glow เฉพาะ trigger `CHG` กับ `CHT RG/CHT RANGE`; หลังเลือก `CHG` จึงปล่อย controls/glow ตาม behavior ปกติ
+- Trigger `CHG` ต้องเป็น compact button ที่กดได้ทั้งกล่องและไม่มีสัญลักษณ์พิเศษ; ก่อนเลือก charge แสดง `CHG` / `Select`, หลังเลือกแล้วแสดง `CHG` / `CHG X`; เมื่อกดให้เปิด modal `Select Chart | Chart Range : <CHT RANGE>` และแต่ละ row แสดง single line `CHG X | Low Angle: Min Range - Max Range | High Angle: Min Range - Max Range` จาก Table F curve 0/1 โดยจัด `Low Angle`/`High Angle` ให้ตรงคอลัมน์กันทุก record
+- ใน modal เลือก `CHG`, record ที่ `CHT RANGE` อยู่ในระยะยิงของ Low Angle หรือ High Angle ห้าม highlight ทั้ง record และห้ามเพิ่ม text/column ใหม่; ให้ขีด underline บาง ๆ ภายใน record นั้นพร้อม tooltip/aria ความหมาย `RG Matched`; label/value ของ angle ที่ match ใช้สีเขียวอ่อน; ค่า `Chart Range` ใน header ต้อง highlight สีเขียวเมื่อมี chart ที่ครอบระยะนั้น
+- `issueSnapshot` source-of-truth → [[shared/issue-snapshot|Issue Snapshot]]
+
+## Cleanup Rules
+
+- **Cancel Fire Order**: cleanup เฉพาะ `CFF + Active FP`; ลบ derived artifacts (setup/link, worksheet, Met CONC/SUBS/+VE, Special Correction ของ Active FP); ลบ `MissionRound` ได้เฉพาะเมื่อไม่เหลือ Fire Order ของ FP อื่นใน mission เพราะ round ยังไม่มี per-FP owner; response ส่ง `deletedCounts`, `deletedRoundIds`, deleted/skipped ids, orphan candidates, `worksheetSyncRequired`, และ warnings; **ห้ามลบ** `RegistrationCorrection`/Precision Registration และ Met Message ต้นทาง
+- **CFF Delete**: cleanup ทั้ง CFF ทุก FP จาก `CFF LIST`, `TGT LIST`, หรือ CFF target ใน `FIRING CHART PREVIEW`; block ถ้า CFF เป็น source ของ Precision Registration; response ส่ง `deletedCounts`, deleted/skipped ids, orphan candidates, และ warnings; **ห้ามลบ** Met Message, Precision Registration, firing points/units, observers, fire stations, safety blocks, `scenario.safetyConfig`
+- records ใหม่ต้องเก็บ ownership metadata (`missionId`, `firingPointId`, workflow) เพื่อ cleanup ตัดสินใจถูก
+- **Link Action Placement**: destructive link cleanup (`Unlink`/`Reassign`) อยู่ใน panel header ข้าง `DETAIL` ห้ามแทรกใน computation body
+
+## Doctrine References
+
+- [[../TC-3-09.81/ch09-fire-mission-processing|Ch.9 Fire Mission Processing]] (primary)
+- [[../TC-3-09.81/ch01-gunnery-problem|Ch.1 Gunnery Problem]]
+- [[../TC-3-09.81/ch05-fire-mission-messages|Ch.5 Fire Mission Messages]]
+
+## ดูเพิ่มเติม / See Also
+
+- [[00-overview|Agentic — Standing Rules Overview]]
+- [[fire-order|Fire Order Rule]]
+- [[firing-sheet|Firing Sheet Rule]]
+- [[shared/issue-snapshot|Issue Snapshot]]

@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720">
+  <defs>
+    <style>
+      .bg { fill: #050a04; }
+      .header { fill: #091007; stroke: #4a6320; stroke-width: 1; }
+      .panel { fill: #0d1609; stroke: #4a6320; stroke-width: 1.5; }
+      .inner { fill: #050a04; stroke: #4a6320; stroke-width: 1.5; }
+      .row { fill: transparent; stroke: #213513; stroke-width: 1; }
+      .selected { fill: #0d1609; stroke: #e5bf4e; stroke-width: 3; }
+      .gold { fill: #c4972a; }
+      .gold2 { fill: #e5bf4e; }
+      .muted { fill: #8a9674; }
+      .cream { fill: #dcd2a7; }
+      .lime { fill: #84cc16; }
+      .cyan { fill: #67e8f9; }
+      .red { fill: #b91c1c; }
+      .redText { fill: #f87171; }
+      .ready { fill: #84cc16; stroke: #bef264; stroke-width: 1; }
+      .fire { fill: #b91c1c; stroke: #f87171; stroke-width: 1; }
+      .btn { fill: #18230f; stroke: #4a6320; stroke-width: 1; }
+      text { font-family: "Segoe UI", "Noto Sans Thai", sans-serif; }
+      .bold { font-weight: 700; }
+      .black { font-weight: 900; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1180" height="720"/>
+
+  <!-- Header -->
+  <rect class="header" x="0" y="0" width="1180" height="64"/>
+  <text x="18" y="41" font-size="28" class="gold bold">Gun#1 ร้อย.ป.472</text>
+  <text x="300" y="41" font-size="26" class="muted bold">|</text>
+  <text x="324" y="41" font-size="26" class="cyan bold">รด.1</text>
+  <text x="385" y="41" font-size="24" class="cream bold">9296 8664 ALT 366</text>
+  <text x="824" y="39" font-size="18" class="lime bold">Online 08:52:35</text>
+  <rect class="btn" x="957" y="10" width="64" height="44"/>
+  <text x="979" y="39" font-size="18" class="cream bold">FP</text>
+  <rect class="btn" x="1029" y="10" width="72" height="44"/>
+  <text x="1047" y="39" font-size="18" class="cream bold">LOG</text>
+  <rect class="btn" x="1109" y="10" width="56" height="44"/>
+  <text x="1123" y="39" font-size="18" class="cream bold">ออก</text>
+
+  <!-- Main Panels -->
+  <rect class="panel" x="12" y="76" width="330" height="632"/>
+  <rect class="panel" x="354" y="76" width="814" height="632"/>
+
+  <!-- Left target list -->
+  <text x="28" y="115" font-size="23" class="gold bold">TARGET LIST</text>
+
+  <line class="selected" x1="28" y1="184" x2="326" y2="184"/>
+  <text x="78" y="170" font-size="20" text-anchor="middle" class="gold bold">AA1019</text>
+  <text x="198" y="170" font-size="20" text-anchor="middle" class="lime black">DF 4357</text>
+  <text x="286" y="170" font-size="20" text-anchor="middle" class="lime black">QE 0352</text>
+
+  <line class="row" x1="28" y1="232" x2="326" y2="232"/>
+  <text x="78" y="218" font-size="20" text-anchor="middle" class="gold bold">AA1017</text>
+  <text x="198" y="218" font-size="20" text-anchor="middle" class="lime black">DF 4308</text>
+  <text x="286" y="218" font-size="20" text-anchor="middle" class="lime black">QE 0349</text>
+
+  <line class="row" x1="28" y1="280" x2="326" y2="280"/>
+  <text x="78" y="266" font-size="20" text-anchor="middle" class="gold bold">AA1016</text>
+  <text x="198" y="266" font-size="20" text-anchor="middle" class="lime black">DF 4310</text>
+  <text x="286" y="266" font-size="20" text-anchor="middle" class="lime black">QE 0347</text>
+
+  <!-- Right title/method -->
+  <text x="734" y="133" font-size="38" text-anchor="middle" class="gold bold">AA1019</text>
+  <text x="821" y="133" font-size="34" text-anchor="middle" class="muted bold">:</text>
+  <text x="925" y="133" font-size="34" text-anchor="middle" class="cyan bold">ยิงหาผล</text>
+
+  <!-- Firing Sheet detail order -->
+  <g transform="translate(374 190)">
+    <text x="47" y="0" font-size="16" text-anchor="middle" class="muted bold">หน่วยยิง</text>
+    <text x="47" y="34" font-size="25" text-anchor="middle" class="cream bold">ร้อย.472</text>
+    <text x="154" y="0" font-size="16" text-anchor="middle" class="muted bold">จำนวน</text>
+    <text x="154" y="38" font-size="31" text-anchor="middle" class="cyan black">①</text>
+    <text x="261" y="0" font-size="16" text-anchor="middle" class="muted bold">กส.</text>
+    <text x="261" y="34" font-size="25" text-anchor="middle" class="cream bold">รบ.</text>
+    <text x="368" y="0" font-size="16" text-anchor="middle" class="muted bold">งวดงาน</text>
+    <text x="368" y="34" font-size="25" text-anchor="middle" class="cream bold">ก</text>
+    <text x="47" y="76" font-size="16" text-anchor="middle" class="muted bold">บจ.</text>
+    <text x="47" y="110" font-size="25" text-anchor="middle" class="cream bold">6</text>
+    <text x="154" y="76" font-size="16" text-anchor="middle" class="muted bold">ชนวน</text>
+    <text x="154" y="110" font-size="25" text-anchor="middle" class="cream bold">ช.ไว</text>
+    <text x="261" y="76" font-size="16" text-anchor="middle" class="muted bold">ว.</text>
+    <text x="261" y="110" font-size="25" text-anchor="middle" class="cream bold">-</text>
+    <text x="368" y="76" font-size="16" text-anchor="middle" class="muted bold">ว.แล่น</text>
+    <text x="368" y="110" font-size="25" text-anchor="middle" class="cream bold">17.3</text>
+  </g>
+
+  <!-- DF/QE boxes -->
+  <rect class="inner" x="374" y="355" width="376" height="194"/>
+  <text x="394" y="396" font-size="23" class="muted bold">DF</text>
+  <text x="542" y="488" font-size="72" text-anchor="middle" class="lime black">4357</text>
+
+  <rect class="inner" x="766" y="355" width="376" height="194"/>
+  <text x="786" y="396" font-size="23" class="muted bold">QE</text>
+  <text x="954" y="488" font-size="72" text-anchor="middle" class="lime black">0352</text>
+
+  <!-- Footer buttons -->
+  <rect class="ready" x="374" y="600" width="376" height="86"/>
+  <text x="562" y="654" font-size="31" text-anchor="middle" class="bg black">READY</text>
+
+  <rect class="fire" x="766" y="600" width="376" height="86" opacity="0.45"/>
+  <text x="954" y="654" font-size="31" text-anchor="middle" class="cream black">FIRE</text>
+</svg>

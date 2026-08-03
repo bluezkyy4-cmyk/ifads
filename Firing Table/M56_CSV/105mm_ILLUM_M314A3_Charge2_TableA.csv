@@ -1,0 +1,9 @@
+Range(m),Elevation(mil),FuzeSetting(sec),DeltaFS_per10mHOB,DR(m_per_mil),Fork(mil),TOF(sec),Drift(mil_L),CrossWind_AzCorr(mil),RngCorr_MV_Dec(m),RngCorr_MV_Inc(m),RngCorr_HeadWind(m),RngCorr_TailWind(m),RngCorr_AirTemp_Dec(m),RngCorr_AirTemp_Inc(m),RngCorr_AirDens_Dec(m),RngCorr_AirDens_Inc(m),RngCorr_ProjWt_Dec(m),RngCorr_ProjWt_Inc(m),Curve
+1200,788.9,9.300000000000001,33.7,0.32,3007,0,0
+1300,774.7,10,33.2,0.33,3006,0,0
+1400,765.4,10.7,32.7,0.34,3006,0,0
+1500,760.7,11.4,32.5,0.35,3005,0,0
+1600,760.4,12.1,32.4,0.37,3005,0,0
+1700,764.4,13,32.7,0.4,3006,0,0
+1800,773,13.8,33.6,0.45,3006,0,0
+1900,786.9,14.8,35.4,0.52,3006,0,0

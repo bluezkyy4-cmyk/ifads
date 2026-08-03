@@ -1,0 +1,38 @@
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local editor and agent configuration
+.vscode/
+.idea/
+.agents/
+.claude/
+.codex/
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+
+# JavaScript dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+*.log
+
+# .NET build output and local settings
+**/bin/
+**/obj/
+*.user
+*.suo
+
+# Local database and runtime state
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+backend/.chart-scale-migrated
+
+# Obsidian per-machine state
+.obsidian/

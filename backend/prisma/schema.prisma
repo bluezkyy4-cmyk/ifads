@@ -1,0 +1,613 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  FDO
+  COMPUTER
+  HCO
+  GUN
+  XO
+  OBSERVER
+}
+
+enum MissionStatus {
+  PENDING
+  FIRE_ORDER_ISSUED
+  ADJUSTING
+  FFE
+  END_OF_MISSION
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role
+  displayName  String   @map("display_name")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  createdMissions       FireMission[]
+  gunlineDeviceMappings GunlineDeviceMapping[]
+  xoUserMappings        XoUserMapping[]
+  observerUserMappings  ObserverUserMapping[]
+  authSessions          AuthSession[]
+  auditLogs             AuditLog[]
+
+  @@map("users")
+}
+
+model Scenario {
+  id             String   @id @default(uuid())
+  name           String
+  llhcEasting    Int      @map("llhc_easting")
+  llhcNorthing   Int      @map("llhc_northing")
+  azimuthOfLay   Int      @map("azimuth_of_lay")
+  gunAltitude    Float    @map("gun_altitude")
+  targetPrefix   String   @default("AA") @map("target_prefix")
+  missionCounter Int      @default(1000) @map("mission_counter")
+  sop            Json?    @map("sop")
+  safetyConfig   Json?    @map("safety_config")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  positions                     Position[]
+  missions                      FireMission[]
+  metMessages                   MetMessage[]
+  fireStations                  FireStation[]
+  observers                     Observer[]
+  firingUnits                   FiringUnit[]
+  firingPoints                  FiringPoint[]
+  registrationCorrections       RegistrationCorrection[]
+  metCorrectionRecords          MetCorrectionRecord[]
+  safetyBlockExecutions         SafetyBlockExecution[]
+  missionFiringPointSetups      MissionFiringPointSetup[]
+  specialCorrectionBatches      SpecialCorrectionBatch[]
+  specialCorrectionApplications SpecialCorrectionApplication[]
+  gunlineDeviceMappings         GunlineDeviceMapping[]
+  xoUserMappings                XoUserMapping[]
+  observerUserMappings          ObserverUserMapping[]
+  gunlineCommands               GunlineCommand[]
+
+  @@map("scenarios")
+}
+
+// ปลายทาง (FDC / หน่วยรับคำขอยิง) แยกตาม Scenario
+model FireStation {
+  id         String   @id @default(uuid())
+  scenarioId String   @map("scenario_id")
+  callSign   String   @map("call_sign") // เช่น K38, FALCON
+  unitName   String   @map("unit_name") // เช่น FDC กองพัน 1
+  easting    Float?
+  northing   Float?
+  altitude   Float?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@map("fire_stations")
+}
+
+// หน่วยยิง (Firing Unit / Battery) แยกตาม Scenario
+model FiringUnit {
+  id                  String   @id @default(uuid())
+  scenarioId          String   @map("scenario_id")
+  callSign            String   @map("call_sign") // เช่น BRAVO, ALPHA
+  unitName            String   @map("unit_name") // เช่น แบตเตอรี่ ข, ร้อย บ.
+  shortName           String?  @map("short_name") // นามหน่วยแบบย่อสำหรับกำกับบน chart
+  azimuthOfLay        Int?     @map("azimuth_of_lay")
+  deflection          Int?
+  easting             Float? // legacy location; new writes use FiringPoint
+  northing            Float? // legacy location; new writes use FiringPoint
+  altitude            Float? // legacy location; new writes use FiringPoint
+  activeFiringPointId String?  @map("active_firing_point_id")
+  gunCount            Int?     @map("gun_count")
+  gunMvvs             Json?    @map("gun_mvvs")
+  sop                 Json?
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  scenario                 Scenario                 @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  firingPoints             FiringPoint[]            @relation("FiringUnitPoints")
+  activeFiringPoint        FiringPoint?             @relation("ActiveFiringPoint", fields: [activeFiringPointId], references: [id], onDelete: SetNull)
+  specialCorrectionBatches SpecialCorrectionBatch[]
+  gunlineDeviceMappings    GunlineDeviceMapping[]
+  xoUserMappings           XoUserMapping[]
+  gunlineCommands          GunlineCommand[]
+
+  @@index([scenarioId])
+  @@index([activeFiringPointId])
+  @@map("firing_units")
+}
+
+model FiringPoint {
+  id           String   @id @default(uuid())
+  scenarioId   String   @map("scenario_id")
+  firingUnitId String   @map("firing_unit_id")
+  name         String
+  easting      Float
+  northing     Float
+  altitude     Float
+  azimuthOfLay Int?     @map("azimuth_of_lay")
+  deflection   Int?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
+
+  scenario                      Scenario                       @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  firingUnit                    FiringUnit                     @relation("FiringUnitPoints", fields: [firingUnitId], references: [id], onDelete: Cascade)
+  activeForUnits                FiringUnit[]                   @relation("ActiveFiringPoint")
+  safetyBlockExecutions         SafetyBlockExecution[]
+  missionSetups                 MissionFiringPointSetup[]
+  specialCorrectionBatches      SpecialCorrectionBatch[]
+  specialCorrectionApplications SpecialCorrectionApplication[]
+  gunlineCommands               GunlineCommand[]
+
+  @@index([scenarioId])
+  @@index([firingUnitId])
+  @@map("firing_points")
+}
+
+// ผู้สังเกตการณ์ (Observer) แยกตาม Scenario
+model Observer {
+  id         String   @id @default(uuid())
+  scenarioId String   @map("scenario_id")
+  callSign   String   @map("call_sign") // เช่น C19, ALPHA 1
+  name       String // ชื่อ/ตำแหน่ง
+  shortName  String?  @map("short_name") // ตำแหน่งย่อสำหรับกำกับบน chart
+  easting    Float? // พิกัดที่อยู่ตนเอง
+  northing   Float?
+  altitude   Float?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  scenario             Scenario              @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  observerUserMappings ObserverUserMapping[]
+
+  @@map("observers")
+}
+
+model Position {
+  id           String   @id @default(uuid())
+  scenarioId   String   @map("scenario_id")
+  type         String // GP, OP, KP (known point)
+  easting      Float
+  northing     Float
+  altitude     Float
+  label        String
+  targetNumber String?  @map("target_number")
+  fuze         String?
+  charge       String?
+  highAngle    Boolean? @map("high_angle")
+  visible      Boolean  @default(true)
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@map("positions")
+}
+
+model FiringTable {
+  id         String @id @default(uuid())
+  name       String
+  weaponType String @map("weapon_type")
+  charge     String
+  tableType  String @map("table_type")
+  data       Json
+
+  @@unique([weaponType, charge, tableType])
+  @@map("firing_tables")
+}
+
+model MetMessage {
+  id         String   @id @default(uuid())
+  scenarioId String   @map("scenario_id")
+  metData    Json     @map("met_data")
+  validAt    DateTime @default(now()) @map("valid_at")
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@map("met_messages")
+}
+
+model FireMission {
+  id                  String        @id @default(uuid())
+  scenarioId          String        @map("scenario_id")
+  targetNumber        String?       @map("target_number")
+  cffNumber           Int           @default(0) @map("cff_number")
+  status              MissionStatus @default(PENDING)
+  cff                 Json? // Call for Fire data
+  fireOrder           Json?         @map("fire_order")
+  computedData        Json?         @map("computed_data")
+  isSpecialCorrection Boolean       @default(false) @map("is_special_correction")
+  createdById         String        @map("created_by")
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
+
+  scenario                      Scenario                       @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  createdBy                     User                           @relation(fields: [createdById], references: [id])
+  rounds                        MissionRound[]
+  firingSheets                  FiringSheet[]
+  sourceRegistrationCorrections RegistrationCorrection[]
+  firingPointSetups             MissionFiringPointSetup[]
+  specialCorrectionBatches      SpecialCorrectionBatch[]
+  specialCorrectionApplications SpecialCorrectionApplication[]
+  gunlineCommands               GunlineCommand[]
+
+  @@map("fire_missions")
+}
+
+model GunlineDeviceMapping {
+  id           String   @id @default(uuid())
+  userId       String   @unique @map("user_id")
+  scenarioId   String   @map("scenario_id")
+  firingUnitId String   @map("firing_unit_id")
+  gunNumber    Int      @map("gun_number")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenario   Scenario   @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  firingUnit FiringUnit @relation(fields: [firingUnitId], references: [id], onDelete: Cascade)
+
+  @@unique([scenarioId, firingUnitId, gunNumber])
+  @@index([scenarioId])
+  @@index([firingUnitId])
+  @@map("gunline_device_mappings")
+}
+
+model XoUserMapping {
+  id           String   @id @default(uuid())
+  userId       String   @unique @map("user_id")
+  scenarioId   String   @map("scenario_id")
+  firingUnitId String   @map("firing_unit_id")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenario   Scenario   @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  firingUnit FiringUnit @relation(fields: [firingUnitId], references: [id], onDelete: Cascade)
+
+  @@unique([scenarioId, firingUnitId])
+  @@index([scenarioId])
+  @@index([firingUnitId])
+  @@map("xo_user_mappings")
+}
+
+model ObserverUserMapping {
+  id         String   @id @default(uuid())
+  userId     String   @unique @map("user_id")
+  scenarioId String   @map("scenario_id")
+  observerId String   @map("observer_id")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  observer Observer @relation(fields: [observerId], references: [id], onDelete: Cascade)
+
+  @@index([scenarioId])
+  @@index([observerId])
+  @@map("observer_user_mappings")
+}
+
+model AuthSession {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  deviceName String?   @map("device_name")
+  userAgent  String?   @map("user_agent")
+  ip         String?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at")
+  revokedAt  DateTime? @map("revoked_at")
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auditLogs AuditLog[]
+
+  @@index([userId])
+  @@index([revokedAt])
+  @@map("auth_sessions")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?  @map("user_id")
+  sessionId  String?  @map("session_id")
+  action     String
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  scenarioId String?  @map("scenario_id")
+  metadata   Json?
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user    User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  session AuthSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@index([scenarioId])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+model GunlineCommand {
+  id            String    @id @default(uuid())
+  commandKey    String    @unique @map("command_key")
+  scenarioId    String    @map("scenario_id")
+  missionId     String    @map("mission_id")
+  firingUnitId  String    @map("firing_unit_id")
+  firingPointId String?   @map("firing_point_id")
+  gunNumber     Int       @map("gun_number")
+  targetNumber  String?   @map("target_number")
+  status        String    @default("NOT_READY")
+  commandData   Json      @map("command_data")
+  df            Float?
+  qe            Float?
+  receivedAt    DateTime? @map("received_at")
+  readyAt       DateTime? @map("ready_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  scenario    Scenario     @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  mission     FireMission  @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  firingUnit  FiringUnit   @relation(fields: [firingUnitId], references: [id], onDelete: Cascade)
+  firingPoint FiringPoint? @relation(fields: [firingPointId], references: [id], onDelete: SetNull)
+
+  @@index([scenarioId, firingUnitId, gunNumber])
+  @@index([missionId])
+  @@map("gunline_commands")
+}
+
+model FiringSheet {
+  id         String   @id @default(uuid())
+  missionId  String   @map("mission_id")
+  name       String
+  cellValues Json     @map("cell_values")
+  fireOrder  Json?    @map("fire_order")
+  dtg        String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  mission FireMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@index([missionId])
+  @@map("firing_sheets")
+}
+
+model RegistrationCorrection {
+  id              String   @id @default(uuid())
+  scenarioId      String   @map("scenario_id")
+  sourceMissionId String   @map("source_mission_id")
+  firingUnitId    String?  @map("firing_unit_id")
+  weaponType      String?  @map("weapon_type")
+  charge          String?
+  curve           String?
+  projectile      String?
+  fuze            String?
+  data            Json
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  scenario      Scenario    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  sourceMission FireMission @relation(fields: [sourceMissionId], references: [id], onDelete: Cascade)
+
+  @@index([scenarioId])
+  @@index([sourceMissionId])
+  @@index([scenarioId, firingUnitId, weaponType, charge, curve])
+  @@map("registration_corrections")
+}
+
+model MetCorrectionRecord {
+  id            String   @id @default(uuid())
+  scenarioId    String   @map("scenario_id")
+  savedAt       DateTime @default(now()) @map("saved_at")
+  mode          String // 'concurrent' | 'metVE'
+  metDtg        String?  @map("met_dtg")
+  regLabel      String?  @map("reg_label")
+  batteryName   String?  @map("battery_name")
+  avgMvv        Float?   @map("avg_mvv")
+  computeResult Json     @map("compute_result")
+  computeMeta   Json     @map("compute_meta")
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@index([scenarioId])
+  @@map("met_correction_records")
+}
+
+model SafetyBlockExecution {
+  id              String   @id @default(uuid())
+  scenarioId      String   @map("scenario_id")
+  firingPointId   String   @map("firing_point_id")
+  charge          String
+  gunId           String?  @map("gun_id")
+  weaponType      String?  @map("weapon_type")
+  curve           String?
+  signature       String
+  rows            Json
+  diagramDfPoints Json?    @map("diagram_df_points")
+  safetyTBlocks   Json?    @map("safety_t_blocks")
+  executedAt      DateTime @default(now()) @map("executed_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  scenario    Scenario    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  firingPoint FiringPoint @relation(fields: [firingPointId], references: [id], onDelete: Cascade)
+
+  @@unique([scenarioId, firingPointId, charge])
+  @@index([scenarioId])
+  @@index([scenarioId, firingPointId])
+  @@map("safety_block_executions")
+}
+
+model SpecialCorrectionBatch {
+  id                      String   @id @default(uuid())
+  scenarioId              String   @map("scenario_id")
+  missionId               String   @map("mission_id")
+  firingPointId           String?  @map("firing_point_id")
+  firingUnitId            String?  @map("firing_unit_id")
+  specialMode             String   @map("special_mode")
+  sourceMode              String   @map("source_mode")
+  sourceKey               String   @map("source_key")
+  geometryKey             String   @map("geometry_key")
+  firingConditions        Json?    @map("firing_conditions")
+  linearInputs            Json?    @map("linear_inputs")
+  specialSheafInputs      Json?    @map("special_sheaf_inputs")
+  specialSheafBurstsByGun Json?    @map("special_sheaf_bursts_by_gun")
+  metadata                Json?
+  savedAt                 DateTime @default(now()) @map("saved_at")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+
+  scenario          Scenario                       @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  mission           FireMission                    @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  firingPoint       FiringPoint?                   @relation(fields: [firingPointId], references: [id], onDelete: SetNull)
+  firingUnit        FiringUnit?                    @relation(fields: [firingUnitId], references: [id], onDelete: SetNull)
+  gunResults        SpecialCorrectionGunResult[]
+  noCorrSource      SpecialCorrectionNoCorr?
+  regCorrSource     SpecialCorrectionRegCorr?
+  metVeCorrSource   SpecialCorrectionMetVeCorr?
+  subsMetCorrSource SpecialCorrectionSubsMetCorr?
+  applications      SpecialCorrectionApplication[]
+
+  @@index([scenarioId])
+  @@index([missionId])
+  @@index([missionId, firingPointId, specialMode, sourceKey, savedAt])
+  @@map("tb_spc_correction_batches")
+}
+
+model SpecialCorrectionGunResult {
+  id               String   @id @default(uuid())
+  batchId          String   @map("batch_id")
+  gunNumber        Int      @map("gun_number")
+  gunPosition      Json?    @map("gun_position")
+  adjust           Json?
+  totalCorrections Json?    @map("total_corrections")
+  finalData        Json     @map("final_data")
+  worksheetCells   Json?    @map("worksheet_cells")
+  firingSheetId    String?  @map("firing_sheet_id")
+  metadata         Json?
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  batch SpecialCorrectionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, gunNumber])
+  @@index([batchId])
+  @@map("tb_spc_correction_gun_results")
+}
+
+model SpecialCorrectionNoCorr {
+  id             String @id @default(uuid())
+  batchId        String @unique @map("batch_id")
+  sourceSnapshot Json?  @map("source_snapshot")
+
+  batch SpecialCorrectionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@map("tb_spc_corr_with_no_corr")
+}
+
+model SpecialCorrectionRegCorr {
+  id                       String  @id @default(uuid())
+  batchId                  String  @unique @map("batch_id")
+  registrationCorrectionId String? @map("registration_correction_id")
+  factors                  Json?
+  sourceIdentity           Json?   @map("source_identity")
+  sourceSnapshot           Json?   @map("source_snapshot")
+
+  batch SpecialCorrectionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([registrationCorrectionId])
+  @@map("tb_spc_corr_with_reg_corr")
+}
+
+model SpecialCorrectionMetVeCorr {
+  id                 String  @id @default(uuid())
+  batchId            String  @unique @map("batch_id")
+  metMessageId       String? @map("met_message_id")
+  metMessageSnapshot Json?   @map("met_message_snapshot")
+  sourceIdentity     Json?   @map("source_identity")
+
+  batch SpecialCorrectionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([metMessageId])
+  @@map("tb_spc_corr_with_met_ve_corr")
+}
+
+model SpecialCorrectionSubsMetCorr {
+  id                 String  @id @default(uuid())
+  batchId            String  @unique @map("batch_id")
+  concurrentRecordId String? @map("concurrent_record_id")
+  metMessageId       String? @map("met_message_id")
+  posConstants       Json?   @map("pos_constants")
+  sourceIdentity     Json?   @map("source_identity")
+  sourceSnapshot     Json?   @map("source_snapshot")
+
+  batch SpecialCorrectionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([concurrentRecordId])
+  @@index([metMessageId])
+  @@map("tb_spc_corr_with_subs_met_corr")
+}
+
+model SpecialCorrectionApplication {
+  id            String   @id @default(uuid())
+  scenarioId    String   @map("scenario_id")
+  missionId     String   @map("mission_id")
+  firingPointId String?  @map("firing_point_id")
+  batchId       String   @map("batch_id")
+  appliedAt     DateTime @default(now()) @map("applied_at")
+
+  scenario    Scenario               @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  mission     FireMission            @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  firingPoint FiringPoint?           @relation(fields: [firingPointId], references: [id], onDelete: SetNull)
+  batch       SpecialCorrectionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([missionId, firingPointId])
+  @@index([scenarioId])
+  @@index([batchId])
+  @@map("tb_spc_correction_applications")
+}
+
+model MissionFiringPointSetup {
+  id                      String   @id @default(uuid())
+  scenarioId              String   @map("scenario_id")
+  missionId               String   @map("mission_id")
+  firingPointId           String   @map("firing_point_id")
+  firingUnitId            String?  @map("firing_unit_id")
+  computedData            Json?    @map("computed_data")
+  computationSnapshot     Json?    @map("computation_snapshot")
+  controls                Json?
+  isPrecisionRegistration Boolean  @default(false) @map("is_precision_registration")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @default(now()) @updatedAt @map("updated_at")
+
+  scenario    Scenario    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  mission     FireMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  firingPoint FiringPoint @relation(fields: [firingPointId], references: [id], onDelete: Cascade)
+
+  @@unique([missionId, firingPointId])
+  @@index([scenarioId])
+  @@index([scenarioId, missionId])
+  @@index([scenarioId, firingPointId])
+  @@map("mission_firing_point_setups")
+}
+
+model MissionRound {
+  id          String   @id @default(uuid())
+  missionId   String   @map("mission_id")
+  roundSeq    Int      @map("round_seq")
+  corrections Json?
+  computed    Json?
+  ammo        Json?
+  firedAt     DateTime @default(now()) @map("fired_at")
+
+  mission FireMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@map("mission_rounds")
+}
