@@ -1,0 +1,214 @@
+Window: "ระบบอำนวยการยิง FDC", App: Google Chrome.
+0 standard window ระบบอำนวยการยิง FDC - Google Chrome (Incognito), URL: 127.0.0.1:5177/login, Secondary Actions: Raise
+	1 container ระบบอำนวยการยิง FDC - Google Chrome (Incognito), URL: 127.0.0.1:5177/login
+		2 container
+			3 toolbar
+				4 button Back
+				5 button (disabled) Forward
+				6 button Reload
+				7 container
+					8 pop up button View site information
+					9 text field (settable) Address and search bar, Value: 127.0.0.1:5177/login, Placeholder: Search Google or type a URL
+					10 button Translate
+					11 button Bookmark this tab
+				12 button Incognito
+				13 pop up button Finish update
+			14 container
+				15 scroll area
+					16 HTML content DevTools, URL: devtools://devtools/bundled/devtools_app.html?remoteBase=https://chrome-devtools-frontend.appspot.com/serve_file/@804d6b05f089b27af8342622a36558c49401a1d4/&targetType=tab&can_dock=true
+						17 container
+							18 container
+								19 container
+									20 toolbar
+										21 text Dimensions:
+										22 pop up button Device type, Value: iPhone SE
+											23 (selected) iPhone SE
+										24 stepper (disabled) Width, Value: 375, Secondary Actions: Increment, Decrement
+										25 text ×
+										26 stepper (disabled) Height (leave empty for full), Value: 667, Secondary Actions: Increment, Decrement
+										27 pop up button Zoom, Value: Fit to window
+											28 (selected) Fit to window
+										29 pop up button Throttling, Value: Disabled: No throttling
+											30 (selected) Disabled: No throttling
+										31 pop up button 'Save-Data': default
+											32 (selected) 'Save-Data': default
+										33 button Rotate
+									34 toolbar
+										35 button More options
+									36 container
+								37 container
+									38 container
+										39 container
+											40 container Main toolbar
+												41 toolbar
+													42 container Select an element in the page to inspect it, Help: Select an element in the page to inspect it - ⌘ ⇧ C
+														43 toggle button Select an element in the page to inspect it - ⌘ ⇧ C, Value: 0
+													44 container Toggle device toolbar, Help: Toggle device toolbar - ⌘ ⇧ M
+														45 toggle button Toggle device toolbar - ⌘ ⇧ M, Value: 1
+												46 container
+													47 tab group Panels
+														48 tab (settable, integer) Elements, Value: 0
+														49 tab (selected) Console, Value: 1
+														50 tab (settable, integer) Sources, Value: 0
+														51 tab (settable, integer) Network, Value: 0
+														52 tab (settable, integer) Performance, Value: 0
+														53 tab (settable, integer) Memory, Value: 0
+														54 tab (settable, integer) Application, Value: 0
+														55 tab (settable, integer) Security, Value: 0
+														56 tab (settable, integer) Lighthouse, Value: 0
+														57 tab (settable, integer) Recorder, Value: 0
+												58 toolbar
+													59 container
+														60 container Open Console to view 2 warnings
+															61 button Open Console to view 2 warnings
+														62 container Open Issues to view 4 issues: 4 possible improvements
+															63 button Open Issues to view 4 issues: 4 possible improvements
+													64 button Page: Main
+													65 button  AI assistance, Help: Open AI assistance panel
+													66 container Settings, Help: Settings - F1 - ⇧ ?
+														67 button Settings - F1 - ⇧ ?
+													68 pop up button Customize and control DevTools
+														69 button Customize and control DevTools
+													70 container Close
+														71 button Close
+											72 container Console panel
+												73 container console
+													74 container
+														75 toolbar
+															76 container Show Console sidebar
+																77 button Show Console sidebar
+															78 container Clear console, Help: Clear console - Ctrl L - ⌘ K
+																79 button Clear console - Ctrl L - ⌘ K
+															80 container Collapse all
+																81 button Collapse all
+															82 button JavaScript context: top
+															83 container Create live expression
+																84 button Create live expression
+															85 text entry area (settable) Filter
+																86 text Filter
+															87 pop up button Log level: Default levels
+																88 text Default levels
+															89 container Some problems no longer generate console messages, but are surfaced in the Issues tab Click to view 4 possible improvements
+																90 button Some problems no longer generate console messages, but are surfaced in the Issues tab Click to view 4 possible improvements
+															91 text 2 hidden
+															92 container Console settings
+																93 toggle button Console settings, Value: 0
+															94 container 0 messages in console
+														95 container
+															96 container
+																97 container %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools
+																	98 container  Download the React DevTools for a better development experience: https://reactjs.org/link/react-devtools Stack table collapsed
+																		99 container
+																			100 button chunk-PJEEZAML.js?v=f8959b59:21551, Help: http://127.0.0.1:5177/node_modules/.vite/deps/chunk-PJEEZAML.js?v=f8959b59:21551
+																			101 text Download the React DevTools for a better development experience: 
+																			102 link https://reactjs.org/link/react-devtools
+																				103 text https://reactjs.org/link/react-devtools
+																104 container ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+																	105 container
+																		106 container Warning
+																		107 container  ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. Stack table collapsed
+																			108 container
+																				109 button react-router-dom.js?v=f8959b59:4436, Help: http://127.0.0.1:5177/node_modules/.vite/deps/react-router-dom.js?v=f8959b59:4436
+																				110 text ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see 
+																				111 link https://reactrouter.com/v6/upgrading/future#v7_starttransition
+																					112 text https://reactrouter.com/v6/upgrading/future#v7_starttransition
+																				113 text .
+																114 container ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+																	115 container
+																		116 container Warning
+																		117 container  ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath. Stack table collapsed
+																			118 container
+																				119 button react-router-dom.js?v=f8959b59:4436, Help: http://127.0.0.1:5177/node_modules/.vite/deps/react-router-dom.js?v=f8959b59:4436
+																				120 text ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see 
+																				121 link https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath
+																					122 text https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath
+																				123 text .
+															124 container
+																125 container
+																	126 text entry area (settable) Console prompt, Value: 
+
+										127 container Drawer
+											128 container
+												129 toolbar
+													130 pop up button More tools
+														131 button More tools
+												132 tab group
+													133 tab (settable, integer) Console, Value: 0
+													134 tab (settable, integer) Issues, Value: 0
+													135 tab (selected) What’s new, Value: 1
+												136 toolbar
+													137 container Toggle drawer orientation
+														138 button Toggle drawer orientation
+													139 container Minimize drawer
+														140 button Minimize drawer
+													141 container Close drawer
+														142 button Close drawer
+												143 container What’s new panel
+													144 container whats-new
+														145 container
+															146 text New in DevTools (September 2026)
+															147 button See all new features
+															148 heading DevTools for agents, Value: 3
+																149 link DevTools for agents, Help: https://developer.chrome.com/blog/new-in-devtools-152/#devtools-for-agents
+																	150 text DevTools for agents
+															151 container
+																152 text DevTools for agents 1.7 improves memory profiling with the  get_heapsnapshot_object_details  tool and native V8 context filtering.
+															153 heading Soft navigation metrics in Live Metrics, Value: 3
+																154 link Soft navigation metrics in Live Metrics, Help: https://developer.chrome.com/blog/new-in-devtools-152/#performance
+																	155 text Soft navigation metrics in Live Metrics
+															156 text The Live Metrics view in the Performance panel now captures and reports metrics like LCP and INP for client-side soft navigations in single-page applications by default.
+															157 heading Nested CSS parent selector interactions, Value: 3
+																158 link Nested CSS parent selector interactions, Help: https://developer.chrome.com/blog/new-in-devtools-152/#nested-selectors
+																	159 text Nested CSS parent selector interactions
+															160 container
+																161 text Hovering over parent selectors highlights matching elements on the page, nested rules respond to Styles tab filtering, and  @nested-declarations  include specificity tooltips.
+							162 text Console cleared 
+				163 scroll area
+					164 HTML content ระบบอำนวยการยิง FDC, URL: 127.0.0.1:5177/login
+						165 container
+							166 button ☀ DAY
+							167 container
+								168 image
+								169 heading FDC SYSTEM, Value: 1
+									170 text FDC SYSTEM
+								171 text ระบบอำนวยการยิงปืนใหญ่ TC 3-09.81 Field Artillery
+								172 container
+									173 text ▶  AUTHENTICATION / เข้าสู่ระบบ
+								174 container
+									175 text USERNAME / ชื่อผู้ใช้
+									176 text field (settable) username
+									177 text PASSWORD / รหัสผ่าน
+									178 secure text field (settable) ••••••••
+									179 button LOGIN / เข้าสู่ระบบ
+								180 text DEFAULT ACCOUNTS:
+								181 container
+									182 text admin / admin1234 —  ADMIN
+								183 container
+									184 text fdo / fdo1234 —  FDO
+								185 container
+									186 text computer / computer1234 —  COMPUTER
+								187 container
+									188 text hco / hco1234 —  HCO
+								189 text ─────── AUTHORIZED PERSONNEL ONLY ───────
+			190 pop up button Tab search
+			191 container
+				192 tab group
+					193 tab (selected, settable, boolean) ระบบอำนวยการยิง FDC - Memory usage - 125 MB, Value: on
+						194 button Close
+			195 button New Tab
+	196 close button
+	197 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	198 minimize button
+199 menu bar
+	200 Chrome
+	201 File
+	202 Edit
+	203 View
+	204 History
+	205 Bookmarks
+	206 Profiles
+	207 Tab
+	208 Window
+	209 Help
+
+The focused UI element is 45 toggle button Toggle device toolbar - ⌘ ⇧ M, Value: 1

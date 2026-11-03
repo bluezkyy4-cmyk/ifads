@@ -64,6 +64,7 @@
 
 - [[Agentic/00-overview|Agentic Overview — Standing Rules Hub]]
 - [[Agentic/schema|Agentic Schema — Repository Operating Schema]]
+- [[Agentic/docx-formatting-rules|DOCX Formatting Rules — กฎรูปแบบเอกสาร Word ประจำโปรเจกต์]]
 - [[Agentic/system-development-approach|System Development Approach — Session Notes]]
 - [[Agentic/gunapp|Gun App — Phase 2A]]
 - [[Agentic/fire-order|Fire Order Rule & Gap Assessment]]
@@ -86,4 +87,30 @@
 
 ## บันทึก
 
+- [Proposal v3 — ร่างล่าสุดข้อ 1–9 พร้อมรูปแบบเอกสารประจำโปรเจกต์](../../proposals/I-FADs_Proposal_v3.docx)
+- [Proposal v2 — 10 หัวข้อ พร้อมองค์ประกอบ Layered Architecture และขยายบทบาทงานคำนวณ](../../proposals/I-FADs_Proposal_v2.docx)
+- [[synthesis/layered-architecture-approved-wording|Layered Architecture — ชุดถ้อยคำที่ผู้ใช้ยืนยันครบทุกองค์ประกอบ]]
+- [Proposal v1.2 — ระยะย่อหน้า 1.5 ซม. เท่าตัวอย่างในบทสรุปผู้บริหาร](../../proposals/I-FADs_Proposal_v1_2.docx)
+- [Proposal v1.1 — ฉบับปรับย่อหน้า 1.5 นิ้ว และระยะบรรทัด 1.0 จากไฟล์ที่ผู้ใช้บันทึก](../../proposals/I-FADs_Proposal_v1_1.docx)
+- [Proposal v1 — Intregated Field Artillery Fire Direction System : I - FADs](../../proposals/I-FADs_Proposal_v1.docx)
+- [[reports/software-innovation/FDC_Software_Innovation_Report.docx|รายงานนวัตกรรมซอฟต์แวร์ FDC — ฉบับเต็ม 11 หัวข้อ เกลาภาษาและขยายเนื้อหา]]
+- [[synthesis/software-innovation-outline-11-topics|Software Innovation Outline — ร่างปัจจุบันครบ 11 หัวข้อ ครอบคลุมระบบทั้งชุด]]
+- [[qa/innovation-award-preparation|Innovation Award Preparation — หลักฐาน 5 เกณฑ์ ผู้รับประโยชน์ และบันทึก grill-me]]
+- [[synthesis/innovation-presentation-brief|Innovation Presentation Brief — ร่างหลักการและเหตุผล วัตถุประสงค์ และประโยชน์ด้านการตรวจสอบย้อนหลัง]]
+- [[synthesis/innovation-pitch-5min|Innovation Pitch — บทพูดและข้อความ 5 สไลด์ จัดสรรเวลา 4:30 นาที]]
 - [[log|Change Log]]
+
+## Folder governance and Proposal archive
+
+- [กฎเริ่มต้นที่ root](../../FOLDER.md)
+- [Proposal ทุกเวอร์ชัน](../../proposals/README.md)
+- [กฎและประวัติของ wiki](FOLDER.md)
+
+## ทีม Agent สำหรับซอฟต์แวร์ทั่วไปและ Proposal
+
+- [ทีม 9 บทบาทและวิธีใช้](../../agents/README.md)
+- [กฎประสานงานและส่งต่อ](../../agents/WORKFLOW.md)
+- [ทะเบียนงาน](../../agents/tasks.json)
+- [ผลตรวจติดตั้ง AGT-20261103-001](../../agents/AGT-20261103-001-report.md)
+
+- [ผลตรวจซอฟต์แวร์ทั่วไปและเอกสาร AGT-20261103-002](../../agents/AGT-20261103-002-report.md)

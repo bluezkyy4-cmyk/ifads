@@ -1,0 +1,4 @@
+The following is a diff from the previous accessibility tree for Window: "ระบบอำนวยการยิง FDC" with ~ and + representing changed and added elements, respectively. Removed elements are summarized by ID range.
++							62 container
++								63 text ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง
+The focused UI element is 16 HTML content ระบบอำนวยการยิง FDC, URL: 127.0.0.1:5177/login

@@ -7,7 +7,13 @@ Thumbs.db
 .idea/
 .agents/
 .claude/
-.codex/
+.codex/*
+!.codex/config.toml
+!.codex/FOLDER.md
+!.codex/agents/
+.codex/agents/*
+!.codex/agents/*.toml
+!.codex/agents/FOLDER.md
 
 # Environment files and credentials
 .env

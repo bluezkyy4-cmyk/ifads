@@ -1,0 +1,233 @@
+.hud-modal-bg.hub-summary-modal {
+  --summary-text: #eef3e6;
+  --summary-muted: #becbb5;
+  --summary-border: #425842;
+  width: calc(100vw - 32px);
+  max-width: 960px;
+  height: min(760px, 92dvh);
+  max-height: 92dvh;
+  overflow: hidden;
+}
+
+.hub-summary-modal .hub-summary-modal-body {
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.hub-summary-modal .hub-target-summary-content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+  color: var(--summary-text);
+}
+
+.hub-summary-modal .hub-cff-summary-lines {
+  min-width: 0;
+  gap: 12px;
+  padding: 2px 4px 12px;
+  overscroll-behavior: contain;
+}
+
+.hub-summary-modal .hub-cff-summary-line {
+  flex-shrink: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  border-color: var(--summary-border);
+}
+
+.hub-summary-modal .hub-cff-summary-cell {
+  padding: 12px;
+}
+
+.hub-summary-modal .hub-cff-summary-label {
+  color: var(--summary-muted);
+  font-size: var(--font-size-label);
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  letter-spacing: normal;
+}
+
+.hub-summary-modal .hub-cff-summary-cell strong {
+  color: var(--summary-text);
+  font-size: var(--font-size-value);
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.hub-summary-modal .hub-cff-summary-cell strong.text-red-300 {
+  color: #fca5a5;
+}
+
+.hub-summary-modal .hub-cff-summary-edit-input {
+  height: 44px;
+  font-size: var(--font-size-input);
+  font-weight: 500;
+}
+
+.hub-summary-modal .hub-target-actions {
+  gap: 8px;
+  padding-top: 12px;
+  border-color: var(--summary-border);
+}
+
+.hub-summary-modal .hub-target-actions button {
+  min-height: 44px;
+  padding: 8px;
+  font-size: var(--font-size-button);
+  white-space: normal;
+}
+
+.hub-summary-modal .hub-position-summary {
+  overflow-y: auto;
+}
+
+.hub-position-summary-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.hub-position-summary-fields > div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--summary-border);
+}
+
+.hub-position-summary-fields dt,
+.hub-position-summary-note {
+  font-size: var(--font-size-label);
+  line-height: 1.45;
+  color: var(--summary-muted);
+}
+
+.hub-position-summary-fields dd {
+  margin-top: 6px;
+  font-size: var(--font-size-value);
+  overflow-wrap: anywhere;
+}
+
+.hub-position-summary-note { margin-top: 16px; }
+
+.hub-mission-panel.has-summary-detail {
+  container: hub-summary-queue / inline-size;
+}
+
+.has-summary-detail .hub-mission-row.has-detail-action {
+  grid-template-columns: minmax(0, 1fr) repeat(2, auto);
+  gap: 8px;
+  padding: 8px;
+}
+
+.has-summary-detail .hub-mission-row > button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.has-summary-detail button:focus-visible,
+.hub-summary-modal button:focus-visible,
+.hub-summary-modal input:focus-visible,
+.hub-summary-modal select:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.has-summary-detail .hub-mission-row .hub-target-cell,
+.has-summary-detail .hub-mission-row .hub-mission-id,
+.has-summary-detail .hub-mission-row .hub-mission-summary-cell {
+  font-size: var(--font-size-label);
+  line-height: 1.4;
+}
+
+.has-summary-detail .hub-panel-header {
+  height: auto;
+  min-height: 44px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 4px 9px;
+}
+
+.has-summary-detail .hub-panel-title { font-size: var(--font-size-label); letter-spacing: normal; }
+
+.has-summary-detail .hub-mission-header-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.has-summary-detail .hub-mission-list-toggle {
+  height: auto;
+}
+
+.has-summary-detail .hub-mission-list-toggle button,
+.has-summary-detail .hub-header-cff-button {
+  min-width: 0;
+  min-height: 44px;
+  font-size: var(--font-size-label);
+}
+
+@container hub-summary-queue (max-width: 420px) {
+  .has-summary-detail .hub-mission-row.has-detail-action {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 44px);
+  }
+  .has-summary-detail .hub-mission-row-main {
+    grid-column: 1 / -1;
+  }
+  .hub-mission-panel.has-summary-detail .hub-mission-row .hub-target-row-main {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .has-summary-detail .hub-target-cell-name { grid-column: 1 / -1; }
+  .has-summary-detail .hub-target-cell-grid { text-align: left; }
+  .has-summary-detail .hub-mission-visible-btn { grid-column: 2; }
+  .has-summary-detail .hub-mission-delete-btn { grid-column: 3; }
+}
+
+@media (min-width: 768px) and (pointer: fine) {
+  .has-summary-detail .hub-panel-header { min-height: 31px; padding: 2px 9px; }
+  .has-summary-detail .hub-mission-header-actions { gap: 6px; }
+  .has-summary-detail .hub-mission-list-toggle button,
+  .has-summary-detail .hub-header-cff-button { min-height: 26px; padding: 0 6px; }
+  .has-summary-detail .hub-mission-row.has-detail-action { grid-template-columns: minmax(0, 1fr) repeat(2, 28px); gap: 6px; padding: 5px 8px; }
+  .has-summary-detail .hub-mission-row > button { width: 28px; height: 28px; min-height: 28px; }
+
+  @container hub-summary-queue (max-width: 420px) {
+    .has-summary-detail .hub-mission-row-main { grid-column: auto; }
+    .has-summary-detail .hub-mission-visible-btn,
+    .has-summary-detail .hub-mission-delete-btn { grid-column: auto; }
+  }
+}
+
+body.day .hud-modal-bg.hub-summary-modal {
+  --summary-text: #182714;
+  --summary-muted: #43543a;
+  --summary-border: #8a9d7d;
+}
+
+body.day .hub-summary-modal .hub-cff-summary-line { background: #f2f4ec; }
+body.day .hub-summary-modal .hub-cff-summary-cell strong.text-red-300 { color: #b91c1c; }
+
+@media (max-width: 767px) {
+  .hud-modal-bg.hub-summary-modal {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .hub-summary-modal .hub-cff-summary-line,
+  .hub-summary-modal .hub-position-summary-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hub-summary-modal .hub-cff-summary-cell + .hub-cff-summary-cell {
+    border-left: 0;
+    border-top: 1px solid var(--summary-border);
+  }
+  .hub-summary-modal .hub-cff-summary-cell + .hub-cff-summary-cell::before { content: none; }
+}

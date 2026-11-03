@@ -1,5 +1,43 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+
+const openModalStack = [];
+let savedBodyOverflow = [];
+
+function lockBodyScroll(token) {
+  if (openModalStack.length === 0) {
+    const style = document.body.style;
+    savedBodyOverflow = Array.from({ length: style.length }, (_, index) => style.item(index))
+      .filter((name) => ['overflow', 'overflow-x', 'overflow-y'].includes(name))
+      .map((name) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)]);
+    style.setProperty('overflow', 'hidden');
+  }
+  openModalStack.push(token);
+}
+
+function unlockBodyScroll(token) {
+  const index = openModalStack.indexOf(token);
+  if (index === -1) return;
+  openModalStack.splice(index, 1);
+  if (openModalStack.length === 0) {
+    const style = document.body.style;
+    ['overflow', 'overflow-x', 'overflow-y'].forEach((name) => style.removeProperty(name));
+    savedBodyOverflow.forEach(([name, value, priority]) => style.setProperty(name, value, priority));
+    savedBodyOverflow = [];
+  }
+}
+
+function getFocusableElements(panel) {
+  return Array.from(panel.querySelectorAll(
+    'a[href], button, input, select, textarea, summary, iframe, audio[controls], video[controls], [tabindex], [contenteditable="true"]',
+  )).filter((element) => (
+    element.tabIndex >= 0
+    && !element.matches(':disabled')
+    && !element.closest('[hidden], [inert], [aria-hidden="true"]')
+    && element.getClientRects().length > 0
+    && getComputedStyle(element).visibility !== 'hidden'
+  ));
+}
 
 // variant: 'hud-right' | 'hud-center' | 'hud-fullscreen'
 // position (legacy): 'right' | 'center' — mapped to variant if variant not provided
@@ -10,15 +48,73 @@ export default function Modal({
   panelClassName = '', panelStyle = {},
   showBackdrop = true,
   headerContent = null, headerActions = null,
+  accessible = false, ariaLabel,
+  bodyClassName = '',
 }) {
+  const panelRef = useRef(null);
+  const tokenRef = useRef({});
+  const onCloseRef = useRef(onClose);
+  const titleId = useId();
+  onCloseRef.current = onClose;
+
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => { document.body.style.overflow = ''; };
-  }, [open]);
+    if (!open) return undefined;
+    const token = tokenRef.current;
+    const panel = panelRef.current;
+    const returnFocus = document.activeElement;
+    lockBodyScroll(token);
+
+    if (!accessible || !panel) return () => unlockBodyScroll(token);
+
+    const isTopModal = () => openModalStack[openModalStack.length - 1] === token;
+    const focusFirst = () => {
+      const focusable = getFocusableElements(panel);
+      const preferred = focusable.find((element) => element.matches('[autofocus], [data-modal-autofocus]'));
+      (preferred || focusable[0] || panel).focus({ preventScroll: true });
+    };
+    const handleKeyDown = (event) => {
+      if (!isTopModal() || event.defaultPrevented) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusableElements(panel);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first) {
+        event.preventDefault();
+        panel.focus({ preventScroll: true });
+      } else if (!panel.contains(document.activeElement) || document.activeElement === panel) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+    const handleFocusIn = (event) => {
+      if (isTopModal() && !panel.contains(event.target)) focusFirst();
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('focusin', handleFocusIn);
+    focusFirst();
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('focusin', handleFocusIn);
+      unlockBodyScroll(token);
+      if (returnFocus?.isConnected && typeof returnFocus.focus === 'function') {
+        returnFocus.focus({ preventScroll: true });
+      }
+    };
+  }, [open, accessible]);
 
   if (!open) return null;
 
@@ -50,6 +146,12 @@ export default function Modal({
       )}
       {/* Panel */}
       <div
+        ref={panelRef}
+        role={accessible ? 'dialog' : undefined}
+        aria-modal={accessible ? true : undefined}
+        aria-label={accessible ? ariaLabel : undefined}
+        aria-labelledby={accessible && !ariaLabel ? titleId : undefined}
+        tabIndex={accessible ? -1 : undefined}
         className={`hud-modal-bg ${animClass} ${panelBase} ${panelClassName}`.trim()}
         style={{
           border: '1px solid rgba(42,61,28,0.65)',
@@ -78,7 +180,7 @@ export default function Modal({
           className="relative z-[1] flex items-center justify-between px-4 py-2.5 flex-shrink-0"
           style={{ borderBottom: '1px solid rgba(196,151,42,0.25)', background: 'rgba(0,0,0,0.20)' }}
         >
-          <div className="min-w-0 flex-1">
+          <div id={accessible ? titleId : undefined} className="min-w-0 flex-1">
             {headerContent || (
               <span className="font-condensed text-label tracking-widest uppercase text-fdc-yellow">
                 ▶ {title}
@@ -88,8 +190,9 @@ export default function Modal({
           <div className="ml-3 flex items-center gap-2 flex-shrink-0">
             {headerActions}
             <button
+              type="button"
               onClick={onClose}
-              className="text-fdc-muted hover:text-fdc-amber text-base leading-none px-1 transition-colors"
+              className={`text-fdc-muted hover:text-fdc-amber text-base leading-none px-1 transition-colors ${accessible ? 'min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-amber' : ''}`.trim()}
               aria-label="Close"
             >
               ✕
@@ -98,7 +201,7 @@ export default function Modal({
         </div>
 
         {/* Body */}
-        <div className="relative z-[1] overflow-y-auto flex-1">
+        <div className={`relative z-[1] overflow-y-auto flex-1 ${bodyClassName}`.trim()}>
           {children}
         </div>
       </div>

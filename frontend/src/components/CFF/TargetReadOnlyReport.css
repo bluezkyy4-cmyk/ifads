@@ -1,0 +1,28 @@
+.hud-modal-bg.target-readonly-modal { width: calc(100vw - 32px); max-width: 860px; max-height: 90dvh; color: var(--color-text-primary, #eef3e6); }
+.target-readonly-modal-body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.target-readonly-report { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 16px; font-family: var(--font-family-ui); }
+.target-readonly-scroll { min-height: 0; overflow: auto; }
+.target-readonly-report table { width: 100%; min-width: 720px; table-layout: fixed; border-collapse: collapse; }
+.target-readonly-report th,
+.target-readonly-report td { padding: 12px 8px; border-bottom: 1px solid #425842; text-align: center; overflow-wrap: anywhere; font-size: var(--font-size-label); }
+.target-readonly-report thead th { color: #becbb5; font-weight: 600; }
+.target-readonly-report tbody th,
+.target-readonly-report td strong { color: #eef3e6; font-size: var(--font-size-value); font-weight: 600; font-variant-numeric: tabular-nums; }
+.target-readonly-empty { color: #becbb5; }
+.target-readonly-add { min-height: 44px; padding: 8px 14px; border: 1px solid #3b82f6; background: #1d4ed8; color: #fff; font-family: var(--font-family-ui); font-size: var(--font-size-button); font-weight: 600; }
+.target-readonly-add:disabled { opacity: .55; cursor: not-allowed; }
+.target-readonly-open,
+.target-readonly-close { min-height: 44px; padding: 8px 12px; border: 1px solid #425842; background: transparent; color: #eef3e6; font-family: var(--font-family-ui); font-size: var(--font-size-button); cursor: pointer; }
+.target-readonly-open:hover,
+.target-readonly-close:hover { background: rgba(190, 203, 181, .1); }
+.target-readonly-open:focus-visible,
+.target-readonly-close:focus-visible,
+.target-readonly-scroll:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.target-readonly-footer { flex-shrink: 0; display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid #425842; }
+body.day .target-readonly-report,
+body.day .target-readonly-report tbody th,
+body.day .target-readonly-report td strong,
+body.day .target-readonly-open,
+body.day .target-readonly-close { color: #182714; }
+body.day .target-readonly-report thead th,
+body.day .target-readonly-empty { color: #43543a; }

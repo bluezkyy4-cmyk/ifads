@@ -20,6 +20,10 @@ Hub ของ **standing-rule layer** ของโปรแกรม FDC layer �
 - [[system-development-approach|System Development Approach — Session Notes]] — บันทึกข้อสรุป Session สำหรับแนวทางพัฒนาระบบ, Big Picture, architecture direction และ Obsidian Wiki check protocol
 - [[gunapp|Gun App — Phase 2A]] — บันทึกเฉพาะของเครื่องปืน/Gun App, FP modal, Target List, READY/HOLD/FIRE และ dev watcher
 
+## Document Authoring Rules
+
+- [[docx-formatting-rules|DOCX Formatting Rules]] — กฎบังคับก่อนร่าง/แก้ไข/ส่งออก `.docx` ในโปรเจกต์: รูปแบบ Proposal, ภาษาไทยและ Complex Script, บรรทัดว่าง, เลขหน้า และข้อยกเว้นรายงานประเมิน
+
 ## Standing Rules (mirror pages)
 
 | Page | Root file | หัวข้อ |

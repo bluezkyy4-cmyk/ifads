@@ -1,0 +1,65 @@
+Window: "ระบบอำนวยการยิง FDC", App: Google Chrome.
+0 standard window ระบบอำนวยการยิง FDC - Google Chrome (Incognito), URL: 127.0.0.1:5177/login, Secondary Actions: Raise
+	1 container ระบบอำนวยการยิง FDC - Google Chrome (Incognito), URL: 127.0.0.1:5177/login
+		2 container
+			3 toolbar
+				4 button Back
+				5 button (disabled) Forward
+				6 button Reload
+				7 container
+					8 pop up button View site information
+					9 text field (settable) Address and search bar, Value: 127.0.0.1:5177/login, Placeholder: Search Google or type a URL
+					10 button Translate
+					11 button Bookmark this tab
+				12 button Incognito
+				13 pop up button Finish update
+			14 container
+				15 scroll area
+					16 HTML content ระบบอำนวยการยิง FDC, URL: 127.0.0.1:5177/login
+						17 container
+							18 button ☀ DAY
+							19 container
+								20 image
+								21 heading FDC SYSTEM, Value: 1
+									22 text FDC SYSTEM
+								23 text ระบบอำนวยการยิงปืนใหญ่ TC 3-09.81 Field Artillery
+								24 container
+									25 text ▶  AUTHENTICATION / เข้าสู่ระบบ
+								26 container
+									27 text USERNAME / ชื่อผู้ใช้
+									28 text field (settable) username
+									29 text PASSWORD / รหัสผ่าน
+									30 secure text field (settable) ••••••••
+									31 button LOGIN / เข้าสู่ระบบ
+								32 text DEFAULT ACCOUNTS:
+								33 container
+									34 text admin / admin1234 —  ADMIN
+								35 container
+									36 text fdo / fdo1234 —  FDO
+								37 container
+									38 text computer / computer1234 —  COMPUTER
+								39 container
+									40 text hco / hco1234 —  HCO
+								41 text ─────── AUTHORIZED PERSONNEL ONLY ───────
+			42 pop up button Tab search
+			43 container
+				44 tab group
+					45 tab (selected, settable, boolean) ระบบอำนวยการยิง FDC - Memory usage - 125 MB, Value: on
+						46 button Close
+			47 button New Tab
+	48 close button
+	49 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	50 minimize button
+51 menu bar
+	52 Chrome
+	53 File
+	54 Edit
+	55 View
+	56 History
+	57 Bookmarks
+	58 Profiles
+	59 Tab
+	60 Window
+	61 Help
+
+The focused UI element is 28 text field (settable) username

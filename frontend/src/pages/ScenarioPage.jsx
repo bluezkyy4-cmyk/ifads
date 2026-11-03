@@ -13,6 +13,7 @@ import CFFSidebar from '../components/CFF/CFFSidebar';
 import FiringPointManager from '../components/CFF/FiringPointManager';
 import HipShootFiringPointManager from '../components/CFF/HipShootFiringPointManager';
 import TargetListModal from '../components/CFF/TargetListModal';
+import TargetReadOnlyReport from '../components/CFF/TargetReadOnlyReport';
 import UnitDetailManager from '../components/CFF/UnitDetailManager';
 import FireCommandOrderPanel from '../components/FireOrder/FireCommandOrderPanel';
 import FireSopDetail from '../components/FireOrder/FireSopDetail';
@@ -2951,6 +2952,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const effectiveDisplayMode = observerMode ? 'hub' : displayMode;
   const [positionEditRequest, setPositionEditRequest] = useState(null);
   const [selectedCffMission, setSelectedCffMission] = useState(null);
+  const [hubSummaryOpen, setHubSummaryOpen] = useState(false);
   const [cffComposerResetKey, setCffComposerResetKey] = useState(0);
   const [pendingCffWarningOrder, setPendingCffWarningOrder] = useState(DEFAULT_CFF_WARNING_ORDER);
   const [registrationMission, setRegistrationMission] = useState(null);
@@ -3070,6 +3072,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   }, [chartModalContext, openModal]);
 
   const resetCffModalState = useCallback(() => {
+    setHubSummaryOpen(false);
     setSelectedCffMission(null);
     setEditingCff(false);
     setSavingCff(false);
@@ -4547,20 +4550,22 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 
   useEffect(() => {
     if (!selectedCffMission) return;
+    if (editingCff && (hubSummaryOpen || (!observerMode && effectiveDisplayMode === 'hub'))) return;
     setCffEditForm(buildCffEditForm(selectedCffMission));
-  }, [selectedCffMission]);
+  }, [selectedCffMission, hubSummaryOpen, editingCff, observerMode, effectiveDisplayMode]);
 
   useEffect(() => {
     if (!selectedCffMission?.id) return;
     const nextMission = missions.find((item) => item.id === selectedCffMission.id);
     if (!nextMission) {
+      if (hubSummaryOpen) toast('รายการนี้ถูกลบแล้ว');
       resetCffModalState();
       return;
     }
     if (nextMission !== selectedCffMission) {
       setSelectedCffMission(nextMission);
     }
-  }, [missions, selectedCffMission, resetCffModalState]);
+  }, [missions, selectedCffMission, resetCffModalState, hubSummaryOpen]);
 
   const currentRegistrationMission = useMemo(() => {
     if (!registrationMission?.id) {
@@ -5248,10 +5253,23 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       toast.error('Observer แก้ไขได้เฉพาะ CFF ที่ตัวเองสร้าง');
       return;
     }
+    if (!observerMode && effectiveDisplayMode === 'hub' && editingCff && selectedCffMission && String(selectedCffMission.id) !== String(mission.id)) {
+      if (savingCff) return;
+      const hasChanges = JSON.stringify(cffEditForm) !== JSON.stringify(buildCffEditForm(selectedCffMission));
+      if (hasChanges && !window.confirm('แก้ไขรายการอื่นและทิ้งการแก้ไขที่ยังไม่ได้บันทึก?')) return;
+    }
     setActiveMissionId(mission.id);
     setCffEditForm(buildCffEditForm(mission));
     setSelectedCffMission(mission);
     setEditingCff(true);
+  }
+
+  function closeHubSummary() {
+    if (savingCff) return;
+    const hasChanges = editingCff && selectedCffMission
+      && JSON.stringify(cffEditForm) !== JSON.stringify(buildCffEditForm(selectedCffMission));
+    if (hasChanges && !window.confirm('ปิดรายละเอียดและทิ้งการแก้ไขที่ยังไม่ได้บันทึก?')) return;
+    resetCffModalState();
   }
 
   async function handleDeleteCffMission(mission) {
@@ -6458,6 +6476,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       && correctionDetailMode === 'subsequent';
     const setDisplayModePersisted = (mode) => {
       const nextMode = normalizeDisplayMode(mode);
+      setHubSummaryOpen(false);
       setOpenModal(null);
       setDisplayMode(nextMode);
       localStorage.setItem('fdc-display-mode', nextMode);
@@ -6493,16 +6512,25 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   activeMission={activeMission}
                   setActiveMissionId={setActiveMissionId}
                   onNewMission={openCffRecheck}
+                  detailMission={hubSummaryOpen ? selectedCffMission : null}
+                  onCloseCffDetail={closeHubSummary}
                   onOpenCffDetail={(mission) => {
                     if (!mission) return;
+                    if (savingCff) return;
+                    const hasChanges = editingCff && selectedCffMission
+                      && JSON.stringify(cffEditForm) !== JSON.stringify(buildCffEditForm(selectedCffMission));
+                    if (hasChanges && !window.confirm('เปิดรายละเอียดและทิ้งการแก้ไขที่ยังไม่ได้บันทึก?')) return;
                     setActiveMissionId(mission.id);
                     setSelectedCffMission(mission);
                     setEditingCff(false);
+                    setHubSummaryOpen(true);
                   }}
                   onEditCff={handleEditCffMission}
+                  editingMissionId={selectedCffMission?.id || null}
                   onCancelCff={() => {
                     setEditingCff(false);
-                    setSelectedCffMission(null);
+                    if (observerMode) setSelectedCffMission(null);
+                    else if (selectedCffMission) setCffEditForm(buildCffEditForm(selectedCffMission));
                   }}
                   onSaveCff={handleSaveCffEdit}
                   onStartAdjustment={handleStartAdjustmentByMethod}
@@ -6813,6 +6841,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           panelClassName="w-[92vw] max-w-6xl h-[86vh] max-h-[86vh]"
           onClose={() => setOpenModal(null)}
           title="TARGET LIST"
+          headerActions={<button type="button" className="target-readonly-open" onClick={() => setOpenModal('hub-target-readonly')}>หมายเลข / ว.แล่น</button>}
         >
           <div className="h-full min-h-0 overflow-hidden p-4">
             <TargetListModal
@@ -6824,6 +6853,18 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               }}
             />
           </div>
+        </Modal>
+
+        <Modal
+          open={openModal === 'hub-target-readonly'}
+          onClose={() => setOpenModal(null)}
+          accessible
+          title="TGT LIST"
+          panelClassName="target-readonly-modal"
+          bodyClassName="target-readonly-modal-body"
+        >
+          <TargetReadOnlyReport scenario={scenario} missions={missions} />
+          <footer className="target-readonly-footer"><button type="button" className="target-readonly-close" onClick={() => setOpenModal(null)}>ปิด</button></footer>
         </Modal>
 
         <Modal

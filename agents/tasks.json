@@ -1,0 +1,361 @@
+{
+  "schema_version": 1,
+  "tasks": [
+    {
+      "id": "AGT-20261103-001",
+      "title": "Install nine-role agent team and coordinator routing",
+      "status": "done",
+      "owner": "coordinator",
+      "scope": [
+        "agents/",
+        ".codex/agents/",
+        ".codex/config.toml",
+        ".codex/FOLDER.md",
+        ".gitignore",
+        "root and wiki governance only"
+      ],
+      "baseline": {
+        "date": "2026-11-03",
+        "protected_files_sha256": {
+          "proposals/I-FADs_Proposal_v1.docx": "00c7f1c3bcac809639d70b7cf0b137ecca8c872ad2bebbceb361bc6da27e4975",
+          "proposals/I-FADs_Proposal_v1_1.docx": "d3706dbd877b971b3a8e73d139c4cee59ffde05d7485a6f1025bde0bc9541873",
+          "proposals/I-FADs_Proposal_v3.docx": "60e721ea35f0fc0b2c97eba70eb48f7c93284d9d7299aa8050c64a2310ced551",
+          "proposals/I-FADs_Proposal_v1_2.docx": "a695a19d5b9ad3f13fe28ae825d4b977166842a296fc133d2d67f86265d404e4",
+          "proposals/I-FADs_Proposal_v2.docx": "3b25dfde11b8e48e4a926dc598f69df748e9328f0f1a66af5fc4fb5d559e4167",
+          "frontend/src/components/common/Modal.jsx": "0e2d44f1cab11d7d668a58610bf3291e727dfbf41d46f3712253075a91bf3bdd",
+          "frontend/src/components/dashboard/HubSurface.jsx": "9031252775d6ee11a1d2ab9dbe50a01347b41df6cfee2dc4b7285c05b1f246d9",
+          "frontend/src/pages/ScenarioPage.jsx": "d99e0148c3a4bd10d8d9e12aed551e30d087ca10f8076aadc8b95e647142cb6f",
+          "FireMissionProcessing.md": "8988386aff1268f39043d0128edde93cd603914e8a7c5a366b50dae71269c4f8"
+        }
+      },
+      "acceptance": [
+        "9 roles and matching native adapters",
+        "real delegation and independent review",
+        "config and workflow checks",
+        "no application or Proposal content edits",
+        "honest CLI/native-load limitations"
+      ],
+      "delegations": [
+        {
+          "id": "A",
+          "role": "proposal_writer",
+          "agent_name": "/root/role_author",
+          "status": "completed",
+          "write_paths": [
+            "agents/<nine role names>.md"
+          ]
+        },
+        {
+          "id": "B",
+          "role": "tooling_developer",
+          "agent_name": "/root/tooling_builder",
+          "status": "completed",
+          "write_paths": [
+            "agents/sync_agents.py",
+            "agents/validate_agents.py",
+            "agents/test_agent_tools.py",
+            ".codex/agents/*.toml"
+          ]
+        },
+        {
+          "id": "C",
+          "role": "qa_ux_reviewer",
+          "agent_name": "/root/qa_design",
+          "status": "completed",
+          "write_paths": []
+        },
+        {
+          "id": "D",
+          "role": "code_reviewer",
+          "agent_name": "/root/role_author",
+          "status": "completed",
+          "write_paths": [],
+          "independence": "Reviews tooling authored by /root/tooling_builder; does not independently approve own role documents."
+        },
+        {
+          "id": "C2",
+          "role": "qa_ux_reviewer",
+          "agent_name": "/root/qa_design",
+          "status": "completed",
+          "write_paths": [],
+          "purpose": "Retest fixed README Python requirement and resolved report link"
+        },
+        {
+          "id": "E",
+          "role": "evidence_reviewer",
+          "agent_name": "/root/tooling_builder",
+          "status": "completed",
+          "write_paths": [],
+          "independence": "Reviews other author role documents and Coordinator workflow; excludes own tooling."
+        }
+      ],
+      "reviews": [
+        {
+          "id": "D",
+          "reviewer": "/root/role_author",
+          "role": "code_reviewer",
+          "scope": "Tooling by /root/tooling_builder, native adapters/config, gitignore",
+          "result": "pass",
+          "checks": [
+            "13 unit tests passed",
+            "9 adapter parity checks passed",
+            "source locks and version selection",
+            "Git allowlist checks"
+          ],
+          "limitations": [
+            "No native CLI load, browser UI or DOCX export tested"
+          ]
+        },
+        {
+          "id": "C",
+          "reviewer": "/root/qa_design",
+          "role": "qa_ux_reviewer",
+          "scope": "Role/workflow controls and tooling acceptance",
+          "result": "pass_after_C2",
+          "checks": [
+            "13 unit tests passed",
+            "9 protected files unchanged",
+            "real Word lock correctly blocks readiness",
+            "8 tabletop workflow scenarios reviewed"
+          ],
+          "findings_resolved": [
+            "README required Python 3.11+ rather than system python3",
+            "Installation report link initially absent"
+          ]
+        },
+        {
+          "id": "C2",
+          "reviewer": "/root/qa_design",
+          "role": "qa_ux_reviewer",
+          "result": "pass",
+          "checks": [
+            "Full validator passes",
+            "README interpreter requirement fixed",
+            "Report link resolved"
+          ]
+        },
+        {
+          "id": "E",
+          "reviewer": "/root/tooling_builder",
+          "role": "evidence_reviewer",
+          "result": "pass",
+          "checks": [
+            "No unsupported completion or human-study claims in role/workflow docs",
+            "Synthetic 80% speed claim rejected without measurement",
+            "Synthetic no-content-impact task does not export DOCX"
+          ]
+        }
+      ],
+      "proposal": {
+        "impact": false,
+        "reason": "Agent workflow/configuration setup only; no application capability or Proposal content changes",
+        "batch_id": null,
+        "published_output": null
+      },
+      "outputs": [
+        "agents/README.md",
+        "agents/WORKFLOW.md",
+        "agents/TEMPLATES.md",
+        "agents/<9 role definitions>.md",
+        ".codex/agents/<9 adapters>.toml",
+        "agents/sync_agents.py",
+        "agents/validate_agents.py",
+        "agents/test_agent_tools.py",
+        "agents/AGT-20261103-001-report.md",
+        "agents/AGT-20261103-001-checks.json"
+      ],
+      "limitations": [
+        "Native Codex CLI loading unverified: codex --version reproduced ENOENT on 2026-11-03; no CLI repair/install performed.",
+        "Live application UI, human-user studies and real DOCX generation/render not performed in this configuration-only task.",
+        "Automatic Proposal handoffs are Coordinator-led within an active session, not a persistent background runner.",
+        "Role instructions are process controls and inherit session permissions."
+      ],
+      "events": [
+        {
+          "date": "2026-11-03",
+          "event": "Coordinator assigned role author, tooling developer, and independent QA via actual session collaboration tools."
+        },
+        {
+          "date": "2026-11-03",
+          "event": "Role author reused as code_reviewer for independently authored tooling; QA reviews role/workflow definitions. No additional concurrent helper."
+        },
+        {
+          "date": "2026-11-03",
+          "event": "QA identified missing report link and Python requirement; Coordinator fixed; independent C2 retest passed."
+        },
+        {
+          "date": "2026-11-03",
+          "event": "Evidence reviewer rejected unsupported quantitative claim in synthetic case and confirmed no-export for no-impact case."
+        },
+        {
+          "date": "2026-11-03",
+          "event": "Accepted configuration/role/tooling delivery; native CLI load remains explicitly unverified; no Proposal export needed."
+        }
+      ]
+    },
+    {
+      "id": "AGT-20261103-002",
+      "title": "Generic software and document-management QA only",
+      "status": "done",
+      "owner": "coordinator",
+      "scope": [
+        "generic login/UI access/error handling in isolated environment",
+        "document archive links and integrity",
+        "read-only evidence reporting"
+      ],
+      "baseline": {
+        "date": "2026-11-03",
+        "protected_files_sha256": {
+          "proposals/I-FADs_Proposal_v1.docx": "00c7f1c3bcac809639d70b7cf0b137ecca8c872ad2bebbceb361bc6da27e4975",
+          "proposals/I-FADs_Proposal_v1_1.docx": "d3706dbd877b971b3a8e73d139c4cee59ffde05d7485a6f1025bde0bc9541873",
+          "proposals/I-FADs_Proposal_v3.docx": "60e721ea35f0fc0b2c97eba70eb48f7c93284d9d7299aa8050c64a2310ced551",
+          "proposals/I-FADs_Proposal_v1_2.docx": "a695a19d5b9ad3f13fe28ae825d4b977166842a296fc133d2d67f86265d404e4",
+          "proposals/I-FADs_Proposal_v2.docx": "3b25dfde11b8e48e4a926dc598f69df748e9328f0f1a66af5fc4fb5d559e4167"
+        }
+      },
+      "acceptance": [
+        "Actual generic runtime checks where isolated safely",
+        "No DB mutation or weapon-related operations",
+        "Independent source/document audit",
+        "Pass/fail/not-run traceability"
+      ],
+      "delegations": [
+        {
+          "id": "A",
+          "role": "qa_ux_reviewer",
+          "agent_name": "/root/qa_design",
+          "status": "completed",
+          "write_paths": []
+        },
+        {
+          "id": "B",
+          "role": "evidence_reviewer",
+          "agent_name": "/root/role_author",
+          "status": "completed",
+          "write_paths": []
+        },
+        {
+          "id": "C",
+          "role": "qa_ux_reviewer",
+          "agent_name": "/root/tooling_builder",
+          "status": "completed",
+          "write_paths": []
+        },
+        {
+          "id": "D",
+          "role": "evidence_reviewer",
+          "agent_name": "/root/tooling_builder",
+          "status": "completed",
+          "write_paths": [],
+          "scope": "Independent review of Coordinator UI evidence only; no browser actions"
+        }
+      ],
+      "reviews": [
+        {
+          "id": "A",
+          "reviewer": "/root/qa_design",
+          "role": "qa_ux_reviewer",
+          "result": "source_inspection_complete",
+          "scope": "Login/startup isolation; three generic UX findings"
+        },
+        {
+          "id": "B",
+          "reviewer": "/root/role_author",
+          "role": "evidence_reviewer",
+          "result": "pass",
+          "scope": "5 DOCX/122 archive members/current navigation links/manifest provenance"
+        },
+        {
+          "id": "C",
+          "reviewer": "/root/tooling_builder",
+          "role": "qa_ux_reviewer",
+          "result": "source_inspection_complete",
+          "scope": "Authenticated read-write side effects and generic error handling constraints"
+        },
+        {
+          "id": "D",
+          "reviewer": "/root/tooling_builder",
+          "role": "evidence_reviewer",
+          "result": "findings_supported_with_limits",
+          "scope": "Three runtime/source generic findings; limited mobile/redirect claims; no backend outage or server-permission claim"
+        }
+      ],
+      "proposal": {
+        "impact": false,
+        "reason": "Read-only QA identified open generic UI defects; no accepted feature change or human-user outcome evidence to add to Proposal",
+        "batch_id": null,
+        "published_output": null
+      },
+      "outputs": [
+        "agents/AGT-20261103-002-report.md",
+        "TC/wiki/qa/AGT-20261103-002-checks.json",
+        "TC/wiki/qa/AGT-20261103-002-admin-redirect-ax.txt",
+        "TC/wiki/qa/AGT-20261103-002-empty-login-ax.txt",
+        "TC/wiki/qa/AGT-20261103-002-empty-login.png",
+        "TC/wiki/qa/AGT-20261103-002-label-focus-ax.txt",
+        "TC/wiki/qa/AGT-20261103-002-mobile-375-ax.txt",
+        "TC/wiki/qa/AGT-20261103-002-mobile-375.png",
+        "TC/wiki/qa/AGT-20261103-002-offline-error-ax.txt",
+        "TC/wiki/qa/AGT-20261103-002-offline-error.png"
+      ],
+      "limitations": [
+        "Only isolated unauthenticated frontend was exercised; native browser API unavailable so native Chrome CUA used.",
+        "Transport failure was ERR_UNSAFE_PORT at intentionally isolated loopback port1, not real backend outage.",
+        "Authenticated backend role/session and application persistence/export tests not run without isolated test backend.",
+        "375x667 is device emulation/visual inspection, not measured accessibility or real-device proof.",
+        "No operational calculations, firing workflow, human-user trial, or new DOCX export performed."
+      ],
+      "events": [
+        {
+          "date": "2026-11-03",
+          "event": "User accepted narrowed generic-software test scope; delegated three read-only audit tasks."
+        },
+        {
+          "date": "2026-11-03",
+          "event": "Opened frontend-only Vite5177 with API/proxy/socket forced to disconnected loopback port1 and fresh Chrome Incognito."
+        },
+        {
+          "date": "2026-11-03",
+          "event": "Captured empty-form, transport-error, label-focus, unauthenticated-admin redirect, and375x667 visual evidence; independent reviewer qualified findings."
+        },
+        {
+          "date": "2026-11-03",
+          "event": "Closed test window and stopped owned Vite process; source/Proposal changes not made. Scoped QA completed with3 open P2 issues."
+        }
+      ],
+      "completion_scope": "Scoped generic QA report delivered; open defects and untested authenticated/persistence cases remain, not a system-wide pass",
+      "issues": [
+        {
+          "id": "QA-002-01",
+          "priority": "P2",
+          "state": "open",
+          "title": "Missing local empty-form guidance",
+          "owner": "frontend_developer",
+          "source": "frontend/src/pages/LoginPage.jsx:15",
+          "expected": "Empty fields prompt completion before attempting authentication",
+          "acceptance": "Blank form displays field-specific guidance and makes no authentication attempt"
+        },
+        {
+          "id": "QA-002-02",
+          "priority": "P2",
+          "state": "open",
+          "title": "Transport failure presented as invalid credentials",
+          "owner": "frontend_developer",
+          "source": "frontend/src/pages/LoginPage.jsx:29",
+          "expected": "Connection failure is distinguished from invalid credentials",
+          "acceptance": "Controlled offline failure gives connection/retry guidance; actual 401 behavior verified separately in test backend"
+        },
+        {
+          "id": "QA-002-03",
+          "priority": "P2",
+          "state": "open",
+          "title": "Visible labels are not associated with inputs",
+          "owner": "frontend_developer",
+          "source": "frontend/src/pages/LoginPage.jsx:99",
+          "expected": "Labels name and focus corresponding inputs",
+          "acceptance": "Click label focuses matching field and accessible name reflects visible label"
+        }
+      ]
+    }
+  ]
+}

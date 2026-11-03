@@ -46,6 +46,7 @@ import UnitDetailManager from '../CFF/UnitDetailManager';
 import { buildSpecialCorrectionSummary, isSpecialFiringPointStale } from '../SpecialCorrection/savedBatch';
 import DtgText from '../common/DtgText';
 import Modal from '../common/Modal';
+import './HubSummaryModal.css';
 import DA3677Detail from '../MetCorrection/DA3677Detail';
 import DA4200Sheet from '../MetCorrection/DA4200Sheet';
 import { buildMetCorrectionRecord, buildMetRecordPayload, computeMetCorrection, firstPresent, getMissionChtRg } from '../MetCorrection/metCorrectionEngine';
@@ -1331,20 +1332,22 @@ function MissionQueueSection({
         <button
           type="button"
           role="tab"
+          aria-label="CFF LIST"
           aria-selected={!isTargetListMode}
           className={!isTargetListMode ? 'is-active' : ''}
           onClick={() => onListModeChange?.('cff')}
         >
-          CFF LIST
+          {onOpenDetail ? 'CFF' : 'CFF LIST'}
         </button>
         <button
           type="button"
           role="tab"
+          aria-label="TGT LIST"
           aria-selected={isTargetListMode}
           className={isTargetListMode ? 'is-active' : ''}
           onClick={() => onListModeChange?.('target')}
         >
-          TGT LIST
+          {onOpenDetail ? 'TGT' : 'TGT LIST'}
         </button>
       </div>
       <button className="hub-primary-button hub-header-cff-button" onClick={onNewMission}>
@@ -1355,7 +1358,7 @@ function MissionQueueSection({
   );
 
   return (
-    <HubPanel title={panelTitle} icon={RadioTower} className="hub-mission-panel" headerAddon={headerAddon}>
+    <HubPanel title={panelTitle} icon={RadioTower} className={`hub-mission-panel ${onOpenDetail ? 'has-summary-detail' : ''}`} headerAddon={headerAddon}>
       <div className="hub-mission-list">
         {sorted.length === 0 ? (
           <div className="hub-empty">{activeEmptyLabel}</div>
@@ -1396,7 +1399,7 @@ function MissionQueueSection({
           return (
             <div
               key={recordKey}
-              className={`hub-mission-row ${active ? 'active' : ''} ${isLinkedHighlight ? 'is-linked-fp' : ''} ${isTargetListMode ? 'is-target-list' : ''} ${manualTarget ? 'is-manual-target' : ''}`}
+              className={`hub-mission-row ${onOpenDetail ? 'has-detail-action' : ''} ${active ? 'active' : ''} ${isLinkedHighlight ? 'is-linked-fp' : ''} ${isTargetListMode ? 'is-target-list' : ''} ${manualTarget ? 'is-manual-target' : ''}`}
               role="button"
               tabIndex={0}
               aria-current={active ? 'true' : undefined}
@@ -1408,6 +1411,7 @@ function MissionQueueSection({
                 }
               }}
               onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return;
                 if (event.key !== 'Enter' && event.key !== ' ') return;
                 event.preventDefault();
                 if (manualTarget && position) {
@@ -1515,6 +1519,7 @@ function TargetSummary({
   onSaveRound,
   canEdit = true,
   canSaveRound = true,
+  embedded = false,
 }) {
   const cff = activeMission?.cff || {};
   const updateEdit = (field) => (value) => setEditForm?.((prev) => ({ ...prev, [field]: value }));
@@ -1674,13 +1679,19 @@ function TargetSummary({
         },
       ];
 
+  const SummaryContainer = embedded ? 'div' : HubPanel;
+  const EditingFields = embedded ? 'fieldset' : 'div';
+  const containerProps = embedded
+    ? { className: 'hub-target-summary-content' }
+    : { title: targetSummaryTitle, icon: Target, className: 'hub-target-panel' };
+
   return (
-    <HubPanel title={targetSummaryTitle} icon={Target} className="hub-target-panel">
+    <SummaryContainer {...containerProps}>
       {!activeMission ? (
         <div className="hub-empty">SELECT CFF FROM MISSION QUEUE</div>
       ) : editing ? (
         <>
-          <div className="hub-cff-summary-lines hub-cff-summary-lines-editing">
+          <EditingFields className="hub-cff-summary-lines hub-cff-summary-lines-editing" disabled={embedded ? saving : undefined}>
             <HubCffSummaryLine cells={[
               {
                 label: 'FIRING UNIT',
@@ -1760,16 +1771,16 @@ function TargetSummary({
                 },
               ]}
             />
-          </div>
+          </EditingFields>
           <div className="hub-target-actions">
             <button type="button" className="hub-action-edit" onClick={onSave} disabled={saving}>
               {saving ? 'กำลังบันทึก...' : 'บันทึก'}
             </button>
-            <button type="button" className="hub-action-cancel" onClick={onCancel}>
+            <button type="button" className="hub-action-cancel" onClick={onCancel} disabled={embedded && saving}>
               ยกเลิก
             </button>
             {canSaveRound && (
-              <button type="button" className="hub-action-save-round" onClick={() => onSaveRound?.(activeMission)}>
+              <button type="button" className="hub-action-save-round" onClick={() => onSaveRound?.(activeMission)} disabled={embedded && saving}>
                 บันทึกผลการยิง
               </button>
             )}
@@ -1823,7 +1834,7 @@ function TargetSummary({
           </div>
         </>
       )}
-    </HubPanel>
+    </SummaryContainer>
   );
 }
 
@@ -4097,7 +4108,10 @@ export default function HubSurface({
   setActiveMissionId,
   onNewMission,
   onOpenCffDetail,
+  detailMission = null,
+  onCloseCffDetail,
   onEditCff,
+  editingMissionId = null,
   onCancelCff,
   onSaveCff,
   onStartAdjustment,
@@ -4149,6 +4163,15 @@ export default function HubSurface({
   const [applyingHubSpecial, setApplyingHubSpecial] = useState(false);
   const [hubSpecialWorkflow, setHubSpecialWorkflow] = useState(null);
   const [hubMissionListMode, setHubMissionListMode] = useState('cff');
+  const [summaryPositionId, setSummaryPositionId] = useState(null);
+  const summaryPosition = (scenario?.positions || []).find((position) => String(position.id) === String(summaryPositionId)) || null;
+
+  useEffect(() => {
+    if (summaryPositionId != null && !summaryPosition) {
+      setSummaryPositionId(null);
+      toast('รายการนี้ถูกลบแล้ว');
+    }
+  }, [summaryPositionId, summaryPosition]);
   const [showSafetyDetail, setShowSafetyDetail] = useState(false);
   const [showConductSafetyArea, setShowConductSafetyArea] = useState(false);
   const [conductSafetyCorners, setConductSafetyCorners] = useState([]);
@@ -5431,6 +5454,59 @@ export default function HubSurface({
 
   return (
     <>
+      {!observerMode && (
+        <Modal
+          open={Boolean(detailMission || summaryPosition)}
+          onClose={() => {
+            if (summaryPositionId != null) setSummaryPositionId(null);
+            else onCloseCffDetail?.();
+          }}
+          title={summaryPosition
+            ? `รายละเอียด TGT — ${formatHubManualTargetLabel(summaryPosition)}`
+            : `TARGET & CFF SUMMARY — ${detailMission ? formatHubCffTargetLabel(detailMission) : ''}`}
+          accessible
+          panelClassName="hub-summary-modal"
+          bodyClassName="hub-summary-modal-body"
+        >
+          {summaryPosition ? (
+            <div className="hub-target-summary-content hub-position-summary">
+              <dl className="hub-position-summary-fields">
+                <div><dt>ชื่อ / หมายเลข</dt><dd>{formatHubManualTargetLabel(summaryPosition)}</dd></div>
+                <div><dt>รายละเอียด</dt><dd>{formatHubManualTargetDescription(summaryPosition) || '—'}</dd></div>
+                <div><dt>พิกัด</dt><dd className="font-numeric">{formatHubPositionGrid(summaryPosition)}</dd></div>
+                <div><dt>ความสูง</dt><dd className="font-numeric">{formatHubPositionAltitude(summaryPosition)}</dd></div>
+              </dl>
+              <p className="hub-position-summary-note">รายการนี้ไม่มีข้อมูล CFF — แสดงรายละเอียดแบบอ่านอย่างเดียว</p>
+            </div>
+          ) : detailMission && (
+            <TargetSummary
+              activeMission={detailMission}
+              scenario={scenario}
+              editing={editingCff}
+              saving={savingCff}
+              editForm={cffEditForm}
+              setEditForm={setCffEditForm}
+              onEdit={onEditCff}
+              onCancel={onCancelCff}
+              onSave={onSaveCff}
+              onSaveRound={(mission) => {
+                if (activeAdjustFireMethod === ADJUST_FIRE_METHOD_M17) {
+                  (onStartM17Adjustment || onStartAdjustment)?.(mission);
+                  return;
+                }
+                if (activeAdjustFireMethod === ADJUST_FIRE_METHOD_TPQ36) {
+                  (onStartTpq36Adjustment || onStartAdjustment)?.(mission);
+                  return;
+                }
+                onStartAdjustment?.(mission);
+              }}
+              canEdit={canEditActiveCff}
+              canSaveRound={canRecordActiveCff}
+              embedded
+            />
+          )}
+        </Modal>
+      )}
       <div className={`hub-surface no-print ${observerMode ? 'is-observer-mode' : ''}`}>
         <div className="hub-left">
         {observerMode ? (
@@ -5461,13 +5537,26 @@ export default function HubSurface({
           activeMissionId={activeMission?.id}
           selectedTargetPositionId={selectedHubManualTargetPositionId}
           onSelectMission={(mission) => {
+            if (!observerMode && editingCff && editingMissionId && String(editingMissionId) !== String(mission.id)) {
+              if (savingCff || !window.confirm('เปลี่ยนรายการและทิ้งการแก้ไขที่ยังไม่ได้บันทึก?')) return;
+              onCancelCff?.();
+            }
             setSelectedHubManualTargetPositionId('');
             setSelectedHubPreviewEntityRequest(null);
             setActiveMissionId(mission.id);
           }}
           onSelectTargetPosition={handleSelectTargetPosition}
           onNewMission={onNewMission}
-          onOpenDetail={onOpenCffDetail}
+          onOpenDetail={observerMode ? null : (record) => {
+            if (isHubManualTargetRecord(record)) {
+              setSummaryPositionId(record.position.id);
+              return;
+            }
+            setSummaryPositionId(null);
+            setSelectedHubManualTargetPositionId('');
+            setSelectedHubPreviewEntityRequest(null);
+            onOpenCffDetail?.(record);
+          }}
           onDeleteMission={observerMode ? null : onDeleteMission}
           onDeleteTargetPosition={observerMode ? null : handleDeleteTargetPosition}
           onHoverMission={setHoveredHubMissionId}
@@ -5489,7 +5578,7 @@ export default function HubSurface({
         <TargetSummary
           activeMission={activeMission}
           scenario={scenario}
-          editing={editingCff}
+          editing={observerMode ? editingCff : editingCff && !detailMission && String(editingMissionId || '') === String(activeMission?.id || '')}
           saving={savingCff}
           editForm={cffEditForm}
           setEditForm={setCffEditForm}

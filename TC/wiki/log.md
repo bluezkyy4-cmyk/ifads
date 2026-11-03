@@ -1,5 +1,432 @@
 # Change Log
 
+## 2026-11-03 | QA | Generic software and document checks — AGT-20261103-002
+- ผู้ใช้ยอมรับขอบเขตซอฟต์แวร์ทั่วไปแทนการรันคำนวณ/กระบวนการยิง เปิดเฉพาะ frontend Vite5177 และทดสอบใน Chrome Incognito ด้วย API/proxy/socket ที่แยกไป loopback port1 ไม่เปิด backend หรือใช้บัญชีจริง
+- พบ3ปัญหาทั่วไป: ไม่แนะนำเมื่อฟอร์มว่าง, transport failure แสดงเป็น credentials error, label ไม่เชื่อม input เก็บภาพ/AX และให้ Evidence Reviewer ตรวจอิสระ; ยังไม่ได้แก้โค้ด
+- ตรวจ client redirect /admin→/login และภาพ375×667 โดยไม่อ้าง server permission/มือถือจริง/accessibility ทั้งหมด; transport failure ที่เห็นคือ ERR_UNSAFE_PORT ไม่ใช่backend outage
+- Evidence Reviewer ตรวจ Proposal5ฉบับและarchive122รายการตรงhash/manifest/CRC ลิงก์ปัจจุบันresolveได้ เอกสารเดิมไม่เปลี่ยน
+- ปิดหน้าต่างทดสอบและหยุดViteที่เปิดเองแล้ว งานนี้เป็นรายงานQAเฉพาะขอบเขต ไม่มีผลพัฒนาที่รับรองใหม่จึงไม่ส่งออกProposalรุ่นใหม่ ผลและส่วนที่ยังไม่ทดสอบอยู่ใน [รายงาน](../../agents/AGT-20261103-002-report.md)
+
+## 2026-11-03 | maintenance | Nine-role Agent team and mandatory Coordinator routing
+- งาน AGT-20261103-001: ตั้งคำสั่ง 9 บทบาทใน [agents/](../../agents/README.md) พร้อม WORKFLOW/TEMPLATES/tasks registry และตัวตั้งค่า .codex/agents/; แก้ schema ก่อน root AGENTS/CLAUDE/FOLDER
+- เรียก Agent จริงผ่าน session tools: role_author เขียนบทบาท, tooling_builder สร้างเครื่องมือ และ qa_design ตรวจอิสระ; role_author เปลี่ยนบทบาทตรวจโค้ดที่ tooling_builder เขียน ไม่ตรวจรับบทบาทของตนเอง
+- เครื่องมือ standard-library Python 3.11+ ตรวจ TOML/role parity/ลิงก์/ทะเบียน และช่วยเลือกเวอร์ชัน/ตรวจ saved-source SHA-256/Word lock; 13 regression tests ผ่านโดย Tooling Developer, Code Reviewer และ QA รายงานตรวจไม่ใช่ผลทดลองผู้ใช้จริง
+- ปรับ allowlist ให้เฉพาะ project-managed config/agents/FOLDER ติดตามได้ คง hooks/local files อื่นที่ถูก ignore และจำกัด 3 ผู้ช่วยพร้อม Coordinator
+- เปิดวงจรอัปเดต Proposal อัตโนมัติภายใน session เมื่อ accepted batch มีผลต่อเนื้อหา ผ่านหลักฐาน/เนื้อหา/ภาพก่อนส่งมอบ; งานตั้งทีมนี้ไม่มีผลต่อสาระ Proposal จึงไม่สร้างรุ่นใหม่ และตรวจ hash เอกสารเดิมคงเดิม
+- ตรวจ codex --version ยังล้มเหลว ENOENT เพราะ executable ขาด จึงไม่อ้าง native custom-agent load ผ่าน; ไม่ติดตั้ง CLI ใหม่ ไม่ทดสอบ app UI หรือส่งออก DOCX ในงานนี้ รายละเอียดใน [รายงานตรวจรับ](../../agents/AGT-20261103-001-report.md)
+
+## 2026-11-03 | maintenance | Flat Proposal document list
+- ตามคำสั่งผู้ใช้ วาง DOCX ทั้ง 5 เวอร์ชันโดยตรงใน `proposals/` ที่ root และนำโฟลเดอร์ I-FADs/versions ออกจากพื้นที่นี้
+- เก็บไฟล์เดิมทั้งหมดใน `qa/I-FADs_proposal_archive_2026-11-03.zip` ตรวจ SHA-256 ของทุกไฟล์ใน archive ก่อนย้ายและนำโฟลเดอร์ซ้อนออก คงเอกสาร DOCX ทุกไบต์
+- ปรับกฎหลัก/กฎลูกและ index ให้ตรงกับรูปแบบใหม่ เก็บประวัติการย้ายใน `qa/I-FADs_flatten_2026-11-03.json`; ทางเข้าจาก wiki เดิมยังเปิด DOCX ได้
+
+## 2026-11-03 | maintenance | Root folder governance and Proposal relocation
+- ตามคำสั่งผู้ใช้ ตั้ง [FOLDER.md ที่ root](../../FOLDER.md) เป็นจุดเริ่มกฎโฟลเดอร์ ครอบคลุม 162 โฟลเดอร์งาน พร้อมกฎที่สืบทอดและประวัติ; ยกเว้น raw read-only, dependency/tool configuration และ generated output ตามรายการในกฎหลัก
+- ปรับ schema ก่อน AGENTS.md/CLAUDE.md และ wiki/AGENTS.md โดยคงกฎพื้นที่งานเดิมสำหรับงานที่ไม่ได้รับคำสั่งขยายขอบเขต
+- ย้าย v1, v1.1, v1.2, v2, v3 ไป [proposals/I-FADs/versions](../../proposals/I-FADs/README.md) ที่ root พร้อมไฟล์ประกอบทั้งหมด ตรวจ SHA-256 ก่อน/หลัง แก้เฉพาะเส้นทางในสคริปต์และ README; ไม่รันตัวสร้าง DOCX และไม่แก้เนื้อหาเอกสาร
+- คง symlink ทางเข้าจากที่เดิมเพื่อรักษาลิงก์ย้อนหลัง ปรับ index และบันทึกการจับคู่เส้นทางใน migration-2026-11-03.json ที่โฟลเดอร์โครงการ Proposal
+
+## 2026-10-29 | content | Proposal v3 latest section drafts and formatting
+- สร้าง [[proposals/I-FADs/v3/I-FADs_Proposal_v3.docx|Proposal v3]] โดยใช้ร่างข้อ 1–9 ที่ปรับในบทสนทนาล่าสุด ข้อ 1 เปลี่ยนเป็น “ที่มาและความสำคัญ” ข้อ 5 ใช้ชื่อ “การใช้งานและกลุ่มผู้ใช้” และคงข้อ 10 ตาม v2 ที่บันทึกไว้
+- หัวข้อหลักครบ 10 ข้อ หัวข้อ 4 มี 8 หัวข้อย่อย ตารางรวม 8 ตาราง คงย่อหน้าว่างเดิม 4 ตำแหน่งตามบทบาท และสำรองต้นทางใน `v3/qa/source-v2.docx`
+- ใช้ A4 แนวตั้ง ขอบบน/ซ้าย 1.5 นิ้ว ล่าง/ขวา 1 นิ้ว Angsana New 16 pt, Single, เยื้องเนื้อหา 1.5 ซม. รักษาภาษาไทย/Complex Script และ header/footer ตามต้นทาง
+- ตรวจภาพเรนเดอร์ครบ 11 หน้า และเปิดใน Microsoft Word ซึ่งจัดเป็น 11 หน้าเช่นกัน ตรวจย่อหน้าเนื้อหาจริงได้ First line 1.5 cm, Single, ก่อน/หลัง 0 pt ตรวจ XML ไม่พบตัวเอียงเปิดอยู่และไม่มี Thai run ที่ขาด w:cs
+- v2 ไม่ถูกแก้ไขจากงานครั้งนี้ ไม่มีการแก้ซอฟต์แวร์หรือเพิ่มสูตร/ขั้นตอนปฏิบัติการ
+
+## 2026-10-29 | content | Proposal v2 with approved architecture descriptions
+- สร้าง [[proposals/I-FADs/v2/I-FADs_Proposal_v2.docx|Proposal v2]] จาก v1.2 ฉบับที่ผู้ใช้แก้เหลือ 10 หัวข้อ โดยสำรองต้นทางไว้ใน `v2/qa/source-v1_2.docx`
+- เพิ่มคำอธิบาย 4 Layer และองค์ประกอบ 28 รายการตามถ้อยคำที่ผู้ใช้ยืนยันไว้ในหัวข้อ 4 ขยายคำอธิบายระดับภาพรวมเรื่องภารกิจยิง หลักฐานการยิง และตัวแก้ในแนวคิด หลักการและเหตุผล วัตถุประสงค์ และการใช้ประโยชน์ ไม่เพิ่มสูตรหรือวิธีปฏิบัติการ
+- แก้ข้อความอ้างถึงหัวข้อทดสอบเดิมที่ถูกตัดออก คงสถานะว่ายังไม่มีผลทดลองเชิงปริมาณเพิ่มเติม
+- คงรูปแบบ A4, Angsana New 16 pt, Single, เยื้องเนื้อหา 1.5 ซม. และบรรทัดว่างเดิม ตรวจภาพเรนเดอร์ครบ 8 หน้า เปิดตรวจจริงใน Word ซึ่งจัดเป็น 9 หน้า และตรวจ dialog ย่อหน้าว่า First line 1.5 cm / Single
+- ต้นทางที่ผู้ใช้บันทึกล่าสุดไม่มีเลขหน้าใน header จึงรักษา header/footer ตามต้นทาง ไม่เพิ่มเลขหน้าใหม่ ไม่แก้ซอฟต์แวร์หรือภาพแผนผัง
+
+## 2026-10-29 | content | completed architecture terminology interview
+- ผู้ใช้ยืนยัน “Safety Area — เขตปลอดภัย” ครบองค์ประกอบทั้งสี่ Layer และด้านขวาของแผนผัง
+- สร้าง [[synthesis/layered-architecture-approved-wording|ชุดถ้อยคำ Layered Architecture]] รวบรวมคำที่ยืนยันตามลำดับภาพ โดยคงการแยกผลการคำนวณ/ผลหลังดำเนินภารกิจใน HUB และแยก MET Correction ส่วนคำนวณจากส่วนข้อมูล
+- เชื่อมใน index และ [[Agentic/system-development-approach|Session Notes]] ยังไม่แก้ Proposal ภาพแผนผัง หรือระบบซอฟต์แวร์
+
+## 2026-10-29 | query | MET Correction side component terminology confirmed
+- ผู้ใช้ยืนยันองค์ประกอบด้านขวา “MET Correction — ข้อมูลตัวแก้จากข่าวสภาพอากาศ” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Safety Area ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Firing Table side component terminology confirmed
+- ผู้ใช้ยืนยันองค์ประกอบด้านขวา “Firing Table — ตารางยิง” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ MET Correction ด้านขวาต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Data Layer wording completed
+- ผู้ใช้ยืนยัน “Safety Data — ข้อมูลเขตปลอดภัย” บันทึกใน [[Agentic/system-development-approach|Session Notes]] ครบองค์ประกอบทั้งสี่ Layer ตามแผนผัง
+- ทบทวนคำเรียกองค์ประกอบด้านขวาของแผนผังต่อ เริ่ม Firing Table ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | MET Data terminology confirmed
+- ผู้ใช้ยืนยัน “MET Data — ข้อมูลข่าวสภาพอากาศ” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Safety Data ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Firing Table Data terminology confirmed
+- ผู้ใช้ยืนยัน “Firing Table Data — ข้อมูลตารางยิง” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ MET Data ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Record Data terminology confirmed
+- ผู้ใช้ยืนยัน “Record Data — ข้อมูลบันทึกผลการยิง” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Firing Table Data ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Mission Data terminology confirmed
+- ผู้ใช้ยืนยัน “Mission Data — ข้อมูลภารกิจ” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Record Data ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Unit / Position Data terminology confirmed
+- ผู้ใช้ยืนยัน “Unit / Position Data — ข้อมูลหน่วยและที่ตั้ง” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Mission Data ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Scenario Data terminology confirmed
+- ผู้ใช้ยืนยัน “Scenario Data — ข้อมูลสถานการณ์” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Unit / Position Data ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Computation Layer wording completed
+- ผู้ใช้ยืนยัน “Safety Computation — การคำนวณเขตปลอดภัย” บันทึกใน [[Agentic/system-development-approach|Session Notes]] ครบ Computation Layer แล้วทบทวนถ้อยคำ Scenario Data ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | M17 Adjust Fire terminology confirmed
+- ผู้ใช้ยืนยัน “M17 Adjust Fire — การปรับการยิงด้วยแผ่นเรขา M17” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Safety Computation ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Special Correction terminology confirmed
+- ผู้ใช้ยืนยัน “Special Correction — การคำนวณตัวแก้พิเศษ” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ M17 Adjust Fire ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | MET Correction terminology confirmed
+- ผู้ใช้ยืนยัน “MET Correction — การคำนวณตัวแก้จากข่าวสภาพอากาศ” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Special Correction ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Registration Correction terminology confirmed
+- ผู้ใช้ยืนยัน “Registration Correction — การคำนวณตัวแก้จากการยิงหาหลักฐาน” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ MET Correction ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Workflow Layer wording completed
+- ผู้ใช้ยืนยัน “Record of Fire — การบันทึกผลการยิง” บันทึกใน [[Agentic/system-development-approach|Session Notes]] ครบ Workflow Layer ตามแผนผัง
+- เริ่ม Computation Layer โดยใช้คำ Fire Data Computation เดิมที่ยืนยันแล้ว และทบทวนถ้อยคำ Registration Correction ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Issue Fire Order terminology confirmed
+- ผู้ใช้เลือก “Issue Fire Order — การออกคำสั่งการยิง” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Record of Fire ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Safety Check terminology confirmed
+- ผู้ใช้เลือก “Safety Check — การตรวจสอบเขตปลอดภัย” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Issue Fire Order ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Fire Data Computation terminology confirmed
+- ผู้ใช้ยืนยัน “Fire Data Computation — การคำนวณหลักฐานการยิง” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Safety Check ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Call for Fire terminology confirmed
+- ผู้ใช้ยืนยัน “Call for Fire — การรับคำขอยิง” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Fire Data Computation ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Firing Point Selection terminology confirmed
+- ผู้ใช้ยืนยัน “Firing Point Selection — การเลือกที่ตั้งยิง” บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Call for Fire ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Presentation Layer wording completed
+- ผู้ใช้ยืนยัน “Safe Panel — ส่วนแสดงข้อมูลเขตปลอดภัย” บันทึกใน [[Agentic/system-development-approach|Session Notes]] ครบองค์ประกอบ Presentation Layer ตามแผนผัง
+- เริ่มทบทวนชื่อ Firing Point Selection ใน Workflow Layer ในระดับถ้อยคำ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | MET Workspace terminology confirmed
+- ผู้ใช้เลือก “ส่วนจัดการข่าวสภาพอากาศ” เป็นคำเรียก MET Workspace บันทึกใน [[Agentic/system-development-approach|Session Notes]] แล้วทบทวนถ้อยคำ Safe Panel ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Target List terminology confirmed
+- ผู้ใช้เลือก “บัญชีเป้าหมาย” เป็นคำเรียก Target List บันทึกใน [[Agentic/system-development-approach|Session Notes]] และทบทวนคำเรียก MET Workspace ต่อ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | Firing Chart wording
+- บันทึกขอบเขตคำอธิบาย Firing Chart ตามผู้ใช้: ตำแหน่งและพิกัดของที่ตั้งยิงต่าง ๆ และเป้าหมาย ใน [[Agentic/system-development-approach|Session Notes]]
+- เกลาคำสั้น ๆ และเดินหน้าถ้อยคำ Target List ตามแผนผัง ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | concise architecture wording and CLASSIC confirmation
+- ผู้ใช้ให้ทบทวนองค์ประกอบตามแผนผัง Layered ด้วยคำอธิบายสั้น ๆ เน้นปรับคำ บันทึกการแยกผลสองประเภทของ HUB และข้อความ CLASSIC ที่ผู้ใช้ยืนยันใน [[Agentic/system-development-approach|Session Notes]]
+- เสนอถ้อยคำสำหรับ Firing Chart เป็นลำดับถัดไป ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | clarify HUB result terminology
+- ผู้ใช้ระบุข้อมูลที่ต้องการเน้นว่า “ผลการยิงและที่มาของข้อมูล” บันทึกใน [[Agentic/system-development-approach|Session Notes]] ตามถ้อยคำเดิม
+- ถามแยกความหมายระหว่างผลที่บันทึกหลังดำเนินภารกิจกับผลการคำนวณในหลักฐาน เพื่อไม่ให้ร่างรายงานอ้างสิ่งหนึ่งแทนอีกสิ่งหนึ่ง ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | HUB overview information confirmed
+- ผู้ใช้กำหนดข้อมูลหลักของ HUB เป็นสถานะการดำเนินภารกิจยิงและหลักฐานการยิง บันทึกคำที่ยืนยันใน [[Agentic/system-development-approach|Session Notes]] โดยไม่แทนความหมายด้วยความครบถ้วนของเอกสารอย่างเดียว
+- คำถามต่อไปแยกขอบเขตข้อมูลหลักฐานที่แสดงและการตรวจสอบย้อนกลับในระดับคำอธิบายหน้าจอ ยังไม่แก้ DOCX หรือระบบ
+
+## 2026-10-29 | query | HUB presentation purpose confirmed
+- ผู้ใช้เลือกให้คำอธิบาย HUB เน้นหน้าติดตามภาพรวมสำหรับผู้บังคับบัญชาและผู้ตรวจสอบ บันทึกใน [[Agentic/system-development-approach|Session Notes]]
+- เดินหน้าคำถามเรื่องข้อมูลที่ควรให้น้ำหนักบนหน้าภาพรวม โดยยังไม่แก้ DOCX หรือ UI และไม่ถือว่าจุดเน้นที่เลือกยืนยันความสามารถทุกส่วนแล้ว
+
+## 2026-10-29 | query | resume HUB architecture interview
+- ตรวจ Proposal v1.2 ที่ผู้ใช้แก้ล่าสุด พบหัวข้อหลักเหลือ 10 ข้อ โดยนำหัวข้อผลการทดสอบ/หลักฐานประกอบออก
+- ผู้ใช้เรียก grill-me เพื่อทบทวนคำอธิบายสถาปัตยกรรม เริ่ม HUB และขอร่างคำตอบประกอบทุกคำถาม บันทึกทิศทางใน [[Agentic/system-development-approach|Session Notes]]
+- เริ่มถามจุดเน้นของนิยาม HUB ในระดับซอฟต์แวร์และการตรวจสอบข้อมูล ยังไม่แก้ DOCX หรือเพิ่มรายละเอียดเชิงปฏิบัติการ/สูตรคำนวณ
+
+## 2026-10-29 | proposal | I-FADs v1.2 match executive-summary indent
+- ผู้ใช้แจ้งว่าการย่อหน้า 1.5 นิ้วลึกเกินไป ให้ใช้ระยะเท่ากับย่อหน้าแรกใต้บทสรุปผู้บริหาร ตรวจจากไฟล์ v1.1 ที่ผู้ใช้บันทึกล่าสุดพบค่า 851 twips หรือประมาณ 1.5 ซม.
+- สร้าง [[proposals/I-FADs/v1.2/I-FADs_Proposal_v1_2.docx|Proposal v1.2]] โดยใช้ค่าดังกล่าวกับตำแหน่งเยื้องบรรทัดแรก ทั้งค่าตรงและ styles ที่สืบทอด คง line spacing 1.0 และข้อความ/รูปแบบอื่นของผู้ใช้ เก็บ snapshot ต้นทางและ manifest ใน directory v1.2
+- ตรวจภาพครบ 8 หน้าและเปิด Microsoft Word ยืนยันระยะย่อหน้าที่เลือกแสดงประมาณ 1.5 ซม. เทียบเนื้อหากับต้นทางโดย agent ตรวจหลักฐาน ผลตรวจอยู่ใน `v1.2/qa/`
+- แก้ [[Agentic/docx-formatting-rules|กฎ DOCX]] ให้ระยะ 1.5 ซม. ตามตัวอย่างแทนคำสั่ง 1.5 นิ้วเดิม และเชื่อมฉบับล่าสุดใน index โดยไม่เขียนทับไฟล์ต้นทาง
+
+## 2026-10-29 | proposal | I-FADs v1.1 first-line indentation and single spacing
+- ผู้ใช้ขอให้ทุกตำแหน่งที่มีการย่อหน้าใช้ first-line indent 1.5 นิ้ว และ line spacing 1.0 พร้อมเลือกใช้ฉบับที่กำลังแก้ใน Word และบันทึกก่อนดำเนินการ
+- สร้าง [[proposals/I-FADs/v1.1/I-FADs_Proposal_v1_1.docx|Proposal v1.1]] จากสำเนาไฟล์ที่ผู้ใช้บันทึกเวลา 12:29 น. เก็บต้นทางใน `v1.1/qa/user-saved-source.docx`; คงข้อความที่ผู้ใช้แก้ไว้ทั้งหมด 108 ย่อหน้าและ 3 ตาราง ไม่คืนข้อความหรือ page break ที่ผู้ใช้ลบจาก v1
+- ปรับค่าระยะเยื้องบรรทัดแรกที่มีอยู่เป็น 2160 twips (1.5 นิ้ว/3.81 ซม.) ทั้งค่าตรงและ styles ที่สืบทอด และตั้ง line spacing เป็น 240 แบบ auto (Single/1.0) คงการจัดแนว Thai Distributed และระยะก่อน/หลังตามไฟล์ผู้ใช้ รวมถึงตำแหน่งไม่เยื้องและ hanging indent
+- ตรวจ OOXML และเทียบข้อความกับสำเนาต้นทางโดย agent ตรวจหลักฐาน ตรวจภาพครบ 8 หน้า และเปิดใน Microsoft Word ยืนยันในกล่อง Paragraph ว่า First line 3.81 cm และ Line spacing Single ผลตรวจอยู่ใน `v1.1/qa/`
+- ปรับ [[Agentic/docx-formatting-rules|กฎ DOCX]] ตามระยะเยื้องใหม่ และเชื่อมไฟล์ใน index; ไม่เขียนทับไฟล์ที่ผู้ใช้กำลังแก้หรือเปลี่ยนค่าเริ่มต้นของ Word
+
+## 2026-10-29 | proposal | I-FADs Proposal v1 formatting and project name
+- สร้าง [[proposals/I-FADs/v1/I-FADs_Proposal_v1.docx|Proposal v1]] ใน `TC/wiki/proposals/I-FADs/v1/` จากรายงานฉบับเดิม โดยคงเนื้อหา 11 หัวข้อ ตาราง 3 ตาราง และโครงสร้างย่อหน้าเดิม ปรับชื่อเป็น `Intregated Field Artillery Fire Direction System : I - FADs` ตามคำสั่งผู้ใช้
+- ใช้ [[Agentic/docx-formatting-rules|กฎ DOCX]]: A4 แนวตั้ง ขอบบน/ซ้าย 1.5 นิ้ว ล่าง/ขวา 1 นิ้ว Angsana New 16 pt ทั้งฉบับ ระยะบรรทัด 1.0 ปิดตัวเอียงทั้งข้อความ/styles และย้ายฟิลด์เลขหน้าจาก footer ไป header โดยรักษาการนับหน้าเดิม
+- รักษาแนวย่อหน้า เยื้อง ตัวหนา บรรทัดว่างจริง และภาษาไทย/Complex Script; เพิ่ม `w:cs` ใน runs ที่มีภาษาไทยเพื่อแก้การตัดกลางคำที่พบใน Microsoft Word โดยไม่แทรกช่องว่างหรือแก้ข้อความ
+- ตรวจเทียบเนื้อหากับต้นทาง ตรวจ OOXML และตรวจภาพเรนเดอร์ครบ 9 หน้า พร้อมเปิดตรวจใน Microsoft Word จริง (9 หน้า) รวมการตัดคำ ตาราง และเลขหน้า เก็บหลักฐานใน directory `qa/` ของ v1
+- เก็บตัวสร้าง `build_proposal_v1.py` และ `build-manifest.json` สำหรับตรวจย้อนกลับ เชื่อมไฟล์ใน index และบันทึกชื่อโครงการใน [[Agentic/system-development-approach|Session Notes]]; ไม่แก้ไฟล์รายงานเดิมหรือระบบซอฟต์แวร์
+
+## 2026-10-29 | content | persistent project DOCX formatting rules
+- สร้าง [[Agentic/docx-formatting-rules|DOCX Formatting Rules]] จากข้อกำหนดผู้ใช้ ครอบคลุม A4, ขอบกระดาษ, Angsana New 16 pt, ระยะบรรทัด, ตัวเอียง/ตัวหนา, ภาษาไทย/Complex Script, บรรทัดว่างจริง, การตัดคำ และเลขหน้า
+- คงข้อยกเว้นรายงานประเมินแยกต่างหาก และระบุว่ากฎอ้างอิงข้อ 7 กับต้นฉบับ Proposal/V23 ยังไม่ได้รับ ห้ามสมมติข้อกำหนดที่ขาด
+- เพิ่ม trigger ใน [[Agentic/schema|canonical schema]] ก่อนเชื่อมกฎใน [[Agentic/00-overview|standing-rules hub]] และ index พร้อมสร้าง `TC/wiki/AGENTS.md` ให้ค้นพบกฎเมื่อทำงานเอกสารใน wiki
+- กฎใช้กับเอกสารของโปรเจกต์ต่อเนื่องตามคำสั่งผู้ใช้ ไม่เปลี่ยนค่าเริ่มต้น Word ทั้งระบบ และยังไม่ได้ปรับไฟล์ `.docx` เดิมใน session นี้
+
+## 2026-10-29 | report | expanded software innovation report and DOCX export
+- จัดทำ [[reports/software-innovation/FDC_Software_Innovation_Report.docx|รายงานนวัตกรรมซอฟต์แวร์ FDC ฉบับเต็ม]] จากร่าง 11 หัวข้อ เกลาภาษาและขยายความตามคำขอ โดยคงภาพรวมหลายบทบาทและเกณฑ์คุณค่า 5 ด้าน
+- เพิ่มบทสรุปผู้บริหาร ตารางหน้าที่สี่ชั้น ตารางกลุ่มผู้ใช้ และตารางสถานะหลักฐาน แยกความสามารถตามคำอธิบาย ประโยชน์ที่มุ่งหวัง และแนวคิดอนาคต ไม่เพิ่มผลทดลอง ต้นทุน การรับรอง หรือภาพหน้าจอจำลอง
+- ใช้ agents ตรวจความตรงตามหลักฐานและภาษา ปรับข้อความเรื่องชื่อผลงาน ช่องทางเดิม และสถานะผลประเมินให้ตรงข้อมูลต้นทาง
+- สร้างต้นฉบับข้อมูล `reports/software-innovation/report-content.json` และตัวสร้าง `build_report.py` พร้อม `fonts.conf` สำหรับเรนเดอร์ภาษาไทยผ่าน bundled runtime ตรวจภาพครบ 9 หน้าใน `qa2/` แล้ว
+- เชื่อมรายงานใน index; การเปลี่ยนแปลงทั้งหมดอยู่ใน TC/wiki ไม่แก้ระบบซอฟต์แวร์หรือ TC/raw
+
+## 2026-10-29 | content | consolidated software innovation outline with 11 topics
+- สร้าง [[synthesis/software-innovation-outline-11-topics|ร่างเนื้อหานวัตกรรมซอฟต์แวร์ 11 หัวข้อ]] จากคำตอบทีละหัวข้อ โดยคงภาพรวมหลายบทบาท สถาปัตยกรรม 4 ชั้น และเกณฑ์คุณค่า 5 ด้าน
+- ตรวจเนื้อหารวมแล้วและปรับคำอธิบายผู้ใช้แต่ละส่วนให้ตรงคำตอบผู้ใช้ ข้อจำกัดอินเทอร์เน็ตและแนวคิดอนาคตแยกจากความสามารถปัจจุบัน ไม่มีรายละเอียดพัฒนาหรือขั้นตอนปฏิบัติการเพิ่มเติม
+- เชื่อมร่างปัจจุบันใน index, [[qa/innovation-award-preparation|บันทึกสัมภาษณ์]] และ [[Agentic/system-development-approach|Session Notes]] โดยเก็บร่างเก่าเป็นประวัติ ไม่มีผลทดลองหรือต้นทุนใหม่เพิ่ม
+
+## 2026-10-29 | query | presentation topic 11 current limitation and future concepts
+- บันทึกข้อจำกัดปัจจุบันตามผู้ใช้ว่าต้องเข้าถึงอินเทอร์เน็ต และเก็บแนวคิดการต่อยอดที่ผู้ใช้ระบุใน [[Agentic/system-development-approach|Session Notes]] โดยแยกจากความสามารถรุ่นปัจจุบัน
+- เริ่มรวบรวมร่างคำตอบทั้ง 11 หัวข้อในระดับภาพรวม ไม่เพิ่มวิธีพัฒนาหรือขั้นตอนดำเนินการตามแนวคิดอนาคต และไม่เติมผลทดลอง/ต้นทุนที่ยังไม่มีหลักฐาน
+
+## 2026-10-29 | query | presentation topic 10 demonstrated screens as evidence
+- ผู้ใช้ระบุว่ามีหน้าจอที่เคยสาธิต และจะนำภาพส่วนต่าง ๆ มาอธิบายตามกรอบ Layered Architecture with Modular Components
+- บันทึกใน [[Agentic/system-development-approach|Session Notes]] โดยแยกแหล่งจัดทำภาพออกจากการมีชุดภาพสำเร็จ และไม่ใช้ภาพหน้าจอเป็นผลรับรองโครงสร้างภายใน ความถูกต้อง หรือประสิทธิภาพ
+
+## 2026-10-28 | query | presentation topic 9 role-specific interface
+- ผู้ใช้เลือกการจัดหน้าจอและข้อมูลตามบทบาท ให้เข้าถึงส่วนงานของตนได้ชัดเจนเป็นจุดเด่นด้านความสะดวก
+- บันทึกใน [[Agentic/system-development-approach|Session Notes]] โดยแยกแนวทางออกแบบออกจากผลประเมินความสะดวกของผู้ใช้จริงที่ยังไม่มีข้อมูลเพิ่ม
+
+## 2026-10-28 | query | presentation topic 8 unit roles and responsibilities
+- ผู้ใช้เลือกโครงสร้างผู้ใช้ หน้าที่ และความรับผิดชอบในหน่วยเป็นแกนอธิบายความสอดคล้องกับภารกิจ
+- บันทึกใน [[Agentic/system-development-approach|Session Notes]] และร่างคำอธิบายระดับภาพรวมของบทบาท ส่วนงาน และข้อมูลที่เกี่ยวข้อง โดยไม่เพิ่มขั้นตอนปฏิบัติการหรือข้อกล่าวอ้างการรับรองระบบ
+
+## 2026-10-28 | query | presentation topic 7 software originality
+- ผู้ใช้ระบุว่าผลงานเป็นซอฟต์แวร์ที่ออกแบบและพัฒนาขึ้นใหม่ โดยใช้เครื่องมือหรือไลบรารีทั่วไปประกอบ
+- บันทึกใน [[Agentic/system-development-approach|Session Notes]] และร่างแนวคำตอบความริเริ่มที่แยกสิ่งที่ทีมออกแบบจากเครื่องมือมาตรฐาน โดยไม่กล่าวอ้างความใหม่เป็นรายแรกหรือความเหนือกว่าระบบอื่นที่ยังไม่ได้เปรียบเทียบ
+
+## 2026-10-28 | query | presentation topic 6 shared software and data value
+- ผู้ใช้เลือกข้อมูลและซอฟต์แวร์ชุดเดียวที่ใช้ประโยชน์ร่วมกันได้หลายบทบาทเป็นแกนความคุ้มค่า
+- บันทึกข้อสรุปต่อจากคำตอบแรกใน [[Agentic/system-development-approach|Session Notes]] และร่างถ้อยคำประโยชน์รวมต่อหน่วยเทียบกับภาระพัฒนา/ดูแล โดยไม่เติมผลประหยัดหรือยอดเงินที่ยังไม่มีหลักฐาน
+
+## 2026-10-28 | query | presentation topic 6 broader software value
+- ผู้ใช้ขอให้ขยายมุมความคุ้มค่านอกเหนือจากอุปกรณ์เดิมและการจัดหาเพิ่ม
+- บันทึกใน [[Agentic/system-development-approach|Session Notes]] และเตรียมแนวคำตอบด้านประโยชน์หลายบทบาท ภาระงานข้อมูล การส่งมอบ และต้นทุนดูแลตลอดการใช้งาน โดยยังไม่มีแกนใหม่หรือผลประหยัดที่ผู้ใช้ยืนยัน
+
+## 2026-10-28 | query | presentation topic 5 user groups and intended benefits
+- บันทึกกลุ่มเป้าหมายตามคำตอบผู้ใช้ใน [[Agentic/system-development-approach|Session Notes]] เป็นระดับผู้บังคับบัญชา และระดับเจ้าหน้าที่ผู้ใช้ 3 ส่วน ได้แก่ ผู้ตรวจการณ์หน้า ศูนย์อำนวยการยิง และส่วนยิง
+- เรียบเรียงเฉพาะคำอธิบายการใช้ประโยชน์ระดับภาพรวมจากข้อมูลผู้ใช้ โดยคงสถานะความรวดเร็ว/ความถูกต้อง/การลดความคลาดเคลื่อนเป็นประโยชน์ที่มุ่งหวัง ยังไม่มีผลประเมินใหม่หรือการรับรองระบบ
+
+## 2026-10-28 | query | presentation topic 4 current system and logical architecture
+- ผู้ใช้ยืนยันขอบเขตซอฟต์แวร์รุ่นปัจจุบันทั้งชุด พร้อมใช้ `Layered Architecture with Modular Components` อธิบายเสริม และแยกแผนอนาคตไว้หัวข้อข้อจำกัด/การพัฒนาต่อ
+- บันทึกใน [[Agentic/system-development-approach|Session Notes]] และยึดกรอบเชิงตรรกะ 4 ชั้นเดิม โดยไม่เปลี่ยนเป็นข้อกล่าวอ้างว่าตรวจยืนยันโค้ดหรือความพร้อมทุกโมดูลแล้ว
+
+## 2026-10-28 | query | presentation topic 3 objectives
+- ผู้ใช้เลือกการเชื่อมโยงข้อมูลและการทำงานของผู้ใช้หลายบทบาทให้เป็นระบบเป็นวัตถุประสงค์นำ และบันทึกใน [[Agentic/system-development-approach|Session Notes]]
+- ร่างวัตถุประสงค์สนับสนุนด้านการบันทึก/ตรวจสอบข้อมูล และการติดตามสถานะ/กำกับงาน โดยคงสถานะเป็นผลที่มุ่งหวัง ยังไม่ใช่ผลประเมินความสำเร็จ
+
+## 2026-10-28 | query | presentation topic 2 rationale
+- บันทึกคำตอบหัวข้อหลักการและเหตุผลใน [[Agentic/system-development-approach|Session Notes]]: การประสานงานล่าช้าจากขั้นตอนคำนวณด้วยมือ/ส่งต่อหลักฐาน และข้อจำกัดของผู้บังคับบัญชาในการตรวจความถูกต้อง
+- ร่างเนื้อหาระดับภาพรวมด้านข้อมูลและการทำงานร่วมกัน โดยระบุ human error เป็นความเสี่ยงตามคำรายงาน ไม่อ้างอัตราความผิดพลาด ผลลดเวลา หรือผลสำเร็จของซอฟต์แวร์ที่ยังไม่ได้วัด
+
+## 2026-10-28 | query | presentation topic 1 multi-role collaboration emphasis
+- ผู้ใช้เลือกให้น้ำหนักแนวคิดนวัตกรรมซอฟต์แวร์ที่การทำงานร่วมกันของผู้ใช้หลายบทบาท
+- บันทึกใน [[Agentic/system-development-approach|Session Notes]] โดยคงขอบเขตทั้งระบบ ชื่อและข้อความแนะนำยังเป็นร่าง ไม่ใช่ผลรับรองคุณค่าทั้ง 5 ด้าน
+
+## 2026-10-28 | query | guided software innovation presentation answers
+- ผู้ใช้ให้ดำเนินทีละหัวข้อพร้อมคำถามและคำตอบแนะนำ โดยระบุชัดว่าเป็นนวัตกรรมด้านซอฟต์แวร์และใช้เกณฑ์ 5 ด้านเดิมกำกับ
+- บันทึกแนวทางใน [[Agentic/system-development-approach|Session Notes]] เริ่มหัวข้อชื่อและแนวคิดของผลงาน โดยชื่อที่เสนอเป็นร่างรอผู้ใช้เลือก
+
+## 2026-10-28 | query | reset presentation scope and recover architecture context
+- ผู้ใช้แก้ทิศทางจากร่างเฉพาะส่วนตรวจเอกสารเป็นภาพรวมระบบทั้งโครงการ และขอสโคปข้อมูลคร่าว ๆ ของ 11 หัวข้อ ยังไม่ให้ล็อกบทพูดหรือจำนวนสไลด์ใหม่
+- ตรวจพบแนวทาง Software Architecture 4 ชั้นวันที่ 24 มิถุนายน และศัพท์สำหรับสื่อวันที่ 16–17 สิงหาคมใน [[Agentic/system-development-approach|Session Notes]]; ยังไม่พบหลักฐานยืนยัน Enterprise Architecture ครบชุดหรือไฟล์สไลด์เดิมใน TC/raw และ TC/wiki
+- บันทึกทิศทางใหม่และทำเครื่องหมาย [[synthesis/innovation-presentation-brief|ร่างสาระสำคัญเดิม]] กับ [[synthesis/innovation-pitch-5min|บทพูดเดิม]] ว่าไม่ใช่ขอบเขตหลัก เก็บประวัติและข้อมูลส่วนย่อยไว้
+
+## 2026-10-28 | content | five-minute innovation pitch script
+- สร้าง [[synthesis/innovation-pitch-5min|บทพูดและข้อความ 5 สไลด์]] พร้อมแนวตอบข้อทักท้วง โดยจัดสรรเวลา 50+55+50+70+45 วินาที รวม 4:30 นาที เผื่อ 30 วินาที ยังไม่ได้จับเวลาพูดจริง
+- Agent ตรวจหลักฐานทบทวนร่างแล้ว ปรับถ้อยคำเป็นกลุ่มผู้ใช้เป้าหมายหลักเพื่อไม่สับสนกับผู้ใช้งานจริง คงสถานะผู้ตอบรับ 3–5 คนและต้นทุนประมาณการ
+- เชื่อมร่างกับ index, [[synthesis/innovation-presentation-brief|สาระสำคัญ]] และ [[qa/innovation-award-preparation|บันทึกสัมภาษณ์]]; เป็นบทพูดและข้อความบนสไลด์ ยังไม่ได้สร้างไฟล์ PPTX
+
+## 2026-10-28 | query | resume innovation presentation with existing evidence
+- ผู้ใช้ขอกลับมาทำงานนำเสนอและยืนยันว่าไม่มีผลทดลองผู้ใช้หรือต้นทุนจริงเพิ่ม ให้ใช้สถานะเดิมในการร่าง
+- ปรับสถานะ [[qa/innovation-award-preparation|บันทึกสัมภาษณ์]], [[synthesis/innovation-presentation-brief|ร่างสาระสำคัญ]] และ [[Agentic/system-development-approach|Session Notes]] ให้กลับมาดำเนินต่อ โดยคงประวัติการพักงาน
+- ให้ agent ตรวจคำกล่าวอ้างและร่างบทพูด 5 ช่วง จัดสรรเวลาซ้อม 4:30 นาทีและเผื่อ 30 วินาที ไม่อ้างว่าได้จับเวลาพูดจริงแล้ว
+
+## 2026-10-28 | frontend | Remove CFF/TGT detail icons
+- เอาปุ่มไอคอนรายละเอียดออกจากทุกแถว CFF/TGT และปรับ grid เหลือพื้นที่สำหรับปุ่มแสดง/ซ่อนและลบ โดย Summary อยู่ใน Panel เดิม
+
+## 2026-10-28 | frontend | Restore inline target summary
+- นำ Firing Plan รุ่นสาธิตออกจาก HUB และคืน Target & CFF Summary ในตำแหน่งเดิมตามรายการ CFF ที่เลือก พร้อมคืนสัดส่วน grid เดิม คง popup รายละเอียด `!` และรายงานอ่านอย่างเดียวที่มีอยู่
+- โหมดแก้ไขใน Panel ผูกกับ CFF ที่เป็นเจ้าของร่าง; ยืนยันก่อนสลับรายการขณะแก้ไขและก่อนทิ้งร่างเมื่อเริ่มแก้ไข CFF อื่น คงร่างไว้หากยกเลิก ไม่มีการบันทึกข้อมูลระหว่างทดสอบ
+- frontend build และ diff check ผ่าน ตรวจ Desktop: เลือกรายการ, แก้ไข/ยกเลิก, popup รายละเอียด และยืนยัน/ยกเลิกการเปลี่ยนรายการ รวมถึงสลับผ่าน TARGET LIST แล้วกลับไปร่างเดิม; ตรวจ 375×667 พบ layout HUB เดิมยังล้นแนวนอนและตัดข้อความบางส่วน
+
+## 2026-10-27 | tooling | Agent skill security reference
+- ตรวจ repo LLMSecurity/awesome-agent-skills-security ตามคำขอและดาวน์โหลดไว้ที่ ~/.codex/references/awesome-agent-skills-security เป็นแหล่งอ้างอิง พบเพียง README/CONTRIBUTING และ pull request template ไม่มี SKILL.md หรือ package ที่ติดตั้งได้ จึงไม่ได้ติดตั้งเป็น executable skill
+- ค้นคำ tricker ไม่พบ ผู้ใช้ยืนยันว่าหมายถึง trigger; พบคำ trigger ในคำอธิบายงานวิจัย แต่ไม่มี trigger สำหรับเรียกใช้งาน skill
+
+## 2026-10-27 | frontend | Correct edited table cell markup
+- ตรวจบรรทัด 87 ตามคำขอ พบ input ที่ผู้ใช้เพิ่มวางเป็นลูกของ tr โดยตรง จึงเติม td ครอบและจัด indentation ให้เป็นโครงสร้างตารางที่ถูกต้อง โดยคง attribute ของ input เดิม
+
+## 2026-10-27 | frontend | Quantity column before row action
+- เพิ่มคอลัมน์ “จำนวน” ก่อนปุ่ม “เพิ่ม” ในรายงาน TGT แสดง placeholder — ต่อแถว และขยายความกว้างขั้นต่ำตารางรองรับหกคอลัมน์
+
+## 2026-10-27 | frontend | Target report row button placeholders
+- เพิ่มคอลัมน์ท้ายตารางเป็นปุ่ม “เพิ่ม” ต่อแถวแบบ disabled ตามขอบเขต UI ตัวอย่าง ไม่มี action หรือการนำข้อมูลไปลงสเกล ขยาย Modal และตารางรองรับคอลัมน์ใหม่
+
+## 2026-10-27 | frontend | Target report point and unit columns
+- เปลี่ยนหัว FP เป็น “ที่ตั้งยิง” เพิ่มคอลัมน์ “หน่วยที่จะยิง” จากหน่วยใน setup/เจ้าของที่ตั้งยิง พร้อม fallback จาก snapshot หรือ CFF ในบริบทที่ตรงกัน หากไม่พบใช้ —
+- ขยาย Modal และกำหนดความกว้างตารางขั้นต่ำเพื่อให้เลื่อนภายในบนจอแคบ ตรวจ helper เรื่องหน่วยแยกตามคู่/ที่ตั้ง, legacy, ค่าว่าง และตารางสี่คอลัมน์ผ่าน; frontend build / diff check ผ่าน ตรวจ Desktop ว่าหัวคอลัมน์และชื่อหน่วยปรากฏครบ
+
+## 2026-10-27 | frontend | Remove target value annotations
+- เอาข้อความกำกับแหล่งข้อมูล/สถานะใต้ ว.แล่น เช่น “ยังไม่มีค่า” และ “Snapshot ที่บันทึก” ออก เหลือเฉพาะค่าตัวเลขหรือ —
+
+## 2026-10-27 | frontend | Simplify target report heading
+- เปลี่ยนหัวรายงานเป็น TGT LIST และลบข้อความ “อ่านอย่างเดียว · N รายการ” ตามคำขอ โดยคงปุ่ม X ไว้ตามข้อความแก้ไขล่าสุด
+
+## 2026-10-27 | frontend | Open read-only target report directly from plus
+- ปุ่ม + ใน Firing Plan รุ่นสาธิตของ HUB เปิด TGT LIST — อ่านอย่างเดียวโดยตรงผ่าน modal navigation เดิม ไม่มีการส่งค่าขีดหรือเวลาไปยังรายงาน และไม่มีการเลือกเป้าหมายกลับมาลงสเกล
+- frontend build / diff check ผ่าน ตรวจ Chrome กด + ขีดย่อยแล้วแสดงรายงานหมายเลข/FP/ว.แล่น และ Escape กลับสเกลพร้อมคืน focus ปุ่มเดิม
+
+## 2026-10-27 | frontend | Separate read-only target value report
+- เพิ่ม TARGET LIST → “หมายเลข / ว.แล่น” เปิดรายงานอ่านอย่างเดียว แสดงหมายเลขเป้าหมาย, FP และ ว.แล่นหน่วยวินาทีจากค่าที่บันทึกเดิม พร้อมแหล่งข้อมูล/สถานะไม่มีค่า แยก mission-FP และไม่รวมหมายเลขซ้ำ ไม่มีปุ่มเพิ่มลงสเกลหรือ callback เปลี่ยน active mission
+- อ่าน issued snapshot ของคู่ก่อนข้อมูลที่บันทึกของ FP ไม่ fallback ข้าม FP; รองรับ legacy mission และ manual targets ที่ไม่มีค่าโดยแสดง — ไม่มี API/schema ใหม่หรือการคำนวณค่าเพิ่มเติม
+- frontend build / diff check ผ่าน ตรวจ source isolation, snapshot priority, ค่าว่าง, ศูนย์, หมายเลขซ้ำ, manual target และ render ที่ไม่มี input/action ผ่าน ตรวจ Desktop กับ 375×667 รวมรายการที่มี ว.แล่น, internal scroll และปุ่มปิด แล้วคืนหน้าจอ Desktop
+
+## 2026-10-27 | frontend | Classroom activity cards on the demo ruler
+- แทนรายการ dummy เดิมด้วยกิจกรรมการเรียนทั่วไป 3 รายการและช่องหมายเหตุ กด + ที่ขีดแล้วเลือก “เพิ่ม” เพื่อวางการ์ดชื่อ/หมายเหตุตรงตำแหน่งนั้นได้ทันที มีปุ่มลบการ์ด ไม่มีข้อมูล TGT, Unit, TOF หรือจำนวนการยิงใน flow กิจกรรม
+- เก็บกิจกรรมแยกตาม Record เฉพาะในหน่วยความจำ รองรับ draft/save/discard ในโหมดสร้างและแก้ไข วางการ์ดใกล้กันคนละแถว และแสดงรายการนอกช่วงแยกเมื่อย่อสเกล
+- frontend build และ diff check ผ่าน ตรวจ helper/render เรื่องการ์ดซ้ำ/ใกล้กัน/ขอบเขต/การเก็บค่าใน Record ผ่าน; ตรวจ Chrome เพิ่มชื่อและหมายเหตุที่ขีดย่อย เปิดแผนเดิมอีกครั้งยังอยู่ แผนอีกตัวไม่มีกิจกรรมดังกล่าว และลบได้ ตรวจ Desktop กับ 375×667 แล้วล้างการ์ดทดสอบและคืนหน้าจอ Desktop
+
+## 2026-10-27 | frontend | Dummy quantity fields and row buttons
+- เพิ่มช่องจำนวนแบบ text ต่อแถว รับเฉพาะตัวเลขจำนวนเต็มไม่ติดลบและล้างค่าได้ เก็บค่าแยกตามแถวเฉพาะในหน่วยความจำและล้างเมื่อปิดฟอร์มหลัก
+- เพิ่มปุ่ม “เพิ่ม” แบบ disabled ต่อแถวเป็น UI ตัวอย่าง ขยาย Modal และให้ตารางเลื่อนแนวนอนภายในบนจอแคบ
+- ตรวจ frontend build และ git diff --check ผ่าน
+
+## 2026-10-27 | frontend | Dummy list table layout
+- เปลี่ยนรายการสมมติใน Modal หลังปุ่ม + เป็นตาราง 4 คอลัมน์ หมายเลข / Unit / ว.แล่น / จำนวน ใช้ DEMO-001–003 และ UNIT-A–C พร้อม placeholder ในสองคอลัมน์ท้าย เป็นตารางดูอย่างเดียว
+- frontend build และ diff check ผ่าน; ตรวจ Chrome ว่าปุ่ม + เปิดตารางและแสดงหัวคอลัมน์/แถว dummy ครบ
+
+## 2026-10-27 | frontend | Open fictional list from timeline buttons
+- ปุ่ม + ทุกขีดเปิด Modal TGT List สำหรับแสดงรายการสมมติ A/B/C แบบอ่านอย่างเดียว ใช้ Modal stack เดิมรองรับ Escape และคืน focus ไปยังปุ่มเดิม ไม่มีการเลือกเป้าหมายหรือผูกข้อมูลจริงเข้ากับสเกล
+- frontend build ผ่าน; ตรวจ Chrome กดปุ่มขีดย่อยแล้วแสดงรายการ ปิดด้วย Escape กลับฟอร์มเดิมและคืน focus ถูกต้อง
+
+## 2026-10-27 | frontend | Smaller add placeholders at every tick
+- ลดปุ่ม + และไอคอนลงครึ่งหนึ่งตามคำขอ (desktop 14px / จอสัมผัส 22px) และแสดงใต้ทุกขีดรวมขีดย่อย โดยเว้นแถวตัวเลขเวลาให้ปุ่มเรียงตรงกัน; ยังคง disabled
+
+## 2026-10-27 | frontend | Place add placeholders below clock labels
+- ย้ายปุ่ม + จากหัวตารางมาใต้ตัวเลขเวลาทุกขีดหลัก ขนาด 28px บน desktop และ 44px สำหรับจอสัมผัส; ขยายความสูงสเกลรองรับปุ่ม โดยยังเป็น UI disabled ตามขอบเขตเดิม
+
+## 2026-10-27 | frontend | Timeline add button placeholder
+- เพิ่มปุ่มไอคอน + ข้างหัวตารางก้างปลาสมมติ ตามคำขอให้เพิ่มเฉพาะ UI ก่อน; แสดง disabled พร้อมชื่อสำหรับ screen reader และ tooltip โดยยังไม่มี action
+
+## 2026-10-27 | frontend | Remove ruler subtitle
+- นำข้อความ “N นาที · ขีดย่อย 2 ขีดต่อช่วงนาที” ข้างหัวตารางก้างปลาออกตามคำขอ และลบ CSS ของข้อความดังกล่าว
+
+## 2026-10-27 | frontend | Date picker, clock ruler labels, and sign toggles
+- D Day ว่างเป็นปุ่มเลือกวันที่ เปิด native calendar และมี fallback เป็น date input; จัดหัวคอลัมน์กึ่งกลางเหนือ control ของตัวเอง และนำข้อความอธิบายสูตร/ข้อความรอกรอกห้วงเวลาออก
+- Start/End ใช้ปุ่มกดสลับ +/− โดยตรงแทน dropdown; Duration และสเกลปรับทันที สเกลแสดง HHMM จาก T Time + Start และรองรับการข้ามเที่ยงคืน โดยยังมีขีดย่อยสองขีดต่อช่วงนาที
+- ตรวจ helper/render: เวลาบวก/ลบ ข้ามเที่ยงคืน input ว่าง/ผิดรูปแบบ จำนวนขีดและ label 0920–0923 ผ่าน; frontend build ผ่าน ตรวจ Chrome ว่า T Time 0930, Start −10, End −7 ได้ 3 นาที เปิดปฏิทินเลือกวันที่ได้ และหัวคอลัมน์อยู่กึ่งกลาง ล้าง draft ทดสอบแล้ว
+
+## 2026-10-27 | frontend | Start/End minute offsets and automatic duration
+- แทนช่อง Duration ที่กรอกเองด้วย Start/End แต่ละช่องเลือกเครื่องหมาย +/− แล้วกรอกจำนวนเต็มนาทีล้วน ไม่บังคับสองหลักหรือ HH:MM; อ้างอิง D Day/T Time ของรุ่นสาธิต และแสดง Duration = signed End − signed Start แบบ read-only ทันที
+- คงฟอร์มแถวเดียว/พื้นผิวเดียว ขยาย Modal Desktop รองรับช่องใหม่ และเลื่อนเฉพาะแถวฟอร์มบนจอแคบ; สเกลเปลี่ยนตาม Duration ทันที มีขีดย่อยสองขีดต่อช่วงนาที เก็บ Start/End กับ Record ในหน่วยความจำ รองรับตัวอย่างเดิมที่มีเฉพาะ Duration โดยเริ่ม +0
+- ค่าว่าง/ไม่ใช่จำนวนเต็ม/เกิน safe integer, End ≤ Start และห้วงเวลาเกิน 1440 นาทีไม่สามารถบันทึกหรือวาดสเกล; ไม่เพิ่ม backend/API หรือการเชื่อมเป้าหมาย
+- ตรวจ signed-offset และ boundary 16 กรณี รวมคืนค่าจาก Record และจำนวนขีดของสเกล; frontend build ผ่าน ตรวจ UI Desktop และ 375×667 โดย Start −2 / End +1 ได้ Duration 3 ทันที ล้าง draft ทดสอบและคืนหน้าจอ Desktop แล้ว
+
+## 2026-10-27 | frontend | Firing Plan modal single-row form
+- นำ metadata cards, banner ตัวอย่าง และช่องกรอกผู้สร้างออกจาก Modal; จัด `Firing Plan / D Day / T Time / Duration (Min)` เป็น 4 ช่องแถวเดียวบน surface เดียว ทั้งสร้าง/แก้ไข/ดูรายละเอียด
+- วันและเวลาเป็นข้อมูลแสดงผลของ Record ในหน่วยความจำ ผู้สร้างใช้บัญชีปัจจุบันอัตโนมัติ; แสดงวัน/เวลาในรายการด้วย DTG formatter เดิม ไม่มี API หรือการเชื่อมเป้าหมาย และคงสเกลตาม Duration เดิม
+- จอแคบเลื่อนเฉพาะแถวฟอร์มเพื่อรักษา single line ตามคำขอ และ footer ยึดด้านล่าง modal; ตรวจ UI Desktop และ 375×667 รวม Tab ไปยัง T Time/Duration, เพิ่มข้อมูลวันที่ 27/10/2026 เวลา 10:30 ระยะเวลา 3 นาที และแสดง DTG ตรงกัน ตรวจ frontend build และ whitespace
+
+## 2026-10-27 | frontend | Teaching ruler duration and HUB panel sizing
+- รุ่นสาธิต Firing Plan เริ่มช่องนาทีว่าง วาดสเกลทันทีเมื่อกรอกจำนวนเต็ม 1–1440 นาที มีขีดหลักทุกนาทีและขีดย่อย 2 ขีดต่อช่วง; เก็บระยะเวลาแยกตาม Record ในหน่วยความจำ ค่าว่าง/ไม่ถูกต้องไม่วาดสเกลและไม่ให้บันทึก ไม่มี API หรือการเชื่อมเป้าหมาย
+- ปรับ TGT/CFF และ Firing Plan ให้ใช้กรอบ/หัวข้อแบบ HUB ลด padding และปุ่มบน Desktop เมาส์เป็น 28px คง 44px บนจอสัมผัส; แบ่งความสูง FP / CFF-TGT / Firing Plan เท่ากัน โดยรายการ scroll ภายในและ footer เพิ่มตัวอย่างเต็มความกว้าง
+- ตรวจ build และ render ขีดที่ 1, 3, 12, 1440 นาที รวมค่าว่าง/ศูนย์/ลบ/ทศนิยม/เกินขอบเขต; ตรวจ UI Desktop ของทั้ง CFF/TGT และ Firing Plan, สเกล 3 นาที, และการเพิ่มตัวอย่าง 1 นาทีบน 375×667 พร้อม footer/scroll ใน modal ปิดแท็บทดสอบแล้ว
+- คงขอบเขต HUB หลายคอลัมน์เดิม ไม่เปลี่ยนหน้า Observer/Classic, backend หรือการประมวลผลภารกิจ; อัปเดตกฎ root/wiki ให้ตรงกับรุ่นสาธิตและขนาด Panel ล่าสุด
+
+## 2026-10-27 | frontend | HUB summary popup and static teaching examples
+- ย้าย TARGET & CFF SUMMARY ใน HUB ปกติไป popup จากปุ่ม `!` ใน CFF/TGT list โดยคง editor และ callback เดิม; manual TGT ใช้รายละเอียด read-only และไม่เปลี่ยน active mission
+- เพิ่ม Firing Plan รุ่นสาธิตตามขอบเขตที่ผู้ใช้ยืนยัน: Record ตัวอย่าง, ปุ่มรายละเอียด/ลบ, footer สีน้ำเงิน และ modal เพิ่ม/แก้ไขชื่อกับผู้สร้าง มีตารางบทเรียนสมมติคงที่แยกจากข้อมูลระบบ รายการเก็บเฉพาะในหน่วยความจำ ไม่มี backend/API หรือการคำนวณแผนยิง
+- เพิ่ม responsive เฉพาะรายการและ popup, Chakra Petch tokens, touch targets 44px, focus/Escape/return-focus แบบ opt-in และแก้ shared modal scroll lock; ป้องกัน draft ถูก refresh ทับและกันยกเลิก/เปลี่ยนหน้าต่างระหว่างบันทึกใน popup
+- ตรวจ frontend build, whitespace และ UI ใน Chrome: เพิ่ม/ดูข้อมูลตัวอย่าง, เปิด Summary/ยกเลิกแก้ไข, Manual TGT read-only, Escape คืน focus, popup ที่ 375×667 และ 667×375 พร้อม internal scroll/footer; ไม่ทดสอบบันทึกหรือลบข้อมูล CFF จริง
+- ตรวจตัวอย่างเพิ่มเติมที่ 768×1024 และโหมดกลางวัน/กลางคืน ปรับพื้นหลัง DTG เฉพาะรุ่นสาธิตให้สี segment เดิมยังอ่านชัด; reload แล้วไม่มี JavaScript error ใหม่ เหลือคำเตือน React Router/Socket เดิม
+- HUB ทั้งหน้ายังคงโครงหลายคอลัมน์เดิม; รอบนี้ไม่ได้ปรับ responsive ของ panel อื่นหรือหน้า Classic/Observer
+
+## 2026-10-27 | query | presentation paused and development handoff
+- บันทึกคำตอบข้อ 20 ว่าเวลานำเสนอไม่เกิน 5 นาที ไม่นับช่วงตอบคำถาม
+- ผู้ใช้ขอพักงานนำเสนอและเปลี่ยนไปพัฒนาระบบ จึงเปลี่ยนสถานะ [[qa/innovation-award-preparation|บันทึกสัมภาษณ์]] และ [[synthesis/innovation-presentation-brief|ร่างเนื้อหา]] เป็นพักงาน พร้อมบันทึกใน [[Agentic/system-development-approach|Session Notes]]
+- ยังไม่ปรับบทพูดหรือสร้างสไลด์ต่อ งานพัฒนาระบบรอผู้ใช้ระบุส่วนและพฤติกรรมที่ต้องการเปลี่ยน
+
+## 2026-10-27 | content | innovation presentation brief draft
+- สร้าง [[synthesis/innovation-presentation-brief|Innovation Presentation Brief]] จากคำตอบถึงข้อ 19 รวมหลักการและเหตุผล วัตถุประสงค์ ผู้ใช้/ผู้รับประโยชน์ และสถานะหลักฐานตาม 5 เกณฑ์
+- ร่างครอบคลุมด้านการตรวจสอบย้อนหลังและการค้นเอกสาร แยกความสามารถที่รายงานออกจากผลใช้งานจริง และไม่ใช้ผลด้านเอกสารรับรองความเร็วหรือความแม่นยำในการคำนวณทั้งระบบ
+- ตรวจเนื้อหาร่างแล้ว เพิ่มลิงก์ใน index และ [[qa/innovation-award-preparation|บันทึกสัมภาษณ์]]; ข้อ 20 เรื่องเวลานำเสนอยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answers 16 to 19
+- บันทึกสถานะผู้ดูแลหลักคนเดียว และความต้องการใช้หรือทดลองจากผู้บังคับบัญชา/เจ้าของงานที่ยืนยันด้วยวาจาแต่ยังไม่มีเอกสาร
+- บันทึกผู้ตรวจนอกทีมที่ตอบรับทดลองงานค้นเอกสารจำนวน 3–5 คน โดยยังไม่ใช่ผู้ทดลองเสร็จแล้วและยังไม่มีผลประเมิน
+- อัปเดต [[qa/innovation-award-preparation|Innovation Award Preparation]] และ [[Agentic/system-development-approach|System Development Approach]]; ส่งข้อ 20 เรื่องเวลานำเสนอ ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answer 15
+- บันทึกสถานะต้นทุนว่ามีเพียงยอดประมาณ ยังไม่ได้รวบรวมรายละเอียดหรือหลักฐาน และยังไม่แจ้งจำนวนเงิน/ช่วงเวลา
+- อัปเดต [[Agentic/system-development-approach|System Development Approach]] และให้ agent อัปเดต [[qa/innovation-award-preparation|Innovation Award Preparation]] โดยยังไม่กล่าวอ้างผลความคุ้มค่าจากตัวเลข
+- ส่งข้อ 16 เรื่องผู้ดูแลเอกสารอ้างอิงและช่วยผู้ใช้หลังส่งมอบหรือย้ายหน้าที่; ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answers 13 and 14
+- บันทึกว่าคู่เทียบที่เคยใช้มีเฉพาะวิธีค้นแฟ้มหรือไฟล์เดิมของหน่วย ยังไม่มีผลวัดให้ตรวจหรือข้อเปรียบเทียบกับระบบอื่น
+- บันทึกจุดต่างตามรายงานผู้ใช้ว่าแต่ละบันทึกเชื่อมเอกสารอ้างอิงเฉพาะรายการใน [[Agentic/system-development-approach|System Development Approach]] และให้ agent อัปเดต [[qa/innovation-award-preparation|Innovation Award Preparation]]
+- คงข้อจำกัดว่าเป็นคำรายงานรุ่นสาธิต ไม่ใช่หลักฐานความใหม่เป็นรายแรก; ส่งข้อ 15 เรื่องข้อมูลต้นทุน ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answers 10 to 12
+- บันทึกข้อจำกัดเดิมว่าต้องค้นและเปิดเทียบหลายแฟ้มหรือหลายไฟล์ และความสามารถรุ่นสาธิตที่เปิดตรงถึงหน้า/หัวข้ออ้างอิงได้ตามรายงานผู้ใช้ โดยยังไม่ได้ตรวจยืนยันหรือมีผลใช้งานเองจากคนนอกทีม
+- เพิ่มร่างหลักการและเหตุผลใน [[qa/innovation-award-preparation|Innovation Award Preparation]] และบันทึกข้อสรุปใน [[Agentic/system-development-approach|System Development Approach]]
+- เลือกเวลาค้นถึงแหล่งอ้างอิงที่ถูกต้องเทียบกับวิธีเดิมเป็นตัวชี้วัดหลักด้านเอกสาร ยังไม่มีค่าเป้าหมายหรือผลวัด; ส่งข้อ 13 เรื่องทางเลือกที่เคยเปรียบเทียบ ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answer 9
+- บันทึกว่าวิธีเดิมใช้แฟ้มหรือไฟล์ที่มีการระบุแหล่งอ้างอิงอยู่แล้วใน [[Agentic/system-development-approach|System Development Approach]] และให้ agent ปรับ [[qa/innovation-award-preparation|Innovation Award Preparation]]
+- ระบุว่าการนำเสนอห้ามอ้างว่าวิธีเดิมไม่มีแหล่งอ้างอิง และยังต้องยืนยันข้อจำกัดกับคุณค่าที่ระบบเพิ่มขึ้น
+- ส่งข้อ 10 เรื่องข้อจำกัดจริงของการตรวจจากแฟ้มหรือไฟล์เดิม; ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answer 8
+- บันทึกการเลือก “ตรวจย้อนกลับถึงแหล่งข้อมูลและเอกสารอ้างอิงได้ชัดเจน” เป็นผลลัพธ์หลักที่ต้องการของกลุ่มผู้ตรวจสอบหลักฐาน
+- เพิ่มวัตถุประสงค์ร่างใน [[Agentic/system-development-approach|System Development Approach]] และให้ agent ปรับ [[qa/innovation-award-preparation|Innovation Award Preparation]] โดยยังไม่เติมค่าเป้าหมายหรือกล่าวอ้างผลสำเร็จ
+- ส่งข้อ 9 เรื่องวิธีเดิมที่ผู้ตรวจใช้ตามหาแหล่งข้อมูลและเอกสารอ้างอิง; ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answers 6 and 7
+- บันทึกว่าเกณฑ์ 5 ด้านมาจากคำชี้แจงของหน่วย/ผู้จัด ยังไม่มีประกาศหรือแบบคะแนนฉบับเต็ม
+- บันทึกการเลือกนายทหารหรือเจ้าหน้าที่ผู้ตรวจสอบหลักฐานเป็นกลุ่มเป้าหมายหลักใน [[qa/innovation-award-preparation|Innovation Award Preparation]] และ [[Agentic/system-development-approach|System Development Approach]]
+- Agent ตรวจเรื่องเล่าย้ำให้แยกกลุ่มเป้าหมายจากผู้ใช้จริง และแยกบทบาทผู้จัดทำเอกสารกับผู้บังคับบัญชาที่รับรายงาน; ส่งข้อ 8 เรื่องผลลัพธ์หลัก ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answers 4 and 5
+- บันทึกสถานะตามคำตอบข้อ 4 ว่าเคยสาธิตให้ดู แต่ผู้ชมนอกทีมยังไม่ได้ใช้ระบบด้วยตนเอง; ไม่กล่าวอ้างการใช้งานจริงหรือการยอมรับจากผู้ใช้
+- บันทึกคำตอบข้อ 5 ว่าเหลือเวลาก่อนส่งผลงานหรือนำเสนอมากกว่า 30 วัน โดยยังไม่กำหนดวันที่แทนผู้ใช้
+- อัปเดต [[Agentic/system-development-approach|System Development Approach]] และมอบหมาย agent อัปเดต [[qa/innovation-award-preparation|Innovation Award Preparation]]; ส่งข้อ 6 เรื่องที่มาเกณฑ์ ชื่อเวที และน้ำหนักคะแนน ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answer 3
+- บันทึกคำตอบ “2 3” ใน [[qa/innovation-award-preparation|Innovation Award Preparation]] และ [[Agentic/system-development-approach|System Development Approach]] ว่าผู้ใช้รายงานทั้งประสบการณ์ตนเองและปัญหาซ้ำของเจ้าหน้าที่ผู้จัดทำข้อมูล
+- Agent ตรวจหลักฐานย้ำว่ายังไม่ใช่คำยืนยันอิสระสองกลุ่มหรือคำรับรองจากผู้บังคับบัญชา เพราะยังไม่ได้รับตัวอย่างหรือคำยืนยันต้นฉบับ
+- ส่งข้อ 4 เรื่องการใช้งานด้วยตนเองของคนนอกทีมพัฒนา; ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answer 2
+- บันทึกคำตอบข้อ 2 ใน [[qa/innovation-award-preparation|Innovation Award Preparation]] และ [[Agentic/system-development-approach|System Development Approach]] เป็นข้อกังวลที่ผู้ใช้รายงานเรื่องที่มา/ความถูกต้องของข้อมูลและการเข้าใจภาพรวม
+- Agent ตรวจหลักฐานย้ำว่าการย้อนถึงแหล่งข้อมูลไม่ใช่การรับรองความถูกต้องของผลทั้งหมด และยังไม่ควรสรุปว่าวิธีเดิมใช้ข้อมูลผิด
+- ส่งข้อ 3 เพื่อแยกแหล่งยืนยันปัญหาระหว่างผู้ตรวจงาน เจ้าหน้าที่ ประสบการณ์ตนเอง และการคาดการณ์; ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation interview answer 1
+- บันทึกคำตอบข้อ 1 เรื่องความแม่นยำ ความเร็ว และความยากในการตรวจหลักฐานโดยผู้บังคับบัญชาใน [[qa/innovation-award-preparation|Innovation Award Preparation]] และ [[Agentic/system-development-approach|System Development Approach]]
+- ระบุสถานะเป็นมุมมองผู้ใช้ที่ยังไม่มีผลประเมินประกอบ ไม่แปลงเป็นข้อกล่าวอ้างผลสำเร็จ
+- ส่งข้อ 2 เพื่อระบุอุปสรรคตรวจเอกสารและเหตุการณ์จริง; ยังรอคำตอบ
+
+## 2026-10-27 | query | innovation award preparation and evidence review
+- สร้าง [[qa/innovation-award-preparation|Innovation Award Preparation]] บันทึกโจทย์ผู้ใช้ เกณฑ์ 5 ด้าน ผลตรวจหลักฐาน ขอบเขตผู้รับประโยชน์ที่ยังต้องยืนยัน และโครงเนื้อหานำเสนอ
+- ตั้ง agent ตรวจหลักฐานและตรวจเรื่องเล่านำเสนอแบบ read-only ภายใน TC; ผลตรวจยังไม่พบชุดประเมินผู้ใช้ ต้นทุนรวม หรือเกณฑ์ประกวดฉบับจริงในชุดที่ตรวจ
+- เริ่ม grill-me ทีละข้อ; คำถามแรกเรื่องปัญหาหลักยังรอคำตอบ ไม่ยืนยันผลสำเร็จหรือเติมตัวเลขแทนผู้ใช้
+- เพิ่มลิงก์ใน index; ไม่เปลี่ยนโค้ดระบบหรือ TC/raw
+
+## 2026-08-17 | architecture | end-user terminology
+- กำหนดคำแสดงผลสำหรับสื่อ End User: `DF` = `มุมทิศ`, `QE` = `มุมยิง`, และ `MET Message` = `ข่าวสภาพอากาศ`
+- ปรับนิยาม Gunline Interface ให้ใช้ `มุมทิศ (DF) / มุมยิง (QE)` และกำหนดให้แสดงคำไทยเป็นหลักหลังอธิบายตัวย่อครั้งแรก
+
+## 2026-08-16 | architecture | presentation terminology
+- กำหนดคำศัพท์มาตรฐานสำหรับแผนภาพและเอกสาร Architecture: `Gunline` = `ส่วนยิง`, `MET Message` = `ข่าวสภาพอากาศ`, และ `MET Record` = `การบันทึกข่าวสภาพอากาศ`
+- เพิ่มนิยาม `Gunline Interface`, `Gunline Command`, `Gunline Status` และ `Meteorological Correction` ใน Session note เพื่อให้ใช้คำไทยสอดคล้องกัน
+- กำหนดให้เอกสาร Architecture ใช้คำว่า `ส่วนยิง` แทน `แนวปืน`
+
 ## 2026-08-03 | repository | initial GitHub publication prep
 - เพิ่ม `.gitignore` สำหรับ environment secrets, dependencies, build output, local editor/agent state, runtime databases และ OS metadata
 - เพิ่ม `backend/.env.example` พร้อมค่าพัฒนาแบบปลอดภัย โดยไม่เผยแพร่ `backend/.env`

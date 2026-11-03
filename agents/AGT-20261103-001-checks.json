@@ -1,0 +1,56 @@
+{
+  "task_id": "AGT-20261103-001",
+  "date": "2026-11-03",
+  "status": "configuration_delivered",
+  "verification": {
+    "unit_tests": {
+      "passed": 13,
+      "reported_by": [
+        "/root/tooling_builder",
+        "/root/role_author",
+        "/root/qa_design"
+      ]
+    },
+    "adapters": {
+      "passed": 9
+    },
+    "static_validator": "pass; independent QA retest C2",
+    "protected_files_unchanged": 9,
+    "real_word_lock": "waiting_source observed on v3",
+    "native_cli_loading": "unverified: executable ENOENT",
+    "real_app_ui": "not_run",
+    "real_docx_export": "not_run; no Proposal impact",
+    "tabletop_cases": "simulation only; not user study"
+  },
+  "reviewed_files_sha256": {
+    "agents/FOLDER.md": "6cb40b6be587188759cca3de8f40df638d342d5afc79ae9e8fff853217daf5a3",
+    "agents/README.md": "27f83af54a69b4990958fdee31e1ca062cfeda622e0844a2ef351489b6e28cdb",
+    "agents/TEMPLATES.md": "bd28adf76705923c9094dc5e0309b8cf4c77bd884041dc4ca2204e08ba857343",
+    "agents/WORKFLOW.md": "65f2d9f6c31444f7e26e8daff972623cbc3afc03a10eefbac305286864e58d5d",
+    "agents/code_reviewer.md": "496c09f70540a50853c5f8b12b12ae7ac91fef77cf417959c02b77bdd3f08034",
+    "agents/coordinator.md": "587d0eab9b7e59af15726ce9753851921e56f504f48088c202ae6b56612e47a0",
+    "agents/document_editor.md": "ecf3e208b16d5fd831e1b3bf34a7a38b27de41b66396c6bce22265faeeedb297",
+    "agents/evidence_reviewer.md": "fea54507257b59f400ab5e03383a7642400fd081cb7fc0116769df1af6a95cf1",
+    "agents/frontend_developer.md": "e106f5dbe4039ed64a22189798de7e6ae988482a89dfe857bd29001f5bda5e0f",
+    "agents/innovation_reviewer.md": "132f9caf31298c00dcdd55b125d2b12cca5f4e142ae1f8134b82b9fa9652e0c2",
+    "agents/proposal_writer.md": "9afc5aced49fdabc3081f799db60a51039539c43f60fcc49f3f0b245bc2e106a",
+    "agents/qa_ux_reviewer.md": "d2dd5c9107436ef2faefc9234f948e0db12c54e83e8f07d2a93efb0122562ff8",
+    "agents/tooling_developer.md": "eb477f6254204c41df5b82ec6b6dfeb2f512f7a763d46054d12f3d3f3d25f810"
+  },
+  "tooling_sha256": {
+    "agents/sync_agents.py": "1d9a134692931900a4671091ae0f63d2746ce2356e07547fef6db9eaadb8fd26",
+    "agents/test_agent_tools.py": "9ae503dd4e3a0775421438b6fa0342f3962a475f480943fe976448284a8e3699",
+    "agents/validate_agents.py": "b385efdae1041ab384edd40e0424565b3e6294bcd56e5f856693186c95aaf8e4"
+  },
+  "native_adapters_sha256": {
+    ".codex/agents/code_reviewer.toml": "243b66c947bf4993be9f9bcfd67d3d2cc96a3e9bec07d69bf77c9fcc51750c2c",
+    ".codex/agents/coordinator.toml": "b0a705711a3f40b6a229a11f4b01202c6d8dccd21a9aad9a4105f0999eb2a414",
+    ".codex/agents/document_editor.toml": "c96c40b8915896c001d79daa95cdb9a9815d688d14a674e6293d1adcff5ce7ff",
+    ".codex/agents/evidence_reviewer.toml": "bb588157d8194ebe8fe9a4eb5ed37d09beea737832c7dff0a1e246959372ba21",
+    ".codex/agents/frontend_developer.toml": "408db3bf5a184c1edb2775cd1802cb3ffc25a380c226398390d479edcdc4090c",
+    ".codex/agents/innovation_reviewer.toml": "d7f28ca7e1e04bd5df6f69abad2a3233eee1b6cb46c7ed3703497adbe36776d3",
+    ".codex/agents/proposal_writer.toml": "99c2087597b579aec6f49a4143cfbd49f8800835a21e8391fcda52b50b3bce6a",
+    ".codex/agents/qa_ux_reviewer.toml": "91fe6a7a647935fe99001cee75aeb8f6af9a81a91fba71b11cb58818dd71ec4b",
+    ".codex/agents/tooling_developer.toml": "64176d637434cf455ffcf30041092159a85b5b712a4b6a5e394c3391dfb6df85"
+  }
+}
