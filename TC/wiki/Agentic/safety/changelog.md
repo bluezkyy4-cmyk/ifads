@@ -7,6 +7,33 @@ tags: [agentic, safety, changelog]
 > Migrated from root `SafetyRule.md` (2026-05-28). Append-only; newest entries at top.
 > Rule sections live at [[safety-rule|Safety Rule (mirror)]] / root `SafetyRule.md`.
 
+## 2026-11-09 | dual-safety-simultaneous-reactivity | independent side auto-execute
+- Added side-local auto-execute outside Detail for both DUAL Safety-T cards, keyed by each side's Unit, shared FP, CHG, RK/signature context.
+- Allowed both current side verdicts to pulse simultaneously; Chart focus no longer gates Safety refresh.
+- Kept each returned execution as a Unit/FP/CHG-scoped local override for immediate rendering without changing Safety formulas, geometry, API, or database schema.
+
+## 2026-11-06 | safety-dual-side-local-fp-header | full-width and independent ACTIVE
+- DUAL Safety-T now uses side-local FP selection rather than the normal HUB active badge, with full-width placeholder and uniform 31px/44px header.
+- Header metadata remains one scrollable line at 11px or larger while the title and Detail stay fixed.
+- DUAL Chart excludes global FU details/active emphasis while retaining all FP markers; the FP card exposes shared records before unit selection.
+
+## 2026-11-06 | safety-dual-review-fixes | preserve actions and fit metadata
+- Kept Initial Data and Firing Sheet reachable in the compact DUAL Primary Computation footer.
+- DUAL Safety-T metadata now fits its header before using a scrollable fallback, and Safety-T uses the approved 11px micro token before whole-diagram scaling.
+
+## 2026-11-06 | safety-dual-value-first-layout | compact DUAL Safety-T
+- Put Safety-T point/grid/Alt/CHG/AOL metadata on one line and sized blocks from displayed values without ellipses.
+- Kept center-to-center DF block placement and scaled the whole diagram to fit while preserving the footer; no computation or snapshot changes.
+
+## 2026-11-05 | safety-dual-layout-refinement | compact side Safety-T
+- DUAL Safety-T moves firing-point metadata into the panel header and keeps the diagram, verdict, and `LEFT LIMIT / RIGHT LIMIT` footer visible without internal scrolling.
+- Recorded DUAL card order, compact/no-scroll Primary Computation, selected-side chart marker colors, and DUAL-only status-footer suppression; geometry and snapshot source remain unchanged.
+
+## 2026-11-05 | hub-dual-safety-context | side-scoped Safety-T in shared Hub view
+- Defined independent left/right firing-unit, mission, computation, and Safety-T contexts with a shared chart and Safety Area.
+- Bound each side's Safety-T to the existing Safety Block snapshot for its active `Firing Point + CHG`; chart interactions follow chart focus.
+- Clarified that DUAL adds no persisted schema fields or new snapshot shape.
+
 ## 2026-07-29 | safety-xo-target-charge | transient XO Hip Shoot charge context
 - เพิ่มส่วนบรรจุที่ XO เลือกจาก footer เป็น transient prerequisite/context สำหรับ canonical Hip Shoot/Safety execution ของ mapped active FP
 - ยืนยันว่า selection นี้ไม่เขียนทับ Fire Order, Gunline command, mission หรือค่า `CHG`/หลักฐานยิงของ M17

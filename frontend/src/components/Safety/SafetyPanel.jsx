@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useScenario } from '../../context/ScenarioContext';
 import { CHARGES, formatFiringUnitName } from '../../utils/military';
@@ -756,6 +756,25 @@ async function persistSafetyBlockExecution(scenarioId, execution) {
     executedAt: execution.executedAt,
   });
   return normalizeSafetyBlockExecution(response.data) || execution;
+}
+
+const safetyBlockPersistQueues = new Map();
+
+async function persistSafetyBlockExecutionQueued(scenarioId, execution, shouldPersist = null) {
+  const queueKey = [scenarioId, execution?.firingPointId, execution?.charge].map(value => String(value || '')).join('|');
+  const previous = safetyBlockPersistQueues.get(queueKey) || Promise.resolve();
+  const task = previous
+    .catch(() => {})
+    .then(async () => {
+      if (typeof shouldPersist === 'function' && !shouldPersist()) return null;
+      return persistSafetyBlockExecution(scenarioId, execution);
+    });
+  safetyBlockPersistQueues.set(queueKey, task);
+  try {
+    return await task;
+  } finally {
+    if (safetyBlockPersistQueues.get(queueKey) === task) safetyBlockPersistQueues.delete(queueKey);
+  }
 }
 
 function addSvgSegment(segments, x1, y1, x2, y2) {
@@ -2394,17 +2413,14 @@ function resolveSafetyGun(scenario, selectedGunId = '', selectedFiringPointId = 
     || null;
   if (!unit) return null;
 
-  const pointId = selectedFiringPointId || unit.activeFiringPointId || '';
-  const point = firingPoints.find(p => (
-    String(p.id) === String(pointId)
-    && String(p.firingUnitId) === String(unit.id)
-  ))
-    || firingPoints.find(p => (
+  const point = selectedFiringPointId
+    ? firingPoints.find(p => String(p.id) === String(selectedFiringPointId)) || null
+    : firingPoints.find(p => (
       String(p.id) === String(unit.activeFiringPointId)
       && String(p.firingUnitId) === String(unit.id)
     ))
-    || (fallbackToFirst ? firingPoints.find(p => String(p.firingUnitId) === String(unit.id)) : null)
-    || null;
+      || (fallbackToFirst ? firingPoints.find(p => String(p.firingUnitId) === String(unit.id)) : null)
+      || null;
 
   if (!point) return unit;
   return {
@@ -2427,6 +2443,7 @@ export function getSafetyTRuntime({
   primaryRangeKContext = null,
   preferPrimaryCharge = false,
   fallbackToFirst = false,
+  blockExecutionOverride = null,
 }) {
   const corners = Array.isArray(scenario?.safetyConfig?.corners)
     ? scenario.safetyConfig.corners.slice(0, 4)
@@ -2461,7 +2478,19 @@ export function getSafetyTRuntime({
     diagram,
     rangeKContext,
   });
-  const activeBlockExecution = getSafetyBlockExecution(scenario, activeSafetyPointKey, formationCharge);
+  const overrideMatches = !!(
+    blockExecutionOverride
+    && String(blockExecutionOverride.firingPointId || '') === String(activeSafetyPointKey || '')
+    && String(blockExecutionOverride.charge || '') === String(formationCharge || '')
+    && (
+      !blockExecutionOverride.gunId
+      || !gun?.id
+      || String(blockExecutionOverride.gunId) === String(gun.id)
+    )
+  );
+  const activeBlockExecution = overrideMatches
+    ? blockExecutionOverride
+    : getSafetyBlockExecution(scenario, activeSafetyPointKey, formationCharge);
   const activeBlockSignatureVersion = safetyBlockSignatureVersion(activeBlockExecution?.signature);
   const activeBlockExecutionStale = !!(
     activeBlockExecution
@@ -2510,6 +2539,8 @@ export async function executeSafetyBlockSnapshot({
   primaryRangeKContext = null,
   preferPrimaryCharge = false,
   fallbackToFirst = false,
+  persistFormationCharge = true,
+  shouldPersistExecution = null,
 }) {
   const runtime = getSafetyTRuntime({
     scenario,
@@ -2533,7 +2564,7 @@ export async function executeSafetyBlockSnapshot({
   if (!runtime.canExecuteBlock) {
     throw new Error('เลือก Firing Point, CHG และสร้าง Safety Corridor ให้ครบก่อน');
   }
-  if (!updateSafetyConfig) {
+  if (persistFormationCharge && !updateSafetyConfig) {
     throw new Error('ไม่พบ updateSafetyConfig สำหรับบันทึก Safety');
   }
 
@@ -2574,7 +2605,17 @@ export async function executeSafetyBlockSnapshot({
     diagramDfPoints,
     safetyTBlocks,
   };
-  const savedExecution = await persistSafetyBlockExecution(scenario?.id, nextExecution);
+  const savedExecution = await persistSafetyBlockExecutionQueued(
+    scenario?.id,
+    nextExecution,
+    shouldPersistExecution,
+  );
+  if (!savedExecution) {
+    return { ...runtime, execution: null, safetyConfig: scenario?.safetyConfig || null, aborted: true };
+  }
+  if (!persistFormationCharge) {
+    return { ...runtime, execution: savedExecution, safetyConfig: scenario?.safetyConfig || null };
+  }
   const nextByPoint = {
     ...(scenario?.safetyConfig?.formationChargeByPoint || {}),
     [activeSafetyPointKey]: formationCharge,
@@ -2591,15 +2632,19 @@ export async function executeSafetyBlockSnapshot({
 function SafetyTCell({ children, className = '', style = undefined }) {
   return (
     <div
-      className={`absolute box-border flex min-w-0 items-center justify-center border border-lime-200/55 bg-[#071207] px-1 text-center font-numeric text-[clamp(8px,0.78vw,11px)] font-bold leading-none shadow-[inset_0_0_0_1px_rgba(190,242,100,0.12)] ${className}`}
+      className={`absolute box-border flex min-w-0 items-center justify-center border border-lime-200/55 bg-[#071207] px-1 text-center font-numeric text-micro font-bold leading-none shadow-[inset_0_0_0_1px_rgba(190,242,100,0.12)] ${className}`}
       style={style}
     >
-      <span className="min-w-0 truncate">{children ?? '—'}</span>
+      <span className="whitespace-nowrap">{children ?? '—'}</span>
     </div>
   );
 }
 
-function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel = null, fireSolution = null, showHeader = true, verdictContext = null }) {
+function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel = null, fireSolution = null, showHeader = true, showMetadata = true, compact = false, verdictContext = null }) {
+  const diagramRegionRef = useRef(null);
+  const measurementRef = useRef(null);
+  const [diagramViewportWidth, setDiagramViewportWidth] = useState(0);
+  const [contentMeasurements, setContentMeasurements] = useState({ values: [], labels: [] });
   const layout = useMemo(
     () => (!execution ? emptySafetyTLayout() : buildSafetyTLayout({ rows, execution, gun, displayModel })),
     [rows, execution, gun, displayModel]
@@ -2613,14 +2658,62 @@ function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel =
   const emptyText = !execution || stale
     ? 'Execute Safety Block'
     : 'No Safety T Data';
-  const cellWidth = 52;
-  const cellHeight = 28;
+  const valueTexts = useMemo(() => [
+    ...blocks.maxQe.map(block => displayCell(block.value)),
+    ...dfCells.map(cell => fmtLimit(cell.df)),
+    ...blocks.minQe.map(block => displayCell(block.value)),
+    ...blocks.minTi.map(block => block.value == null ? '—' : formatFixed(block.value, 1)),
+  ], [blocks, dfCells]);
+  const rowLabels = ['MAX QE', 'DF', 'MIN QE', 'MIN TI'];
+
+  useLayoutEffect(() => {
+    let active = true;
+    const measureContent = () => {
+      const root = measurementRef.current;
+      if (!root) return;
+      const values = [...root.querySelectorAll('[data-safety-t-measure="value"]')]
+        .map(node => Math.ceil(node.getBoundingClientRect().width));
+      const labels = [...root.querySelectorAll('[data-safety-t-measure="label"]')]
+        .map(node => Math.ceil(node.getBoundingClientRect().width));
+      setContentMeasurements(current => (
+        current.values.length === values.length
+        && current.labels.length === labels.length
+        && current.values.every((width, index) => width === values[index])
+        && current.labels.every((width, index) => width === labels[index])
+          ? current
+          : { values, labels }
+      ));
+    };
+
+    measureContent();
+    window.addEventListener('resize', measureContent);
+    document.fonts?.ready?.then(() => {
+      if (active) measureContent();
+    });
+    return () => {
+      active = false;
+      window.removeEventListener('resize', measureContent);
+    };
+  }, [valueTexts]);
+
+  const valueWidthByText = useMemo(() => {
+    const widths = new Map();
+    valueTexts.forEach((value, index) => {
+      widths.set(value, Math.max(widths.get(value) || 0, contentMeasurements.values[index] || 0));
+    });
+    return widths;
+  }, [contentMeasurements.values, valueTexts]);
+  const cellWidth = Math.max(1, ...contentMeasurements.values);
+  const cellHeight = compact ? 16 : 28;
   const rowGap = 0;
-  const labelWidth = 62;
+  const labelWidth = Math.max(1, ...contentMeasurements.labels);
   const rowTop = row => row * (cellHeight + rowGap);
   const dataWidth = dfCells.length * cellWidth;
   const canvasWidth = dataWidth + labelWidth + 10;
   const canvasHeight = (cellHeight * 4) + (rowGap * 3);
+  const compactScale = compact && diagramViewportWidth > 0
+    ? Math.min(1, Math.max(0, diagramViewportWidth - 8) / Math.max(canvasWidth, 1))
+    : 1;
   const dfCenterX = index => (index * cellWidth) + (cellWidth / 2);
   const dfCellStyle = (index, row) => ({
     left: `${index * cellWidth}px`,
@@ -2628,11 +2721,11 @@ function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel =
     width: `${cellWidth}px`,
     height: `${cellHeight}px`,
   });
-  const blockStyle = (startIndex, endIndex, row) => {
+  const blockStyle = (startIndex, endIndex, row, valueText) => {
     const start = dfCenterX(Math.min(startIndex, endIndex));
     const end = dfCenterX(Math.max(startIndex, endIndex));
     if (Math.abs(end - start) <= 1e-7) {
-      const width = cellWidth * 0.7;
+      const width = Math.max(cellWidth * 0.7, valueWidthByText.get(valueText) || 0);
       return {
         left: `${start - (width / 2)}px`,
         top: `${rowTop(row)}px`,
@@ -2661,43 +2754,93 @@ function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel =
   const chargeLabel = charge || execution?.charge || '—';
   const aolLabel = gun?.azimuthOfLay ?? '—';
 
+  useEffect(() => {
+    if (!compact || !diagramRegionRef.current) {
+      setDiagramViewportWidth(0);
+      return undefined;
+    }
+
+    const region = diagramRegionRef.current;
+    const updateWidth = () => {
+      const nextWidth = Math.floor(region.getBoundingClientRect().width);
+      setDiagramViewportWidth(current => current === nextWidth ? current : nextWidth);
+    };
+    updateWidth();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateWidth);
+      return () => window.removeEventListener('resize', updateWidth);
+    }
+
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(region);
+    return () => observer.disconnect();
+  }, [compact]);
+
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-black/5">
+    <div className={`safety-t-panel-content flex h-full min-h-0 flex-col overflow-hidden bg-black/5 ${compact ? 'is-compact' : ''}`}>
+      <div
+        ref={measurementRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed left-[-10000px] top-0 whitespace-nowrap"
+        style={{ visibility: 'hidden' }}
+      >
+        {valueTexts.map((value, index) => (
+          <span
+            key={`value-${index}`}
+            data-safety-t-measure="value"
+            className="box-border inline-flex w-max items-center justify-center border px-1 font-numeric text-micro font-bold leading-none"
+          >
+            {value}
+          </span>
+        ))}
+        {rowLabels.map(label => (
+          <span
+            key={`label-${label}`}
+            data-safety-t-measure="label"
+            className="inline-flex w-max font-numeric text-label font-bold uppercase tracking-wider"
+          >
+            {label}
+          </span>
+        ))}
+      </div>
       {showHeader && (
         <div className={`${PANEL_HDR} flex items-center justify-between gap-2`}>
           <span>Safety T</span>
           {stale ? <span className="text-micro text-fdc-amber">STALE</span> : null}
         </div>
       )}
-      <div className="shrink-0 overflow-x-auto border-b border-gray-800/70 px-2 py-1.5 text-center">
-        <div className="inline-flex min-w-max items-center justify-center gap-2 whitespace-nowrap font-numeric text-label font-bold uppercase tracking-wider">
-          <span className="text-fdc-lime">{locationLabel}</span>
-          <span className="text-fdc-amber">{gridLabel}</span>
-          <span className="text-fdc-muted">Alt :</span>
-          <span className="text-fdc-amber">{altLabel}</span>
-          <span className="text-fdc-muted">CHG</span>
-          <span className="text-fdc-amber">{chargeLabel}</span>
-          <span className="text-fdc-muted">AOL :</span>
-          <span className="text-fdc-amber">{aolLabel}</span>
+      {showMetadata && (
+        <div className="shrink-0 overflow-x-auto border-b border-gray-800/70 px-2 py-1.5 text-center">
+          <div className="inline-flex min-w-max items-center justify-center gap-2 whitespace-nowrap font-numeric text-label font-bold uppercase tracking-wider">
+            <span className="text-fdc-lime">{locationLabel}</span>
+            <span className="text-fdc-amber">{gridLabel}</span>
+            <span className="text-fdc-muted">Alt :</span>
+            <span className="text-fdc-amber">{altLabel}</span>
+            <span className="text-fdc-muted">CHG</span>
+            <span className="text-fdc-amber">{chargeLabel}</span>
+            <span className="text-fdc-muted">AOL :</span>
+            <span className="text-fdc-amber">{aolLabel}</span>
+          </div>
         </div>
-      </div>
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-2">
+      )}
+      <div ref={diagramRegionRef} className={`safety-t-diagram-region flex min-h-0 flex-1 items-center justify-center ${compact ? 'overflow-hidden p-1' : 'overflow-auto p-2'}`}>
         {!dfCells.length ? (
           <div className="flex h-full min-h-[96px] items-center justify-center px-3 text-center font-numeric text-label font-bold uppercase tracking-widest text-fdc-muted/55">
             {emptyText}
           </div>
         ) : (
-          <div className="relative max-w-none" style={{ width: `${canvasWidth}px`, minWidth: `${canvasWidth}px`, height: `${canvasHeight}px` }}>
+          <div className="relative max-w-none" style={{ width: `${canvasWidth}px`, minWidth: `${canvasWidth}px`, height: `${canvasHeight}px`, transform: compactScale < 1 ? `scale(${compactScale})` : undefined, transformOrigin: 'center' }}>
             {blocks.maxQe.map(block => (
               <SafetyTCell
                 key={`max-${block.key}`}
                 className={`text-fdc-amber ${fireVerdict.safe.maxQeKeys.has(block.key) ? 'safety-t-fire-highlight' : ''} ${fireVerdict.unsafe.maxQeKeys.has(block.key) ? 'safety-t-fire-unsafe' : ''}`}
-                style={blockStyle(block.startIndex, block.endIndex, 0)}
+                style={blockStyle(block.startIndex, block.endIndex, 0, displayCell(block.value))}
               >
                 {displayCell(block.value)}
               </SafetyTCell>
             ))}
-            <div className="absolute flex items-center font-numeric text-label font-bold uppercase tracking-wider text-fdc-amber drop-shadow-[0_0_5px_rgba(251,191,36,0.55)]" style={labelStyle(0)}>MAX QE</div>
+            <div className="absolute flex items-center whitespace-nowrap font-numeric text-micro font-bold uppercase tracking-wider text-fdc-amber drop-shadow-[0_0_5px_rgba(251,191,36,0.55)]" style={labelStyle(0)}>MAX QE</div>
 
             {dfCells.map((cell, index) => (
               <SafetyTCell
@@ -2708,25 +2851,25 @@ function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel =
                 {fmtLimit(cell.df)}
               </SafetyTCell>
             ))}
-            <div className="absolute flex items-center font-numeric text-label font-bold uppercase tracking-wider text-blue-100 drop-shadow-[0_0_5px_rgba(147,197,253,0.55)]" style={labelStyle(1)}>DF</div>
+            <div className="absolute flex items-center whitespace-nowrap font-numeric text-micro font-bold uppercase tracking-wider text-blue-100 drop-shadow-[0_0_5px_rgba(147,197,253,0.55)]" style={labelStyle(1)}>DF</div>
 
             {blocks.minQe.map(block => (
               <SafetyTCell
                 key={`minqe-${block.key}`}
                 className={`text-fdc-lime ${fireVerdict.safe.minQeKeys.has(block.key) ? 'safety-t-fire-highlight' : ''} ${fireVerdict.unsafe.minQeKeys.has(block.key) ? 'safety-t-fire-unsafe' : ''}`}
-                style={blockStyle(block.startIndex, block.endIndex, 2)}
+                style={blockStyle(block.startIndex, block.endIndex, 2, displayCell(block.value))}
               >
                 {displayCell(block.value)}
               </SafetyTCell>
             ))}
-            <div className="absolute flex items-center font-numeric text-label font-bold uppercase tracking-wider text-fdc-lime drop-shadow-[0_0_5px_rgba(163,230,53,0.55)]" style={labelStyle(2)}>MIN QE</div>
+            <div className="absolute flex items-center whitespace-nowrap font-numeric text-micro font-bold uppercase tracking-wider text-fdc-lime drop-shadow-[0_0_5px_rgba(163,230,53,0.55)]" style={labelStyle(2)}>MIN QE</div>
 
             {blocks.minTi.map(block => (
-              <SafetyTCell key={`minti-${block.key}`} className="text-blue-100/90" style={blockStyle(block.startIndex, block.endIndex, 3)}>
+              <SafetyTCell key={`minti-${block.key}`} className="text-blue-100/90" style={blockStyle(block.startIndex, block.endIndex, 3, block.value == null ? '—' : formatFixed(block.value, 1))}>
                 {block.value == null ? '—' : formatFixed(block.value, 1)}
               </SafetyTCell>
             ))}
-            <div className="absolute flex items-center font-numeric text-label font-bold uppercase tracking-wider text-cyan-200 drop-shadow-[0_0_5px_rgba(125,211,252,0.55)]" style={labelStyle(3)}>MIN TI</div>
+            <div className="absolute flex items-center whitespace-nowrap font-numeric text-micro font-bold uppercase tracking-wider text-cyan-200 drop-shadow-[0_0_5px_rgba(125,211,252,0.55)]" style={labelStyle(3)}>MIN TI</div>
           </div>
         )}
       </div>
@@ -2747,15 +2890,15 @@ function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel =
                 : fireVerdict.reason}
         </div>
       ) : null}
-      <div className="shrink-0 border-t border-gray-800/70 px-2 py-1.5">
-        <div className="grid grid-cols-2 gap-2 font-numeric text-label font-bold uppercase tracking-wider">
-          <div className="flex min-w-0 items-center justify-center gap-2 border border-lime-300/35 bg-lime-950/20 px-2 py-1 text-fdc-lime">
-            <span className="truncate text-fdc-muted">Left Limit</span>
-            <strong className="text-blue-100">{fmtLimit(leftLimit)}</strong>
+      <div className={`safety-t-limit-footer shrink-0 border-t border-gray-800/70 ${compact ? 'px-1 py-1' : 'px-2 py-1.5'}`}>
+        <div className={`grid grid-cols-2 ${compact ? 'gap-1 text-micro' : 'gap-2 text-label'} font-numeric font-bold uppercase tracking-wider`}>
+          <div className={`flex min-w-0 items-center justify-center ${compact ? 'gap-1 px-1 py-0.5' : 'gap-2 px-2 py-1'} border border-lime-300/35 bg-lime-950/20 text-fdc-lime`}>
+            <span className="shrink-0 whitespace-nowrap text-fdc-muted">Left Limit</span>
+            <strong className="shrink-0 whitespace-nowrap text-blue-100">{fmtLimit(leftLimit)}</strong>
           </div>
-          <div className="flex min-w-0 items-center justify-center gap-2 border border-cyan-300/35 bg-cyan-950/20 px-2 py-1 text-cyan-200">
-            <span className="truncate text-fdc-muted">Right Limit</span>
-            <strong className="text-blue-100">{fmtLimit(rightLimit)}</strong>
+          <div className={`flex min-w-0 items-center justify-center ${compact ? 'gap-1 px-1 py-0.5' : 'gap-2 px-2 py-1'} border border-cyan-300/35 bg-cyan-950/20 text-cyan-200`}>
+            <span className="shrink-0 whitespace-nowrap text-fdc-muted">Right Limit</span>
+            <strong className="shrink-0 whitespace-nowrap text-blue-100">{fmtLimit(rightLimit)}</strong>
           </div>
         </div>
       </div>
@@ -2771,6 +2914,9 @@ export function SafetyTPreview({
   primaryRangeKContext = null,
   preferPrimaryCharge = false,
   fireSolution = null,
+  showMetadata = true,
+  compact = false,
+  blockExecutionOverride = null,
 }) {
   const runtime = useMemo(
     () => getSafetyTRuntime({
@@ -2781,8 +2927,9 @@ export function SafetyTPreview({
       primaryRangeKContext,
       preferPrimaryCharge,
       fallbackToFirst: true,
+      blockExecutionOverride,
     }),
-    [preferPrimaryCharge, primaryCharge, primaryRangeKContext, scenario, selectedFiringPointId, selectedGunId]
+    [blockExecutionOverride, preferPrimaryCharge, primaryCharge, primaryRangeKContext, scenario, selectedFiringPointId, selectedGunId]
   );
   const verdictContext = useMemo(() => ({
     invalidGtl: !!runtime.gtlInvalid,
@@ -2801,6 +2948,8 @@ export function SafetyTPreview({
       fireSolution={fireSolution}
       verdictContext={verdictContext}
       showHeader={false}
+      showMetadata={showMetadata}
+      compact={compact}
     />
   );
 }
@@ -2838,6 +2987,16 @@ export default function SafetyPanel({
   const [manualGtlDraft, setManualGtlDraft] = useState('');
   const autoExecuteAttemptKeyRef = useRef('');
   const autoExecuteFailedKeyRef = useRef('');
+  const blockExecutionContextRef = useRef('');
+  const blockExecutionMountedRef = useRef(false);
+
+  useEffect(() => {
+    blockExecutionMountedRef.current = true;
+    return () => {
+      blockExecutionMountedRef.current = false;
+      blockExecutionContextRef.current = '';
+    };
+  }, []);
 
   // Hydrate corners from saved config when scenario loads
   useEffect(() => {
@@ -2854,25 +3013,10 @@ export default function SafetyPanel({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenario?.safetyConfig?.diagram]);
 
-  const gun = useMemo(() => {
-    const unit = (firingUnits).find(u => String(u.id) === String(selectedGunId));
-    if (!unit) return null;
-    const point = firingPoints.find(p => (
-      String(p.id) === String(selectedFiringPointId)
-      && String(p.firingUnitId) === String(unit.id)
-    ));
-    if (!point) return unit;
-    return {
-      ...unit,
-      easting: point.easting,
-      northing: point.northing,
-      altitude: point.altitude,
-      azimuthOfLay: point.azimuthOfLay ?? unit.azimuthOfLay,
-      deflection: point.deflection ?? unit.deflection,
-      firingPointId: point.id,
-      firingPointName: point.name,
-    };
-  }, [firingUnits, firingPoints, selectedGunId, selectedFiringPointId]);
+  const gun = useMemo(
+    () => resolveSafetyGun({ firingUnits, firingPoints }, selectedGunId, selectedFiringPointId),
+    [firingUnits, firingPoints, selectedGunId, selectedFiringPointId]
+  );
 
   const activeSafetyPointKey = gun?.firingPointId || selectedFiringPointId || (selectedGunId ? `unit:${selectedGunId}` : '');
   const formationChargeByPoint = scenario?.safetyConfig?.formationChargeByPoint || {};
@@ -2953,6 +3097,14 @@ export default function SafetyPanel({
     diagram,
     rangeKContext,
   }), [corridorFireLineRows, formationCharge, effectiveGun, corners, diagram, rangeKContext]);
+  const blockExecutionContextKey = [
+    scenario?.id || '',
+    selectedGunId || effectiveGun?.id || '',
+    activeSafetyPointKey || '',
+    formationCharge || '',
+    currentBlockSignature || '',
+  ].join('|');
+  blockExecutionContextRef.current = blockExecutionContextKey;
 
   const scenarioBlockExecution = useMemo(
     () => getSafetyBlockExecution(scenario, activeSafetyPointKey, formationCharge),
@@ -3289,6 +3441,7 @@ export default function SafetyPanel({
       tone: 'pending',
       message: automatic ? 'Auto executing...' : 'Executing...',
     });
+    const requestedContextKey = blockExecutionContextKey;
     try {
       const listResponse = await api.get('/firing-tables', { params: { charge: formationCharge } });
       const summaries = listResponse.data || [];
@@ -3329,7 +3482,23 @@ export default function SafetyPanel({
         diagramDfPoints,
         safetyTBlocks,
       };
-      const savedExecution = await persistSafetyBlockExecution(scenario?.id, nextExecution);
+      const savedExecution = await persistSafetyBlockExecutionQueued(
+        scenario?.id,
+        nextExecution,
+        () => (
+          blockExecutionMountedRef.current
+          && blockExecutionContextRef.current === requestedContextKey
+        ),
+      );
+      if (
+        !savedExecution
+        || !blockExecutionMountedRef.current
+        || blockExecutionContextRef.current !== requestedContextKey
+      ) {
+        if (!blockExecutionMountedRef.current) return;
+        setBlockExecuteStatus({ tone: 'idle', message: '' });
+        return;
+      }
       const nextByPoint = {
         ...(scenario?.safetyConfig?.formationChargeByPoint || {}),
         [activeSafetyPointKey]: formationCharge,
@@ -3345,11 +3514,16 @@ export default function SafetyPanel({
       };
       prevSaveRef.current = JSON.stringify(nextConfig);
       await updateSafetyConfig(nextConfig, { silent: false });
+      if (
+        !blockExecutionMountedRef.current
+        || blockExecutionContextRef.current !== requestedContextKey
+      ) return;
       setLocalBlockExecution(savedExecution);
       autoExecuteFailedKeyRef.current = '';
       setBlockExecuteStatus({ tone: 'success', message: `Block saved · ${formationCharge || 'CHG —'}` });
       if (!automatic) toast.success('Safety Block executed');
     } catch (error) {
+      if (!blockExecutionMountedRef.current) return;
       const message = error?.response?.data?.error || error?.message || 'คำนวณ Safety Block ไม่ได้';
       if (autoExecuteKey) autoExecuteFailedKeyRef.current = autoExecuteKey;
       setBlockExecuteStatus({
@@ -3358,11 +3532,12 @@ export default function SafetyPanel({
       });
       if (!automatic) toast.error(message);
     } finally {
-      setExecutingBlock(false);
+      if (blockExecutionMountedRef.current) setExecutingBlock(false);
     }
   }, [
     activeSafetyPointKey,
     autoExecuteKey,
+    blockExecutionContextKey,
     canExecuteBlock,
     corners,
     corridorFireLineRows,

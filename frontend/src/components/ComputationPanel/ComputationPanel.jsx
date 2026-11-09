@@ -1064,6 +1064,7 @@ export default function ComputationPanel({
   autoSyncWorksheet = false,
   worksheetSyncRevision = 0,
   sheetCellValues = null,
+  preserveSavedWorksheetCells = false,
   showWorksheetCellNumbers = true,
   worksheetFontSizeDelta = 0,
   onSheetCreated = null,
@@ -1073,10 +1074,12 @@ export default function ComputationPanel({
   metRecords = [],
   readOnly = false,
   previewSnapshot = null,
+  missionOverride = null,
   initialFocus = null,
   onRegistrationCorrectionSaved = null,
 }) {
-  const { activeMission, scenario, loadScenario } = useScenario();
+  const { activeMission: scenarioActiveMission, scenario, loadScenario } = useScenario();
+  const activeMission = missionOverride || scenarioActiveMission;
   const { user } = useAuth();
   const [tableChoices, setTableChoices] = useState([]);
   const [selectedTableKey, setSelectedTableKey] = useState('');
@@ -3279,6 +3282,7 @@ export default function ComputationPanel({
       ? worksheetValueByCellNumber
       : normalizeLegacyWorksheetCellValues(sheetCellValues);
     const baseValues = { ...((sourceValues) || {}) };
+    if (worksheetOnly && preserveSavedWorksheetCells && sheetCellValues != null) return baseValues;
     overlaySpecialCorrectionWorksheetFireDataRows(baseValues, getSpecialCorrectionFireDataSnapshot(activeMission?.fireOrder || {}), {
       fireOrder: activeMission?.fireOrder || {},
       currentProjectile: selectedShell || activeMission?.cff?.projectile || '',
@@ -3291,6 +3295,8 @@ export default function ComputationPanel({
     });
   }, [
     sheetCellValues,
+    preserveSavedWorksheetCells,
+    worksheetOnly,
     worksheetValueByCellNumber,
     normalizedM17WorksheetEvidenceRows,
     activeMission?.fireOrder,

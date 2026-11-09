@@ -91,6 +91,32 @@ Root rule record สำหรับ Safety UI, Safety corridor geometry, แล�
 - เมื่อ Primary Computation เลือก Correction แล้ว RK เปลี่ยน Hub `Safety - T` preview ต้อง refresh อัตโนมัติจาก snapshot ที่ execute/save ใหม่ ไม่รอ manual Execute
 - เมื่อ Primary Computation CHG เปลี่ยน Hub `Safety - T` preview ต้อง execute/load snapshot ของ `Firing Point + CHG` ใหม่โดยอัตโนมัติ
 
+## HUB DUAL View
+
+- DUAL keeps independent left/right `Firing Unit`, mission, computation, and `Safety-T` contexts; changing one side must not overwrite the other side's context.
+- Both sides share one Firing Chart and one Safety Area.
+- Each side's `Safety-T` reads only the existing Safety Block execution snapshot for that side's active `Firing Point + CHG`; never use the opposite side's snapshot.
+- Each DUAL side owns an auto-execute controller outside the Detail modal. When its selected Unit, shared FP, Primary CHG, RK/signature, corners, and diagram are ready, that side refreshes its missing/stale Safety snapshot after the standard debounce without waiting for Detail or Chart focus.
+- LEFT and RIGHT auto-execute independently and may show their box-only SAFE/UNSAFE pulse at the same time. `focusedSide` controls Chart input only; it must not suspend the opposite side's Safety-T calculation or verdict.
+- A DUAL side resolves the explicitly selected shared FP by ID and combines its coordinates with that side's selected Unit; legacy `point.firingUnitId` ownership must not replace the explicit pairing.
+- DUAL keeps the just-computed execution as a side-local override keyed by Unit + FP + CHG + current signature so both previews update immediately. The override must never match another Unit, FP, CHG, or stale signature.
+- DUAL auto-execute persists the execution snapshot but does not rewrite shared `formationCharge` Safety config. HUB and Classic retain their existing persistence behavior.
+- Each DUAL side starts with an unframed Firing Unit DDL, followed by `FIRING POINT → CFF/TGT LIST → PRIMARY COMPUTATION → SAFETY-T`; the DDL shows the selected unit without a duplicate title/summary. Keep `+FP` and `Hip Shoot` in the Firing Point header.
+- The last DUAL side the user focuses/interacts with becomes the Chart input side and the context for Conduct Safety Area; default to LEFT. Remove the LEFT/RIGHT focus toggle and show a non-interactive `INPUT · LEFT/RIGHT` status instead.
+- DUAL Safety-T shows point name, grid, altitude, CHG, and AOL on one header line; keep its diagram, verdict, and `LEFT LIMIT / RIGHT LIMIT` footer visible.
+- DUAL Safety-T header สูงเท่าการ์ด DUAL อื่น (desktop 31px, mobile 44px); metadata อยู่บรรทัดเดียวเลื่อนแนวนอนภายใน header ได้ ฟอนต์ไม่น้อยกว่า 11px โดย title/Detail อยู่กับที่ และ placeholder ใช้เต็ม card body
+- DUAL Safety-T ใช้ FP ที่ ACTIVE เฉพาะฝั่งจาก shared FP records; ห้ามอนุมานจาก `firingUnit.activeFiringPointId` ของ HUB ปกติ
+- Chart ร่วมของ DUAL แสดง FP ทุกจุด แต่ซ่อน FU entity/details ของ HUB ปกติ และเน้น FP จาก LEFT/RIGHT selection เท่านั้น; ก่อนเลือกหน่วย FP card แสดง records ส่วนกลางทั้งหมดได้
+- Keep DUAL Safety-T header metadata at 11px or larger on one line; when too wide, scroll only the metadata region horizontally without clipping values or moving title/Detail.
+- Safety-T block widths derive from the displayed values, not a fixed cell width; never ellipsize values. Preserve center-to-center DF coverage and scale the complete diagram to fit its region when needed, keeping the footer visible.
+- Use the approved 11px `micro` token as the base size for Safety-T block values/row labels; the whole compact diagram may scale uniformly to fit its available region.
+- DUAL Primary Computation hides redundant visible labels above selectors and shows the selected option text in each control. Reduce the controls row's vertical allocation while preserving readable controls and touch targets; stack at narrow breakpoints without clipping or internal scrolling.
+- Keep `Initial Data` and `Firing Sheet` actions accessible from the DUAL Primary Computation footer; compact layout must not hide workflow actions.
+- Chart coordinate labels use at least the 11px `micro` token. When grid spacing is too tight, reduce label frequency evenly while retaining coordinate labels on both sides of each axis.
+- Shared-chart color overrides apply only to the selected LEFT/RIGHT firing-point markers (green/cyan); all targets share one color and unselected firing points keep normal unit colors.
+- Hide the `ONLINE / MET / NO MET` footer only in DUAL; preserve it in HUB and CLASSIC.
+- DUAL adds no persisted schema fields or new snapshot shape; continue using the existing canonical Safety configuration and Safety Block execution snapshot.
+
 ## Hub Firing Chart Preview
 
 - Hub `FIRING CHART PREVIEW` และ `Full Screen` ใช้ locked `safetyPreviewMode` frame เดียวกัน: grid เต็มพื้นที่ modal/panel, pan/zoom เหมือนกัน, และ plot/overlay behavior เดียวกัน

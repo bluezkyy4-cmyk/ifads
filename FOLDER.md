@@ -34,6 +34,17 @@
 
 ## ประวัติการอัปเดต
 
+- 2026-11-09: AGT-20261109-007: เพิ่มกฎ neutral dim สำหรับ FP ที่ไม่ active ใน HUB โดยไม่เปลี่ยน DUAL หรือ persisted activation
+- 2026-11-09: AGT-20261109-006: แยก display-active FP ของ HUB จาก DUAL และ active FP ที่ persist แยกราย Unit พร้อมอัปเดต Fire Mission Processing rules
+- 2026-11-09: AGT-20261109-005: เพิ่มกฎและ frontend reactivity ให้ DUAL Safety-T ทั้งสองฝั่ง execute/render verdict glow พร้อมกันโดยไม่รอ Detail
+- 2026-11-09: AGT-20261109-004: บันทึกผลตรวจ read-only ของ DUAL Safety runtime/persistence ใน agents report และ wiki log โดยไม่มี product change
+- 2026-11-09: AGT-20261109-003: ปรับ FireMissionProcessing.md ให้ DUAL จับคู่ Unit DDL ปัจจุบันกับ FP ที่ ACTIVE โดยไม่สลับกลับไป legacy owner
+- 2026-11-09: AGT-20261109-002: ปรับ FireMissionProcessing.md เรื่องชื่อหน่วยมุมขวาบนของ crosshair ที่ ACTIVE โดยไม่เพิ่มเส้นไปเป้าหมาย
+- 2026-11-09: AGT-20261109-001: ปรับ FireMissionProcessing.md ให้ DUAL แสดง FP ทุกจุดตลอดโดยไม่กรองตาม Unit DDL
+- 2026-11-06: AGT-20261106-001 follow-up: แยก DUAL ACTIVE FP จาก HUB ปกติ และกำหนดกฎ full-width card/Safety-T header ใน root Fire Mission Processing และ Safety rules
+- 2026-11-06: AGT-20261106-001: ปรับ HUB DUAL ให้ unit selector เป็น DDL เปล่า, chart context ตามฝั่งที่โต้ตอบล่าสุด และ Safety-T/Primary Computation ใช้พื้นที่กระชับขึ้น; แก้ source findings เรื่อง action access, metadata fit และ chart label minimum; QA retest ปิดโดยไม่มีผลกลับมา จึงคงข้อจำกัด browser acceptance ไว้ในรายงาน
+- 2026-11-05: AGT-20261105-002: ปรับ root Fire Mission Processing และ Safety rules ให้ครอบคลุม layout/interaction ของ HUB DUAL
+- 2026-11-05: AGT-20261105-001: เพิ่มกฎ Fire Mission Processing สำหรับ DUAL-side unit authority และจำกัด legacy Fire Order fallback ให้ไม่กำกวม
 - 2026-11-03: ตั้งทีม 9 บทบาท บังคับ Coordinator routing เพิ่ม agents/ และ allowlist .codex/config.toml, .codex/FOLDER.md, .codex/agents/; ปรับ AGENTS.md/CLAUDE.md/.gitignore ตาม schema
 - 2026-11-03: ปรับกฎ AGENTS.md, CLAUDE.md และ FOLDER.md ให้ Proposal เป็นไฟล์เรียงใน proposals/ โดยไม่มีโฟลเดอร์ย่อย
 - 2026-11-03: ตั้งกฎเริ่มที่ root และสืบทอดสู่ทุกโฟลเดอร์งาน เพิ่ม FOLDER.md; ปรับ schema, AGENTS.md, CLAUDE.md และย้าย Proposal 5 เวอร์ชันมาใต้ proposals/ พร้อมตรวจความครบถ้วนและรักษาทางเข้าเดิม

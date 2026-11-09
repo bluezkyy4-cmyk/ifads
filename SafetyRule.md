@@ -229,7 +229,52 @@ This file is the root-level rule record for Safety UI, Safety corridor geometry,
 - Some block edges will line up and some will be staggered or overlapped. This is expected and correct when the underlying range-line coverage differs.
 - Row labels `MAX QE`, `DF`, `MIN QE`, and `MIN TI` are floating text aligned with their own row, not table cells.
 
+## HUB DUAL View
+
+- DUAL keeps independent left/right `Firing Unit`, mission, computation, and `Safety-T` contexts; changing one side must not overwrite the other side's context.
+- Both sides share one Firing Chart and one Safety Area.
+- Each side's `Safety-T` reads only the existing Safety Block execution snapshot for that side's active `Firing Point + CHG`; never use the opposite side's snapshot.
+- Each DUAL side owns an auto-execute controller outside the Detail modal. When its selected Unit, shared FP, Primary CHG, RK/signature, corners, and diagram are ready, that side refreshes its missing/stale Safety snapshot after the standard debounce without waiting for Detail or Chart focus.
+- LEFT and RIGHT auto-execute independently and may show their box-only SAFE/UNSAFE pulse at the same time. `focusedSide` controls Chart input only; it must not suspend the opposite side's Safety-T calculation or verdict.
+- A DUAL side resolves the explicitly selected shared FP by ID and combines its coordinates with that side's selected Unit; legacy `point.firingUnitId` ownership must not replace the explicit pairing.
+- DUAL keeps the just-computed execution as a side-local override keyed by Unit + FP + CHG + current signature so both previews update immediately. The override must never match another Unit, FP, CHG, or stale signature.
+- DUAL auto-execute persists the execution snapshot but does not rewrite shared `formationCharge` Safety config. HUB and Classic retain their existing persistence behavior.
+- Each DUAL side starts with an unframed Firing Unit DDL, followed by `FIRING POINT → CFF/TGT LIST → PRIMARY COMPUTATION → SAFETY-T`; the DDL shows the selected unit without a duplicate title/summary. Keep `+FP` and `Hip Shoot` in the Firing Point header.
+- The last DUAL side the user focuses/interacts with becomes the Chart input side and the context for Conduct Safety Area; default to LEFT. Remove the LEFT/RIGHT focus toggle and show a non-interactive `INPUT · LEFT/RIGHT` status instead.
+- DUAL Safety-T shows point name, grid, altitude, CHG, and AOL on one header line; keep its diagram, verdict, and `LEFT LIMIT / RIGHT LIMIT` footer visible.
+- DUAL Safety-T header matches other DUAL card headers (31px desktop, 44px mobile). Keep its metadata on one scrollable horizontal line inside the header at 11px or larger; title and Detail action stay fixed. Safety-T placeholders fill the card body.
+- DUAL Safety-T reads the side-local ACTIVE FP selected from shared FP records; never infer that selection or its badge from the normal HUB `firingUnit.activeFiringPointId`.
+- In DUAL's shared Safety Chart, show all FP markers but hide the normal HUB FU entity marker/details; FP highlight derives from DUAL LEFT/RIGHT selections only. Before selecting a unit, the DUAL FP card may show all shared FP records.
+- Keep DUAL Safety-T header metadata at 11px or larger on one line. When wider than its header slot, scroll only the metadata region horizontally; never shrink below 11px, clip a value, or move the title/Detail action.
+- Safety-T block widths derive from the displayed values, not a fixed cell width; never ellipsize values. Preserve center-to-center DF coverage and scale the complete diagram to fit its region when needed, keeping the footer visible.
+- Use the approved 11px `micro` token as the base size for Safety-T block values/row labels; the whole compact diagram may scale uniformly to fit its available region.
+- DUAL Primary Computation hides redundant visible labels above selectors and shows the selected option text in each control. Reduce the controls row's vertical allocation while preserving readable controls and touch targets; stack at narrow breakpoints without clipping or internal scrolling.
+- Keep `Initial Data` and `Firing Sheet` actions accessible from the DUAL Primary Computation footer; compact layout must not hide workflow actions.
+- Chart coordinate labels use at least the 11px `micro` token. When grid spacing is too tight, reduce label frequency evenly while retaining coordinate labels on both sides of each axis.
+- DUAL shared-chart color overrides apply only to the selected LEFT/RIGHT firing-point markers (green/cyan); targets keep one shared color and unselected firing points keep their normal unit color.
+- The `ONLINE / MET / NO MET` status footer is hidden only in DUAL; HUB and CLASSIC retain their existing footer.
+- DUAL adds no persisted schema fields or new snapshot shape; continue using the existing canonical Safety configuration and Safety Block execution snapshot.
+
 ## Change Log
+
+## 2026-11-09 | dual-safety-simultaneous-reactivity | independent side auto-execute
+- Added side-local auto-execute outside Detail for both DUAL Safety-T cards, keyed by each side's Unit, shared FP, CHG, RK/signature context.
+- Allowed both current side verdicts to pulse simultaneously and prevented Chart focus from gating Safety refresh.
+- Kept DUAL's returned execution in a Unit/FP/CHG-scoped local override for immediate rendering without changing Safety formulas, geometry, API, or database schema.
+
+## 2026-11-06 | dual-side-local-fp-and-full-width-cards | independent selection and Safety-T header
+- Made DUAL FP activation side-local and browser-scoped by scenario/user while keeping shared FP edit records and normal HUB activation untouched.
+- Required full-width DUAL rows/placeholders and a uniform-height Safety-T header with readable, horizontally scrollable metadata.
+- Kept all shared FP rows available before unit selection and removed global FU/active marker emphasis from the DUAL Chart.
+
+## 2026-11-06 | dual-value-first-layout | selector and Safety-T sizing
+- Replaced the Firing Unit card with an unframed selector, routed Chart input to the last interacted side, and changed Safety-T metadata to one line.
+- Required value-derived Safety-T cell widths without ellipses and retained center-to-center coverage while fitting the diagram and visible limits footer.
+- Hid redundant Primary Computation selector headings and reallocated vertical room without reducing touch targets; no Safety data or snapshot schema changed.
+
+## 2026-11-05 | dual-layout-refinement | side cards and compact Safety-T
+- Specified the DUAL side card order, side-local unit selector, compact/no-scroll Primary Computation, and Safety-T header metadata plus visible limit footer.
+- Recorded shared-chart selected-FP colors and the DUAL-only status-footer suppression; no Safety geometry, execution snapshot, or database shape changes.
 
 ## 2026-06-18 | safety-gtl-fan-box-envelope-v2 | top-wide fan cells
 - Changed GTL Fan-Box Envelope generation to use angular side boundaries (`d = K * r`) so far/top range edges widen naturally with range.

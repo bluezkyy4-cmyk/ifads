@@ -27,6 +27,30 @@ source: TC-3-09.81
 - CFF/TGT หนึ่งหมายเลขเป้าหมายยิงได้จากหลาย FP; ความสัมพันธ์ canonical คือ `missionId + firingPointId` ใน `MissionFiringPointSetup`
 - เมื่อเลือก CFF จาก `CFF LIST` และ Active FP ยังไม่มี `issuedFireOrder` ของ CFF นั้น ให้เริ่ม Fire Order ใหม่ของ `Unit - FP` ปัจจุบัน ไม่ restore Fire Order ของ FP อื่น; ถ้า Active FP มี `issuedFireOrder` แล้ว ให้ restore active pair เดิม; manual target position row จาก Chart Preview เลือก/highlight ใน Chart Preview เท่านั้นและไม่เปลี่ยน active mission
 - `mission.fireOrder` เป็น latest/legacy compatibility; Active FP workflow ต้องอ่าน `MissionFiringPointSetup.controls.issuedFireOrder` ก่อน
+- Legacy `mission.fireOrder` ที่ไม่มี `firingPointId` ใช้เป็น fallback ได้เฉพาะเมื่อ mission มี firing-point setup เดียวและตรงกับ FP ที่ร้องขอ; ถ้ามีหลาย FP ห้าม reuse legacy order ที่ไม่ระบุ FP ข้ามฝั่ง
+- ใน DUAL หน่วยยิงที่เลือกประจำฝั่งเป็น source ของ computation และ Fire Order defaults/SOP ของฝั่งนั้น แม้ CFF ร่วมจะระบุหน่วยอื่น; ownership ที่บันทึกยังเป็นคู่ `missionId + firingPointId` และห้ามเปลี่ยน firing-unit identity ของ CFF ต้นทาง
+- DUAL เรียงส่วนต่อฝั่ง `FIRING UNIT DDL → FIRING POINT → CFF/TGT LIST → PRIMARY COMPUTATION → SAFETY-T`; unit selector เป็น DDL เปล่าเหนือ panel Firing Point ไม่ใช่การ์ด และ Chart ใช้พื้นที่กลางร่วมในสัดส่วน 30/40/30 บนจอกว้าง
+- ใน DUAL `FIRING UNIT` เป็น DDL เปล่าเหนือ Firing Point ไม่ใช่การ์ด; LEFT/RIGHT เลือก Unit เดียวกันได้ และคงปุ่ม `+FP`/`Hip Shoot` ของฝั่ง
+- DUAL ใช้รายการ FP ส่วนกลาง แต่ `ACTIVE` ของแถวเปลี่ยนเฉพาะ FP ของฝั่งนั้น ไม่เปลี่ยน Unit DDL, ไม่เรียก API เปลี่ยน active FP ของ HUB ปกติ; `EDIT` แก้ record เดิม และ modal จาก DUAL ไม่แสดง badge ACTIVE ของ HUB ปกติ
+- DUAL แสดง FP records ทุกจุดตลอด ทั้งจุด inactive และจุดที่ยังมี `firingUnitId` แบบ legacy; Unit และ FP เป็นตัวเลือกอิสระ เปลี่ยนระหว่าง Unit ที่ใช้ได้แล้วคง FP เดิม และกด ACTIVE แล้วคง Unit เดิม โดยต้องเลือก Unit ก่อน ACTIVE; การล้าง Unit ล้างคู่ FP ที่ไม่สมบูรณ์ด้วย คู่ context ปัจจุบันคือ Unit ที่เลือก + FP ที่เลือก
+- เลขแถว FP ของ DUAL คงลำดับทั้ง scenario เพื่อให้ตรงกับหมายเลข FP บน Chart
+- Chart ของ DUAL แสดง FP ทุกจุดแต่ไม่แสดง FU marker/details จาก global HUB; การเน้น ACTIVE อิง FP ที่เลือกใน LEFT/RIGHT เท่านั้น ส่วน FP อื่นยังเห็นด้วยสีหน่วยปกติ
+- Chart และรายการ FP ของ HUB ปกติใช้ display-active FP เพียงจุดเดียวจาก `hubActiveFiringPoint` ของ Unit/mission context ปัจจุบัน ห้ามเน้นทุก `activeFiringPointId` ที่ค้างอยู่ราย Unit; เมื่อสลับ DUAL → HUB ต้องเอาสี ป้าย และ ACTIVE styling เฉพาะ DUAL ออก โดยยังจำ DUAL selection ใน browser เพื่อกลับมาใช้เมื่อเข้า DUAL อีกครั้ง
+- เมื่อ HUB ปกติส่ง display-active FP แบบ explicit จุด FP อื่นที่ idle ต้องใช้สี neutral แบบ dim ไม่ใช้สีส้ม/ครีมของ Unit; จุด active คงสีและป้าย Unit เดิม ส่วน hover/selection เน้นชั่วคราวได้ กฎนี้ไม่เปลี่ยนสีเขียว/ฟ้าของ DUAL
+- Chart ของ HUB และ DUAL แสดงชื่อหน่วยที่มุมขวาบนของ crosshair เฉพาะ FP ที่ ACTIVE; DUAL ใช้ชื่อ Unit ที่เลือกของฝั่ง ไม่ใช้ `firingUnitId` legacy ของ FP. FP ที่ไม่ ACTIVE และหมายเลข FP มุมซ้ายบนคงเดิม เป็นเพียง label ไม่เพิ่มเส้นเชื่อมไปเป้าหมาย
+- จำ `{unitId, firingPointId}` ของ LEFT/RIGHT ใน localStorage แยก scenario/user; ไม่มี user ID ให้เก็บใน memory เท่านั้น ตรวจการมีอยู่ของ Unit และ FP แยกกันเมื่อโหลด/refresh ไม่ล้างเพราะ ownership legacy ไม่ตรงหรือสองฝั่งเลือก Unit/FP ซ้ำ เปลี่ยน Unit แล้วไม่เปลี่ยน FP; ปุ่ม ACTIVE กับ Chart FP เปลี่ยนเฉพาะ FP ของฝั่ง
+- การแยก selection ของ DUAL รอบนี้เป็น runtime/browser context เท่านั้น; persisted Mission Firing Point Setup ยังใช้ identity `missionId + firingPointId` ดังนั้นสองฝั่งที่เลือก Mission+FP เดียวกันยังไม่ได้มีผลบันทึกแยกตาม workspace และห้ามอ้างว่าแยกกันแล้ว
+- แถว FP/CFF/TGT และ placeholder ใช้เต็มความกว้างการ์ด; ไม่แสดง side-context footer แย่งพื้นที่ CFF/TGT
+- DUAL `Firing Sheet` ต้องโหลดจาก mission + FP ของฝั่งที่กด ไม่ใช้ global active mission และห้าม fallback ไป sheet ของ FP อื่น; saved cells ของ sheet ต้องไม่ถูก overlay ด้วย correction ของ global mission
+- เอา Chart focus toggle LEFT/RIGHT ออก; ฝั่งที่ผู้ใช้โต้ตอบล่าสุดเป็น context สำหรับคลิก Chart และ Conduct Safety Area, ค่าเริ่มต้น LEFT และแสดง `INPUT · LEFT/RIGHT` เป็นสถานะข้อความที่กดไม่ได้
+- Primary Computation ซ่อนหัวข้อซ้ำเหนือ DDL แต่ให้ค่า option ที่เลือกแสดงใน control; ลดพื้นที่แนวตั้งของแถว DDL โดยไม่ลด touch target
+- Safety-T แสดงชื่อ FP, Grid, Alt, CHG และ AOL บรรทัดเดียว; block ใช้ความกว้างตามข้อความและย่อภาพรวมให้พอดี โดยไม่มี ellipsis หรือ horizontal scroll ภายใน และต้องเห็น LEFT/RIGHT LIMIT ครบ
+- ปุ่ม `+FP`/`Hip Shoot` ของแต่ละฝั่งส่ง unit และ CHG ของฝั่งนั้นเป็นค่าเริ่มต้น; หลังบันทึกรายการอัปเดตแต่ห้ามเลือก FP ใหม่แทนค่าที่ผู้ใช้เลือกอยู่
+- Primary Computation ใน DUAL ใช้ control บรรทัดเดียวแบบกระชับ ไม่มี scrollbar ภายใน และ stack ตาม breakpoint โดยไม่ตัด control
+- ปุ่ม `Initial Data` และ `Firing Sheet` ต้องยังเข้าถึงได้จาก footer ของ Primary Computation ใน DUAL แม้จัด selector ให้กระชับ
+- Safety-T ใน DUAL ย้ายชื่อ FP, grid, Alt, CHG, AOL ไปไว้ header; diagram/verdict และ footer `LEFT LIMIT / RIGHT LIMIT` ต้องเห็นครบโดยไม่ scroll ภายใน
+- Chart ร่วมแสดง FP ที่เลือกของ LEFT เป็นเขียวนีออนและ RIGHT เป็นฟ้า; target ทุกตัวใช้สีเดียวกัน และ FP อื่นคงสีหน่วยตามเดิม
+- ซ่อน status footer `ONLINE / MET / NO MET` เฉพาะ DUAL; HUB/CLASSIC ไม่เปลี่ยน
 - Hub CFF panel มี toggle `CFF LIST / TGT LIST`: `CFF LIST` เป็น inbox/source list ของ CFF requests ทั้งหมด, `TGT LIST` เป็น CFF targets ที่ผูก Fire Order กับ Active FP แล้วรวม manual target positions ที่ plot จาก Chart Preview (`scenario.positions`, `type=TARGET`) แบบ compact; manual target visibility persist ด้วย `Position.visible`
 - Hub `TGT LIST` row ใช้ single-line compact เมื่อพื้นที่พอ; Desktop เมาส์ใช้ action 28px และจัดข้อมูลสองบรรทัดในรายการแคบ ส่วนจอสัมผัสใช้ action อย่างน้อย 44px และแยกแถว action เมื่อพื้นที่ไม่พอ แสดงเฉพาะ `ชื่อ/หมายเลขเป้าหมาย`, `พิกัด`, `ความสูง`, และ action ที่ใช้ได้; ไม่แสดง DTG, FP status, WO, METHOD หรือ linked status ใน row
 - CFF row คงปุ่มซ่อน/แสดงและลบ; manual target position row คงการเลือก/highlight ปุ่มซ่อน/แสดง และปุ่มลบ position record เดิม

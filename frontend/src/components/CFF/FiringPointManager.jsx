@@ -40,6 +40,16 @@ function activationToast(result) {
   toast.success('Active FP / DF 4400');
 }
 
+function getDefaultFiringUnitId(units, initialFiringUnitId) {
+  if (initialFiringUnitId !== undefined) {
+    if (initialFiringUnitId == null) return '';
+    return units.some((unit) => String(unit.id) === String(initialFiringUnitId))
+      ? String(initialFiringUnitId)
+      : '';
+  }
+  return units[0]?.id || '';
+}
+
 export default function FiringPointManager({
   scenarioId,
   scenario,
@@ -50,11 +60,15 @@ export default function FiringPointManager({
   isolated = false,
   onSaved = null,
   primaryCharge = '',
+  initialFiringUnitId = undefined,
 }) {
   const { updateSafetyConfig } = useScenario();
   const safeUnits = Array.isArray(units) ? units : [];
   const safePoints = Array.isArray(points) ? points : [];
-  const [form, setForm] = useState(() => ({ ...EMPTY, firingUnitId: safeUnits[0]?.id || '' }));
+  const [form, setForm] = useState(() => ({
+    ...EMPTY,
+    firingUnitId: getDefaultFiringUnitId(safeUnits, initialFiringUnitId),
+  }));
   const [editId, setEditId] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -71,12 +85,20 @@ export default function FiringPointManager({
   );
 
   useEffect(() => {
+    if (initialEditPointId) return;
+    if (initialFiringUnitId !== undefined) {
+      const nextFiringUnitId = getDefaultFiringUnitId(safeUnits, initialFiringUnitId);
+      setForm((prev) => (prev.firingUnitId === nextFiringUnitId
+        ? prev
+        : { ...prev, firingUnitId: nextFiringUnitId }));
+      return;
+    }
     setForm((prev) => (prev.firingUnitId || safeUnits.length === 0 ? prev : { ...prev, firingUnitId: safeUnits[0].id }));
-  }, [safeUnits]);
+  }, [initialEditPointId, initialFiringUnitId, safeUnits]);
 
   function resetForm() {
     setEditId(null);
-    setForm({ ...EMPTY, firingUnitId: safeUnits[0]?.id || '' });
+    setForm({ ...EMPTY, firingUnitId: getDefaultFiringUnitId(safeUnits, initialFiringUnitId) });
   }
 
   function startEdit(point) {

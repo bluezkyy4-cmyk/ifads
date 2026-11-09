@@ -17,4 +17,6 @@
 
 ## ประวัติการอัปเดต
 
+- 2026-11-05: AGT-20261105-001: รองรับ firing-unit override สำหรับ SOP defaults ของ Fire Order ที่เปิดจาก DUAL side
+- 2026-11-05: AGT-20261105-001: รองรับ mission override สำหรับ Fire Order modal ที่เปิดจาก DUAL side
 - 2026-11-03: เริ่มใช้ FOLDER.md สำหรับกฎและประวัติของโฟลเดอร์นี้ ประวัติก่อนวันนี้คงอยู่ในเอกสารเดิมและ log กลาง

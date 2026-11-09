@@ -42,6 +42,19 @@ export function getMissionSetupForFiringPoint(mission = {}, firingPointId = '', 
   )) || null;
 }
 
+function getMissionFiringPointIds(mission = {}, scenarioSetups = []) {
+  if (!mission?.id) return new Set();
+  const missionId = String(mission.id);
+  const allSetups = [
+    ...(Array.isArray(mission?.firingPointSetups) ? mission.firingPointSetups : []),
+    ...(Array.isArray(scenarioSetups) ? scenarioSetups : []),
+  ];
+  return new Set(allSetups
+    .filter((setup) => !setup?.missionId || String(setup.missionId) === missionId)
+    .map((setup) => String(setup?.firingPointId || ''))
+    .filter(Boolean));
+}
+
 export function getIssuedFireOrderForFiringPoint(mission = {}, firingPointId = '', scenarioSetups = []) {
   if (!mission || !firingPointId) return null;
   const setup = getMissionSetupForFiringPoint(mission, firingPointId, scenarioSetups);
@@ -49,7 +62,14 @@ export function getIssuedFireOrderForFiringPoint(mission = {}, firingPointId = '
   if (setupIssued) return setupIssued;
   if (fireOrderMatchesFiringPoint(mission.fireOrder, firingPointId)) return mission.fireOrder;
   const legacyPointId = getFireOrderFiringPointId(mission.fireOrder);
-  if (!legacyPointId && setup && mission.fireOrder) return mission.fireOrder;
+  const configuredPointIds = getMissionFiringPointIds(mission, scenarioSetups);
+  if (
+    !legacyPointId
+    && setup
+    && mission.fireOrder
+    && configuredPointIds.size === 1
+    && configuredPointIds.has(String(firingPointId))
+  ) return mission.fireOrder;
   return null;
 }
 

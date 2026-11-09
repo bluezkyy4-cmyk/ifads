@@ -1,0 +1,547 @@
+Window: "I-FADs_Proposal_v4_candidate2  -  Compatibility Mode", App: Microsoft Word.
+0 standard window I-FADs_Proposal_v4_candidate2  -  Compatibility Mode, URL: file:///Users/skyeofficial/Fire%20Direction%20Center/TC/wiki/qa/I-FADs_Proposal_v4_candidate2.docx, Secondary Actions: Raise
+	1 split group
+		2 split group
+			3 split group Document Pane
+				4 scroll area Secondary Actions: Scroll Left, Scroll Right, Scroll Up, Scroll Down
+					5 (disabled) I-FADs_Proposal_v4_candidate2  -  Compatibility Mode
+						6 container
+							7 text entry area (disabled, settable) First Page Header -Section 1-
+							8 text entry area (disabled, settable) Description: Page 1 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องติดตามรายละเอียดเพื่อพิจารณาการปฏิบัติและที่มาของหลักฐาน
+ข้อจำกัดนี้เป็นที่มาของ **Intregated Field Artillery Fire Direction System : I - FADs** ซอฟต์แวร์ที่พัฒนาขึ้นเพื่อเชื่อมโยงข้อมูลและการทำงานของผู้เกี่ยวข้องไว้ภายในระบบเดียวกัน โดยให้เจ้าหน้าที่บันทึกและส่งต่อข้อมูลผ่านแบบฟอร์ม ใช้ส่วนคำนวณของโปรแกรมสนับสนุนการจัดทำหลักฐานการยิงและตัวแก้ต่าง ๆ พร้อมแสดงข้อมูลที่ใช้และผลที่บันทึกไว้ ส่วนผู้บังคับบัญชาและผู้ตรวจสอบสามารถติดตามการปฏิบัติจากสถานะงานและรายละเอียดของหลักฐานผ่านหน้าจอที่จัดตามบทบาท
+ความสำคัญของผลงานจึงอยู่ที่**การเชื่อมโยงการทำงานของบุคลากรหลายส่วน** ตั้งแต่ข้อมูลที่เจ้าหน้าที่จัดทำ การส่งต่อให้ผู้เกี่ยวข้อง ไปจนถึงการกำกับตรวจสอบของผู้บังคับบัญชา โดยมุ่งลดภาระงานซ้ำ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน การแยกผลการคำนวณออกจากผลที่รายงานหลังดำเนินภารกิจอย่างชัดเจนยังช่วยให้การพิจารณาหลักฐานเป็นไปตามประเภทและที่มาของข้อมูล
+**2 หลักการและเหตุผล**
+การดำเนินภารกิจยิงต้องอาศัยการทำงานร่วมกันของบุคลากรหลายส่วน ตั้งแต่การรับข้อมูลภารกิจ การจัดเตรียมข้อมูล การคำนวณหลักฐานการยิงและตัวแก้ต่าง ๆ การตรวจสอบและประสานข้อมูลระหว่างผู้ปฏิบัติ ตลอดจนการติดตามสถานะและบันทึกผลการปฏิบัติ แต่ละส่วน
+							9 text entry area (disabled, settable) First Page Footer -Section 1-
+						10 container
+							11 text entry area (disabled, settable) Header -Section 1-
+							12 text entry area (disabled, settable) Description: Page 2 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องติดตามรายละเอียดเพื่อพิจารณาการปฏิบัติและที่มาของหลักฐาน
+ข้อจำกัดนี้เป็นที่มาของ **Intregated Field Artillery Fire Direction System : I - FADs** ซอฟต์แวร์ที่พัฒนาขึ้นเพื่อเชื่อมโยงข้อมูลและการทำงานของผู้เกี่ยวข้องไว้ภายในระบบเดียวกัน โดยให้เจ้าหน้าที่บันทึกและส่งต่อข้อมูลผ่านแบบฟอร์ม ใช้ส่วนคำนวณของโปรแกรมสนับสนุนการจัดทำหลักฐานการยิงและตัวแก้ต่าง ๆ พร้อมแสดงข้อมูลที่ใช้และผลที่บันทึกไว้ ส่วนผู้บังคับบัญชาและผู้ตรวจสอบสามารถติดตามการปฏิบัติจากสถานะงานและรายละเอียดของหลักฐานผ่านหน้าจอที่จัดตามบทบาท
+ความสำคัญของผลงานจึงอยู่ที่**การเชื่อมโยงการทำงานของบุคลากรหลายส่วน** ตั้งแต่ข้อมูลที่เจ้าหน้าที่จัดทำ การส่งต่อให้ผู้เกี่ยวข้อง ไปจนถึงการกำกับตรวจสอบของผู้บังคับบัญชา โดยมุ่งลดภาระงานซ้ำ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน การแยกผลการคำนวณออกจากผลที่รายงานหลังดำเนินภารกิจอย่างชัดเจนยังช่วยให้การพิจารณาหลักฐานเป็นไปตามประเภทและที่มาของข้อมูล
+**2 หลักการและเหตุผล**
+การดำเนินภารกิจยิงต้องอาศัยการทำงานร่วมกันของบุคลากรหลายส่วน ตั้งแต่การรับข้อมูลภารกิจ การจัดเตรียมข้อมูล การคำนวณหลักฐานการยิงและตัวแก้ต่าง ๆ กา
+							13 text entry area (disabled, settable) Footer -Section 1-
+						14 container
+							15 text entry area (disabled, settable) Header -Section 1-
+							16 Table, 5 Rows, 2 Columns, , 
+								17 row (disabled) ชั้นของระบบ
+									18 cell (disabled)
+										19 text entry area (disabled, settable) **ชั้นของระบบ**
+									20 cell (disabled)
+										21 text entry area (disabled, settable) **หน้าที่หลัก**
+								22 row (disabled) Presentation Layerส่วนติดต่อและแสดงผล
+									23 cell (disabled)
+										24 text entry area (disabled, settable) Presentation Layerส่วนติดต่อและแสดงผล
+									25 cell (disabled)
+										26 text entry area (disabled, settable) จัดหน้าจอและแสดงข้อมูลให้เหมาะกับบทบาทของผู้ใช้ ทั้งมุมมองภาพรวมและรายละเอียดของส่วนงาน
+								27 row (disabled) Workflow Layerส่วนจัดการกระบวนงาน
+									28 cell (disabled)
+										29 text entry area (disabled, settable) Workflow Layerส่วนจัดการกระบวนงาน
+									30 cell (disabled)
+										31 text entry area (disabled, settable) แสดงขอบเขตของงานที่เกี่ยวข้องกับการดำเนินภารกิจยิง และสถานะงานที่ผู้เกี่ยวข้องต้องรับทราบ
+								32 row (disabled) Computation Layerส่วนคำนวณ
+									33 cell (disabled)
+										34 text entry area (disabled, settable) Computation Layerส่วนคำนวณ
+									35 cell (disabled)
+										36 text entry area (disabled, settable) รวมองค์ประกอบการคำนวณหลักฐานการยิง ตัวแก้ต่าง ๆ และงานคำนวณเฉพาะด้านตามแผนผัง
+								37 row (disabled) Data Layerส่วนข้อมูล
+									38 cell (disabled)
+										39 text entry area (disabled, settable) Data Layerส่วนข้อมูล
+									40 cell (disabled)
+										41 text entry area (disabled, settable) จัดเก็บและเรียกใช้ข้อมูลสถานการณ์ หน่วย ภารกิจ บันทึก และข้อมูลประกอบของระบบ
+								42 column (disabled) ชั้นของระบบ
+								43 column (disabled) หน้าที่หลัก
+							44 text entry area (disabled, settable) Description: Page 3 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องติดตามรายละเอียดเพื่อพิจารณาการปฏิบัติและที่มาของหลักฐาน
+ข้อจำกัดนี้เป็นที่มาของ **Intregated Field Artillery Fire Direction System : I - FADs** ซอฟต์แวร์ที่พัฒนาขึ้นเพื่อเชื่อมโยงข้อมูลและการทำงานของผู้เกี่ยวข้องไว้ภายในระบบเดียวกัน โดยให้เจ้าหน้าที่บันทึกและส่งต่อข้อมูลผ่านแบบฟอร์ม ใช้ส่วนคำนวณของโปรแกรมสนับสนุนการจัดทำหลักฐานการยิงและตัวแก้ต่าง ๆ พร้อมแสดงข้อมูลที่ใช้และผลที่บันทึกไว้ ส่วนผู้บังคับบัญชาและผู้ตรวจสอบสามารถติดตามการปฏิบัติจ
+							45 text entry area (disabled, settable) Footer -Section 1-
+						46 container
+							47 text entry area (disabled, settable) Header -Section 1-
+							48 Table, 7 Rows, 2 Columns, , 
+								49 row (disabled) องค์ประกอบ
+									50 cell (disabled)
+										51 text entry area (disabled, settable) **องค์ประกอบ**
+									52 cell (disabled)
+										53 text entry area (disabled, settable) **คำอธิบาย**
+								54 row (disabled) HUB
+									55 cell (disabled)
+										56 text entry area (disabled, settable) HUB
+									57 cell (disabled)
+										58 text entry area (disabled, settable) หน้าติดตามภาพรวมสำหรับผู้บังคับบัญชาและผู้ตรวจสอบ แสดงสถานะการปฏิบัติ หลักฐานการยิง ผลการคำนวณ ผลหลังดำเนินภารกิจ และที่มาของข้อมูล โดยแยกผลแต่ละประเภทอย่างชัดเจน
+								59 row (disabled) CLASSIC
+									60 cell (disabled)
+										61 text entry area (disabled, settable) CLASSIC
+									62 cell (disabled)
+										63 text entry area (disabled, settable) หน้าปฏิบัติงานของเจ้าหน้าที่ศูนย์อำนวยการยิง สำหรับจัดการข้อมูลและแสดงรายละเอียดผลการประมวลผล
+								64 row (disabled) Firing Chart
+									65 cell (disabled)
+										66 text entry area (disabled, settable) Firing Chart
+									67 cell (disabled)
+										68 text entry area (disabled, settable) แผ่นชาร์ตแสดงตำแหน่งและพิกัดของที่ตั้งยิงต่าง ๆ และเป้าหมาย
+								69 row (disabled) Target List
+									70 cell (disabled)
+										71 text entry area (disabled, settable) Target List
+									72 cell (disabled)
+										73 text entry area (disabled, settable) บัญชีเป้าหมาย
+								74 row (disabled) MET Workspace
+									75 cell (disabled)
+										76 text entry area (disabled, settable) MET Workspace
+									77 cell (disabled)
+										78 text entry area (disabled, settable) ส่วนจัดการข่าวสภาพอากาศ
+								79 row (disabled) Safe Panel
+									80 cell (disabled)
+										81 text entry area (disabled, settable) Safe Panel
+									82 cell (disabled)
+										83 text entry area (disabled, settable) ส่วนแสดงข้อมูลเขตปลอดภัย
+								84 column (disabled) องค์ประกอบ
+								85 column (disabled) คำอธิบาย
+							86 text entry area (disabled, settable) Description: Page 4 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบั
+							87 text entry area (disabled, settable) Footer -Section 1-
+						88 container
+							89 text entry area (disabled, settable) Header -Section 1-
+							90 Table, 7 Rows, 2 Columns, , 
+								91 row (disabled) องค์ประกอบ
+									92 cell (disabled)
+										93 text entry area (disabled, settable) **องค์ประกอบ**
+									94 cell (disabled)
+										95 text entry area (disabled, settable) **คำอธิบาย**
+								96 row (disabled) Firing Point Selection
+									97 cell (disabled)
+										98 text entry area (disabled, settable) Firing Point Selection
+									99 cell (disabled)
+										100 text entry area (disabled, settable) การเลือกที่ตั้งยิง
+								101 row (disabled) Call for Fire
+									102 cell (disabled)
+										103 text entry area (disabled, settable) Call for Fire
+									104 cell (disabled)
+										105 text entry area (disabled, settable) การรับคำขอยิง
+								106 row (disabled) Fire Data Computation
+									107 cell (disabled)
+										108 text entry area (disabled, settable) Fire Data Computation
+									109 cell (disabled)
+										110 text entry area (disabled, settable) การคำนวณหลักฐานการยิง
+								111 row (disabled) Safety Check
+									112 cell (disabled)
+										113 text entry area (disabled, settable) Safety Check
+									114 cell (disabled)
+										115 text entry area (disabled, settable) การตรวจสอบเขตปลอดภัย
+								116 row (disabled) Issue Fire Order
+									117 cell (disabled)
+										118 text entry area (disabled, settable) Issue Fire Order
+									119 cell (disabled)
+										120 text entry area (disabled, settable) การออกคำสั่งการยิง
+								121 row (disabled) Record of Fire
+									122 cell (disabled)
+										123 text entry area (disabled, settable) Record of Fire
+									124 cell (disabled)
+										125 text entry area (disabled, settable) การบันทึกผลการยิง
+								126 column (disabled) องค์ประกอบ
+								127 column (disabled) คำอธิบาย
+							128 Table, 7 Rows, 2 Columns, , 
+								129 row (disabled) องค์ประกอบ
+									130 cell (disabled)
+										131 text entry area (disabled, settable) **องค์ประกอบ**
+									132 cell (disabled)
+										133 text entry area (disabled, settable) **คำอธิบาย**
+								134 row (disabled) Fire Data Computation
+									135 cell (disabled)
+										136 text entry area (disabled, settable) Fire Data Computation
+									137 cell (disabled)
+										138 text entry area (disabled, settable) การคำนวณหลักฐานการยิง
+								139 row (disabled) Registration Correction
+									140 cell (disabled)
+										141 text entry area (disabled, settable) Registration Correction
+									142 cell (disabled)
+										143 text entry area (disabled, settable) การคำนวณตัวแก้จากการยิงหาหลักฐาน
+								144 row (disabled) MET Correction
+									145 cell (disabled)
+										146 text entry area (disabled, settable) MET Correction
+									147 cell (disabled)
+										148 text entry area (disabled, settable) การคำนวณตัวแก้จากข่าวสภาพอากาศ
+								149 row (disabled) Special Correction
+									150 cell (disabled)
+										151 text entry area (disabled, settable) Special Correction
+									152 cell (disabled)
+										153 text entry area (disabled, settable) การคำนวณตัวแก้พิเศษ
+								154 row (disabled) M17 Adjust Fire
+									155 cell (disabled)
+										156 text entry area (disabled, settable) M17 Adjust Fire
+									157 cell (disabled)
+										158 text entry area (disabled, settable) การปรับการยิงด้วยแผ่นเรขา M17
+								159 row (disabled) Safety Computation
+									160 cell (disabled)
+										161 text entry area (disabled, settable) Safety Computation
+									162 cell (disabled)
+										163 text entry area (disabled, settable) การคำนวณเขตปลอดภัย
+								164 column (disabled) องค์ประกอบ
+								165 column (disabled) คำอธิบาย
+							166 text entry area (disabled, settable) Description: Page 5 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องต
+							167 text entry area (disabled, settable) Footer -Section 1-
+						168 container
+							169 text entry area (disabled, settable) Header -Section 1-
+							170 Table, 8 Rows, 2 Columns, , 
+								171 row (disabled) กลุ่มข้อมูล
+									172 cell (disabled)
+										173 text entry area (disabled, settable) **กลุ่มข้อมูล**
+									174 cell (disabled)
+										175 text entry area (disabled, settable) **คำอธิบาย**
+								176 row (disabled) Scenario Data
+									177 cell (disabled)
+										178 text entry area (disabled, settable) Scenario Data
+									179 cell (disabled)
+										180 text entry area (disabled, settable) ข้อมูลสถานการณ์
+								181 row (disabled) Unit / Position Data
+									182 cell (disabled)
+										183 text entry area (disabled, settable) Unit / Position Data
+									184 cell (disabled)
+										185 text entry area (disabled, settable) ข้อมูลหน่วยและที่ตั้ง
+								186 row (disabled) Mission Data
+									187 cell (disabled)
+										188 text entry area (disabled, settable) Mission Data
+									189 cell (disabled)
+										190 text entry area (disabled, settable) ข้อมูลภารกิจ
+								191 row (disabled) Record Data
+									192 cell (disabled)
+										193 text entry area (disabled, settable) Record Data
+									194 cell (disabled)
+										195 text entry area (disabled, settable) ข้อมูลบันทึกผลการยิง
+								196 row (disabled) Firing Table Data
+									197 cell (disabled)
+										198 text entry area (disabled, settable) Firing Table Data
+									199 cell (disabled)
+										200 text entry area (disabled, settable) ข้อมูลตารางยิง
+								201 row (disabled) MET Data
+									202 cell (disabled)
+										203 text entry area (disabled, settable) MET Data
+									204 cell (disabled)
+										205 text entry area (disabled, settable) ข้อมูลข่าวสภาพอากาศ
+								206 row (disabled) Safety Data
+									207 cell (disabled)
+										208 text entry area (disabled, settable) Safety Data
+									209 cell (disabled)
+										210 text entry area (disabled, settable) ข้อมูลเขตปลอดภัย
+								211 column (disabled) กลุ่มข้อมูล
+								212 column (disabled) คำอธิบาย
+							213 text entry area (disabled, settable) Description: Page 6 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องติดตามรายละเอียดเพื่อพิจารณาการปฏิบัติและที่มาของหลักฐาน
+ข้อจำกัดนี้เป็นที่มาของ **Intregated Field Artillery Fire Direction System : I - FADs** ซอฟต์แวร์ที่พัฒนาขึ้นเพื่อเชื่อมโยงข้อม
+							214 text entry area (disabled, settable) Footer -Section 1-
+						215 container
+							216 text entry area (disabled, settable) Header -Section 1-
+							217 Table, 4 Rows, 2 Columns, , 
+								218 row (disabled) องค์ประกอบ
+									219 cell (disabled)
+										220 text entry area (disabled, settable) **องค์ประกอบ**
+									221 cell (disabled)
+										222 text entry area (disabled, settable) **คำอธิบาย**
+								223 row (disabled) Firing Table
+									224 cell (disabled)
+										225 text entry area (disabled, settable) Firing Table
+									226 cell (disabled)
+										227 text entry area (disabled, settable) ตารางยิง
+								228 row (disabled) MET Correction
+									229 cell (disabled)
+										230 text entry area (disabled, settable) MET Correction
+									231 cell (disabled)
+										232 text entry area (disabled, settable) ข้อมูลตัวแก้จากข่าวสภาพอากาศ
+								233 row (disabled) Safety Area
+									234 cell (disabled)
+										235 text entry area (disabled, settable) Safety Area
+									236 cell (disabled)
+										237 text entry area (disabled, settable) เขตปลอดภัย
+								238 column (disabled) องค์ประกอบ
+								239 column (disabled) คำอธิบาย
+							240 Table, 5 Rows, 2 Columns, , 
+								241 row (disabled) บทบาท
+									242 cell (disabled)
+										243 text entry area (disabled, settable) **บทบาท**
+									244 cell (disabled)
+										245 text entry area (disabled, settable) **ขอบเขตการใช้งานในภาพรวม**
+								246 row (disabled) ผู้บังคับบัญชาและผู้ตรวจสอบ
+									247 cell (disabled)
+										248 text entry area (disabled, settable) ผู้บังคับบัญชาและผู้ตรวจสอบ
+									249 cell (disabled)
+										250 text entry area (disabled, settable) ติดตามการปฏิบัติจากสถานะงานและรายละเอียดที่บันทึกไว้ พร้อมตรวจสอบข้อมูลที่ใช้และที่มาของหลักฐาน
+								251 row (disabled) ผู้ตรวจการณ์หน้า
+									252 cell (disabled)
+										253 text entry area (disabled, settable) ผู้ตรวจการณ์หน้า
+									254 cell (disabled)
+										255 text entry area (disabled, settable) บันทึกและส่งข้อมูลคำขอผ่านแบบฟอร์มของระบบ
+								256 row (disabled) เจ้าหน้าที่ศูนย์อำนวยการยิง
+									257 cell (disabled)
+										258 text entry area (disabled, settable) เจ้าหน้าที่ศูนย์อำนวยการยิง
+									259 cell (disabled)
+										260 text entry area (disabled, settable) จัดการข้อมูลภารกิจ ใช้ส่วนคำนวณหลักฐานการยิงและตัวแก้ต่าง ๆ และตรวจสอบรายละเอียดผลการประมวลผล
+								261 row (disabled) เจ้าหน้าที่ส่วนยิง
+									262 cell (disabled)
+										263 text entry area (disabled, settable) เจ้าหน้าที่ส่วนยิง
+									264 cell (disabled)
+										265 text entry area (disabled, settable) เข้าถึงข้อมูลคำสั่งผ่านส่วนงานที่เกี่ยวข้องกับหน้าที่
+								266 column (disabled) บทบาท
+								267 column (disabled) ขอบเขตการใช้งานในภาพรวม
+							268 text entry area (disabled, settable) Description: Page 7 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้ร
+							269 text entry area (disabled, settable) Footer -Section 1-
+						270 container
+							271 text entry area (disabled, settable) Header -Section 1-
+							272 Table, 5 Rows, 3 Columns, , 
+								273 row (disabled) กลุ่มผู้ใช้
+									274 cell (disabled)
+										275 text entry area (disabled, settable) **กลุ่มผู้ใช้**
+									276 cell (disabled)
+										277 text entry area (disabled, settable) **ขอบเขตการใช้งาน**
+									278 cell (disabled)
+										279 text entry area (disabled, settable) **ประโยชน์ที่มุ่งหวัง**
+								280 row (disabled) ผู้บังคับบัญชาและผู้ตรวจสอบ
+									281 cell (disabled)
+										282 text entry area (disabled, settable) ผู้บังคับบัญชาและผู้ตรวจสอบ
+									283 cell (disabled)
+										284 text entry area (disabled, settable) ติดตามสถานะและภาพรวมการปฏิบัติ ดูหลักฐานการยิง ผลการคำนวณ ผลที่รายงานหลังภารกิจ และที่มาของข้อมูลผ่าน HUB
+									285 cell (disabled)
+										286 text entry area (disabled, settable) มีข้อมูลประกอบการกำกับงานและตรวจสอบที่มาของหลักฐาน โดยใช้ข้อมูลที่เจ้าหน้าที่บันทึกไว้ร่วมกัน
+								287 row (disabled) ผู้ตรวจการณ์หน้า
+									288 cell (disabled)
+										289 text entry area (disabled, settable) ผู้ตรวจการณ์หน้า
+									290 cell (disabled)
+										291 text entry area (disabled, settable) บันทึกและส่งข้อมูลคำขอผ่านแบบฟอร์มของระบบ
+									292 cell (disabled)
+										293 text entry area (disabled, settable) ข้อมูลมีรูปแบบชัดเจน มุ่งลดความคลาดเคลื่อนจากการถ่ายทอดด้วยวาจา
+								294 row (disabled) เจ้าหน้าที่ศูนย์อำนวยการยิง
+									295 cell (disabled)
+										296 text entry area (disabled, settable) เจ้าหน้าที่ศูนย์อำนวยการยิง
+									297 cell (disabled)
+										298 text entry area (disabled, settable) จัดการข้อมูลภารกิจ ใช้ส่วนคำนวณหลักฐานการยิงและตัวแก้ต่าง ๆ พร้อมตรวจสอบผลการคำนวณ ข้อมูลที่ใช้ และที่มาของข้อมูล
+									299 cell (disabled)
+										300 text entry area (disabled, settable) มุ่งลดภาระการคำนวณด้วยมือและการจัดทำข้อมูลซ้ำ พร้อมสนับสนุนความถูกต้องของผลการคำนวณและการส่งต่อข้อมูลให้ผู้เกี่ยวข้อง
+								301 row (disabled) เจ้าหน้าที่ส่วนยิง
+									302 cell (disabled)
+										303 text entry area (disabled, settable) เจ้าหน้าที่ส่วนยิง
+									304 cell (disabled)
+										305 text entry area (disabled, settable) รับและดูรายละเอียดข้อมูลคำสั่งที่เกี่ยวข้องกับหน้าที่ผ่านระบบ
+									306 cell (disabled)
+										307 text entry area (disabled, settable) เข้าถึงข้อมูลที่บันทึกไว้ชัดเจน มุ่งลดความคลาดเคลื่อนจากการถ่ายทอดข้อความ
+								308 column (disabled) กลุ่มผู้ใช้
+								309 column (disabled) ขอบเขตการใช้งาน
+								310 column (disabled) ประโยชน์ที่มุ่งหวัง
+							311 text entry area (disabled, settable) Description: Page 8 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องติดตามรายละเอียดเพื่อพิจารณาการปฏิบัติและที่มาของหลักฐาน
+ข้อจำกัดนี้เป็นที่มาของ **Intregated Field Ar**
+							312 text entry area (disabled, settable) Footer -Section 1-
+						313 container
+							314 text entry area (disabled, settable) Header -Section 1-
+							315 text entry area (disabled, settable) Description: Page 9 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องติดตามรายละเอียดเพื่อพิจารณาการปฏิบัติและที่มาของหลักฐาน
+ข้อจำกัดนี้เป็นที่มาของ **Intregated Field Artillery Fire Direction System : I - FADs** ซอฟต์แวร์ที่พัฒนาขึ้นเพื่อเชื่อมโยงข้อมูลและการทำงานของผู้เกี่ยวข้องไว้ภายในระบบเดียวกัน โดยให้เจ้าหน้าที่บันทึกและส่งต่อข้อมูลผ่านแบบฟอร์
+							316 text entry area (disabled, settable) Footer -Section 1-
+						317 container
+							318 text entry area (disabled, settable) Header -Section 1-
+							319 text entry area (disabled, settable) Description: Page 10 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องติดตามรายละเอียดเพื่อพิจารณาการปฏิบัติและที่มาของหลักฐาน
+ข้อจำกัดนี้เป็นที่มาของ **Intregated Field Artillery Fire Direction System : I - FADs** ซอฟต์แวร์ที่พัฒนาขึ้นเพื่อเชื่อมโยงข้อมูลและการทำงานของผู้เกี่ยวข้องไว้ภายในระบบเดียวกัน โดยให้เจ้าหน้าที่บันทึกและส่งต่อข้อมูลผ่านแบบฟอร์ม ใช้ส่วนคำนวณของโปรแกรมสนับสนุนการจัดทำหลักฐานการยิงและตัวแก้ต่าง ๆ พร้อมแสดงข้อมูลที่ใช้และผลที่บันทึกไว้ ส่วนผู้บังคับบัญชาและผู้ตรวจสอบสามารถติดตามการปฏิบัติจากสถานะงานและรายละเอียดของหลักฐานผ่านหน้าจอที่จัดตามบทบาท
+ความสำคัญของผลงานจึงอยู่ที่**การเชื่อมโยงการทำงานของบุคลากรหลายส่วน** ตั้งแต่ข้อมูลที่เจ้าหน้าที่จัดทำ การส่งต่อให้ผู้เกี่ยวข้อง ไปจนถึงการกำกับตรวจสอบของผู้บังคับบัญชา โดยมุ่งลดภาระงานซ้ำ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน การแยกผลการคำนวณออกจากผลที่รายงานหลังดำเนินภารกิจอย่างชัดเจนยังช่วยให้การพิจารณาหลักฐานเป็นไปตามประเภทและที่มาของข้อมูล
+**2 หลักการและเหตุผล**
+การดำเนินภารกิจยิงต้องอาศัยการทำงานร่วมกันของบุคลากรหลายส่วน ตั้งแต่การรับข้อมูลภารกิจ การจัดเตรียมข้อมูล การคำนวณหลักฐานก
+							320 text entry area (disabled, settable) Footer -Section 1-
+						321 container
+							322 text entry area (disabled, settable) Header -Section 1-
+							323 text entry area (disabled, settable) Description: Page 11 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องติดตามรายละเอียดเพื่อพิจารณาการปฏิบัติและที่มาของหลักฐาน
+ข้อจำกัดนี้เป็นที่มาของ **Intregated Field Artillery Fire Direction System : I - FADs** ซอฟต์แวร์ที่พัฒนาขึ้นเพื่อเชื่อมโยงข้อมูลและการทำงานของผู้เกี่ยวข้องไว้ภายในระบบเดียวกัน โดยให้เจ้าหน้าที่บันทึกและส่งต่อข้อมูลผ่านแบบฟอร์ม ใช้ส่วนคำนวณของโปรแกรมสนับสนุนการจัดทำหลักฐานการยิงและตัวแก้ต่าง ๆ พร้อมแสดงข้อมูลที่ใช้และผลที่บันทึกไว้ ส่วนผู้บังคับบัญชาและผู้ตรวจสอบสามารถติดตามการปฏิบัติจากสถานะงานและรายละเอียดของหลักฐานผ่านหน้าจอที่จัดตามบทบาท
+ความสำคัญของผลงานจึงอยู่ที่**การเชื่อมโยงการทำงานของบุคลากรหลายส่วน** ตั้งแต่ข้อมูลที่เจ้าหน้าที่จัดทำ การส่งต่อให้ผู้เกี่ยวข้อง ไปจนถึงการกำกับตรวจสอบของผู้บังคับบัญชา โดยมุ่งลดภาระงานซ้ำ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน การแยกผลการคำนวณออกจากผลที่รายงานหลังดำเนินภารกิจอย่างชัดเจนยังช่วยให้การพิจารณาหลักฐานเป็นไปตามประเภทและที่มาของข้อมูล
+**2 หลักการและเหตุผล**
+การดำเนินภารกิจยิงต้องอาศัยการทำงานร่วมกันของบุคลากรหลายส่วน ตั้งแต่การรับข้อมูลภารกิจ การจัดเตรียมข้อมูล การคำนวณหลักฐานการยิงและตัวแก้ต่าง ๆ การตรวจสอบและประสานข้อมูลระหว่างผู้ปฏิบัติ ตลอดจนการติดตามสถานะและบันทึกผลการปฏิบัติ แต่ละส่วนงานมีความสัมพันธ์กันและต้องใช้ข้อมูลที่สอดคล้องกัน 
+							324 text entry area (disabled, settable) Footer -Section 1-
+						325 container
+							326 text entry area (disabled, settable) Header -Section 1-
+							327 text entry area (disabled, settable) Description: Page 12 content, Value: **โครงการนวัตกรรมด้านซอฟต์แวร์**
+Intregated Field Artillery Fire Direction System : I - FADs
+**Intregated Field Artillery Fire Direction System : I - FADs** เป็นผลงานซอฟต์แวร์ที่พัฒนาขึ้นเพื่อสนับสนุนการจัดทำหลักฐานและการประสานข้อมูลของหน่วย โดยเชื่อมโยงข้อมูลและการทำงานของผู้บังคับบัญชา ผู้ตรวจการณ์หน้า เจ้าหน้าที่ศูนย์อำนวยการยิง และเจ้าหน้าที่ส่วนยิงไว้ภายในระบบเดียวกัน แนวคิดหลักมุ่งลดภาระการจัดทำงานด้วยมือ สนับสนุนความถูกต้องของผลการคำนวณ และให้ผู้เกี่ยวข้องใช้ข้อมูลที่สอดคล้องกัน โดยจัดการเข้าถึงตามหน้าที่ พร้อมให้ผู้บังคับบัญชาติดตามสถานะงานและตรวจสอบที่มาของข้อมูลได้
+**1 ที่มาและความสำคัญ**
+การดำเนินภารกิจยิงต้องอาศัยข้อมูลที่ถูกต้อง การประสานงานที่ทันเวลา และหลักฐานที่ตรวจสอบได้ ผู้ปฏิบัติงานแต่ละส่วนจึงต้องใช้ข้อมูลที่สอดคล้องกันและทราบสถานะงานที่เกี่ยวข้อง ในรูปแบบเดิม การคำนวณด้วยมือ การบันทึกหลักฐาน และการส่งต่อข้อมูลเป็นงานที่เจ้าหน้าที่ต้องจัดทำและตรวจทาน เมื่อข้อมูลยังไม่ครบถ้วน ผู้รับงานต่อจำเป็นต้องรอหรือประสานยืนยันเพิ่มเติม ขณะที่ผู้บังคับบัญชาต้องติดตามรายละเอียดเพื่อพิจารณาการปฏิบัติและที่มาของหลักฐาน
+ข้อจำกัดนี้เป็นที่มาของ **Intregated Field Artillery Fire Direction System : I - FADs** ซอฟต์แวร์ที่พัฒนาขึ้นเพื่อเชื่อมโยงข้อมูลและการทำงานของผู้เกี่ยวข้องไว้ภายในระบบเดียวกัน โดยให้เจ้าหน้าที่บันทึกและส่งต่อข้อมูลผ่านแบบฟอร์ม ใช้ส่วนคำนวณของโปรแกรมสนับสนุนการจัดทำหลักฐานการยิงและตัวแก้ต่าง ๆ พร้อมแสดงข้อมูลที่ใช้และผลที่บันทึกไว้ ส่วนผู้บังคับบัญชาและผู้ตรวจสอบสามารถติดตามการปฏิบัติจากสถานะงานและรายละเอียดของหลักฐานผ่านหน้าจอที่จัดตามบทบาท
+ความสำคัญของผลงานจึงอยู่ที่**การเชื่อมโยงการทำงานของบุคลากรหลายส่วน** ตั้งแต่ข้อมูลที่เจ้าหน้าที่จัดทำ
+							328 text entry area (disabled, settable) Footer -Section 1-
+					329 scroll bar (disabled, settable, float) 0
+						330 value indicator (disabled, settable, float) 0
+					331 scroll bar (disabled, settable, float) 0.3757022011410086
+						332 value indicator (disabled, settable, float) 0.3757022011410086
+				333 ruler
+					334 ruler marker (settable, float) Value: 14.4620811287478, ID: ruler_column_marker, Secondary Actions: Delete
+					335 ruler marker (settable, float) Value: 5.021164021164021, ID: ruler_column_marker, Secondary Actions: Delete
+					336 ruler marker (settable, float) Value: -0.1693121693121693, ID: ruler_column_marker, Secondary Actions: Delete
+					337 ruler marker (settable, float) Value: 4.890652557319224, ID: ruler_indent_right, Secondary Actions: Delete
+					338 ruler marker (settable, float) Value: 0, ID: ruler_indent_first, Secondary Actions: Delete
+					339 ruler marker (settable, float) Value: 0, ID: ruler_indent_left, Secondary Actions: Delete
+					340 ruler marker (settable, float) Value: 14.62962962962963, ID: ruler_margin_right, Secondary Actions: Delete
+					341 ruler marker (settable, float) Value: -0.01940035273368607, ID: ruler_margin_left, Secondary Actions: Delete
+				342 ruler
+					343 ruler marker (settable, float) Value: 11.35449735449735, ID: ruler_row_marker, Secondary Actions: Delete
+					344 ruler marker (settable, float) Value: 10.56613756613757, ID: ruler_row_marker, Secondary Actions: Delete
+					345 ruler marker (settable, float) Value: 9.580246913580247, ID: ruler_row_marker, Secondary Actions: Delete
+					346 ruler marker (settable, float) Value: 8.594356261022927, ID: ruler_row_marker, Secondary Actions: Delete
+					347 ruler marker (settable, float) Value: 7.6331569664903, ID: ruler_row_marker, Secondary Actions: Delete
+					348 ruler marker (settable, float) Value: 6.64726631393298, ID: ruler_row_marker, Secondary Actions: Delete
+					349 ruler marker (settable, float) Value: 5.661375661375661, ID: ruler_row_marker, Secondary Actions: Delete
+					350 ruler marker (settable, float) Value: 23.34744268077601, ID: ruler_margin_bottom, Secondary Actions: Delete
+					351 ruler marker (settable, float) Value: 0, ID: ruler_margin_top, Secondary Actions: Delete
+		352 splitter (disabled, settable, float) 1710
+	353 tab group Description: ribbon, Details: Home
+		354 scroll area Home Tab Commands
+			355 container
+				356 menu button Paste, Help: For more options, press Control-Option-Shift-M.
+				357 button Cut
+				358 button Copy
+				359 toggle button Format, Help: Copy formatting from one location and apply it to another, Value: off
+			360 container
+				361 combo box (settable) Description: Font:, Value: Angsana New, Secondary Actions: Confirm
+					362 button
+				363 combo box (settable) Description: Font Size:, Value: 16, Secondary Actions: Confirm
+					364 button
+				365 button Grow Font, Help: Increase Font Size
+				366 button Shrink Font, Help: Decrease Font Size
+				367 menu button Change Case, Value: 0
+				368 button Clear Formatting, Help: Clear All Formatting
+				369 toggle button Bold, Value: off
+				370 toggle button Italic, Value: off
+				371 menu button Underline, Help: For more options, press Control-Option-Shift-M.
+				372 toggle button Strikethrough, Value: off
+				373 toggle button Subscript, Value: off
+				374 toggle button Superscript, Value: off
+				375 menu button Text Effects, Value: 0
+				376 menu button Text Highlight Color, Help: For more options, press Control-Option-Shift-M., Value: Yellow
+				377 menu button Font Color, Help: For more options, press Control-Option-Shift-M., Value: Red
+			378 container
+				379 menu button Bullets, Help: For more options, press Control-Option-Shift-M.
+				380 menu button Numbering, Help: For more options, press Control-Option-Shift-M.
+				381 menu button Multilevel List, Value: 0
+				382 button Decrease Indent
+				383 button Increase Indent
+				384 button Sort
+				385 toggle button Show formatting marks, Help: Show/Hide ¶, Value: on
+				386 toggle button Align Left, Value: on
+				387 toggle button Center, Help: Center Text, Value: off
+				388 toggle button Align Right, Value: off
+				389 toggle button Justify, Value: off
+				390 toggle button Distribute, Help: Thai Distributed, Value: off
+				391 menu button Line and Paragraph Spacing, Value: 0
+				392 menu button Shading, Help: For more options, press Control-Option-Shift-M., Value: RGB(0, 0, 0)
+				393 menu button Borders, Help: For more options, press Control-Option-Shift-M.
+			394 container
+				395 gallery Description: Styles, Help: gallery
+					396 button Description: ¶ Normal, Help: Normal, Value: 1, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_0
+					397 button Description: ¶ No Spacing, Help: No Spacing, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_1
+					398 button Description: Heading 1, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_2
+					399 button Description: Heading 2, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_3
+					400 button Description: Heading 3, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_4
+					401 button Description: Heading 4, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_5
+					402 button Description: Title, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_6
+					403 button Description: Subtitle, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_7
+					404 button Description: Subtle Emphasis, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_8
+					405 button Description: Emphasis, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_9
+					406 button Description: Intense Emphasis, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_10
+					407 button Description: Strong, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_11
+					408 button Description: Quote, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_12
+					409 button Description: Intense Quote, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_13
+					410 button Description: Subtle Reference, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_14
+					411 button Description: Intense Reference, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_15
+					412 button Description: Book Title, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_16
+					413 button Description: ¶ List Paragraph, Help: List Paragraph, Value: 0, ID: in_ribbon_gallery_UxGalWordQuickFormats_Control_0_17
+				414 toggle button Styles Pane, Value: off
+			415 toggle button Dictate, Help: Office Dictation, Value: off
+			416 button Add‑ins
+			417 button Editor, Help: Editor. Check for Spelling, Grammar, and Writing Issues
+		418 tab Home, Help: Collapse ribbon, Value: 1
+		419 tab Insert
+		420 tab Draw
+		421 tab Design
+		422 tab Layout
+		423 tab References
+		424 tab Mailings
+		425 tab Review
+		426 tab View
+		427 tab Table Design
+		428 tab Table Layout
+		429 button Comments
+		430 button Editing, Help: Document access mode
+		431 button Share
+	432 container Status Bar
+		433 button Page 5 of 12, Help: The current page number in the document. Click or tap to open the Navigation Pane.
+		434 button 3 of 4059 words, Help: The number of words in the selection or document. Click or tap to open the Word Count dialog box.
+		435 button Coauthoring in compatibility mode.
+		436 button Proofing errors were found. Click to correct.
+		437 button Thai, Help: Language
+		438 toggle button Accessibility: Good to go, Help: Accessibility check complete. Click here to learn more., Value: off
+		439 toggle button  Focus, Help: Focus Mode, Value: off
+		440 radio button Print Layout, Value: 1
+		441 radio button Web Layout, Value: 0
+		442 radio button Outline, Value: 0
+		443 radio button Draft, Value: 0
+		444 button Zoom Out
+		445 button Zoom In
+		446 slider (settable, float) Help: Zoom, Value: 922, Details: 93%
+			447 value indicator (settable, float) 922
+		448 button 93%, Help: Zoom level. Click to open the Zoom dialog box.
+	449 toolbar
+		450 container Secondary Actions: Remove from toolbar
+			451 switch AutoSave, Help: Turn on AutoSave to save changes as they happen., Value: off
+			452 button Home
+			453 button Save
+			454 menu button (disabled) Can't Undo, Help: For more options, press Control-Option-Shift-M.
+			455 button (disabled) Can't Repeat
+			456 button Print
+			457 menu button Customize Quick Access Toolbar, Value: 0
+			458 search text field (settable) Search (Cmd + Ctrl + U)
+				459 button Search
+			460 text Value: I-FADs_Proposal_v4_candidate2  -  Compatibility Mode Saved to my Mac, ID: CUIDocumentShellWindowTitleLabel
+			461 button document actions, ID: CUIDocumentShellWindowAutosaveWidgetAutoID
+	462 close button
+	463 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	464 minimize button
+465 menu bar
+	466 Word, ID: AppMenu_MenuItem
+	467 File
+	468 Edit, ID: EditMenu_MenuItem
+	469 View, ID: ViewMenu_MenuItem
+	470 Insert
+	471 Format
+	472 Tools
+	473 Table
+	474 Window, ID: WindowMenu_MenuItem
+	475 Help, ID: HelpMenu_MenuItem

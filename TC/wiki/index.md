@@ -87,6 +87,7 @@
 
 ## บันทึก
 
+- [Proposal v4 — ปรับทั้ง10หัวข้อตามหลักการและเหตุผลล่าสุด](../../proposals/I-FADs_Proposal_v4.docx)
 - [Proposal v3 — ร่างล่าสุดข้อ 1–9 พร้อมรูปแบบเอกสารประจำโปรเจกต์](../../proposals/I-FADs_Proposal_v3.docx)
 - [Proposal v2 — 10 หัวข้อ พร้อมองค์ประกอบ Layered Architecture และขยายบทบาทงานคำนวณ](../../proposals/I-FADs_Proposal_v2.docx)
 - [[synthesis/layered-architecture-approved-wording|Layered Architecture — ชุดถ้อยคำที่ผู้ใช้ยืนยันครบทุกองค์ประกอบ]]

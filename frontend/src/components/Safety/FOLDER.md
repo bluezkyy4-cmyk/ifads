@@ -17,4 +17,7 @@
 
 ## ประวัติการอัปเดต
 
+- 2026-11-09: AGT-20261109-005: รองรับ explicit shared FP resolution, side-local Safety execution override และ DUAL execute ที่ไม่เขียน shared formationCharge
+- 2026-11-06: AGT-20261106-001: ใช้ micro token เป็นฐาน Safety-T, fit metadata header โดยไม่ตัดค่า และ fit diagram ทั้งชุดใน DUAL
+- 2026-11-05: AGT-20261105-002: Safety-T compact diagram ปรับสเกลตามความกว้าง panel จริงเพื่อคง footer limits ใน DUAL
 - 2026-11-03: เริ่มใช้ FOLDER.md สำหรับกฎและประวัติของโฟลเดอร์นี้ ประวัติก่อนวันนี้คงอยู่ในเอกสารเดิมและ log กลาง

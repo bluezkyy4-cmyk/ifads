@@ -17,4 +17,11 @@
 
 ## ประวัติการอัปเดต
 
+- 2026-11-09: AGT-20261109-007: เปลี่ยน FP ที่ไม่ active ใน HUB explicit context เป็นสี neutral dim แทนสี Unit โดยคง active/hover/selection และ DUAL colors
+- 2026-11-09: AGT-20261109-006: เพิ่ม display-only active FP override ให้ HUB preview/fullscreen เน้นเฉพาะ HUB context และคง DUAL highlighted-ID behavior เดิม
+- 2026-11-09: AGT-20261109-003: ให้ active FP label ใน DUAL ใช้ Unit จาก side context และไม่ fallback ไป legacy FP owner
+- 2026-11-09: AGT-20261109-002: ปรับ FiringChart.jsx ให้ active FP crosshair แสดงชื่อหน่วยที่มุมขวาบน โดยไม่วาดเส้นเชื่อมเป้าหมาย
+- 2026-11-06: AGT-20261106-001 follow-up: เพิ่ม DUAL-only FP marker mode เพื่อไม่เอา global HUB active มาปนและให้ FP อื่นยังมองเห็นชัด
+- 2026-11-06: AGT-20261106-001: คงตัวอักษรแกน Chart ขั้นต่ำ 11px และปรับความถี่ตามระยะ grid เพื่อเลี่ยง label ทับกัน พร้อมตัวเลขบนทั้งสี่ด้าน
+- 2026-11-05: AGT-20261105-002: เพิ่มสี override สำหรับ marker ของ Firing Point ที่ DUAL เลือกสองฝั่ง โดยไม่เปลี่ยนสี target
 - 2026-11-03: เริ่มใช้ FOLDER.md สำหรับกฎและประวัติของโฟลเดอร์นี้ ประวัติก่อนวันนี้คงอยู่ในเอกสารเดิมและ log กลาง

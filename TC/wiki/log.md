@@ -1,5 +1,81 @@
 # Change Log
 
+## 2026-11-09 | Software | Neutral inactive HUB FP markers — AGT-20261109-007
+- เมื่อ HUB มี explicit active FP แล้ว จุด FP อื่นที่ idle ใช้สี neutral dim แทนสีส้ม/ครีมตาม Unit จึงไม่ดูเหมือน ACTIVE ค้างจาก DUAL
+- จุด active ยังคงสี/ป้าย Unit และ hover/selection ยังมองเห็น; สีเขียว/ฟ้าของ DUAL และ consumers ที่ไม่ส่ง explicit active FP ไม่เปลี่ยน
+- เป็น display-only change ไม่มี API, DB, persisted activation, Safety, targeting หรือสูตรคำนวณเปลี่ยน
+
+## 2026-11-09 | Software | HUB active FP isolation after DUAL — AGT-20261109-006
+- แก้ HUB Chart Preview, fullscreen Chart และรายการ FP ให้เน้นเฉพาะ canonical `hubActiveFiringPoint` ของ HUB context ปัจจุบัน ไม่เรืองทุก `activeFiringPointId` ที่ persist แยกราย Unit
+- DUAL ยังคงใช้ LEFT/RIGHT highlighted FP และจำ selection ใน browser ตามเดิม; การสลับ DUAL → HUB ไม่ลบ DUAL selection และไม่เรียก activation API
+- เป็น display-only fix ไม่มีการเปลี่ยน API, DB, Safety, target, สูตรคำนวณ หรือ persisted activation; browser interaction retest ยังไม่ถูกรัน
+
+## 2026-11-09 | Software | DUAL Safety-T simultaneous reactivity — AGT-20261109-005
+- เพิ่ม auto-execute controller แยกใน LEFT/RIGHT workspace นอก Detail modal; ใช้ Unit + shared FP + Primary CHG + RK/signature ของฝั่งตัวเองและ debounce 350 ms
+- เก็บ execution ที่เพิ่งคำนวณเป็น side-local override ที่ตรวจ Unit/FP/CHG/signature ทำให้สองฝั่งแสดง SAFE/UNSAFE box pulse พร้อมกันได้โดยไม่ขึ้นกับ Chart focus หรือการเปิด Detail
+- DUAL execute บันทึก snapshot เดิมแต่ไม่เขียน shared `formationCharge`; HUB/Classic คง behavior เดิม และไม่มีการเปลี่ยนสูตร Safety, geometry, API หรือ DB schema
+- เพิ่ม persistence queue และ context/unmount guards ป้องกัน request เก่าหรือ Detail ที่ปิดแล้วเขียนทับ execution ใหม่; production build และ independent code review ผ่าน
+- ข้อจำกัด: canonical DB key ยังเป็น scenario + FP + CHG; กรณีสอง Unit ใช้ FP+CHG เดียวกัน local override แยกได้ใน session ปัจจุบัน แต่หลัง reload ยังขึ้นกับ snapshot ล่าสุดจนกว่าจะมี schema workspace key
+
+## 2026-11-09 | Diagnostic | DUAL Safety preview/runtime — AGT-20261109-004
+- ตรวจแบบ read-only พบว่า DUAL `SafetyTPreview` ไม่ execute snapshot; auto-execute อยู่ใน `SafetyPanel` ที่ mount เมื่อเปิด Detail จึงค้าง `VERIFYING` ก่อนเปิด modal
+- Safety resolver ยังบังคับ legacy `point.firingUnitId === unit.id` ซึ่งขัดกับ DUAL shared FP และ snapshot ปัจจุบัน key แค่ `scenario + FP + CHG` จึงเขียนทับกันเมื่อ LEFT/RIGHT ใช้คู่เดียวกัน
+- `MIN/MAX ALT` ปัจจุบันเป็น deterministic dummy 200/300 series ไม่ได้มาจาก target altitude; การเปลี่ยนจะกระทบ VI/SI/QE และอยู่นอกขอบเขตทีมซอฟต์แวร์ทั่วไปตาม `agents/WORKFLOW.md`
+- ไม่มี product code, API, DB, doctrine หรือสูตร Safety ถูกแก้; เก็บรายงานที่ `agents/AGT-20261109-004-report.md`
+
+## 2026-11-09 | Software | DUAL Unit + active FP pairing — AGT-20261109-003
+- แก้ DUAL ACTIVE ให้เปลี่ยนเฉพาะ `firingPointId` ของฝั่งและคง Unit DDL เดิม ไม่สลับไป `point.firingUnitId` legacy เช่นหน่วย 472
+- เปลี่ยน Unit ที่ใช้ได้แล้วคง FP เดิม, LEFT/RIGHT ใช้ Unit หรือ FP ซ้ำกันได้, และ restore ตรวจ Unit/FP แยกกัน; ต้องเลือก Unit ก่อนกด ACTIVE
+- Primary Computation รับ context Unit ที่เลือก + พิกัด FP ที่เลือกผ่าน side-local point copy; Chart active crosshair ใช้ชื่อ Unit จาก DUAL context ไม่ใช้ legacy owner
+- ไม่เปลี่ยน HUB/CLASSIC activation, API, DB หรือ Safety geometry; `npm run build` และ `git diff --check` ผ่าน
+- ข้อจำกัด: persisted setup ยัง keyed ด้วย `missionId + firingPointId`; Mission+FP เดียวกันสองฝั่งยังไม่แยก workspace ใน DB และรอบนี้ยังไม่ได้ทดสอบ interaction ผ่าน browser จริง
+
+## 2026-11-09 | Software | Active FP unit-name label — AGT-20261109-002
+- Chart preview แสดงชื่อหน่วยมุมขวาบน crosshair เฉพาะ FP ที่ ACTIVE; หมายเลข FP และพฤติกรรม marker เดิมคงอยู่
+- ไม่เพิ่มเส้นเชื่อม FP→target ไม่เปลี่ยนการคำนวณ, Safety, API หรือฐานข้อมูล
+- หลัง source review เพิ่มการจำกัดชื่อให้อยู่ในขอบ canvas และแยกตำแหน่งจากเลข FP ที่มุมขวาบน; final source review ผ่าน แต่ยังไม่ยืนยันภาพ desktop/mobile ใน browser
+
+## 2026-11-09 | Software | DUAL FP list visibility — AGT-20261109-001
+- DUAL FP card แสดง `scenario.firingPoints` ทุกจุดตลอด ไม่กรองตาม Unit DDL หรือสถานะ ACTIVE; หมายเลขแถวและข้อมูล unit/Grid/Alt/AOL/DF เดิมยังอยู่
+- ไม่เปลี่ยนการกด ACTIVE/EDIT, computation, Safety, API หรือฐานข้อมูล; HUB/CLASSIC คงพฤติกรรมเดิม
+- `npm run build`, `git diff --check` ผ่าน; independent source review ไม่พบปัญหาในขอบเขตนี้ แต่ QA browser retest ไม่มีรายงานกลับ จึงยังไม่ยืนยันผล interaction
+
+## 2026-11-06 | Software | HUB DUAL side-local FP and full-width panels — AGT-20261106-001
+- แยก DUAL ACTIVE FP ต่อ LEFT/RIGHT จาก global HUB active: ใช้ shared FP records แต่ EDIT/ACTIVE ใน DUAL ไม่เปลี่ยน global activation; จำ unit/FP ใน browser ต่อ scenario/user และตรวจสมาชิกเมื่อโหลดใหม่
+- ปรับ FP/CFF/TGT rows และ Primary/Safety-T placeholders ให้เต็ม card, ลบข้อความท้าย workspace, และทำ Safety-T header สูงเท่าการ์ดอื่นโดย metadata เลื่อนแนวนอนที่ฟอนต์อ่านได้
+- Build ผ่าน; ไม่มี DB/API หรือ Safety geometry changes
+- Independent review พบ Firing Sheet ของ DUAL อาจอ่าน global mission; แก้ให้ modal โหลด/เลือกเฉพาะ mission + FP ของฝั่งที่กด และไม่ fallback ข้าม FP
+- Follow-up review พบ renderer ยังอาจ overlay correction จาก global mission ทับ saved cells; DUAL modal จึงใช้ saved cells ตรง ๆ และส่ง mission ของฝั่งให้ renderer
+- QA ตรวจ 1440/375px ไม่พบ horizontal page overflow และ header Safety-T สูง 31/44px; พบ EDIT บนมือถือกว้าง 41px จึงเพิ่ม minimum width เป็น 44px ก่อน retest
+- หลังผู้ใช้แจ้ง FU จาก global HUB ยังขึ้นใน DUAL และ FP ไม่ครบ: DUAL Chart ซ่อน FU entity/normal active marker, แสดง FP ทุกจุดด้วยสีหน่วย และ FP card แสดง records ทั้งหมดก่อนเลือก unit
+- QA retest ใน Chrome ยืนยัน Chart DUAL เห็น FP #1–#6 ครบตาม records 6 จุด, ไม่มี FU popup, EDIT 44×44px/ACTIVE 57×44px ที่ 375px และ document ไม่ล้น; ยังไม่ได้กด ACTIVE/EDIT หรือทดสอบ reload
+- Source review พบเลข FP ใน list หลังกรองหน่วยรีเซ็ตต่างจาก Chart; แก้ให้เลขแถวอิงลำดับ scenario-wide เดียวกับ Chart
+
+## 2026-11-06 | Software | HUB DUAL review fixes — AGT-20261106-001
+- คืนปุ่ม `Initial Data` และ `Firing Sheet` ใน footer ของ Primary Computation DUAL; ปรับ Safety-T header metadata ให้ย่อขนาดก่อนและเลื่อนได้หากยังไม่พอ โดยไม่ตัดค่า
+- ตั้งฐานตัวอักษร Safety-T/Chart micro label เป็น 11px ตาม fontset; Safety-T ยัง scale ทั้ง diagram ตามพื้นที่ และ Chart ลดความถี่ label อย่างสม่ำเสมอเมื่อ grid แน่น
+- `npm run build` ผ่านหลัง follow-up; QA retest ถูกปิดโดยไม่มีรายงานกลับมา และยังไม่ได้ยืนยัน populated Safety-T หรือ two-unit workflow ใน browser
+
+## 2026-11-05 | Software | HUB DUAL layout refinement — AGT-20261105-002
+- จัด side cards เป็น Firing Unit → Firing Point → CFF/TGT → Primary Computation → Safety-T; เพิ่ม `+FP`/`Hip Shoot` พร้อมส่ง unit/CHG เริ่มต้นจากฝั่งที่กด โดยไม่สลับ FP ที่เลือกหลังบันทึก
+- ย่อ Primary Computation controls, ซ่อน selector หน่วยซ้ำ, และจัด mobile controls เป็นสองคอลัมน์โดยไม่เพิ่ม scrollbar ภายใน; Safety-T ย้าย metadata เข้า header และย่อ diagram ตามความกว้าง panel จริงเพื่อคง footer limits ในพื้นที่เดียวกัน
+- Shared Chart เน้น FP ที่เลือกของ LEFT/RIGHT ด้วยเขียว/ฟ้าและคงสี target เดียว; ซ่อน ONLINE/MET/NO MET footer เฉพาะ DUAL
+- อัปเดต Fire Mission Processing และ Safety root/mirror rules; `npm run build` ผ่านก่อน independent review, ไม่มี schema/geometry changes และไม่มีผลต่อ Proposal
+
+## 2026-11-05 | Software | HUB DUAL View — AGT-20261105-001
+- เพิ่ม display mode `DUAL` ระหว่าง HUB และ CLASSIC พร้อมหน้าสามส่วน 30/40/30: firing unit ซ้าย, Firing Chart กลาง, firing unit ขวา; จอแคบเรียงเป็นแนวตั้ง
+- แยก unit, Firing Point, CFF/TGT selection, Primary Computation และ Safety-T runtime ต่อฝั่ง; chart interaction ใช้ LEFT/RIGHT focus และ Safety Area ใช้ร่วมกัน
+- ผูก Compute และ Fire Order modal/delete กับ Mission + Firing Point ของฝั่งที่เรียก โดยไม่เพิ่ม DB schema; เพิ่ม Safety rules และ changelog side-scoped
+- จำกัด Fire Order compatibility fallback ที่ไม่มี FP ให้ใช้ได้เมื่อมี setup เดียว; DUAL-side selected unit เป็น source ของ computation และ SOP defaults; อัปเดต root/mirror Fire Mission Processing rules
+- Production build และ regression ของ Fire Order fallback ผ่าน; code review ตรวจซ้ำแล้วผ่านหลังแก้ 3 รายการ (legacy Fire Order isolation, side-unit SOP defaults, shared header actions)
+- ตรวจ DUAL บน desktop browser ได้ แต่ authenticated scenario มี firing unit เดียวและ API คืน 401; จึงยังไม่ยืนยัน live two-unit workflow หรือ viewport แคบ และ QA reviewer ไม่มี final retest report
+
+## 2026-11-03 | Proposal | v4 — AGT-20261103-004
+- ปรับบทนำและ10หัวข้อตามหลักการและเหตุผลล่าสุด37จุด รวม6ย่อหน้าในตาราง คง8ตาราง28องค์ประกอบ; เน้นข้อมูลร่วม ความถูกต้องของผลการคำนวณ การติดตามการปฏิบัติและที่มาของหลักฐาน
+- Writer/Evidence/Innovation/Document Editorและผู้ตรวจโครงสร้างทำงานจริงผ่านsessiondelegation ไม่มีการเพิ่มสูตรหรือรายละเอียดปฏิบัติการ และไม่มีตัวเลขผลทดลองที่แต่งเพิ่ม
+- ตรวจOOXML ภาษาไทย/Complex Script ตัวหนา/ตัวเอียงและกฎหน้ากระดาษ; แก้semanticbolddriftก่อนส่งออก ตรวจภาพ12หน้าครบและWordจริง12หน้า ยืนยันย่อหน้า1.5ซม./Single และตารางWorkflowครบ
+- เผยแพร่[Proposalv4](../../proposals/I-FADs_Proposal_v4.docx)โดยไม่ทับv3 hashต้นทางคงเดิม; บันทึกข้อแตกต่างตัวจัดบรรทัดและผลตรวจใน[รายงานQA](qa/AGT-20261103-004-report.md)
+
 ## 2026-11-03 | QA | Generic software and document checks — AGT-20261103-002
 - ผู้ใช้ยอมรับขอบเขตซอฟต์แวร์ทั่วไปแทนการรันคำนวณ/กระบวนการยิง เปิดเฉพาะ frontend Vite5177 และทดสอบใน Chrome Incognito ด้วย API/proxy/socket ที่แยกไป loopback port1 ไม่เปิด backend หรือใช้บัญชีจริง
 - พบ3ปัญหาทั่วไป: ไม่แนะนำเมื่อฟอร์มว่าง, transport failure แสดงเป็น credentials error, label ไม่เชื่อม input เก็บภาพ/AX และให้ Evidence Reviewer ตรวจอิสระ; ยังไม่ได้แก้โค้ด

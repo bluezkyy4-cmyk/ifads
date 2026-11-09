@@ -17,4 +17,6 @@
 
 ## ประวัติการอัปเดต
 
+- 2026-11-06: AGT-20261106-001 follow-up: ให้ DUAL Firing Sheet render saved cells โดยไม่ overlay correction จาก global active mission
+- 2026-11-05: AGT-20261105-001: รองรับ mission override เพื่อให้ DUAL Compute modal ใช้ Mission + Firing Point ฝั่งที่ร้องขอ
 - 2026-11-03: เริ่มใช้ FOLDER.md สำหรับกฎและประวัติของโฟลเดอร์นี้ ประวัติก่อนวันนี้คงอยู่ในเอกสารเดิมและ log กลาง

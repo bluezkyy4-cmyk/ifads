@@ -147,7 +147,7 @@ const ADJUST_FIRE_TYPE_OPTIONS = [
 const CROSSHAIR_MIL_LIMIT = 40;
 const CROSSHAIR_MINOR_STEP = 5;
 const CROSSHAIR_MAJOR_STEP = 10;
-const DISPLAY_MODES = ['hub', 'classic'];
+const DISPLAY_MODES = ['hub', 'dual', 'classic'];
 const normalizeDisplayMode = (mode) => (DISPLAY_MODES.includes(mode) ? mode : 'hub');
 const DEFAULT_CFF_WARNING_ORDER = WARNING_ORDERS[0] || 'ADJUST FIRE';
 const CFF_WARNING_META = {
@@ -2945,9 +2945,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const [openModal, setOpenModal] = useState(null);
   const [chartModalContext, setChartModalContext] = useState(null);
   const [pendingComputeSnapshot, setPendingComputeSnapshot] = useState(null);
+  const [pendingComputeMissionId, setPendingComputeMissionId] = useState('');
   const [pendingComputeInitialFocus, setPendingComputeInitialFocus] = useState(null);
   const [pendingRegistrationCorrectionSaved, setPendingRegistrationCorrectionSaved] = useState(null);
   const [pendingFiringPointEditId, setPendingFiringPointEditId] = useState(null);
+  const [pendingDualCreationContext, setPendingDualCreationContext] = useState(null);
   const [displayMode, setDisplayMode] = useState(() => normalizeDisplayMode(localStorage.getItem('fdc-display-mode')));
   const effectiveDisplayMode = observerMode ? 'hub' : displayMode;
   const [positionEditRequest, setPositionEditRequest] = useState(null);
@@ -3005,12 +3007,15 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const [selectedFiringUnitId, setSelectedFiringUnitId] = useState(null);
   const [firingSheets, setFiringSheets] = useState([]);
   const [selectedFiringSheetId, setSelectedFiringSheetId] = useState(null);
+  const [dualWorksheet, setDualWorksheet] = useState(null);
   const [worksheetSyncRevision, setWorksheetSyncRevision] = useState(0);
   const [showFiringSheetCellNumbers, setShowFiringSheetCellNumbers] = useState(false);
   const [showMetCorrectionCellNumbers, setShowMetCorrectionCellNumbers] = useState(false);
   const [m17WorksheetEvidence, setM17WorksheetEvidence] = useState(null);
   const [m17FiringSheetReturnMissionId, setM17FiringSheetReturnMissionId] = useState(null);
   const [pendingFireOrderComputation, setPendingFireOrderComputation] = useState(null);
+  const [pendingFireOrderMissionId, setPendingFireOrderMissionId] = useState('');
+  const [pendingFireOrderFiringUnitId, setPendingFireOrderFiringUnitId] = useState('');
   const [fireSopDetail, setFireSopDetail] = useState(null);
   const [correctionDetail, setCorrectionDetail] = useState(null);
   const [correctionDetailMetTab, setCorrectionDetailMetTab] = useState('subsequent');
@@ -4427,7 +4432,38 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 
   useEffect(() => { loadFiringSheets(); }, [loadFiringSheets]);
 
+  useEffect(() => {
+    if (!dualWorksheet?.missionId) return undefined;
+    let cancelled = false;
+    api.get(`/missions/${dualWorksheet.missionId}/firing-sheets`).then(({ data }) => {
+      if (cancelled) return;
+      const sheets = Array.isArray(data) ? data : [];
+      const match = findFiringSheetForFiringPoint(sheets, dualWorksheet.firingPointId);
+      setDualWorksheet((current) => current?.missionId === dualWorksheet.missionId
+        && current?.firingPointId === dualWorksheet.firingPointId
+        ? { ...current, sheets, selectedId: match?.id || null, loading: false }
+        : current);
+    }).catch(() => {
+      if (cancelled) return;
+      setDualWorksheet((current) => current?.missionId === dualWorksheet.missionId
+        && current?.firingPointId === dualWorksheet.firingPointId
+        ? { ...current, sheets: [], selectedId: null, loading: false }
+        : current);
+      toast.error('โหลด Firing Sheet ของ DUAL ไม่ได้');
+    });
+    return () => { cancelled = true; };
+  }, [dualWorksheet?.missionId, dualWorksheet?.firingPointId]);
+
   const openMissionWorksheet = useCallback((firingPointId = '') => {
+    if (firingPointId && typeof firingPointId === 'object') {
+      const missionId = String(firingPointId.missionId || '');
+      const pointId = String(firingPointId.firingPointId || '');
+      if (!missionId || !pointId) return;
+      setDualWorksheet({ missionId, firingPointId: pointId, sheets: [], selectedId: null, loading: true });
+      setOpenModal('sheet');
+      return;
+    }
+    setDualWorksheet(null);
     const sheet = findFiringSheetForFiringPoint(firingSheets, firingPointId) || firingSheets[0] || null;
     if (sheet?.id) setSelectedFiringSheetId(sheet.id);
     setOpenModal('sheet');
@@ -4437,9 +4473,16 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     () => firingSheets.find((sheet) => String(sheet.id) === String(selectedFiringSheetId || '')) || firingSheets[0] || null,
     [firingSheets, selectedFiringSheetId]
   );
+  const modalFiringSheets = dualWorksheet ? dualWorksheet.sheets : firingSheets;
+  const modalActiveFiringSheet = dualWorksheet
+    ? dualWorksheet.sheets.find((sheet) => String(sheet.id) === String(dualWorksheet.selectedId || '')) || null
+    : activeFiringSheet;
 
-  const openFireOrderIssue = useCallback((computationSnapshot = null) => {
-    setPendingFireOrderComputation(computationSnapshot);
+  const openFireOrderIssue = useCallback((request = null) => {
+    const isScopedRequest = request?.missionId && Object.prototype.hasOwnProperty.call(request, 'computationSnapshot');
+    setPendingFireOrderComputation(isScopedRequest ? request.computationSnapshot : request);
+    setPendingFireOrderMissionId(isScopedRequest ? String(request.missionId) : '');
+    setPendingFireOrderFiringUnitId(isScopedRequest ? String(request.firingUnitId || '') : '');
     setOpenModal('fireorder');
   }, []);
 
@@ -4465,13 +4508,14 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setOpenModal('correction-detail');
   }, [metRecords]);
 
-  const handleDeleteFireOrder = useCallback(async ({ firingPointId } = {}) => {
-    if (!activeMission?.id) return { ok: false };
+  const handleDeleteFireOrder = useCallback(async ({ firingPointId, missionId } = {}) => {
+    const targetMissionId = missionId || activeMission?.id;
+    if (!targetMissionId) return { ok: false };
     const ok = window.confirm('ลบคำสั่งยิงและ Worksheet ของ CFF นี้?');
     if (!ok) return { ok: false, cancelled: true };
     setDeletingFireOrder(true);
     try {
-      const { data } = await api.delete(`/missions/${activeMission.id}/fire-order`, {
+      const { data } = await api.delete(`/missions/${targetMissionId}/fire-order`, {
         params: firingPointId ? { firingPointId } : {},
       });
       setSelectedFiringSheetId(null);
@@ -4526,7 +4570,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     } finally {
       setDeletingFireOrder(false);
     }
-  }, [activeMission?.id, loadFiringSheets, loadMetRecords, loadScenario, requestWorksheetSync]);
+  }, [activeMission, loadFiringSheets, loadMetRecords, loadScenario, requestWorksheetSync]);
 
   useEffect(() => {
     if (!socket) return;
@@ -4592,6 +4636,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 
   const closeMissionWorksheetModal = useCallback(() => {
     setOpenModal(null);
+    setDualWorksheet(null);
     if (!m17FiringSheetReturnMissionId) return;
 
     const returnMission = missions.find((item) => String(item.id) === String(m17FiringSheetReturnMissionId))
@@ -5134,7 +5179,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     ? (scenario?.firingUnits || []).find((unit) => unit.id === pendingFiringPoint.firingUnitId) || null
     : null;
   const pendingFiringPointActive = Boolean(
-    pendingFiringPoint && pendingFiringPointUnit?.activeFiringPointId === pendingFiringPoint.id,
+    !pendingDualCreationContext?.dualMode
+    && pendingFiringPoint
+    && pendingFiringPointUnit?.activeFiringPointId === pendingFiringPoint.id,
   );
 
   async function handleSelectSafetyFiringPoint(unit, point) {
@@ -6454,6 +6501,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       safetyDiagram: chartModalContext.safetyDiagram || null,
       safetyPreviewFpIndexById: chartModalContext.fpIndexById || null,
       safetyPreviewCffIndexByMissionId: chartModalContext.cffIndexByMissionId || null,
+      activeFiringPointId: chartModalContext.selectedFiringPointId || '',
       safetyPreviewStaticHighlightedMissionId: chartModalContext.activeMissionId ? [chartModalContext.activeMissionId] : [],
       safetyPreviewActiveMissionId: chartModalContext.activeMissionId || '',
       tpq36BurstOverlay: chartModalContext.tpq36Projection || null,
@@ -6505,6 +6553,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           main={
             <>
               <HubSurface
+                  displayMode={effectiveDisplayMode}
                   scenario={scenario}
                   user={user}
                   onlineUsers={onlineUsers}
@@ -6559,6 +6608,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 	                        )
 	                      );
 	                      setPendingComputeSnapshot(isComputeRequest ? (extra.snapshot ?? null) : (extra ?? null));
+	                      setPendingComputeMissionId(isComputeRequest ? String(extra.missionId || '') : '');
 	                      setPendingComputeInitialFocus(isComputeRequest ? (extra.initialFocus ?? null) : null);
 	                      setPendingRegistrationCorrectionSaved(() => (
 	                        isComputeRequest && typeof extra.onRegistrationCorrectionSaved === 'function'
@@ -6567,10 +6617,16 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 	                      ));
 	                    } else {
 	                      setPendingComputeSnapshot(null);
+	                      setPendingComputeMissionId('');
 	                      setPendingComputeInitialFocus(null);
 	                      setPendingRegistrationCorrectionSaved(null);
 	                    }
 	                    setPendingFiringPointEditId(modal === 'hub-firing-point' ? extra?.pointId || null : null);
+	                    setPendingDualCreationContext(
+	                      ['hub-firing-point', 'hub-hip-shoot'].includes(modal) && extra?.firingUnitId
+	                        ? { firingUnitId: String(extra.firingUnitId), primaryCharge: extra.primaryCharge || '', dualMode: Boolean(extra.dualMode), dualSide: extra.dualSide || '' }
+	                        : null
+	                    );
 	                    setOpenModal(modal);
 	                  }}
                   onOpenWorksheet={openMissionWorksheet}
@@ -6613,13 +6669,13 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             </>
           }
           queue={null}
-          statusBar={
+          statusBar={effectiveDisplayMode === 'dual' ? null : (
             <StatusBar
               metRecord={activeMetRecord}
               wsConnected={!!socket?.connected}
               connectionState={connectionState}
             />
-          }
+          )}
         />
 
         {adjustmentModals}
@@ -6703,6 +6759,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 	          onClose={() => {
 	            setOpenModal(null);
 	            setPendingComputeSnapshot(null);
+	            setPendingComputeMissionId('');
 	            setPendingComputeInitialFocus(null);
 	            setPendingRegistrationCorrectionSaved(null);
 	          }}
@@ -6712,6 +6769,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 	            <ComputationPanel
 	              readOnly
 	              previewSnapshot={pendingComputeSnapshot}
+	              missionOverride={pendingComputeMissionId ? missions.find((mission) => String(mission.id) === String(pendingComputeMissionId)) || null : null}
 	              initialFocus={pendingComputeInitialFocus}
 	              onRegistrationCorrectionSaved={pendingRegistrationCorrectionSaved}
 	              firingSheets={firingSheets}
@@ -6769,7 +6827,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           open={openModal === 'hub-firing-point'}
           variant="hud-center"
           panelClassName="w-[64vw] max-w-3xl max-h-[84vh]"
-          onClose={() => { setOpenModal(null); setPendingFiringPointEditId(null); }}
+          onClose={() => { setOpenModal(null); setPendingFiringPointEditId(null); setPendingDualCreationContext(null); }}
           title="Firing Points"
           headerContent={pendingFiringPoint ? (
             <div className="fp-edit-modal-header">
@@ -6792,11 +6850,12 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               scenario={scenario}
               units={scenario?.firingUnits || []}
               points={scenario?.firingPoints || []}
-              primaryCharge={selectedFiringTableCharge?.charge || ''}
+              primaryCharge={pendingDualCreationContext?.primaryCharge || selectedFiringTableCharge?.charge || ''}
               initialEditPointId={pendingFiringPointEditId}
+              initialFiringUnitId={pendingDualCreationContext?.firingUnitId}
               isolated
               onUpdate={async () => { await loadScenario(); }}
-              onSaved={() => { setOpenModal(null); setPendingFiringPointEditId(null); }}
+              onSaved={() => { setOpenModal(null); setPendingFiringPointEditId(null); setPendingDualCreationContext(null); }}
             />
           </div>
         </Modal>
@@ -6805,7 +6864,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           open={openModal === 'hub-hip-shoot'}
           variant="hud-center"
           panelClassName="w-[80vw] max-w-none h-[88vh] max-h-[88vh]"
-          onClose={() => setOpenModal(null)}
+          onClose={() => { setOpenModal(null); setPendingDualCreationContext(null); }}
           title="Hip Shoot"
         >
           <div className="h-full overflow-hidden p-4">
@@ -6813,9 +6872,10 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               scenarioId={scenario?.id}
               scenario={scenario}
               units={scenario?.firingUnits || []}
-              primaryCharge={selectedFiringTableCharge?.charge || ''}
+              primaryCharge={pendingDualCreationContext?.primaryCharge || selectedFiringTableCharge?.charge || ''}
+              initialFiringUnitId={pendingDualCreationContext?.firingUnitId}
               onUpdate={async () => { await loadScenario(); }}
-              onSaved={() => { setOpenModal(null); }}
+              onSaved={() => { setOpenModal(null); setPendingDualCreationContext(null); }}
             />
           </div>
         </Modal>
@@ -6909,16 +6969,25 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           open={openModal === 'fireorder'}
           variant="hud-center"
           panelClassName="w-[96vw] max-w-5xl"
-          onClose={() => { setOpenModal(null); setPendingFireOrderComputation(null); }}
+          onClose={() => {
+            setOpenModal(null);
+            setPendingFireOrderComputation(null);
+            setPendingFireOrderMissionId('');
+            setPendingFireOrderFiringUnitId('');
+          }}
           title="ออกคำสั่งการยิงเริ่มแรก"
         >
           <div className="flex h-full min-h-0 justify-center overflow-auto p-4">
             <FireOrderPanel
               setupDefaults={pendingFireOrderComputation?.controls || null}
               computationSnapshot={pendingFireOrderComputation}
+              missionOverride={pendingFireOrderMissionId ? missions.find((mission) => String(mission.id) === String(pendingFireOrderMissionId)) || null : null}
+              firingUnitOverride={pendingFireOrderFiringUnitId ? scenario?.firingUnits?.find((unit) => String(unit.id) === String(pendingFireOrderFiringUnitId)) || null : null}
               onSuccess={() => {
                 loadScenario();
                 setPendingFireOrderComputation(null);
+                setPendingFireOrderMissionId('');
+                setPendingFireOrderFiringUnitId('');
                 setOpenModal(null);
               }}
             />
@@ -6961,7 +7030,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           }
         >
           <div className="flex h-full min-h-0 items-center justify-center overflow-hidden p-3" style={{ background: '#020603' }}>
-            {!activeFiringSheet ? (
+            {dualWorksheet?.loading ? (
+              <div className="text-center text-fdc-muted">กำลังโหลด Firing Sheet</div>
+            ) : !modalActiveFiringSheet || (dualWorksheet && !modalActiveFiringSheet.cellValues) ? (
               <div className="text-center text-fdc-muted">
                 <div className="text-detail font-bold tracking-widest uppercase">ยังไม่มี Worksheet</div>
                 <div className="mt-1 text-label">ออกคำสั่งการยิงเริ่มแรกก่อน</div>
@@ -6972,13 +7043,18 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   <ComputationPanel
                     worksheetOnly
                     worksheetFontSizeDelta={4}
-                    sheetCellValues={activeFiringSheet?.cellValues ?? null}
+                    sheetCellValues={modalActiveFiringSheet?.cellValues ?? null}
+                    preserveSavedWorksheetCells={Boolean(dualWorksheet)}
+                    missionOverride={dualWorksheet ? missions.find((item) => String(item.id) === String(dualWorksheet.missionId)) || null : null}
                     showWorksheetCellNumbers={showFiringSheetCellNumbers}
-                    onSheetCreated={loadFiringSheets}
-                    firingSheets={firingSheets}
-                    m17WorksheetEvidenceRows={activeM17WorksheetEvidenceRows}
+                    onSheetCreated={dualWorksheet ? undefined : loadFiringSheets}
+                    firingSheets={modalFiringSheets}
+                    m17WorksheetEvidenceRows={dualWorksheet ? [] : activeM17WorksheetEvidenceRows}
                     metRecords={metRecords}
-                    onOpenFiringSheet={(sheetId) => setSelectedFiringSheetId(sheetId)}
+                    onOpenFiringSheet={(sheetId) => {
+                      if (dualWorksheet) setDualWorksheet((current) => current ? { ...current, selectedId: sheetId } : current);
+                      else setSelectedFiringSheetId(sheetId);
+                    }}
                   />
                 </div>
               </div>

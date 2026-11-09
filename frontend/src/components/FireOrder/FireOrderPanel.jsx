@@ -188,9 +188,10 @@ function validateRoundCount(value) {
   return Number.isInteger(numeric) && numeric > 0;
 }
 
-export default function FireOrderPanel({ onSuccess = null, setupDefaults = null, computationSnapshot = null }) {
+export default function FireOrderPanel({ onSuccess = null, setupDefaults = null, computationSnapshot = null, missionOverride = null, firingUnitOverride = null }) {
   const { user } = useAuth();
-  const { activeMission, scenario } = useScenario();
+  const { activeMission: scenarioActiveMission, scenario } = useScenario();
+  const activeMission = missionOverride || scenarioActiveMission;
   const [fo, setFo] = useState(EMPTY_FO);
   const [submitting, setSubmitting] = useState(false);
   const fireOrderControls = computationSnapshot?.controls || setupDefaults || {};
@@ -316,7 +317,7 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
 
   // Load current fire order into form when mission selected
   React.useEffect(() => {
-    const firingUnitId = activeMission?.cff?.firingUnit?.id;
+    const firingUnitId = firingUnitOverride?.id || activeMission?.cff?.firingUnit?.id;
     const unit = (scenario?.firingUnits || []).find((item) => item.id === firingUnitId);
     const unitSop = unit?.sop || scenario?.sop?.units?.[firingUnitId] || {};
     const sopFo = compactFireOrderDefaults(mapSopFireOrderToIssueDefaults(unitSop.fireOrder || {}));
@@ -334,7 +335,7 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
     };
     if (currentPairFireOrder) setFo(applySpecialInstructionLocks(normalizeFireOrderState({ ...setupFo, ...currentPairFireOrder }), lockedSpecialInstructionValues));
     else setFo(applySpecialInstructionLocks(normalizeFireOrderState(setupFo), lockedSpecialInstructionValues));
-  }, [activeMission?.id, activeMission?.cff?.firingUnit?.id, currentPairFireOrder, scenario?.id, scenario?.firingUnits, setupDefaults?.charge, setupDefaults?.fuze, setupDefaults?.shell, lockedSpecialInstructionKey]);
+  }, [activeMission?.id, activeMission?.cff?.firingUnit?.id, currentPairFireOrder, firingUnitOverride?.id, scenario?.id, scenario?.firingUnits, setupDefaults?.charge, setupDefaults?.fuze, setupDefaults?.shell, lockedSpecialInstructionKey]);
 
   const canIssue = user.role === 'ADMIN' || user.role === 'FDO';
   const requiresSelectedCharge = Object.prototype.hasOwnProperty.call(fireOrderControls || {}, 'selectedTableKey');

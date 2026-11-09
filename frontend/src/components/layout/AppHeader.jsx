@@ -37,6 +37,7 @@ export default function AppHeader({
 }) {
   const modeItems = [
     { id: 'hub', label: 'HUB' },
+    { id: 'dual', label: 'DUAL' },
     { id: 'classic', label: 'CLASSIC' },
   ];
 
@@ -62,7 +63,7 @@ export default function AppHeader({
         {scenarioName || '—'}
       </div>
 
-      {displayMode === 'hub' && (onOpenUnitDetail || onOpenAdmin || onOpenTargetList || onOpenMetCorrection || onOpenFiringTable) && (
+      {['hub', 'dual'].includes(displayMode) && (onOpenUnitDetail || onOpenAdmin || onOpenTargetList || onOpenMetCorrection || onOpenFiringTable) && (
         <>
           <div className="hud-header-sep" />
           {onOpenUnitDetail && (
@@ -154,8 +155,10 @@ export default function AppHeader({
           {modeItems.map((item) => (
             <button
               key={item.id}
+              type="button"
               onClick={() => onDisplayModeChange(item.id)}
-              title={`Switch to ${item.label} mode`}
+              aria-pressed={displayMode === item.id}
+              title={displayMode === item.id ? `${item.label} mode selected` : `Switch to ${item.label} mode`}
               className={`text-micro font-condensed tracking-wider px-2 py-1 transition-colors ${
                 displayMode === item.id
                   ? 'bg-fdc-olive/25 text-fdc-lime'

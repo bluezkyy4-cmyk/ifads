@@ -1,0 +1,71 @@
+Window: "Paragraph", App: Microsoft Word.
+1 dialog Paragraph, Secondary Actions: Raise
+	2 tab group
+		3 tab Indents and Spacing, Value: 1
+		4 tab Line and Page Breaks, Value: 0
+		5 text General Alignment:
+		6 pop up button Thai Distributed
+		7 text Outline Level:
+		8 pop up button Body Text
+		9 text Indentation Left:
+		10 text field (settable) 0 cm
+		11 stepper Value: 0, Secondary Actions: Increment, Decrement
+			12 increment arrow button
+			13 decrement arrow button
+		14 text Right:
+		15 text field (settable) 0 cm
+		16 stepper Value: 0, Secondary Actions: Increment, Decrement
+			17 increment arrow button
+			18 decrement arrow button
+		19 text Special:
+		20 pop up button First line
+		21 text By:
+		22 text field (settable) 1.5 cm
+		23 stepper Value: 0, Secondary Actions: Increment, Decrement
+			24 increment arrow button
+			25 decrement arrow button
+		26 checkbox Automatically adjust right indent when document grid is defined, Value: 1
+		27 text Before:
+		28 text field (settable) 0 pt
+		29 stepper Value: 0, Secondary Actions: Increment, Decrement
+			30 increment arrow button
+			31 decrement arrow button
+		32 text After:
+		33 text field (settable) 0 pt
+		34 stepper Value: 0, Secondary Actions: Increment, Decrement
+			35 increment arrow button
+			36 decrement arrow button
+		37 text Line spacing:
+		38 pop up button Single
+		39 text At:
+		40 text field (settable)
+		41 stepper Value: 0, Secondary Actions: Increment, Decrement
+			42 increment arrow button
+			43 decrement arrow button
+		44 checkbox Don't add space between paragraphs of the same style, Value: 0
+		45 checkbox Snap to grid when document grid is defined, Value: 1
+		46 checkbox Mirror Indents, Value: 0
+		47 checkbox (disabled) Collapsed by default, Value: 0
+		48 text Spacing
+	49 button Tabs...
+	50 button OK
+	51 button Cancel
+	52 button Set As Default
+	53 text Paragraph
+54 menu bar
+	55 Word, ID: AppMenu_MenuItem
+	56 File
+	57 Edit, ID: EditMenu_MenuItem
+	58 View, ID: ViewMenu_MenuItem
+	59 Insert
+	60 Format
+	61 Tools
+	62 Table
+	63 Window, ID: WindowMenu_MenuItem
+	64 Help, ID: HelpMenu_MenuItem
+
+Selected text: ```
+0 cm
+```
+
+Note: Pay special attention to the content selected by the user. If the user asks a question or refers to the content they are looking at on-screen, they might be referring to the selected content (but they might be referring to something else that's visible, too).

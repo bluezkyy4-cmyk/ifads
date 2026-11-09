@@ -40,7 +40,6 @@ Every substantive task goes through the main-thread Coordinator, which must dele
 - Maximum 3 concurrent helpers plus Coordinator (or lower runtime cap). One writer per file; reviews are independent. Queue dependent work and reuse idle helpers with an explicit role handoff.
 - If delegation or checks are unavailable, report that honestly; never claim a multi-agent or visual check that did not run.
 - Accepted changes with Proposal content impact trigger evidence → writing → innovation review → candidate DOCX → visual/content review → new version publication automatically within the authorized session. Preserve source hashes, saved-source checks, original versions and one publication per accepted batch.
-- This team handles general software and document tooling only; exclude development or optimization of weapon calculations, targeting or firing control. Role rules are process controls, not separate permission sandboxes.
 - Project-managed exceptions: `agents/`, `.codex/config.toml`, `.codex/FOLDER.md`, `.codex/agents/`; other local settings remain excluded. Keep their FOLDER.md history and the central wiki log current.
 
 ## Standing-Rule Triggers (read the named file FIRST before related work)

@@ -76,17 +76,31 @@ function activationToast(result) {
   toast.success('Hip Shoot FP ACTIVE / DF 4400');
 }
 
+function getDefaultFiringUnitId(units, initialFiringUnitId) {
+  if (initialFiringUnitId !== undefined) {
+    if (initialFiringUnitId == null) return '';
+    return units.some((unit) => String(unit.id) === String(initialFiringUnitId))
+      ? String(initialFiringUnitId)
+      : '';
+  }
+  return units[0]?.id || '';
+}
+
 export default function HipShootFiringPointManager({
   scenarioId,
   scenario,
   units,
   primaryCharge = '',
+  initialFiringUnitId = undefined,
   onUpdate,
   onSaved,
 }) {
   const { updateSafetyConfig } = useScenario();
   const safeUnits = Array.isArray(units) ? units : [];
-  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, firingUnitId: safeUnits[0]?.id || '' }));
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_FORM,
+    firingUnitId: getDefaultFiringUnitId(safeUnits, initialFiringUnitId),
+  }));
   const [refs, setRefs] = useState(() => cloneRefs());
   const [saving, setSaving] = useState(false);
 
@@ -117,8 +131,15 @@ export default function HipShootFiringPointManager({
   );
 
   useEffect(() => {
+    if (initialFiringUnitId !== undefined) {
+      const nextFiringUnitId = getDefaultFiringUnitId(safeUnits, initialFiringUnitId);
+      setForm((prev) => (prev.firingUnitId === nextFiringUnitId
+        ? prev
+        : { ...prev, firingUnitId: nextFiringUnitId }));
+      return;
+    }
     setForm((prev) => (prev.firingUnitId || safeUnits.length === 0 ? prev : { ...prev, firingUnitId: safeUnits[0].id }));
-  }, [safeUnits]);
+  }, [initialFiringUnitId, safeUnits]);
 
   function patchRef(index, patch) {
     setRefs((prev) => prev.map((ref, refIndex) => (refIndex === index ? { ...ref, ...patch } : ref)));
@@ -184,7 +205,7 @@ export default function HipShootFiringPointManager({
   const solvedClassName = solvedPoint ? 'is-solved is-glow' : '';
 
   function resetForm() {
-    setForm({ ...EMPTY_FORM, firingUnitId: safeUnits[0]?.id || '' });
+    setForm({ ...EMPTY_FORM, firingUnitId: getDefaultFiringUnitId(safeUnits, initialFiringUnitId) });
     setRefs(cloneRefs());
   }
 
@@ -217,18 +238,22 @@ export default function HipShootFiringPointManager({
         altitude: form.altitude,
         setActive: false,
       });
-      try {
-        const activation = await activateFiringPointWithSafety({
-          scenario,
-          point: savedPoint,
-          updateSafetyConfig,
-          primaryCharge,
-        });
-        activationToast(activation);
-      } catch (activationError) {
-        await onUpdate?.();
-        toast.error(activationError.response?.data?.error || activationError.message || 'บันทึกแล้ว แต่ตั้ง Hip Shoot FP active ไม่ได้');
-        return;
+      if (initialFiringUnitId === undefined) {
+        try {
+          const activation = await activateFiringPointWithSafety({
+            scenario,
+            point: savedPoint,
+            updateSafetyConfig,
+            primaryCharge,
+          });
+          activationToast(activation);
+        } catch (activationError) {
+          await onUpdate?.();
+          toast.error(activationError.response?.data?.error || activationError.message || 'บันทึกแล้ว แต่ตั้ง Hip Shoot FP active ไม่ได้');
+          return;
+        }
+      } else {
+        toast.success('บันทึก Hip Shoot FP แล้ว');
       }
       resetForm();
       await onUpdate?.();

@@ -707,8 +707,28 @@ function worldToCanvas(easting, northing, llhcE, llhcN, frame, options = {}) {
 function drawGrid(ctx, scenario, width, height, bounds = null, frameOverride = null) {
   const { llhcEasting: llhcE, llhcNorthing: llhcN } = scenario;
   const frame = frameOverride || getGridFrame(width, height, bounds);
-  const gridFontSize = Math.max(12, Math.min(18, Math.round(frame.cellSize * 0.13)));
+  const gridFontSize = Math.max(11, Math.min(18, Math.round(frame.cellSize * 0.13)));
   const smallFontSize = Math.max(11, Math.min(15, Math.round(frame.cellSize * 0.11)));
+
+  const gridLabelIndices = (lineCount, labels) => {
+    if (lineCount <= 1) return [0];
+    ctx.font = FDC_CANVAS_FONT.numeric(gridFontSize, 500);
+    const widestLabel = Math.max(1, ...labels.map(label => ctx.measureText(label).width));
+    const minimumGap = Math.max(1, Math.ceil((widestLabel + 6) / frame.cellSize));
+    const intervalCount = Math.floor((lineCount - 1) / minimumGap);
+    if (intervalCount < 1) return [Math.round((lineCount - 1) / 2)];
+    return Array.from({ length: intervalCount + 1 }, (_, index) => (
+      Math.round((index * (lineCount - 1)) / intervalCount)
+    ));
+  };
+  const eastingLabels = Array.from({ length: frame.columns }, (_, index) => (
+    getGridLineLabel(llhcE, (frame.originEastingOffset ?? 0) + index)
+  ));
+  const northingLabels = Array.from({ length: frame.rows }, (_, index) => (
+    getGridLineLabel(llhcN, (frame.originNorthingOffset ?? 0) + index)
+  ));
+  const visibleEastingLabels = new Set(gridLabelIndices(frame.columns, eastingLabels));
+  const visibleNorthingLabels = new Set(gridLabelIndices(frame.rows, northingLabels));
 
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = '#0A1308';
@@ -743,8 +763,9 @@ function drawGrid(ctx, scenario, width, height, bounds = null, frameOverride = n
   ctx.font = FDC_CANVAS_FONT.numeric(gridFontSize, 500);
   ctx.textAlign = 'center';
   for (let i = 0; i < frame.columns; i++) {
+    if (!visibleEastingLabels.has(i)) continue;
     const x = frame.startX + i * frame.cellSize;
-    const label = getGridLineLabel(llhcE, (frame.originEastingOffset ?? 0) + i);
+    const label = eastingLabels[i];
     ctx.textBaseline = 'top';
     ctx.fillText(label, x, frame.startY + frame.gridHeight + 8);
     ctx.textBaseline = 'bottom';
@@ -754,8 +775,9 @@ function drawGrid(ctx, scenario, width, height, bounds = null, frameOverride = n
   // Northing labels: left and right
   ctx.textBaseline = 'middle';
   for (let i = 0; i < frame.rows; i++) {
+    if (!visibleNorthingLabels.has(i)) continue;
     const y = frame.startY + frame.gridHeight - i * frame.cellSize;
-    const label = getGridLineLabel(llhcN, (frame.originNorthingOffset ?? 0) + i);
+    const label = northingLabels[i];
     ctx.textAlign = 'right';
     ctx.fillText(label, frame.startX - 8, y);
     ctx.textAlign = 'left';
@@ -792,6 +814,7 @@ function drawCrosshairObject(ctx, x, y, color, annotations = {}) {
   const {
     showDot = true,
     upperRight,
+    upperRightFitCanvas = false,
     lowerRight,
     lowerLeft,
     upperLeft,
@@ -830,7 +853,7 @@ function drawCrosshairObject(ctx, x, y, color, annotations = {}) {
   ctx.font = FDC_CANVAS_FONT.numeric(fontSize, 700);
   ctx.fillStyle = labelColor;
 
-  function drawLines(text, anchorX, anchorY, align) {
+  function drawLines(text, anchorX, anchorY, align, maxWidth) {
     if (!text) return;
     const lines = String(text).split('\n').filter(Boolean);
     ctx.textAlign = align;
@@ -843,16 +866,31 @@ function drawCrosshairObject(ctx, x, y, color, annotations = {}) {
         ctx.lineWidth = labelHaloWidth;
         ctx.lineJoin = 'round';
         ctx.miterLimit = 2;
-        ctx.strokeText(line, anchorX, lineY);
+        if (maxWidth) ctx.strokeText(line, anchorX, lineY, maxWidth);
+        else ctx.strokeText(line, anchorX, lineY);
         ctx.restore();
       }
       ctx.fillStyle = labelColor;
-      ctx.fillText(line, anchorX, lineY);
+      if (maxWidth) ctx.fillText(line, anchorX, lineY, maxWidth);
+      else ctx.fillText(line, anchorX, lineY);
     });
   }
 
   if (upperRight) {
-    drawLines(upperRight, x + 10, y - 8, 'left');
+    if (upperRightFitCanvas) {
+      const canvasWidth = ctx.canvas.width / Math.abs(ctx.getTransform().a || 1);
+      const maxWidth = Math.max(40, canvasWidth - 12);
+      const textWidth = Math.min(maxWidth, Math.max(...String(upperRight).split('\n').map((line) => ctx.measureText(line).width)));
+      const labelX = Math.max(6, Math.min(x + 10, canvasWidth - textWidth - 6));
+      const shiftedLeft = labelX < x + 10;
+      const preferredY = y - 8 - (shiftedLeft ? lineGap : 0);
+      const labelY = shiftedLeft && preferredY < fontSize + 4
+        ? y + lineGap + 12
+        : Math.max(fontSize + 4, preferredY);
+      drawLines(upperRight, labelX, labelY, 'left', maxWidth);
+    } else {
+      drawLines(upperRight, x + 10, y - 8, 'left');
+    }
   }
 
   if (lowerRight) {
@@ -900,6 +938,29 @@ function getFiringUnitPlotColor(unit, alpha = 1) {
     return alpha >= 1 ? '#F4EBDD' : `rgba(244,235,221,${alpha})`;
   }
   return alpha >= 1 ? '#ffb380' : `rgba(255,179,128,${alpha})`;
+}
+
+const DIMMED_FIRING_POINT_COLOR = 'rgba(148,163,184,0.38)';
+
+function getFiringPointColorOverride(colorById, firingPointId) {
+  if (!colorById || firingPointId == null) return null;
+  const key = String(firingPointId);
+  let color = null;
+  if (colorById instanceof Map) {
+    color = colorById.get(key) ?? colorById.get(firingPointId) ?? null;
+  } else if (Object.prototype.hasOwnProperty.call(colorById, key)) {
+    color = colorById[key];
+  }
+  return typeof color === 'string' && color.trim() ? color : null;
+}
+
+function getFiringPointUnitLabelOverride(labelById, firingPointId) {
+  if (!labelById || firingPointId == null) return '';
+  const key = String(firingPointId);
+  const label = labelById instanceof Map
+    ? labelById.get(key) ?? labelById.get(firingPointId)
+    : labelById[key];
+  return typeof label === 'string' ? label.trim() : '';
 }
 
 function getMissionTargetPlotColor(alpha = 1) {
@@ -1066,18 +1127,34 @@ function drawFiringPointRecords(ctx, scenario, frame, options = {}) {
   for (const point of (firingPoints || [])) {
     if (point.easting == null || point.northing == null) continue;
     const unit = (firingUnits || []).find((item) => String(item.id) === String(point.firingUnitId));
-    const isActive = unit?.activeFiringPointId && String(unit.activeFiringPointId) === String(point.id);
+    const hasExplicitHubActivePoint = !options.dualFiringPointMode && options.activeFiringPointId != null;
+    const isActive = options.dualFiringPointMode
+      ? highlightedFiringPointIds.has(String(point.id))
+      : hasExplicitHubActivePoint
+        ? Boolean(options.activeFiringPointId) && String(options.activeFiringPointId) === String(point.id)
+        : unit?.activeFiringPointId && String(unit.activeFiringPointId) === String(point.id);
     const isSelectedEntity = selectedEntityId === `fp:${point.id}`;
     const isHighlightedPoint = hoverEntityId === `fp:${point.id}` || highlightedFiringPointIds.has(String(point.id));
-    const plotColor = getFiringUnitPlotColor(
-      unit,
-      isSelectedEntity ? 1 : isHighlightedPoint ? (hoverPulseOn ? 1 : 0.34) : isActive ? 1 : 0.34
-    );
+    const shouldNeutralDimPoint = hasExplicitHubActivePoint
+      && !isActive
+      && !isSelectedEntity
+      && !isHighlightedPoint;
+    const plotColor = getFiringPointColorOverride(options.firingPointColorById, point.id)
+      || (shouldNeutralDimPoint ? DIMMED_FIRING_POINT_COLOR : getFiringUnitPlotColor(
+        unit,
+        isSelectedEntity ? 1 : isHighlightedPoint ? (hoverPulseOn ? 1 : 0.34) : isActive ? 1 : options.dualFiringPointMode ? 0.72 : 0.34
+      ));
     const { x, y } = worldToCanvas(point.easting, point.northing, llhcE, llhcN, frame);
     const previewIndex = fpIndexById[String(point.id)];
+    const contextUnitLabel = getFiringPointUnitLabelOverride(options.firingPointUnitLabelById, point.id);
+    const activeUnitLabel = options.dualFiringPointMode
+      ? contextUnitLabel
+      : contextUnitLabel || formatFiringUnitName(unit);
     drawCrosshairObject(ctx, x, y, plotColor, {
       upperLeft: previewIndex ? String(previewIndex) : firingUnitPlotLabel(unit),
       upperLeftTight: true,
+      upperRight: isActive ? activeUnitLabel : null,
+      upperRightFitCanvas: isActive,
       lowerLeft: (isActive || isSelectedEntity) && point.altitude != null ? `${Math.round(point.altitude)}` : null,
       highlight: (isHighlightedPoint && hoverPulseOn) || isSelectedEntity,
       ...selectedChartLabelStyle(isSelectedEntity, labelScale),
@@ -1568,7 +1645,11 @@ export default function FiringChart({
   safetyPreviewLabelScale = 1,
   safetyPreviewEntityTypes = null,
   safetyPreviewShowFiringPoints = true,
+  dualFiringPointMode = false,
+  activeFiringPointId = null,
   safetyPreviewFpIndexById = null,
+  firingPointColorById = null,
+  firingPointUnitLabelById = null,
   safetyPreviewCffIndexByMissionId = null,
   safetyPreviewHighlightedFiringPointId = null,
   safetyPreviewHighlightedMissionId = null,
@@ -1888,6 +1969,10 @@ export default function FiringChart({
             labelScale: previewLabelScale,
             selectedEntityId: selectedEntity?.id || '',
             highlightedFiringPointId: safetyPreviewHighlightedFiringPointId,
+            firingPointColorById,
+            firingPointUnitLabelById,
+            dualFiringPointMode,
+            activeFiringPointId,
           });
         }
         drawHipShootOverlay(ctx, hipShootOverlay, llhcE, llhcN, frame);
@@ -1938,7 +2023,11 @@ export default function FiringChart({
     safetyPreviewLabelScale,
     safetyPreviewEntityTypes,
     safetyPreviewShowFiringPoints,
+    dualFiringPointMode,
+    activeFiringPointId,
     safetyPreviewFpIndexById,
+    firingPointColorById,
+    firingPointUnitLabelById,
     safetyPreviewCffIndexByMissionId,
     safetyPreviewHighlightedFiringPointId,
     safetyPreviewHighlightedMissionId,
