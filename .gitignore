@@ -2,18 +2,12 @@
 .DS_Store
 Thumbs.db
 
-# Local editor and agent configuration
+# Local editor and tool configuration
 .vscode/
 .idea/
 .agents/
 .claude/
-.codex/*
-!.codex/config.toml
-!.codex/FOLDER.md
-!.codex/agents/
-.codex/agents/*
-!.codex/agents/*.toml
-!.codex/agents/FOLDER.md
+.codex/
 
 # Environment files and credentials
 .env

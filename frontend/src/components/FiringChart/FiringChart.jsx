@@ -1,12 +1,21 @@
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { useScenario } from '../../context/ScenarioContext';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
-import { PencilLine, Trash2 } from 'lucide-react';
-import { expandScenarioGridCoord, expressRange10m, formatChargeCanonicalLabel, formatFiringUnitName, formatFuzeLabel, formatScenarioGridCoord, getSpecialInstructionValueList, missionDisplayName, parseScenarioGridCoord, pol } from '../../utils/military';
+import { EyeOff, PencilLine, Trash2 } from 'lucide-react';
+import { expandScenarioGridCoord, expressRange10m, formatChargeCanonicalLabel, formatFiringUnitName, formatFuzeLabel, formatScenarioGridCoord, getSpecialInstructionValueList, missionDisplayName, normalizeScenarioGridInput, parseScenarioGridCoord, pol } from '../../utils/military';
 import { FDC_CANVAS_FONT } from '../../styles/typography';
+import {
+  DIMMED_FIRING_POINT_COLOR,
+  OBSERVER_MARKER_COLOR,
+  OBSERVER_MARKER_DOT_RADIUS,
+  OBSERVER_MARKER_SHAPE,
+  getObserverTrianglePoints,
+  resolveDualFiringPointPlotColor,
+} from '../../utils/firingChartMarkers';
 import Modal from '../common/Modal';
+import GridCoordinateInput from '../common/GridCoordinateInput';
 
 const GRID_SUBUNITS_PER_LINE = 100;
 const MIN_GRID_COLUMNS = 4;
@@ -34,32 +43,34 @@ const EMPTY_TARGET_FORM = {
   altitude: '',
 };
 
-function missionTargetVisible(mission) {
-  return mission?.cff?.targetVisible !== false;
+function missionTargetVisible(mission, respectStoredVisibility = true) {
+  return !respectStoredVisibility || mission?.cff?.targetVisible !== false;
 }
 
 function missionHasTargetCoordinates(mission) {
   return mission?.cff?.targetEasting != null && mission?.cff?.targetNorthing != null;
 }
 
-function positionVisible(position) {
-  return position?.visible !== false;
+function positionVisible(position, respectStoredVisibility = true) {
+  return !respectStoredVisibility || position?.visible !== false;
 }
 
-function buildPositionEntity(position) {
+function buildPositionEntity(position, options = {}) {
   if (!position || position.easting == null || position.northing == null) return null;
+  const respectStoredVisibility = options.respectStoredVisibility !== false;
   return {
     id: `pos:${position.id}`,
     type: position.type,
     label: position.targetNumber || position.label,
     easting: position.easting,
     northing: position.northing,
-    visible: positionVisible(position),
+    visible: positionVisible(position, respectStoredVisibility),
   };
 }
 
-function buildMissionTargetEntity(mission) {
-  if (!missionTargetVisible(mission) || !missionHasTargetCoordinates(mission)) return null;
+function buildMissionTargetEntity(mission, options = {}) {
+  const respectStoredVisibility = options.respectStoredVisibility !== false;
+  if (!missionTargetVisible(mission, respectStoredVisibility) || !missionHasTargetCoordinates(mission)) return null;
   return {
     id: `tgt:${mission.id}`,
     type: 'TGT',
@@ -79,6 +90,10 @@ function isCffTargetEntity(entity) {
 
 function isManualTargetPositionEntity(entity) {
   return isScenarioPositionEntity(entity) && String(entity?.type || '').toUpperCase() === 'TARGET';
+}
+
+function isObserverEntity(entity) {
+  return String(entity?.id || '').startsWith('ob:') && entity?.type === 'OB';
 }
 
 function isTextEntryEventTarget(target) {
@@ -139,7 +154,7 @@ function getPointOffsetUnits(value, baseValue) {
   return (point - base) / GRID_SUBUNITS_PER_LINE;
 }
 
-function getChartFitBounds(scenario, missions, selectedPoint = null, dragState = null, hoverInfo = null) {
+function getChartFitBounds(scenario, missions, selectedPoint = null, dragState = null, hoverInfo = null, entityOptions = {}) {
   if (!scenario) return null;
   const offsets = [];
 
@@ -150,7 +165,7 @@ function getChartFitBounds(scenario, missions, selectedPoint = null, dragState =
     offsets.push({ eastingOffset, northingOffset });
   }
 
-  for (const entity of collectChartEntities(scenario, missions)) {
+  for (const entity of collectChartEntities(scenario, missions, entityOptions)) {
     addPoint(entity.easting, entity.northing);
   }
 
@@ -318,8 +333,13 @@ function getSafetyFitBounds(scenario, safetyCorners = [], safetyDiagram = null, 
         cffIndexByMissionId: options.safetyPreviewCffIndexByMissionId,
         entityTypes: options.safetyPreviewEntityTypes,
         showFiringPoints: options.safetyPreviewShowFiringPoints,
+        hiddenEntityIds: options.hiddenEntityIds,
+        respectStoredVisibility: options.respectStoredVisibility,
       })
-      : collectChartEntities(scenario, options.missions || []);
+      : collectChartEntities(scenario, options.missions || [], {
+        hiddenEntityIds: options.hiddenEntityIds,
+        respectStoredVisibility: options.respectStoredVisibility,
+      });
     for (const entity of chartEntities) {
       addPoint(entity.easting, entity.northing);
     }
@@ -526,8 +546,12 @@ function getChartRenderSize(rect, safetyMode = false) {
   };
 }
 
-function collectChartEntities(scenario, missions) {
+function collectChartEntities(scenario, missions, options = {}) {
   const entities = [];
+  const hiddenEntityIds = options.hiddenEntityIds instanceof Set
+    ? options.hiddenEntityIds
+    : new Set((options.hiddenEntityIds || []).map(String));
+  const respectStoredVisibility = options.respectStoredVisibility !== false;
 
   for (const unit of (scenario.firingUnits || [])) {
     if (unit.easting == null || unit.northing == null) continue;
@@ -544,6 +568,7 @@ function collectChartEntities(scenario, missions) {
 
   for (const observer of (scenario.observers || [])) {
     if (observer.easting == null || observer.northing == null) continue;
+    if (hiddenEntityIds.has(`ob:${observer.id}`)) continue;
     entities.push({
       id: `ob:${observer.id}`,
       type: 'OB',
@@ -554,33 +579,39 @@ function collectChartEntities(scenario, missions) {
   }
 
   for (const pos of (scenario.positions || [])) {
-    const entity = buildPositionEntity(pos);
+    const entity = buildPositionEntity(pos, { respectStoredVisibility });
     if (!entity || !entity.visible) continue;
+    if (hiddenEntityIds.has(entity.id)) continue;
     entities.push(entity);
   }
 
   for (const mission of (missions || [])) {
-    const entity = buildMissionTargetEntity(mission);
+    const entity = buildMissionTargetEntity(mission, { respectStoredVisibility });
+    if (entity && hiddenEntityIds.has(entity.id)) continue;
     if (entity) entities.push(entity);
   }
 
   return entities;
 }
 
-function findPreviewEntityById(scenario, missions, entityId) {
+function findPreviewEntityById(scenario, missions, entityId, options = {}) {
   const id = String(entityId || '');
   if (!id) return null;
+  const hiddenEntityIds = options.hiddenEntityIds instanceof Set
+    ? options.hiddenEntityIds
+    : new Set((options.hiddenEntityIds || []).map(String));
+  if (hiddenEntityIds.has(id)) return null;
   if (id.startsWith('pos:')) {
     const positionId = id.replace(/^pos:/, '');
     const position = (scenario?.positions || []).find((item) => String(item.id) === positionId);
-    return buildPositionEntity(position);
+    return buildPositionEntity(position, options);
   }
   if (id.startsWith('tgt:')) {
     const missionId = id.replace(/^tgt:/, '');
     const mission = (missions || []).find((item) => String(item.id) === missionId);
-    return buildMissionTargetEntity(mission);
+    return buildMissionTargetEntity(mission, options);
   }
-  return collectChartEntities(scenario, missions).find((entity) => entity.id === id) || null;
+  return collectChartEntities(scenario, missions, options).find((entity) => entity.id === id) || null;
 }
 
 function collectSafetyPreviewEntities(scenario, missions, options = {}) {
@@ -589,7 +620,10 @@ function collectSafetyPreviewEntities(scenario, missions, options = {}) {
     ? new Set(options.entityTypes.map((item) => String(item)))
     : null;
   const allowType = (type) => !allowedTypes || allowedTypes.has(String(type));
-  const entities = collectChartEntities(scenario, missions).filter((entity) => allowType(entity.type)).map((entity) => {
+  const entities = collectChartEntities(scenario, missions, {
+    hiddenEntityIds: options.hiddenEntityIds,
+    respectStoredVisibility: options.respectStoredVisibility,
+  }).filter((entity) => allowType(entity.type)).map((entity) => {
     if (entity.type !== 'TGT') return entity;
     const missionId = String(entity.id || '').replace(/^tgt:/, '');
     const mission = (missions || []).find((item) => String(item.id) === missionId);
@@ -813,6 +847,7 @@ function drawGrid(ctx, scenario, width, height, bounds = null, frameOverride = n
 function drawCrosshairObject(ctx, x, y, color, annotations = {}) {
   const {
     showDot = true,
+    markerShape = 'CROSSHAIR',
     upperRight,
     upperRightFitCanvas = false,
     lowerRight,
@@ -824,31 +859,51 @@ function drawCrosshairObject(ctx, x, y, color, annotations = {}) {
     labelColor = color,
     labelHaloColor = 'rgba(2,6,3,0.95)',
     labelHaloWidth = 0,
+    glow = false,
+    glowColor = color,
+    glowBlur = 12,
   } = annotations;
   const safeFontScale = Number.isFinite(Number(fontScale)) ? Math.max(0.55, Math.min(1.75, Number(fontScale))) : 1;
   const fontSize = Math.max(8, Math.round(14 * safeFontScale));
   const lineGap = Math.max(10, Math.round(15 * safeFontScale));
 
+  ctx.save();
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.lineWidth = highlight ? 2.4 : 1.75;
+  if (glow) {
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = glowBlur;
+  }
+
+  if (markerShape === OBSERVER_MARKER_SHAPE) {
+    const [top, bottomLeft, bottomRight] = getObserverTrianglePoints(x, y);
+    ctx.beginPath();
+    ctx.moveTo(top.x, top.y);
+    ctx.lineTo(bottomLeft.x, bottomLeft.y);
+    ctx.lineTo(bottomRight.x, bottomRight.y);
+    ctx.closePath();
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(x, y - 10);
+    ctx.lineTo(x, y - 3);
+    ctx.moveTo(x, y + 3);
+    ctx.lineTo(x, y + 10);
+    ctx.moveTo(x - 10, y);
+    ctx.lineTo(x - 3, y);
+    ctx.moveTo(x + 3, y);
+    ctx.lineTo(x + 10, y);
+    ctx.stroke();
+  }
 
   if (showDot) {
     ctx.beginPath();
-    ctx.arc(x, y, 1, 0, Math.PI * 2);
+    ctx.arc(x, y, markerShape === OBSERVER_MARKER_SHAPE ? OBSERVER_MARKER_DOT_RADIUS : 1, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.beginPath();
-  ctx.moveTo(x, y - 10);
-  ctx.lineTo(x, y - 3);
-  ctx.moveTo(x, y + 3);
-  ctx.lineTo(x, y + 10);
-  ctx.moveTo(x - 10, y);
-  ctx.lineTo(x - 3, y);
-  ctx.moveTo(x + 3, y);
-  ctx.lineTo(x + 10, y);
-  ctx.stroke();
+  ctx.restore();
 
   ctx.font = FDC_CANVAS_FONT.numeric(fontSize, 700);
   ctx.fillStyle = labelColor;
@@ -940,7 +995,7 @@ function getFiringUnitPlotColor(unit, alpha = 1) {
   return alpha >= 1 ? '#ffb380' : `rgba(255,179,128,${alpha})`;
 }
 
-const DIMMED_FIRING_POINT_COLOR = 'rgba(148,163,184,0.38)';
+const ACTIVE_HUB_FIRING_POINT_COLOR = '#a3e635';
 
 function getFiringPointColorOverride(colorById, firingPointId) {
   if (!colorById || firingPointId == null) return null;
@@ -984,9 +1039,14 @@ function drawPositions(ctx, scenario, missions, frame, options = {}) {
   const hoverPulseOn = Boolean(options.hoverPulseOn);
   const labelScale = options.labelScale ?? 1;
   const selectedEntityId = options.selectedEntityId || '';
+  const hiddenEntityIds = options.hiddenEntityIds instanceof Set
+    ? options.hiddenEntityIds
+    : new Set((options.hiddenEntityIds || []).map(String));
+  const respectStoredVisibility = options.respectStoredVisibility !== false;
   const activeMissionId = options.activeMissionId == null ? '' : String(options.activeMissionId);
   const highlightedMissionIds = makeIdSet(options.highlightedMissionId);
   const staticHighlightedMissionIds = makeIdSet(options.staticHighlightedMissionId);
+  const selectedMissionIds = makeIdSet(options.selectedMissionIds);
   const allowedTypes = Array.isArray(options.entityTypes)
     ? new Set(options.entityTypes.map((item) => String(item)))
     : null;
@@ -1006,9 +1066,11 @@ function drawPositions(ctx, scenario, missions, frame, options = {}) {
 
   if (allowType('OB')) for (const observer of (observers || [])) {
     if (observer.easting == null || observer.northing == null) continue;
+    if (hiddenEntityIds.has(`ob:${observer.id}`)) continue;
     const { x, y } = worldToCanvas(observer.easting, observer.northing, llhcE, llhcN, frame);
     const isSelectedEntity = selectedEntityId === `ob:${observer.id}`;
-    drawCrosshairObject(ctx, x, y, '#93c5fd', {
+    drawCrosshairObject(ctx, x, y, OBSERVER_MARKER_COLOR, {
+      markerShape: OBSERVER_MARKER_SHAPE,
       upperRight: observer.shortName || observer.callSign,
       lowerLeft: observer.altitude != null ? `${Math.round(observer.altitude)}` : null,
       highlight: isSelectedEntity,
@@ -1018,7 +1080,8 @@ function drawPositions(ctx, scenario, missions, frame, options = {}) {
 
   if (allowType('GP') || allowType('OP') || allowType('KP') || allowType('TARGET')) for (const pos of (positions || [])) {
     if (!allowType(pos.type)) continue;
-    if (!positionVisible(pos)) continue;
+    if (!positionVisible(pos, respectStoredVisibility)) continue;
+    if (hiddenEntityIds.has(`pos:${pos.id}`)) continue;
     if (pos.easting == null || pos.northing == null) continue;
     const { x, y } = worldToCanvas(pos.easting, pos.northing, llhcE, llhcN, frame);
     const targetNotes = [formatChargeLabel(pos.charge), pos.highAngle ? 'ยญ.' : null].filter(Boolean).join('\n');
@@ -1034,7 +1097,8 @@ function drawPositions(ctx, scenario, missions, frame, options = {}) {
   }
 
   if (allowType('TGT')) for (const mission of (missions || [])) {
-    if (!missionTargetVisible(mission) || !missionHasTargetCoordinates(mission)) continue;
+    if (!missionTargetVisible(mission, respectStoredVisibility) || !missionHasTargetCoordinates(mission)) continue;
+    if (hiddenEntityIds.has(`tgt:${mission.id}`)) continue;
     const { targetEasting, targetNorthing } = mission.cff;
     const { x: tx, y: ty } = worldToCanvas(targetEasting, targetNorthing, llhcE, llhcN, frame);
     const missionFiringPoint = getMissionLineFiringPoint(scenario, mission);
@@ -1085,23 +1149,34 @@ function drawPositions(ctx, scenario, missions, frame, options = {}) {
     const targetNumber = mission.cff?.targetNumber || mission.targetNumber || missionDisplayName(mission);
     const isSelectedEntity = selectedEntityId === `tgt:${mission.id}`;
     const isSelectedMission = activeMissionId === String(mission.id);
+    const isDualSelectedMission = selectedMissionIds.has(String(mission.id));
     const isHighlightedMission = hoverEntityId === `tgt:${mission.id}` || highlightedMissionIds.has(String(mission.id));
     const isStaticHighlightedMission = staticHighlightedMissionIds.has(String(mission.id));
     const isBrightPulse = isHighlightedMission && hoverPulseOn;
-    const shouldShowFullTargetData = isSelectedMission || isHighlightedMission || isStaticHighlightedMission || isSelectedEntity;
-    const targetColor = getMissionTargetPlotColor(
-      isHighlightedMission
-        ? (hoverPulseOn ? 1 : 0.32)
-        : isSelectedEntity ? 1
-        : isStaticHighlightedMission ? 0.68
-        : isSelectedMission ? 1 : 0.32
-    );
+    const shouldShowFullTargetData = isDualSelectedMission || isSelectedMission || isHighlightedMission || isStaticHighlightedMission || isSelectedEntity;
+    const targetColor = isDualSelectedMission
+      ? '#ff304f'
+      : getMissionTargetPlotColor(
+          isHighlightedMission
+            ? (hoverPulseOn ? 1 : 0.32)
+            : isSelectedEntity
+              ? 1
+              : isStaticHighlightedMission
+                ? 0.68
+                : isSelectedMission ? 1 : 0.32
+        );
     drawCrosshairObject(ctx, tx, ty, targetColor, {
       upperRight: targetNumber,
       lowerRight: shouldShowFullTargetData ? targetFuze : null,
       lowerLeft: shouldShowFullTargetData ? targetAltitude : null,
       upperLeft: shouldShowFullTargetData ? [chargeUsed, highAngle].filter(Boolean).join('\n') : null,
-      highlight: isBrightPulse || isSelectedEntity,
+      highlight: isDualSelectedMission || isBrightPulse || isSelectedEntity,
+      glow: isDualSelectedMission,
+      glowColor: 'rgba(255,48,79,0.98)',
+      glowBlur: 14,
+      labelColor: isDualSelectedMission ? '#ff8294' : targetColor,
+      labelHaloColor: isDualSelectedMission ? 'rgba(45,0,8,0.98)' : 'rgba(2,6,3,0.95)',
+      labelHaloWidth: isDualSelectedMission ? 2 : 0,
       ...selectedChartLabelStyle(isSelectedEntity, labelScale),
     });
   }
@@ -1124,10 +1199,11 @@ function drawFiringPointRecords(ctx, scenario, frame, options = {}) {
     return String(unit?.unitName || 'FU').trim();
   }
 
-  for (const point of (firingPoints || [])) {
+  for (const [pointIndex, point] of (firingPoints || []).entries()) {
     if (point.easting == null || point.northing == null) continue;
     const unit = (firingUnits || []).find((item) => String(item.id) === String(point.firingUnitId));
-    const hasExplicitHubActivePoint = !options.dualFiringPointMode && options.activeFiringPointId != null;
+    const hasExplicitHubActivePoint = Boolean(options.singleActiveFiringPointMode)
+      && !options.dualFiringPointMode;
     const isActive = options.dualFiringPointMode
       ? highlightedFiringPointIds.has(String(point.id))
       : hasExplicitHubActivePoint
@@ -1135,27 +1211,35 @@ function drawFiringPointRecords(ctx, scenario, frame, options = {}) {
         : unit?.activeFiringPointId && String(unit.activeFiringPointId) === String(point.id);
     const isSelectedEntity = selectedEntityId === `fp:${point.id}`;
     const isHighlightedPoint = hoverEntityId === `fp:${point.id}` || highlightedFiringPointIds.has(String(point.id));
-    const shouldNeutralDimPoint = hasExplicitHubActivePoint
-      && !isActive
-      && !isSelectedEntity
-      && !isHighlightedPoint;
-    const plotColor = getFiringPointColorOverride(options.firingPointColorById, point.id)
-      || (shouldNeutralDimPoint ? DIMMED_FIRING_POINT_COLOR : getFiringUnitPlotColor(
-        unit,
-        isSelectedEntity ? 1 : isHighlightedPoint ? (hoverPulseOn ? 1 : 0.34) : isActive ? 1 : options.dualFiringPointMode ? 0.72 : 0.34
-      ));
+    const colorOverride = getFiringPointColorOverride(options.firingPointColorById, point.id);
+    const fallbackPlotColor = getFiringUnitPlotColor(
+      unit,
+      isSelectedEntity ? 1 : isHighlightedPoint ? (hoverPulseOn ? 1 : 0.34) : isActive ? 1 : options.dualFiringPointMode ? 0.72 : 0.34
+    );
+    const plotColor = hasExplicitHubActivePoint
+      ? (isActive ? ACTIVE_HUB_FIRING_POINT_COLOR : DIMMED_FIRING_POINT_COLOR)
+      : options.dualFiringPointMode
+        ? resolveDualFiringPointPlotColor({ isActive, colorOverride, fallbackColor: fallbackPlotColor })
+        : colorOverride || fallbackPlotColor;
     const { x, y } = worldToCanvas(point.easting, point.northing, llhcE, llhcN, frame);
     const previewIndex = fpIndexById[String(point.id)];
+    const firingPointSequence = previewIndex || pointIndex + 1;
     const contextUnitLabel = getFiringPointUnitLabelOverride(options.firingPointUnitLabelById, point.id);
     const activeUnitLabel = options.dualFiringPointMode
       ? contextUnitLabel
-      : contextUnitLabel || formatFiringUnitName(unit);
+      : hasExplicitHubActivePoint
+        ? contextUnitLabel
+        : contextUnitLabel || formatFiringUnitName(unit);
     drawCrosshairObject(ctx, x, y, plotColor, {
-      upperLeft: previewIndex ? String(previewIndex) : firingUnitPlotLabel(unit),
+      upperLeft: hasExplicitHubActivePoint
+        ? String(firingPointSequence)
+        : previewIndex ? String(previewIndex) : firingUnitPlotLabel(unit),
       upperLeftTight: true,
       upperRight: isActive ? activeUnitLabel : null,
       upperRightFitCanvas: isActive,
-      lowerLeft: (isActive || isSelectedEntity) && point.altitude != null ? `${Math.round(point.altitude)}` : null,
+      lowerLeft: (isActive || (!hasExplicitHubActivePoint && isSelectedEntity)) && point.altitude != null
+        ? `${Math.round(point.altitude)}`
+        : null,
       highlight: (isHighlightedPoint && hoverPulseOn) || isSelectedEntity,
       ...selectedChartLabelStyle(isSelectedEntity, labelScale),
     });
@@ -1646,6 +1730,7 @@ export default function FiringChart({
   safetyPreviewEntityTypes = null,
   safetyPreviewShowFiringPoints = true,
   dualFiringPointMode = false,
+  singleActiveFiringPointMode = false,
   activeFiringPointId = null,
   safetyPreviewFpIndexById = null,
   firingPointColorById = null,
@@ -1655,7 +1740,12 @@ export default function FiringChart({
   safetyPreviewHighlightedMissionId = null,
   safetyPreviewStaticHighlightedMissionId = null,
   safetyPreviewActiveMissionId = null,
+  safetyPreviewSelectedMissionIds = null,
   tpq36BurstOverlay = null,
+  visibilityPolicy = 'canonical',
+  hiddenEntityIds = null,
+  onHideEntity = null,
+  onEditObserver = null,
   safetyCorners = [],
   safetyGtlLine = null,
   onSafetyCornerClick = null,
@@ -1682,16 +1772,28 @@ export default function FiringChart({
   const [polarSelection, setPolarSelection] = useState(null);
   const [dragState, setDragState] = useState(null);
   const [hoverInfo, setHoverInfo] = useState(null);
-  const [hoverPulseOn, setHoverPulseOn] = useState(false);
+  const hoverPulseOn = Boolean(safetyPreviewMode && (
+    hoverInfo?.targetEntity?.type === 'FP'
+    || hoverInfo?.targetEntity?.type === 'TGT'
+    || safetyPreviewHighlightedFiringPointId != null
+    || safetyPreviewHighlightedMissionId != null
+  ));
   const [editingPositionId, setEditingPositionId] = useState(null);
   const [posForm, setPosForm] = useState(EMPTY_TARGET_FORM);
   const [unitForm, setUnitForm] = useState(EMPTY_UNIT_FORM);
   const [observerForm, setObserverForm] = useState(EMPTY_OBSERVER_FORM);
   const [savingUnit, setSavingUnit] = useState(false);
+  const [hidingSelectedEntity, setHidingSelectedEntity] = useState(false);
   const entitiesRef = useRef([]);
 
-  const canEdit = ['ADMIN', 'FDO', 'HCO'].includes(user.role);
+  const canEdit = ['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(user.role);
   const canModifyCffTarget = ['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(user.role);
+  const chartEntityOptions = useMemo(() => ({
+    hiddenEntityIds: hiddenEntityIds instanceof Set
+      ? hiddenEntityIds
+      : new Set((hiddenEntityIds || []).map(String)),
+    respectStoredVisibility: visibilityPolicy !== 'user',
+  }), [hiddenEntityIds, visibilityPolicy]);
 
   const [safetyZoom, setSafetyZoom] = useState(1);
   const [safetyPanOffset, setSafetyPanOffset] = useState({ e: 0, n: 0 });
@@ -1722,6 +1824,8 @@ export default function FiringChart({
           hipShootOverlay,
           tpq36BurstOverlay,
           missions,
+          hiddenEntityIds: chartEntityOptions.hiddenEntityIds,
+          respectStoredVisibility: chartEntityOptions.respectStoredVisibility,
         }
       );
     }
@@ -1747,31 +1851,7 @@ export default function FiringChart({
     safetyPreviewCffIndexByMissionId,
     hipShootOverlay,
     tpq36BurstOverlay,
-  ]);
-
-  useEffect(() => {
-    const type = hoverInfo?.targetEntity?.type;
-    const shouldBlink = safetyPreviewMode && (
-      type === 'FP'
-      || type === 'TGT'
-      || safetyPreviewHighlightedFiringPointId != null
-      || safetyPreviewHighlightedMissionId != null
-    );
-    if (!shouldBlink) {
-      setHoverPulseOn(false);
-      return undefined;
-    }
-    setHoverPulseOn(true);
-    const interval = window.setInterval(() => {
-      setHoverPulseOn((prev) => !prev);
-    }, 350);
-    return () => window.clearInterval(interval);
-  }, [
-    hoverInfo?.targetEntity?.id,
-    hoverInfo?.targetEntity?.type,
-    safetyPreviewMode,
-    safetyPreviewHighlightedFiringPointId,
-    safetyPreviewHighlightedMissionId,
+    chartEntityOptions,
   ]);
 
   // Wheel / pinch zoom — only in safetyMode, passive:false to prevent page scroll
@@ -1833,7 +1913,7 @@ export default function FiringChart({
   }
 
   function getCurrentChartBounds() {
-    return getChartFitBounds(scenario, missions, selectedPoint, dragState);
+    return getChartFitBounds(scenario, missions, selectedPoint, dragState, null, chartEntityOptions);
   }
 
   function getCurrentGridFrame() {
@@ -1860,13 +1940,18 @@ export default function FiringChart({
     if (!canvas || !scenario) return;
 
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = chartSize.width * dpr;
-    canvas.height = chartSize.height * dpr;
-    canvas.style.width = `${chartSize.width}px`;
-    canvas.style.height = `${chartSize.height}px`;
+    const pixelWidth = Math.max(1, Math.round(chartSize.width * dpr));
+    const pixelHeight = Math.max(1, Math.round(chartSize.height * dpr));
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+    const cssWidth = `${chartSize.width}px`;
+    const cssHeight = `${chartSize.height}px`;
+    if (canvas.style.width !== cssWidth) canvas.style.width = cssWidth;
+    if (canvas.style.height !== cssHeight) canvas.style.height = cssHeight;
 
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, chartSize.width, chartSize.height);
 
     if (safetyMode) {
       const overlayOpacityValue = Number(safetyPreviewOverlayOpacity);
@@ -1948,6 +2033,8 @@ export default function FiringChart({
           cffIndexByMissionId: safetyPreviewCffIndexByMissionId,
           entityTypes: safetyPreviewEntityTypes,
           showFiringPoints: safetyPreviewShowFiringPoints,
+          hiddenEntityIds: chartEntityOptions.hiddenEntityIds,
+          respectStoredVisibility: chartEntityOptions.respectStoredVisibility,
         });
         drawPositions(ctx, scenario, missions, frame, {
           drawMissionLines: false,
@@ -1959,7 +2046,10 @@ export default function FiringChart({
           activeMissionId: safetyPreviewActiveMissionId,
           highlightedMissionId: safetyPreviewHighlightedMissionId,
           staticHighlightedMissionId: safetyPreviewStaticHighlightedMissionId,
+          selectedMissionIds: safetyPreviewSelectedMissionIds,
           entityTypes: safetyPreviewEntityTypes,
+          hiddenEntityIds: chartEntityOptions.hiddenEntityIds,
+          respectStoredVisibility: chartEntityOptions.respectStoredVisibility,
         });
         if (safetyPreviewShowFiringPoints) {
           drawFiringPointRecords(ctx, scenario, frame, {
@@ -1972,6 +2062,7 @@ export default function FiringChart({
             firingPointColorById,
             firingPointUnitLabelById,
             dualFiringPointMode,
+            singleActiveFiringPointMode,
             activeFiringPointId,
           });
         }
@@ -1986,16 +2077,18 @@ export default function FiringChart({
       return;
     }
 
-    const bounds = getChartFitBounds(scenario, missions, selectedPoint, dragState);
+    const bounds = getChartFitBounds(scenario, missions, selectedPoint, dragState, null, chartEntityOptions);
     const pannedFrame = alignFrameToScenarioGrid(
       getGridFrame(chartSize.width, chartSize.height, bounds),
       scenario
     );
     const frame = drawGrid(ctx, scenario, chartSize.width, chartSize.height, bounds, pannedFrame);
-    entitiesRef.current = collectChartEntities(scenario, missions);
+    entitiesRef.current = collectChartEntities(scenario, missions, chartEntityOptions);
     drawSafetyZone(ctx, scenario.safetyConfig, scenario.llhcEasting, scenario.llhcNorthing, frame);
     drawPositions(ctx, scenario, missions, frame, {
       selectedEntityId: selectedEntity?.id || '',
+      hiddenEntityIds: chartEntityOptions.hiddenEntityIds,
+      respectStoredVisibility: chartEntityOptions.respectStoredVisibility,
     });
     drawPolarSelection(ctx, scenario, frame, polarSelection);
     drawDragArrow(ctx, scenario, frame, dragState);
@@ -2024,6 +2117,7 @@ export default function FiringChart({
     safetyPreviewEntityTypes,
     safetyPreviewShowFiringPoints,
     dualFiringPointMode,
+    singleActiveFiringPointMode,
     activeFiringPointId,
     safetyPreviewFpIndexById,
     firingPointColorById,
@@ -2033,11 +2127,13 @@ export default function FiringChart({
     safetyPreviewHighlightedMissionId,
     safetyPreviewStaticHighlightedMissionId,
     safetyPreviewActiveMissionId,
+    safetyPreviewSelectedMissionIds,
     selectedEntity?.id,
     hoverInfo?.targetEntity?.id,
     hoverPulseOn,
     hipShootOverlay,
     tpq36BurstOverlay,
+    chartEntityOptions,
   ]);
 
   useEffect(() => {
@@ -2165,7 +2261,7 @@ export default function FiringChart({
 
   useEffect(() => {
     if (!selectedPreviewEntityRequest?.entityId || !scenario) return;
-    const entity = findPreviewEntityById(scenario, missions, selectedPreviewEntityRequest.entityId);
+    const entity = findPreviewEntityById(scenario, missions, selectedPreviewEntityRequest.entityId, chartEntityOptions);
     if (!entity) {
       onSelectedPreviewEntityChange?.(null);
       onSelectedPreviewEntityHandled?.();
@@ -2187,7 +2283,15 @@ export default function FiringChart({
     scenario,
     missions,
     onSelectedPreviewEntityChange,
+    chartEntityOptions,
   ]);
+
+  useEffect(() => {
+    if (!selectedEntity?.id || !chartEntityOptions.hiddenEntityIds.has(String(selectedEntity.id))) return;
+    setSelectedEntity(null);
+    setHoverInfo(null);
+    onSelectedPreviewEntityChange?.(null);
+  }, [chartEntityOptions, onSelectedPreviewEntityChange, selectedEntity?.id]);
 
   async function toggleFullscreen() {
     try {
@@ -2286,8 +2390,8 @@ export default function FiringChart({
       const payload = {
         firingUnitId: unitForm.firingUnitId,
         name: unitForm.name.trim(),
-        easting: unitForm.easting === '' ? '' : parseScenarioGridCoord(unitForm.easting, scenario.llhcEasting),
-        northing: unitForm.northing === '' ? '' : parseScenarioGridCoord(unitForm.northing, scenario.llhcNorthing),
+        easting: normalizeScenarioGridInput(unitForm.easting),
+        northing: normalizeScenarioGridInput(unitForm.northing),
         altitude: unitForm.altitude,
         setActive: true,
       };
@@ -2317,8 +2421,8 @@ export default function FiringChart({
         callSign: observerForm.callSign.trim(),
         name: observerForm.name.trim(),
         shortName: observerForm.shortName.trim(),
-        easting: observerForm.easting === '' ? '' : parseScenarioGridCoord(observerForm.easting, scenario.llhcEasting),
-        northing: observerForm.northing === '' ? '' : parseScenarioGridCoord(observerForm.northing, scenario.llhcNorthing),
+        easting: normalizeScenarioGridInput(observerForm.easting),
+        northing: normalizeScenarioGridInput(observerForm.northing),
         altitude: observerForm.altitude,
       };
 
@@ -2405,9 +2509,30 @@ export default function FiringChart({
 
   function getSelectedEntityPreviewEditLabel(entity = selectedEntity) {
     if (!safetyPreviewMode || !entity) return '';
+    if (isObserverEntity(entity) && typeof onEditObserver === 'function') return 'แก้ไข';
     if (isCffTargetEntity(entity) && canModifyCffTarget && typeof onEditMission === 'function') return 'แก้ไข';
     if (isManualTargetPositionEntity(entity) && canEdit) return 'แก้ไข';
     return '';
+  }
+
+  function getSelectedEntityPreviewHideLabel(entity = selectedEntity) {
+    if (!safetyPreviewMode || !entity || typeof onHideEntity !== 'function') return '';
+    if (isObserverEntity(entity) || isCffTargetEntity(entity) || isManualTargetPositionEntity(entity)) return 'ซ่อน';
+    return '';
+  }
+
+  async function hideSelectedPreviewEntity() {
+    if (!selectedEntity || !getSelectedEntityPreviewHideLabel() || hidingSelectedEntity) return;
+    setHidingSelectedEntity(true);
+    try {
+      const hidden = await onHideEntity(selectedEntity);
+      if (hidden === false) return;
+      setSelectedEntity(null);
+      onSelectedPreviewEntityChange?.(null);
+      setHoverInfo(null);
+    } finally {
+      setHidingSelectedEntity(false);
+    }
   }
 
   async function removeSelectedPreviewEntity() {
@@ -2469,6 +2594,15 @@ export default function FiringChart({
 
   function editSelectedPreviewEntity() {
     if (!safetyPreviewMode || !selectedEntity) return;
+
+    if (isObserverEntity(selectedEntity) && typeof onEditObserver === 'function') {
+      const observerId = String(selectedEntity.id || '').replace(/^ob:/, '');
+      onEditObserver(observerId);
+      setSelectedEntity(null);
+      onSelectedPreviewEntityChange?.(null);
+      setHoverInfo(null);
+      return;
+    }
 
     if (isCffTargetEntity(selectedEntity) && canModifyCffTarget && typeof onEditMission === 'function') {
       const missionId = String(selectedEntity.id || '').replace(/^tgt:/, '');
@@ -2594,6 +2728,8 @@ export default function FiringChart({
             cffIndexByMissionId: safetyPreviewCffIndexByMissionId,
             entityTypes: safetyPreviewEntityTypes,
             showFiringPoints: safetyPreviewShowFiringPoints,
+            hiddenEntityIds: chartEntityOptions.hiddenEntityIds,
+            respectStoredVisibility: chartEntityOptions.respectStoredVisibility,
           });
         }
         const targetEntity = findEntityAtPointer(pointer.x, pointer.y, safetyFrame);
@@ -2871,11 +3007,10 @@ export default function FiringChart({
                 </label>
                 <label className="flex w-[74px] flex-col items-center gap-0.5 text-xs text-gray-300">
                   <span>E</span>
-                  <input
+                  <GridCoordinateInput
                     className="input-field h-6 w-full px-2 py-0 text-center text-value"
                     value={posForm.easting}
-                    onChange={(e) => {
-                      const nextEasting = e.target.value;
+                    onValueChange={(nextEasting) => {
                       setPosForm((f) => ({ ...f, easting: nextEasting }));
                       syncSelectedPointFromCoords(nextEasting, posForm.northing);
                     }}
@@ -2884,11 +3019,10 @@ export default function FiringChart({
                 </label>
                 <label className="flex w-[74px] flex-col items-center gap-0.5 text-xs text-gray-300">
                   <span>N</span>
-                  <input
+                  <GridCoordinateInput
                     className="input-field h-6 w-full px-2 py-0 text-center text-value"
                     value={posForm.northing}
-                    onChange={(e) => {
-                      const nextNorthing = e.target.value;
+                    onValueChange={(nextNorthing) => {
                       setPosForm((f) => ({ ...f, northing: nextNorthing }));
                       syncSelectedPointFromCoords(posForm.easting, nextNorthing);
                     }}
@@ -2959,11 +3093,10 @@ export default function FiringChart({
                 </label>
                 <label className="flex w-[74px] flex-col items-center gap-0.5 text-xs text-gray-300">
                   <span>E</span>
-                  <input
+                  <GridCoordinateInput
                     className="input-field h-6 w-full px-2 py-0 text-center text-value"
                     value={posForm.easting}
-                    onChange={(e) => {
-                      const nextEasting = e.target.value;
+                    onValueChange={(nextEasting) => {
                       setPosForm((f) => ({ ...f, easting: nextEasting }));
                       syncSelectedPointFromCoords(nextEasting, posForm.northing);
                     }}
@@ -2972,11 +3105,10 @@ export default function FiringChart({
                 </label>
                 <label className="flex w-[74px] flex-col items-center gap-0.5 text-xs text-gray-300">
                   <span>N</span>
-                  <input
+                  <GridCoordinateInput
                     className="input-field h-6 w-full px-2 py-0 text-center text-value"
                     value={posForm.northing}
-                    onChange={(e) => {
-                      const nextNorthing = e.target.value;
+                    onValueChange={(nextNorthing) => {
                       setPosForm((f) => ({ ...f, northing: nextNorthing }));
                       syncSelectedPointFromCoords(posForm.easting, nextNorthing);
                     }}
@@ -3062,14 +3194,27 @@ export default function FiringChart({
                   AOL {selectedEntity.azimuthOfLay ?? '-'} / DF {selectedEntity.deflection ?? '-'}
                 </div>
               )}
-              {(getSelectedEntityPreviewEditLabel() || getSelectedEntityPreviewDeleteLabel()) && (
+              {(getSelectedEntityPreviewHideLabel() || getSelectedEntityPreviewEditLabel() || getSelectedEntityPreviewDeleteLabel()) && (
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  {getSelectedEntityPreviewHideLabel() && (
+                    <button
+                      type="button"
+                      className="fdc-chart-entity-action inline-flex items-center gap-1 border border-amber-400/60 bg-amber-950/55 px-2 py-1 font-condensed text-micro font-black uppercase tracking-wider text-amber-100 transition-colors hover:border-amber-300 hover:bg-amber-900/75 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                      onClick={hideSelectedPreviewEntity}
+                      disabled={hidingSelectedEntity}
+                      title="ซ่อนจาก Firing Chart สำหรับผู้ใช้นี้"
+                      aria-label={`ซ่อน ${selectedEntity.label} จาก Firing Chart สำหรับผู้ใช้นี้`}
+                    >
+                      <EyeOff size={12} strokeWidth={2.2} />
+                      <span>{hidingSelectedEntity ? '...' : getSelectedEntityPreviewHideLabel()}</span>
+                    </button>
+                  )}
                   {getSelectedEntityPreviewEditLabel() && (
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 border border-cyan-400/60 bg-cyan-950/55 px-2 py-1 font-condensed text-micro font-black uppercase tracking-wider text-cyan-100 transition-colors hover:border-cyan-300 hover:bg-cyan-900/75 hover:text-white"
+                      className="fdc-chart-entity-action inline-flex items-center gap-1 border border-cyan-400/60 bg-cyan-950/55 px-2 py-1 font-condensed text-micro font-black uppercase tracking-wider text-cyan-100 transition-colors hover:border-cyan-300 hover:bg-cyan-900/75 hover:text-white"
                       onClick={editSelectedPreviewEntity}
-                      title="Edit target"
+                      title={`แก้ไข ${selectedEntity.label}`}
                     >
                       <PencilLine size={12} strokeWidth={2.2} />
                       <span>{getSelectedEntityPreviewEditLabel()}</span>
@@ -3078,7 +3223,7 @@ export default function FiringChart({
                   {getSelectedEntityPreviewDeleteLabel() && (
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 border border-red-400/60 bg-red-950/55 px-2 py-1 font-condensed text-micro font-black uppercase tracking-wider text-red-200 transition-colors hover:border-red-300 hover:bg-red-900/75 hover:text-red-50"
+                      className="fdc-chart-entity-action inline-flex items-center gap-1 border border-red-400/60 bg-red-950/55 px-2 py-1 font-condensed text-micro font-black uppercase tracking-wider text-red-200 transition-colors hover:border-red-300 hover:bg-red-900/75 hover:text-red-50"
                       onClick={removeSelectedPreviewEntity}
                       title="Delete / Backspace"
                     >
@@ -3173,19 +3318,19 @@ export default function FiringChart({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="field-label">Easting</label>
-              <input
+              <GridCoordinateInput
                 className="input-field text-xs"
                 value={posForm.easting}
-                onChange={(e) => setPosForm((prev) => ({ ...prev, easting: e.target.value }))}
+                onValueChange={(value) => setPosForm((prev) => ({ ...prev, easting: value }))}
                 required
               />
             </div>
             <div>
               <label className="field-label">Northing</label>
-              <input
+              <GridCoordinateInput
                 className="input-field text-xs"
                 value={posForm.northing}
-                onChange={(e) => setPosForm((prev) => ({ ...prev, northing: e.target.value }))}
+                onValueChange={(value) => setPosForm((prev) => ({ ...prev, northing: value }))}
                 required
               />
             </div>
@@ -3302,19 +3447,19 @@ export default function FiringChart({
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="field-label">Easting</label>
-                  <input
+                  <GridCoordinateInput
                     className="input-field text-xs"
                     value={unitForm.easting}
-                    onChange={(e) => setUnitForm((prev) => ({ ...prev, easting: e.target.value }))}
+                    onValueChange={(value) => setUnitForm((prev) => ({ ...prev, easting: value }))}
                     placeholder="3899"
                   />
                 </div>
                 <div>
                   <label className="field-label">Northing</label>
-                  <input
+                  <GridCoordinateInput
                     className="input-field text-xs"
                     value={unitForm.northing}
-                    onChange={(e) => setUnitForm((prev) => ({ ...prev, northing: e.target.value }))}
+                    onValueChange={(value) => setUnitForm((prev) => ({ ...prev, northing: value }))}
                     placeholder="6718"
                   />
                 </div>
@@ -3385,19 +3530,19 @@ export default function FiringChart({
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="field-label">Easting</label>
-                  <input
+                  <GridCoordinateInput
                     className="input-field text-xs"
                     value={observerForm.easting}
-                    onChange={(e) => setObserverForm((prev) => ({ ...prev, easting: e.target.value }))}
+                    onValueChange={(value) => setObserverForm((prev) => ({ ...prev, easting: value }))}
                     placeholder="3899"
                   />
                 </div>
                 <div>
                   <label className="field-label">Northing</label>
-                  <input
+                  <GridCoordinateInput
                     className="input-field text-xs"
                     value={observerForm.northing}
-                    onChange={(e) => setObserverForm((prev) => ({ ...prev, northing: e.target.value }))}
+                    onValueChange={(value) => setObserverForm((prev) => ({ ...prev, northing: value }))}
                     placeholder="6718"
                   />
                 </div>
@@ -3489,20 +3634,20 @@ export default function FiringChart({
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="field-label">Easting</label>
-                  <input
+                  <GridCoordinateInput
                     className="input-field text-xs"
                     value={posForm.easting}
-                    onChange={(e) => setPosForm((prev) => ({ ...prev, easting: e.target.value }))}
+                    onValueChange={(value) => setPosForm((prev) => ({ ...prev, easting: value }))}
                     placeholder="3899"
                     required
                   />
                 </div>
                 <div>
                   <label className="field-label">Northing</label>
-                  <input
+                  <GridCoordinateInput
                     className="input-field text-xs"
                     value={posForm.northing}
-                    onChange={(e) => setPosForm((prev) => ({ ...prev, northing: e.target.value }))}
+                    onValueChange={(value) => setPosForm((prev) => ({ ...prev, northing: value }))}
                     placeholder="6718"
                     required
                   />

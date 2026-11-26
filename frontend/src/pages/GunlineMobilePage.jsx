@@ -1,14 +1,56 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Menu, X } from 'lucide-react';
+import { Menu, RefreshCw, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useScenario } from '../context/ScenarioContext';
 import { useSocket } from '../hooks/useSocket';
-import api from '../utils/api';
+import api, { subscribeMutationRefresh } from '../utils/api';
+import { createRefreshQueue } from '../utils/refreshQueue';
+import {
+  buildGunlineAmmoExpenditure,
+  clearGunlineUnreadEvidence,
+  findNewGunlineEvidence,
+  getGunlineRecordAmmo,
+  getGunlineRecordTimeSetting,
+  isGunlineTimeFuze,
+  latestGunlineRecord,
+  reconcileGunlineUnreadEvidence,
+} from '../utils/gunlineRecordUpdates';
+import { formatFuzeLabel, formatProjectileLabel } from '../utils/military';
 import HipShootFiringPointManager from '../components/CFF/HipShootFiringPointManager';
 import M17AdjustFiringPanel from '../components/M17/M17AdjustFiringPanel';
 import Modal from '../components/common/Modal';
+import FireAlertOverlay from '../components/common/FireAlertOverlay';
+import GunOperationalAlertOverlay from '../components/common/GunOperationalAlertOverlay';
+import { matchesXoFireAlert } from '../utils/fireAlert';
+import {
+  formatGunlineReadyActionDetail,
+  getGunlineFireActionDisplay,
+  getGunlineShotProgress,
+} from '../utils/gunlineShotProgress';
+import {
+  getGunlineActiveFiringPointId,
+  isGunlineActivePointError,
+} from '../utils/gunlineActiveFiringPoint';
+import {
+  getGunlineEndOfMissionUiState,
+  isGunlineEndOfMission,
+  isGunlineEndOfMissionError,
+} from '../utils/gunlineEndOfMission';
+import {
+  GUNLINE_RECONCILE_INTERVAL_MS,
+  GUNLINE_SYNC_EVENT_NAMES,
+  shouldForceGunlineSync,
+} from '../utils/gunlineSync';
+import useGunUserAssignments from '../hooks/useGunUserAssignments';
+import { gunAssignmentKey } from '../utils/gunUserAssignments';
+import GunUserAssignmentSelect from '../components/common/GunUserAssignmentSelect';
+import {
+  gunIncomingAlertDedupKeys,
+  matchesGunIncomingAlert,
+  shouldSuppressGunlineEvidenceAlert,
+} from '../utils/gunIncomingAlert';
 
 function text(value, fallback = '-') {
   if (value === undefined || value === null || value === '') return fallback;
@@ -34,6 +76,11 @@ function formatGridPart(value) {
 function formatFiringPointGrid(point) {
   if (!point) return '---- ----';
   return `${formatGridPart(point.easting)} ${formatGridPart(point.northing)}`;
+}
+
+function gunlineMappingScope(mapping) {
+  if (!mapping?.scenarioId || !mapping?.firingUnitId) return '';
+  return [mapping.scenarioId, mapping.firingUnitId, mapping.gunNumber || 'xo'].map(String).join(':');
 }
 
 function getCommandFiringPointId(command) {
@@ -78,10 +125,6 @@ function formatCffGrid(mission) {
   return `GRID ${formatGridPart(easting)} ${formatGridPart(northing)}`;
 }
 
-function recordAmmoLabel(record) {
-  return text(record?.ammoType || record?.fireType, '-');
-}
-
 function normalizeChargeLabel(value) {
   const normalized = String(value ?? '').trim().toUpperCase();
   if (!normalized) return '';
@@ -97,18 +140,29 @@ function compareChargeLabels(a, b) {
   return aValue.localeCompare(bValue, 'en', { numeric: true });
 }
 
-function buildStandardDetails(command) {
+function firstDetailValue(...values) {
+  return values.find((value) => value !== undefined && value !== null && value !== '') ?? null;
+}
+
+function buildStandardDetails(command, activeRecord = null, isAdjustFire = false) {
   const data = command?.commandData || {};
   const details = data.worksheetDetails || {};
-  const timeLabel = details.fuzeSetting ? 'ว.' : details.adjustEffect ? 'ใน ยผ.' : 'ว.';
+  const shotAmmo = isAdjustFire && activeRecord ? getGunlineRecordAmmo(activeRecord) : null;
+  const shotUsesTimeFuze = Boolean(shotAmmo && isGunlineTimeFuze(command, activeRecord));
+  const timeLabel = shotAmmo
+    ? shotUsesTimeFuze ? 'ว.' : details.adjustEffect ? 'ใน ยผ.' : 'ว.'
+    : details.fuzeSetting ? 'ว.' : details.adjustEffect ? 'ใน ยผ.' : 'ว.';
+  const timeValue = shotAmmo
+    ? shotUsesTimeFuze ? shotAmmo.fuzeSetting : details.adjustEffect
+    : details.fuzeSetting || details.adjustEffect;
   return [
     { label: 'หน่วยยิง', value: details.unitToFireLabel || data.unitToFire },
-    { label: 'จำนวน', value: details.roundsToFireLabel },
-    { label: 'กส.', value: details.projectile || data.projectile },
+    { label: 'จำนวน', value: firstDetailValue(shotAmmo?.count, details.roundsToFireLabel) },
+    { label: 'กส.', value: firstDetailValue(formatProjectileLabel(shotAmmo?.shell), details.projectile, data.projectile) },
     { label: 'งวดงาน', value: details.lot },
     { label: 'บจ.', value: details.charge || data.charge },
-    { label: 'ชนวน', value: details.fuze || data.fuze },
-    { label: timeLabel, value: details.fuzeSetting || details.adjustEffect },
+    { label: 'ชนวน', value: firstDetailValue(formatFuzeLabel(shotAmmo?.fuze), details.fuze, data.fuze) },
+    { label: timeLabel, value: timeValue },
     { label: 'ว.แล่น', value: details.timeOfFlight },
   ];
 }
@@ -120,15 +174,6 @@ function isFireForEffectRecord(record) {
     || normalized === 'ยผ'
     || normalized === 'FIRE FOR EFFECT'
     || normalized === 'FFE';
-}
-
-function getShotStatus(command, shotNumber, fallbackStatus) {
-  const key = String(shotNumber || 1);
-  const statuses = command?.commandData?.shotStatuses;
-  const hasShotStatuses = statuses && typeof statuses === 'object' && !Array.isArray(statuses) && Object.keys(statuses).length > 0;
-  const shotStatus = statuses?.[key]?.status;
-  if (hasShotStatuses) return String(shotStatus || 'NOT_READY').toUpperCase();
-  return String(shotStatus || fallbackStatus || commandStatus(command)).toUpperCase();
 }
 
 function getGunResponsibilityTone(command, record) {
@@ -160,11 +205,12 @@ function getGunResponsibilityTone(command, record) {
   };
 }
 
-function ModalShell({ title, children, onClose, placement = 'bottom' }) {
+function ModalShell({ title, children, onClose, placement = 'bottom', size = 'default' }) {
   const overlayAlign = placement === 'center' ? 'items-center' : 'items-end sm:items-center';
+  const wide = size === 'wide';
   return (
-    <div className={`fixed inset-0 z-50 flex ${overlayAlign} justify-center bg-black/80 p-3`}>
-      <div className="w-full max-w-md border border-fdc-olive bg-fdc-dark shadow-2xl shadow-black/70">
+    <div className={`fixed inset-0 z-50 flex ${overlayAlign} justify-center overscroll-contain bg-black/80 ${wide ? 'p-2 sm:p-3' : 'p-3'}`}>
+      <div className={`${wide ? 'flex h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col sm:h-[calc(100dvh-1.5rem)]' : 'w-full max-w-md'} border border-fdc-olive bg-fdc-dark shadow-2xl shadow-black/70`}>
         <div className="flex items-center justify-between border-b border-fdc-border px-4 py-3">
           <h2 className="text-h3 font-bold text-fdc-yellow">{title}</h2>
           <button
@@ -175,9 +221,124 @@ function ModalShell({ title, children, onClose, placement = 'bottom' }) {
             ปิด
           </button>
         </div>
-        <div className="max-h-[70dvh] overflow-y-auto p-4">
+        <div className={wide ? 'min-h-0 flex-1 overflow-hidden p-2 sm:p-4' : 'max-h-[70dvh] overflow-y-auto p-4'}>
           {children}
         </div>
+      </div>
+    </div>
+  );
+}
+
+const GUN_RECORD_COLUMN_WIDTHS = ['6.5rem', '9rem', '7rem', '7rem', '5.5rem', '6rem', '6rem', '6rem', '8rem'];
+
+function GunRecordTable({ sheet, command, activeRecord, onSelect }) {
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      {sheet.incompleteFireHistory ? (
+        <div className="border border-fdc-yellow/70 bg-fdc-yellow/10 px-3 py-2 text-center text-detail font-bold text-fdc-yellow" role="status">
+          ข้อมูล FIRE รายลูกไม่ครบ — ยอดจำหน่ายนับเฉพาะ FIRE ที่ยืนยันได้
+        </div>
+      ) : null}
+      {sheet.unassignedFiredCount ? (
+        <div className="border border-red-400/70 bg-red-950/40 px-3 py-2 text-center text-detail font-bold text-red-200" role="status">
+          พบ FIRE {sheet.unassignedFiredCount} นัดที่ไม่มี กส./ชนวนตรงกับ Record — ยังไม่รวมในยอดจำหน่าย
+        </div>
+      ) : null}
+
+      <div
+        className="min-h-0 flex-1 overflow-auto border border-fdc-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-yellow"
+        tabIndex={0}
+        aria-label="ตารางแผ่นบันทึกการยิง เลื่อนแนวนอนเพื่อดูทุกคอลัมน์"
+      >
+        <table className="w-full min-w-[62rem] table-fixed border-collapse font-ui">
+          <caption className="sr-only">แผ่นบันทึกการยิงและยอดจำหน่ายสะสมแยกตามชนิดกระสุน</caption>
+          <colgroup>
+            {GUN_RECORD_COLUMN_WIDTHS.map((width, index) => (
+              <col key={`${width}-${index}`} style={{ width }} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              {['บรรทัดที่', 'ประเภทการยิง', 'กส.', 'ชนวน', 'จำนวน', 'ว.', 'DF', 'QE', 'จำหน่ายสะสม'].map((label, index) => (
+                <th
+                  key={label}
+                  scope="col"
+                  className={`sticky top-0 z-20 h-12 border-b border-r border-fdc-border bg-fdc-dark px-2 text-center text-label font-bold text-fdc-yellow last:border-r-0 ${index === 0 ? 'left-0 z-30' : ''}`}
+                >
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sheet.rows.map((item) => {
+              const row = item.record;
+              const selected = Number(activeRecord?.shotNumber) === Number(row.shotNumber);
+              const endOfMissionRow = row.syntheticEndOfMission === true
+                || String(row.recordFireType || row.fireType || '').includes('จบภารกิจ');
+              const timeFuze = isGunlineTimeFuze(command, row);
+              const timeSetting = getGunlineRecordTimeSetting(command, row);
+              const shotLabel = item.shotNumbers.length > 1
+                ? `${item.shotNumbers[0]}-${item.shotNumbers[item.shotNumbers.length - 1]}`
+                : String(item.shotNumbers[0] || row.shotNumber || '-');
+              return (
+                <tr
+                  key={`${command?.id || 'record'}-${row.shotNumber}-${item.lineNumber}`}
+                  onClick={() => {
+                    if (!endOfMissionRow) onSelect(row);
+                  }}
+                  className={`${endOfMissionRow ? 'cursor-default bg-red-950/45' : `cursor-pointer active:bg-fdc-olive/30 ${selected ? 'bg-fdc-yellow/10' : 'bg-black/20'}`} transition-colors`}
+                >
+                  <td className={`sticky left-0 z-10 h-14 border-b border-r border-fdc-border p-0 text-center ${endOfMissionRow ? 'bg-red-950/70' : 'bg-fdc-dark'} ${selected ? 'shadow-[inset_3px_0_0_#facc15]' : ''}`}>
+                    <button
+                      type="button"
+                      disabled={endOfMissionRow}
+                      aria-current={selected ? 'true' : undefined}
+                      aria-label={endOfMissionRow ? `บรรทัดที่ ${item.lineNumber} จบภารกิจ` : `เลือกบรรทัดที่ ${item.lineNumber} นัด ${shotLabel}`}
+                      className={`min-h-12 w-full px-2 text-center font-numeric text-body font-bold touch-manipulation ${endOfMissionRow ? 'text-red-200' : selected ? 'text-fdc-yellow' : 'text-fdc-text'}`}
+                    >
+                      {item.lineNumber}
+                    </button>
+                  </td>
+                  <td className={`h-14 border-b border-r border-fdc-border px-2 text-center text-label font-bold ${endOfMissionRow ? 'text-red-200' : 'text-fdc-text'}`}>
+                    {text(row.recordFireType || row.fireType, '-')}
+                  </td>
+                  <td className="h-14 border-b border-r border-fdc-border px-2 text-center text-body font-bold text-fdc-text">{endOfMissionRow ? '' : item.shell}</td>
+                  <td className={`h-14 border-b border-r border-fdc-border px-2 text-center text-body font-bold ${timeFuze ? 'text-lime-300' : 'text-fdc-text'}`}>{endOfMissionRow ? '' : item.fuze}</td>
+                  <td className="h-14 border-b border-r border-fdc-border px-2 text-center font-numeric text-body font-bold text-fdc-yellow">{endOfMissionRow ? '' : text(row.count)}</td>
+                  <td className="h-14 border-b border-r border-fdc-border px-2 text-center font-numeric text-body font-bold text-lime-300">{endOfMissionRow ? '' : timeSetting ?? ''}</td>
+                  <td className="h-14 border-b border-r border-fdc-border px-2 text-center font-numeric text-body font-bold text-lime-300">{endOfMissionRow ? '' : padMil(row.df)}</td>
+                  <td className="h-14 border-b border-r border-fdc-border px-2 text-center font-numeric text-body font-bold text-lime-300">{endOfMissionRow ? '' : padMil(row.qe)}</td>
+                  <td className="h-14 border-b border-fdc-border px-2 text-center font-numeric text-h3 font-bold text-fdc-yellow">{item.cumulativeExpended ?? ''}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        <table className="mt-4 w-full min-w-[62rem] table-fixed border-collapse font-ui" aria-label="สรุปจำหน่ายกระสุนแยกชนิด">
+          <caption className="border-b border-fdc-border bg-fdc-olive/20 px-3 py-3 text-center text-h3 font-bold text-fdc-yellow">
+            สรุปจำหน่ายกระสุน
+          </caption>
+          <thead>
+            <tr>
+              {['กส.', 'ชนวน', 'รวมจำหน่าย'].map((label) => (
+                <th key={label} scope="col" className="h-11 border-b border-r border-fdc-border bg-fdc-dark px-3 text-center text-label font-bold text-fdc-yellow last:border-r-0">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sheet.totals.map((total) => (
+              <tr key={total.key} className="bg-black/20">
+                <td className="h-12 border-b border-r border-fdc-border px-3 text-center text-body font-bold text-fdc-text">{total.shell}</td>
+                <td className="h-12 border-b border-r border-fdc-border px-3 text-center text-body font-bold text-fdc-text">{total.fuze}</td>
+                <td className="h-12 border-b border-fdc-border px-3 text-center font-numeric text-h3 font-bold text-fdc-yellow">{total.expended}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -190,6 +351,11 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
   const scenarioContext = useScenario();
   const isXo = operator === 'xo';
   const apiBase = isXo ? '/xo' : '/gunline';
+  const gunUserAssignments = useGunUserAssignments({
+    scenarioId: initialMapping?.scenarioId || scenarioContext?.scenario?.id || '',
+    firingUnitId: isXo ? initialMapping?.firingUnitId || '' : '',
+    enabled: isXo,
+  });
 
   const [mapping, setMapping] = useState(initialMapping);
   const [commands, setCommands] = useState([]);
@@ -214,10 +380,25 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
   const [m17Loading, setM17Loading] = useState(false);
   const [m17Error, setM17Error] = useState('');
   const [loading, setLoading] = useState(true);
+  const [manualSyncing, setManualSyncing] = useState(false);
   const [error, setError] = useState('');
   const [actionBusy, setActionBusy] = useState('');
+  const [evidenceAlert, setEvidenceAlert] = useState(null);
+  const [unreadEvidenceByCommandId, setUnreadEvidenceByCommandId] = useState({});
   const receivedPostedRef = useRef(new Set());
   const lastCommandIdRef = useRef(null);
+  const refreshQueueRef = useRef(null);
+  const loadGenerationRef = useRef(0);
+  const mappingRef = useRef(initialMapping);
+  const commandsRef = useRef([]);
+  const selectedCommandIdRef = useRef(null);
+  const selectedFiringPointIdRef = useRef(null);
+  const evidenceScopeRef = useRef('');
+  const evidenceBaselineReadyRef = useRef(false);
+  const evidenceAlertSequenceRef = useRef(0);
+  const evidenceAlertRef = useRef(null);
+  const evidenceAlertTimerRef = useRef(null);
+  const incomingAlertDedupRef = useRef(new Map());
 
   const firingPoints = useMemo(() => mapping?.firingUnit?.firingPoints || [], [mapping]);
   const gunNumbers = useMemo(() => {
@@ -228,34 +409,218 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
     return [...values].sort((a, b) => a - b);
   }, [commands, isXo, mapping?.firingUnit?.gunCount]);
   const selectedFiringPoint = useMemo(
-    () => firingPoints.find((point) => point.id === selectedFiringPointId) || firingPoints[0] || null,
-    [firingPoints, selectedFiringPointId],
+    () => firingPoints.find((point) => String(point.id) === String(selectedFiringPointId || ''))
+      || (isXo ? firingPoints[0] : null)
+      || null,
+    [firingPoints, isXo, selectedFiringPointId],
   );
 
-  const loadGunline = useCallback(async ({ silent = false } = {}) => {
+  const showNewEvidenceAlert = useCallback((mode, update, command, totalUpdates) => {
+    if (mode === 'other' && evidenceAlertRef.current?.mode === 'current') return;
+    const sequence = evidenceAlertSequenceRef.current + 1;
+    evidenceAlertSequenceRef.current = sequence;
+    if (evidenceAlertTimerRef.current) window.clearTimeout(evidenceAlertTimerRef.current);
+    const nextAlert = {
+      sequence,
+      mode,
+      targetLabel: cleanTargetNumber(command),
+      shotNumber: update?.shotNumber || 1,
+      totalUpdates: Math.max(1, Number(totalUpdates) || 1),
+      isUpdated: Boolean(update?.isUpdated),
+      kind: update?.kind || 'EVIDENCE',
+    };
+    evidenceAlertRef.current = nextAlert;
+    setEvidenceAlert(nextAlert);
+    const durationMs = mode === 'current' ? 5100 : 700;
+    evidenceAlertTimerRef.current = window.setTimeout(() => {
+      if (evidenceAlertRef.current?.sequence === sequence) evidenceAlertRef.current = null;
+      setEvidenceAlert((current) => (current?.sequence === sequence ? null : current));
+      evidenceAlertTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  const showIncomingGunAlert = useCallback((alert) => {
+    const selectedCommandKey = String(selectedCommandIdRef.current || '');
+    const incomingCommandKey = String(alert?.commandId || '');
+    const mode = selectedCommandKey && incomingCommandKey && selectedCommandKey !== incomingCommandKey
+      ? 'other'
+      : 'current';
+    showNewEvidenceAlert(mode, {
+      shotNumber: alert?.shotNumber || 1,
+      isUpdated: Boolean(alert?.isUpdated),
+      kind: alert?.kind || 'EVIDENCE',
+    }, {
+      targetNumber: alert?.targetNumber,
+    }, 1);
+  }, [showNewEvidenceAlert]);
+
+  const performGunlineLoad = useCallback(async ({ silent = false, forceSync = false } = {}) => {
+    const generation = loadGenerationRef.current;
     if (!silent) setLoading(true);
     try {
+      const requestConfig = forceSync
+        ? {
+            params: { _sync: Date.now() },
+            headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+          }
+        : undefined;
       const [meRes, commandsRes] = await Promise.all([
-        api.get(`${apiBase}/me`),
-        api.get(`${apiBase}/commands`),
+        api.get(`${apiBase}/me`, requestConfig),
+        api.get(`${apiBase}/commands`, requestConfig),
       ]);
-      setMapping(commandsRes.data?.mapping || meRes.data?.mapping || null);
-      setCommands(Array.isArray(commandsRes.data?.commands) ? commandsRes.data.commands : []);
+      if (generation !== loadGenerationRef.current) return null;
+      const nextMapping = commandsRes.data?.mapping || meRes.data?.mapping || null;
+      const nextCommands = Array.isArray(commandsRes.data?.commands) ? commandsRes.data.commands : [];
+      const nextScope = gunlineMappingScope(nextMapping);
+      const scopeChanged = evidenceScopeRef.current !== nextScope;
+      const evidenceUpdates = !isXo && evidenceBaselineReadyRef.current && !scopeChanged
+        ? findNewGunlineEvidence(commandsRef.current, nextCommands)
+        : [];
+      const alertableEvidenceUpdates = evidenceUpdates.filter((update) => (
+        !shouldSuppressGunlineEvidenceAlert(update, incomingAlertDedupRef.current)
+      ));
+      if (!isXo) {
+        const nextActivePointId = getGunlineActiveFiringPointId(nextMapping);
+        const currentPointId = selectedFiringPointIdRef.current;
+        if (String(currentPointId || '') !== String(nextActivePointId || '')) {
+          selectedFiringPointIdRef.current = nextActivePointId;
+          setSelectedFiringPointId(nextActivePointId);
+          selectedCommandIdRef.current = null;
+          setSelectedCommandId(null);
+          setSelectedRecord(null);
+          setShowRecordModal(false);
+          setShowFiringPointModal(false);
+        }
+      }
+      evidenceScopeRef.current = nextScope;
+      evidenceBaselineReadyRef.current = Boolean(nextScope);
+      if (scopeChanged) {
+        if (evidenceAlertTimerRef.current) window.clearTimeout(evidenceAlertTimerRef.current);
+        evidenceAlertTimerRef.current = null;
+        evidenceAlertRef.current = null;
+        incomingAlertDedupRef.current.clear();
+        setEvidenceAlert(null);
+      }
+      if (JSON.stringify(mappingRef.current) !== JSON.stringify(nextMapping)) {
+        mappingRef.current = nextMapping;
+        setMapping(nextMapping);
+      }
+      if (JSON.stringify(commandsRef.current) !== JSON.stringify(nextCommands)) {
+        commandsRef.current = nextCommands;
+        setCommands(nextCommands);
+      }
+      const selectedCommandKey = selectedCommandIdRef.current == null
+        ? ''
+        : String(selectedCommandIdRef.current);
+      setUnreadEvidenceByCommandId((previous) => (
+        isXo || scopeChanged
+          ? {}
+          : reconcileGunlineUnreadEvidence(previous, evidenceUpdates, nextCommands, selectedCommandKey)
+      ));
+      if (evidenceUpdates.length && !isXo) {
+        const commandById = new Map(nextCommands.map((command) => [String(command?.id || ''), command]));
+        const activeUpdate = evidenceUpdates.find((update) => update.commandId === selectedCommandKey) || null;
+        const alertableActiveUpdate = alertableEvidenceUpdates.find(
+          (update) => update.commandId === selectedCommandKey,
+        ) || null;
+        const alertableOtherUpdates = alertableEvidenceUpdates.filter(
+          (update) => update.commandId !== selectedCommandKey,
+        );
+        if (activeUpdate?.record) setSelectedRecord(activeUpdate.record);
+        if (alertableActiveUpdate) {
+          showNewEvidenceAlert(
+            'current',
+            alertableActiveUpdate,
+            commandById.get(alertableActiveUpdate.commandId),
+            1,
+          );
+        } else {
+          const selectedPointKey = selectedFiringPointIdRef.current == null
+            ? ''
+            : String(selectedFiringPointIdRef.current);
+          const visibleOtherUpdates = alertableOtherUpdates.filter((update) => (
+            String(getCommandFiringPointId(commandById.get(update.commandId)) || '') === selectedPointKey
+          ));
+          const alertUpdate = visibleOtherUpdates[0] || null;
+          if (alertUpdate) {
+            showNewEvidenceAlert(
+              'other',
+              alertUpdate,
+              commandById.get(alertUpdate.commandId),
+              visibleOtherUpdates.length,
+            );
+          }
+        }
+      }
       setError('');
+      return { mapping: nextMapping, commands: nextCommands };
     } catch (err) {
+      if (!isXo && err.response?.status === 404) {
+        mappingRef.current = null;
+        commandsRef.current = [];
+        selectedCommandIdRef.current = null;
+        selectedFiringPointIdRef.current = null;
+        setMapping(null);
+        setCommands([]);
+        setSelectedCommandId(null);
+        setSelectedFiringPointId(null);
+        setSelectedRecord(null);
+        setUnreadEvidenceByCommandId({});
+      }
       setError(err.response?.data?.error || `โหลดข้อมูล ${isXo ? 'XO' : 'Gunline'} ไม่สำเร็จ`);
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [apiBase, isXo]);
+  }, [apiBase, isXo, showNewEvidenceAlert]);
+
+  const loadGunline = useCallback((options = {}) => {
+    if (!refreshQueueRef.current) return performGunlineLoad(options);
+    return refreshQueueRef.current.request(options.meta || {}, { immediate: options.immediate });
+  }, [performGunlineLoad]);
 
   useEffect(() => {
-    if (initialMapping) setMapping(initialMapping);
+    if (initialMapping) {
+      mappingRef.current = initialMapping;
+      setMapping(initialMapping);
+    }
   }, [initialMapping]);
 
   useEffect(() => {
-    loadGunline();
-  }, [loadGunline]);
+    selectedCommandIdRef.current = selectedCommandId;
+  }, [selectedCommandId]);
+
+  useEffect(() => {
+    selectedFiringPointIdRef.current = selectedFiringPointId;
+  }, [selectedFiringPointId]);
+
+  useEffect(() => () => {
+    if (evidenceAlertTimerRef.current) window.clearTimeout(evidenceAlertTimerRef.current);
+    evidenceAlertRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    loadGenerationRef.current += 1;
+    refreshQueueRef.current?.dispose();
+    refreshQueueRef.current = createRefreshQueue(
+      (batchMeta) => performGunlineLoad({
+        silent: true,
+        forceSync: shouldForceGunlineSync(batchMeta),
+      }),
+      { batchMs: 120 },
+    );
+    setLoading(true);
+    refreshQueueRef.current.request({ source: 'initial' }, { immediate: true })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+    return () => {
+      refreshQueueRef.current?.dispose();
+      refreshQueueRef.current = null;
+    };
+  }, [performGunlineLoad]);
+
+  useEffect(() => subscribeMutationRefresh((detail) => {
+    loadGunline({ silent: true, meta: detail }).catch(() => {});
+  }), [loadGunline]);
 
   useEffect(() => {
     if (!isXo) return undefined;
@@ -279,39 +644,88 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
   }, [isXo]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => loadGunline({ silent: true }), 5000);
-    return () => window.clearInterval(timer);
-  }, [loadGunline]);
-
-  useEffect(() => {
     const scenarioId = mapping?.scenarioId;
     if (!socket || !scenarioId) return undefined;
 
-    const refresh = () => loadGunline({ silent: true });
-    const joinScenario = () => socket.emit('join:scenario', scenarioId);
-    joinScenario();
+    const refresh = (eventName) => (payload = {}) => {
+      if (payload?.scenarioId && String(payload.scenarioId) !== String(scenarioId)) return;
+      loadGunline({ silent: true, meta: { source: 'socket', eventName, ...payload } }).catch(() => {});
+    };
+    const handlers = new Map(GUNLINE_SYNC_EVENT_NAMES.map((eventName) => [eventName, refresh(eventName)]));
+    const handleIncomingAlert = (payload = {}) => {
+      if (isXo || !matchesGunIncomingAlert(payload, mappingRef.current)) return;
+      const expiresAt = Date.now() + 15_000;
+      gunIncomingAlertDedupKeys(payload).forEach((key) => incomingAlertDedupRef.current.set(key, expiresAt));
+      showIncomingGunAlert(payload);
+      loadGunline({
+        silent: true,
+        immediate: true,
+        meta: { source: 'socket', eventName: 'gunline:incoming-alert', ...payload },
+      }).catch(() => {});
+    };
+    const ownsRoom = !scenarioContext?.socket;
+    const joinScenario = () => {
+      if (!ownsRoom) return;
+      socket.emit('join:scenario', scenarioId, (result) => {
+        if (result?.ok) loadGunline({ silent: true, immediate: true, meta: { source: 'join-ack' } }).catch(() => {});
+      });
+    };
+    if (ownsRoom) joinScenario();
     socket.on('connect', joinScenario);
-    socket.on('gunline:commands:updated', refresh);
-    socket.on('fireorder:issued', refresh);
-    socket.on('entity:changed', refresh);
-    socket.on('sync:required', refresh);
+    socket.on('gunline:incoming-alert', handleIncomingAlert);
+    handlers.forEach((handler, eventName) => socket.on(eventName, handler));
 
     return () => {
       socket.off('connect', joinScenario);
-      socket.off('gunline:commands:updated', refresh);
-      socket.off('fireorder:issued', refresh);
-      socket.off('entity:changed', refresh);
-      socket.off('sync:required', refresh);
-      socket.emit('leave:scenario', scenarioId);
+      socket.off('gunline:incoming-alert', handleIncomingAlert);
+      handlers.forEach((handler, eventName) => socket.off(eventName, handler));
+      if (ownsRoom) socket.emit('leave:scenario', scenarioId);
     };
-  }, [loadGunline, mapping?.scenarioId, socket]);
+  }, [isXo, loadGunline, mapping?.scenarioId, scenarioContext?.socket, showIncomingGunAlert, socket]);
 
   useEffect(() => {
-    if (selectedFiringPointId || !mapping) return;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        loadGunline({ silent: true, immediate: true, meta: { source: 'visibility' } }).catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadGunline({
+          silent: true,
+          meta: { source: 'reconcile-poll', connectionState },
+        }).catch(() => {});
+      }
+    }, GUNLINE_RECONCILE_INTERVAL_MS);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      window.clearInterval(timer);
+    };
+  }, [connectionState, loadGunline]);
+
+  useEffect(() => {
+    if (!mapping) return;
+    if (!isXo) {
+      const nextPointId = commands.map(getCommandFiringPointId).find(Boolean)
+        || getGunlineActiveFiringPointId(mapping);
+      if (String(selectedFiringPointId || '') === String(nextPointId || '')) return;
+      selectedFiringPointIdRef.current = nextPointId;
+      setSelectedFiringPointId(nextPointId);
+      selectedCommandIdRef.current = null;
+      setSelectedCommandId(null);
+      setSelectedRecord(null);
+      setShowRecordModal(false);
+      setShowFiringPointModal(false);
+      return;
+    }
+    if (selectedFiringPointId) return;
     const latestCommandPointId = commands.map(getCommandFiringPointId).find(Boolean);
     const activePointId = firingPoints.find((point) => point.active)?.id;
-    setSelectedFiringPointId(latestCommandPointId || activePointId || firingPoints[0]?.id || null);
-  }, [commands, firingPoints, mapping, selectedFiringPointId]);
+    const nextPointId = latestCommandPointId || activePointId || firingPoints[0]?.id || null;
+    selectedFiringPointIdRef.current = nextPointId;
+    setSelectedFiringPointId(nextPointId);
+  }, [commands, firingPoints, isXo, mapping, selectedFiringPointId]);
 
   useEffect(() => {
     if (!isXo || !gunNumbers.length) return;
@@ -321,12 +735,20 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
   }, [commands, gunNumbers, isXo, selectedGunNumber]);
 
   const filteredCommands = useMemo(() => {
+    if (!isXo && !selectedFiringPointId) return [];
     return commands.filter((command) => {
       if (selectedFiringPointId && String(getCommandFiringPointId(command) || '') !== String(selectedFiringPointId)) return false;
       if (isXo && selectedGunNumber && Number(command?.gunNumber) !== Number(selectedGunNumber)) return false;
       return true;
     });
   }, [commands, isXo, selectedFiringPointId, selectedGunNumber]);
+
+  const visibleUnreadCommandIds = useMemo(() => {
+    if (isXo) return [];
+    const visibleCommandIds = new Set(filteredCommands.map((command) => String(command.id)));
+    return Object.keys(unreadEvidenceByCommandId).filter((commandId) => visibleCommandIds.has(commandId));
+  }, [filteredCommands, isXo, unreadEvidenceByCommandId]);
+  const visibleUnreadCount = visibleUnreadCommandIds.length;
 
   const xoCffOptions = useMemo(() => {
     if (!isXo) return [];
@@ -362,10 +784,12 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
       ? filteredCommands.filter((command) => String(command?.missionId) === String(selectedXoMissionId))
       : filteredCommands;
     if (!eligibleCommands.length) {
+      selectedCommandIdRef.current = null;
       setSelectedCommandId(null);
       return;
     }
     if (!eligibleCommands.some((command) => command.id === selectedCommandId)) {
+      selectedCommandIdRef.current = eligibleCommands[0].id;
       setSelectedCommandId(eligibleCommands[0].id);
     }
   }, [filteredCommands, isXo, selectedCommandId, selectedXoMissionId]);
@@ -374,6 +798,8 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
     () => filteredCommands.find((command) => command.id === selectedCommandId) || (isXo ? null : filteredCommands[0]) || null,
     [filteredCommands, isXo, selectedCommandId],
   );
+  const endOfMissionUi = getGunlineEndOfMissionUiState(isXo ? null : selectedCommand);
+  const endOfMission = endOfMissionUi.active;
 
   const selectedXoMission = useMemo(
     () => xoCffOptions.find((mission) => String(mission.id) === String(selectedXoMissionId)) || null,
@@ -391,8 +817,8 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
   useEffect(() => {
     if (lastCommandIdRef.current === selectedCommand?.id) return;
     lastCommandIdRef.current = selectedCommand?.id || null;
-    setSelectedRecord(null);
-  }, [selectedCommand?.id]);
+    setSelectedRecord(isXo ? null : latestGunlineRecord(selectedCommand));
+  }, [isXo, selectedCommand?.id]);
 
   const mergeCommand = useCallback((updatedCommand) => {
     if (!updatedCommand?.id) return;
@@ -406,22 +832,43 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
   useEffect(() => {
     if (isXo) return;
     if (!selectedCommand?.id) return;
+    if (endOfMission) return;
     if (commandStatus(selectedCommand) !== 'NOT_READY') return;
     if (receivedPostedRef.current.has(selectedCommand.id)) return;
 
     receivedPostedRef.current.add(selectedCommand.id);
     api.post(`/gunline/commands/${selectedCommand.id}/received`)
       .then(({ data }) => mergeCommand(data))
-      .catch(() => receivedPostedRef.current.delete(selectedCommand.id));
-  }, [isXo, mergeCommand, selectedCommand]);
+      .catch((err) => {
+        receivedPostedRef.current.delete(selectedCommand.id);
+        if (isGunlineActivePointError(err) || isGunlineEndOfMissionError(err)) {
+          loadGunline({ silent: true, immediate: true, meta: { source: 'active-fp-conflict' } }).catch(() => {});
+        }
+      });
+  }, [endOfMission, isXo, loadGunline, mergeCommand, selectedCommand]);
 
   const handleLogout = useCallback(async () => {
     await logout();
     navigate('/login', { replace: true });
   }, [logout, navigate]);
 
+  const handleManualSync = useCallback(async () => {
+    if (manualSyncing) return;
+    setManualSyncing(true);
+    try {
+      const result = await loadGunline({
+        silent: true,
+        immediate: true,
+        meta: { source: 'manual-sync', requestedAt: Date.now() },
+      });
+      if (result) toast.success('SYNC กับ FDO แล้ว');
+    } finally {
+      setManualSyncing(false);
+    }
+  }, [loadGunline, manualSyncing]);
+
   const runCommandAction = useCallback(async (action, shotNumber = null) => {
-    if (isXo || !selectedCommand?.id || actionBusy) return;
+    if (isXo || !selectedCommand?.id || actionBusy || isGunlineEndOfMission(selectedCommand)) return;
     setActionBusy(action);
     try {
       const payload = shotNumber ? { shotNumber } : undefined;
@@ -429,9 +876,18 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
       mergeCommand(data);
       await loadGunline({ silent: true });
     } catch (err) {
-      const message = action === 'fire' && err.response?.status === 409
-        ? 'ไม่สามารถ FIRE สำหรับคำสั่งนี้'
-        : err.response?.data?.error || 'ส่งสถานะไม่สำเร็จ';
+      const activePointConflict = isGunlineActivePointError(err);
+      const eomConflict = isGunlineEndOfMissionError(err);
+      if (activePointConflict || eomConflict) {
+        await loadGunline({ silent: true, immediate: true, meta: { source: eomConflict ? 'eom-conflict' : 'active-fp-conflict' } });
+      }
+      const message = eomConflict
+        ? err.response?.data?.error || 'จบภารกิจแล้ว'
+        : activePointConflict
+        ? err.response?.data?.error || 'FDO เปลี่ยน Active FP แล้ว'
+        : action === 'fire' && err.response?.status === 409
+          ? 'ไม่สามารถ FIRE สำหรับคำสั่งนี้'
+          : err.response?.data?.error || 'ส่งสถานะไม่สำเร็จ';
       toast.error(message);
     } finally {
       setActionBusy('');
@@ -485,40 +941,110 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
   const isAdjustFire = Boolean(data.isAdjustFire) || String(data.warningOrder || '').trim().toUpperCase() === 'ADJUST FIRE';
   const recordRows = Array.isArray(data.recordRows) ? data.recordRows : [];
   const sortedRecordRows = [...recordRows].sort((a, b) => Number(a?.shotNumber || 0) - Number(b?.shotNumber || 0));
+  const gunRecordSheet = useMemo(
+    () => buildGunlineAmmoExpenditure(selectedCommand),
+    [selectedCommand],
+  );
   const activeRecord = selectedRecord
     ? sortedRecordRows.find((row) => Number(row?.shotNumber) === Number(selectedRecord?.shotNumber)) || selectedRecord
     : null;
-  const activeShotNumber = isAdjustFire ? Number(activeRecord?.shotNumber || 1) : null;
-  const activeStatus = isAdjustFire ? getShotStatus(selectedCommand, activeShotNumber, status) : status;
+  const groupProgress = getGunlineShotProgress(
+    selectedCommand,
+    Number(activeRecord?.shotNumber || 1),
+    activeRecord?.count || data.worksheetDetails?.roundsToFireLabel,
+  );
+  const activeShotNumber = Number(groupProgress.currentShotNumber || activeRecord?.shotNumber || 1);
+  const shotProgress = getGunlineShotProgress(
+    selectedCommand,
+    activeShotNumber,
+    activeRecord?.count || data.worksheetDetails?.roundsToFireLabel,
+  );
+  const activeStatus = shotProgress.status || status;
   const shotFireAllowed = isFireForEffectRecord(activeRecord) || data.fireAllowedForGun !== false;
   const fireAllowed = selectedCommand && activeStatus === 'READY' && shotFireAllowed;
   const fired = activeStatus === 'FIRED';
-  const canUseReady = Boolean(selectedCommand && !fired && !actionBusy);
-  const canUseFire = Boolean(fireAllowed && !actionBusy);
-  const details = buildStandardDetails(selectedCommand);
+  const canUseReady = Boolean(selectedCommand && endOfMissionUi.canMutateStatus && !fired && !actionBusy);
+  const canUseFire = Boolean(endOfMissionUi.canMutateStatus && fireAllowed && !actionBusy);
+  const fireActionDisplay = getGunlineFireActionDisplay({
+    enabled: canUseFire,
+    fired,
+    progress: shotProgress,
+    shotNumber: activeShotNumber,
+  });
+  const details = buildStandardDetails(selectedCommand, activeRecord, isAdjustFire);
   const targetLabel = isXo ? cleanCffTargetNumber(selectedXoMission) : cleanTargetNumber(selectedCommand);
   const methodLabel = text(data.methodFullLabel || data.methodBadge, '-');
-  const headerMethodLabel = isAdjustFire ? `${methodLabel} นัดที่ ${activeRecord?.shotNumber || 1}` : methodLabel;
+  const headerMethodLabel = isAdjustFire ? `${methodLabel} นัดที่ ${activeShotNumber}` : methodLabel;
   const unitName = text(mapping?.firingUnit?.unitName || mapping?.firingUnit?.shortName || mapping?.firingUnit?.callSign || mapping?.scenario?.name, '-');
   const gunNo = text(isXo ? selectedGunNumber : mapping?.gunNumber, '-');
-  const pointName = text(selectedFiringPoint?.name, 'FP -');
+  const pointName = text(selectedFiringPoint?.name, isXo ? 'FP -' : 'รอ FDO ACTIVE FP');
   const pointAlt = selectedFiringPoint?.altitude ?? '-';
   const noCommand = !selectedCommand;
   const responsibilityTone = getGunResponsibilityTone(selectedCommand, activeRecord);
   const displayDf = getDisplayDf(selectedCommand, activeRecord);
   const displayQe = getDisplayQe(selectedCommand, activeRecord);
+  const fireAlertMissionId = isXo ? selectedXoMission?.id : selectedCommand?.missionId;
+  const bottomPaddingClass = isXo
+    ? 'pb-[calc(11rem+env(safe-area-inset-bottom))]'
+    : isAdjustFire && endOfMissionUi.showStatusControls
+      ? 'pb-[calc(11rem+env(safe-area-inset-bottom))]'
+      : isAdjustFire
+        ? 'pb-[calc(6rem+env(safe-area-inset-bottom))]'
+        : endOfMissionUi.showStatusControls
+          ? 'pb-[calc(7rem+env(safe-area-inset-bottom))]'
+          : 'pb-[calc(1rem+env(safe-area-inset-bottom))]';
 
   return (
-    <main className={`min-h-dvh overflow-x-hidden bg-fdc-black text-fdc-text ${isXo ? 'pb-[calc(11rem+env(safe-area-inset-bottom))]' : 'pb-[calc(7rem+env(safe-area-inset-bottom))]'}`}>
+    <main className={`min-h-dvh overflow-x-hidden bg-fdc-black text-fdc-text ${endOfMission ? 'gunline-eom-glow' : ''} ${bottomPaddingClass}`}>
+      {isXo ? (
+        <FireAlertOverlay
+          socket={socket}
+          shouldDisplay={(alert) => matchesXoFireAlert(alert, {
+            mapping,
+            missionId: fireAlertMissionId,
+            firingPointId: selectedFiringPoint?.id,
+          })}
+        />
+      ) : <GunOperationalAlertOverlay socket={socket} mapping={mapping} />}
+      {!isXo && evidenceAlert ? (
+        <div
+          className={`gunline-new-evidence-alert is-${evidenceAlert.mode}`}
+          role="status"
+          aria-live="assertive"
+          aria-atomic="true"
+        >
+          <div className="gunline-new-evidence-alert-label">
+            <strong>
+              {evidenceAlert.mode === 'other'
+                ? 'เป้าหมายอื่น'
+                : evidenceAlert.kind === 'FIRE_ORDER'
+                  ? 'คำสั่งยิงใหม่'
+                  : evidenceAlert.isUpdated ? 'อัปเดตหลักฐาน' : 'หลักฐานนัดใหม่'}
+            </strong>
+            <span className="font-numeric">{evidenceAlert.targetLabel}</span>
+            <span className="font-numeric">นัดที่ {evidenceAlert.shotNumber}</span>
+            {evidenceAlert.totalUpdates > 1 ? (
+              <span className="font-numeric">+{evidenceAlert.totalUpdates - 1} เป้าหมาย</span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       <header className="sticky top-0 z-30 border-b border-fdc-border bg-fdc-black/95 px-3 py-3 backdrop-blur">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            aria-label="เปิด Target List"
+            aria-label={!isXo && visibleUnreadCount
+              ? `เปิด Target List มี ${visibleUnreadCount} เป้าหมายใหม่`
+              : 'เปิด Target List'}
             onClick={() => setShowTargetSidebar(true)}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center border border-fdc-olive text-lime-200 transition-colors touch-manipulation active:bg-fdc-olive/30"
+            className="relative flex min-h-11 min-w-11 shrink-0 items-center justify-center border border-fdc-olive text-lime-200 transition-colors touch-manipulation active:bg-fdc-olive/30"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
+            {!isXo && visibleUnreadCount > 0 ? (
+              <span className="gunline-unread-count-badge font-numeric" aria-hidden="true">
+                {visibleUnreadCount > 99 ? '99+' : visibleUnreadCount}
+              </span>
+            ) : null}
           </button>
           <div className="min-w-0 flex-1">
             <div className="text-label font-bold text-fdc-yellow">
@@ -526,21 +1052,35 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-detail">
               <span className="text-fdc-muted">|</span>
-              <span className="font-bold text-lime-200">{pointName}</span>
-              <span className="font-numeric text-fdc-text">{formatFiringPointGrid(selectedFiringPoint)} ALT {text(pointAlt)}</span>
+              <span className={`font-bold ${selectedFiringPoint ? 'text-lime-200' : 'text-fdc-yellow'}`}>{pointName}</span>
+              {selectedFiringPoint ? (
+                <span className="font-numeric text-fdc-text">{formatFiringPointGrid(selectedFiringPoint)} ALT {text(pointAlt)}</span>
+              ) : null}
               <span className={connectionState === 'online' ? 'text-lime-200' : connectionState === 'connecting' ? 'text-fdc-yellow' : 'text-red-300'}>
                 {connectionState === 'online' ? 'ONLINE' : connectionState === 'connecting' ? 'SYNC' : 'OFFLINE'}
               </span>
+              {endOfMission ? (
+                <span className="gunline-eom-status" role="status" aria-live="polite">
+                  จภ. / EOM
+                </span>
+              ) : null}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {!isXo ? (
               <button
                 type="button"
-                onClick={() => setShowFiringPointModal(true)}
-                className="min-h-11 border border-fdc-olive px-4 text-button font-bold text-lime-200 active:bg-fdc-olive/30"
+                aria-label={manualSyncing ? 'กำลัง SYNC ข้อมูลล่าสุดจาก FDO' : 'SYNC ข้อมูลล่าสุดจาก FDO'}
+                title="SYNC ข้อมูลล่าสุดจาก FDO"
+                disabled={manualSyncing}
+                onClick={handleManualSync}
+                className="flex min-h-11 min-w-11 items-center justify-center gap-2 border border-lime-400 px-3 text-button font-bold text-lime-200 transition-colors touch-manipulation active:bg-fdc-olive/30 disabled:cursor-wait disabled:opacity-60"
               >
-                FP
+                <RefreshCw
+                  className={`h-5 w-5 ${manualSyncing ? 'animate-spin motion-reduce:animate-none' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{manualSyncing ? 'SYNC...' : 'SYNC'}</span>
               </button>
             ) : null}
             <button
@@ -603,11 +1143,20 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
               <div className="divide-y divide-fdc-border/70">
                 {filteredCommands.length ? filteredCommands.map((command) => {
                   const selected = command.id === selectedCommand?.id;
+                  const hasUnreadEvidence = !isXo && Boolean(unreadEvidenceByCommandId[String(command.id)]);
+                  const hasTimeFuze = !isXo && isGunlineTimeFuze(command, latestGunlineRecord(command));
+                  const commandEnded = !isXo && isGunlineEndOfMission(command);
                   return (
                     <button
                       type="button"
                       key={command.id}
+                      aria-label={`${cleanTargetNumber(command)} DF ${padMil(getCommandDf(command))} QE ${padMil(getCommandQe(command))}${commandEnded ? ' จบภารกิจแล้ว' : ''}${hasTimeFuze ? ' ใช้ชนวนเวลา' : ''}${hasUnreadEvidence ? ' มีหลักฐานใหม่' : ''}`}
                       onClick={() => {
+                        const commandKey = String(command.id);
+                        setUnreadEvidenceByCommandId((previous) => (
+                          clearGunlineUnreadEvidence(previous, commandKey)
+                        ));
+                        selectedCommandIdRef.current = command.id;
                         setSelectedCommandId(command.id);
                         if (isXo) {
                           setSelectedXoMissionId(command?.missionId || '');
@@ -619,13 +1168,20 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                       }}
                       className={`grid min-h-12 w-full grid-cols-[minmax(0,1fr)_4.75rem_4.75rem] items-center gap-1.5 px-1.5 py-2 text-body touch-manipulation transition-colors active:bg-fdc-olive/25 ${selected ? 'border-b-2 border-fdc-yellow bg-fdc-yellow/5' : 'border-b-2 border-transparent'}`}
                     >
-                      <span className="min-w-0 truncate text-left font-bold text-fdc-yellow">{cleanTargetNumber(command)}</span>
+                      <span className="flex min-w-0 items-center gap-1.5 text-left font-bold text-fdc-yellow">
+                        <span className="min-w-0 truncate">{cleanTargetNumber(command)}</span>
+                        {commandEnded ? <span className="gunline-target-eom-tag">EOM</span> : null}
+                        {!commandEnded && hasTimeFuze ? <span className="gunline-target-time-fuze-tag">ช.เวลา</span> : null}
+                        {!commandEnded && hasUnreadEvidence ? <span className="gunline-target-new-tag">NEW</span> : null}
+                      </span>
                       <span className="whitespace-nowrap text-center font-numeric font-bold text-lime-300">DF {padMil(getCommandDf(command))}</span>
                       <span className="whitespace-nowrap text-center font-numeric font-bold text-lime-300">QE {padMil(getCommandQe(command))}</span>
                     </button>
                   );
                 }) : (
-                  <div className="min-h-20 py-6 text-center text-body text-fdc-muted">NO TARGET</div>
+                  <div className="min-h-20 py-6 text-center text-body text-fdc-muted">
+                    {!isXo && !selectedFiringPoint ? 'รอ FDO ACTIVE FP' : 'NO TARGET'}
+                  </div>
                 )}
               </div>
             </div>
@@ -666,28 +1222,35 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {details.map((item) => (
-              <div key={item.label} className="min-h-16 border border-fdc-border bg-black/20 px-2 py-2 text-center">
-                <div className="text-label font-bold text-fdc-muted">{item.label}</div>
-                <div className="mt-1 break-words text-value font-bold text-fdc-text">{text(item.value)}</div>
-              </div>
-            ))}
+            {details.map((item) => {
+              const loadOnlyCueActive = !isXo
+                && (item.label === 'ชนวน' || item.label === 'ว.')
+                && selectedCommand?.commandData?.fireAllowedForGun === false
+                && !isFireForEffectRecord(activeRecord);
+              const timeFuzeActive = !isXo
+                && !loadOnlyCueActive
+                && (item.label === 'ชนวน' || item.label === 'ว.')
+                && isGunlineTimeFuze(selectedCommand, isAdjustFire ? activeRecord : null);
+              return (
+                <div
+                  key={item.label}
+                  aria-label={loadOnlyCueActive
+                    ? `${item.label} ${text(item.value)} ปืนกระบอกนี้บรรจุแต่ไม่ยิง`
+                    : timeFuzeActive ? `${item.label} ${text(item.value)} ของชนวน ช.เวลา กำลังใช้งาน` : undefined}
+                  className={`min-h-16 border px-2 py-2 text-center ${loadOnlyCueActive ? responsibilityTone.cardClass : `border-fdc-border bg-black/20 ${timeFuzeActive ? 'gunline-time-fuze-card' : ''}`}`}
+                >
+                  <div className={`gunline-command-detail-label text-label font-bold ${loadOnlyCueActive ? responsibilityTone.labelClass : 'text-fdc-muted'}`}>{item.label}</div>
+                  <div className={`gunline-command-detail-value mt-1 break-words text-value font-bold ${loadOnlyCueActive ? responsibilityTone.valueClass : 'text-fdc-text'}`}>{text(item.value)}</div>
+                </div>
+              );
+            })}
           </div>
 
-          {isAdjustFire ? (
-            <button
-              type="button"
-              onClick={() => setShowRecordModal(true)}
-              disabled={!sortedRecordRows.length}
-              className="mt-3 min-h-14 w-full border border-fdc-olive bg-black/20 px-4 text-button font-bold text-lime-200 transition-opacity disabled:opacity-40 active:bg-fdc-olive/30"
-            >
-              บันทึกผลการยิง
-            </button>
-          ) : null}
         </div>
       </section>
 
-      <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-fdc-border bg-fdc-black/95 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+      {isXo || isAdjustFire || endOfMissionUi.showStatusControls ? (
+        <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-fdc-border bg-fdc-black/95 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur">
         {isXo ? (
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -722,28 +1285,54 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              disabled={!canUseReady}
-              onClick={() => runCommandAction(activeStatus === 'READY' ? 'hold' : 'ready', activeShotNumber)}
-              className={`min-h-16 text-button font-bold text-black transition-opacity disabled:opacity-35 ${activeStatus === 'READY' ? 'bg-fdc-yellow active:bg-fdc-amber' : 'bg-lime-400 active:bg-lime-300'}`}
-            >
-              {activeStatus === 'READY' ? 'HOLD' : 'READY'}
-            </button>
-            <button
-              type="button"
-              disabled={!canUseFire}
-              onClick={() => runCommandAction('fire', activeShotNumber)}
-              className="min-h-16 bg-red-600 text-button font-bold text-white transition-opacity disabled:bg-red-950 disabled:text-red-300 disabled:opacity-45 active:bg-red-500"
-            >
-              {fired ? 'FIRED' : 'FIRE'}
-            </button>
+          <div className="space-y-3">
+            {isAdjustFire ? (
+              <button
+                type="button"
+                onClick={() => setShowRecordModal(true)}
+                disabled={!endOfMissionUi.canViewRecord || !gunRecordSheet.rows.length}
+                className="min-h-14 w-full border border-fdc-olive bg-black/20 px-4 text-button font-bold text-lime-200 transition-opacity touch-manipulation disabled:opacity-40 active:bg-fdc-olive/30"
+              >
+                แผ่นบันทึกการยิง
+              </button>
+            ) : null}
+            {endOfMissionUi.showStatusControls ? (
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  disabled={!canUseReady}
+                  aria-label={!canUseReady
+                    ? `${activeStatus === 'READY' ? 'HOLD' : 'READY'} รอคำสั่งจากศูนย์อำนวยการยิง`
+                    : undefined}
+                  onClick={() => runCommandAction(activeStatus === 'READY' ? 'hold' : 'ready', activeShotNumber)}
+                  className={`min-h-16 text-button font-bold text-black transition-colors disabled:bg-lime-950 disabled:text-lime-200 disabled:opacity-100 ${activeStatus === 'READY' ? 'bg-fdc-yellow active:bg-fdc-amber' : 'bg-lime-400 active:bg-lime-300'}`}
+                >
+                  <span className="block">{activeStatus === 'READY' ? 'HOLD' : 'READY'}</span>
+                  <span className={`mt-1 block px-1 ${canUseReady ? 'font-numeric text-detail leading-none' : 'text-label leading-tight'}`}>
+                    {formatGunlineReadyActionDetail(canUseReady, shotProgress, activeShotNumber)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!canUseFire}
+                  onClick={() => runCommandAction('fire', activeShotNumber)}
+                  className="min-h-16 bg-red-600 text-button font-bold text-white transition-colors disabled:bg-red-950 disabled:text-red-300 disabled:opacity-100 active:bg-red-500"
+                >
+                  <span className="block">{fireActionDisplay.label}</span>
+                  {fireActionDisplay.detail ? (
+                    <span className="mt-1 block px-1 font-numeric text-detail leading-none">
+                      {fireActionDisplay.detail}
+                    </span>
+                  ) : null}
+                </button>
+              </div>
+            ) : null}
           </div>
         )}
-      </footer>
+        </footer>
+      ) : null}
 
-      {showFiringPointModal ? (
+      {isXo && showFiringPointModal ? (
         <ModalShell title="เลือก FP" onClose={() => setShowFiringPointModal(false)}>
           <div className="space-y-2">
             {firingPoints.length ? firingPoints.map((point) => (
@@ -751,6 +1340,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                 type="button"
                 key={point.id}
                 onClick={() => {
+                  selectedFiringPointIdRef.current = point.id;
                   setSelectedFiringPointId(point.id);
                   setShowFiringPointModal(false);
                 }}
@@ -768,20 +1358,47 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
 
       {showGunModal ? (
         <ModalShell title="เลือก Gun" onClose={() => setShowGunModal(false)}>
-          <div className="grid grid-cols-2 gap-2">
-            {gunNumbers.length ? gunNumbers.map((gun) => (
-              <button
-                type="button"
-                key={gun}
-                onClick={() => {
-                  setSelectedGunNumber(gun);
-                  setShowGunModal(false);
-                }}
-                className={`min-h-16 border px-3 py-2 text-center font-numeric text-h3 font-bold touch-manipulation active:bg-fdc-olive/30 ${Number(gun) === Number(selectedGunNumber) ? 'border-fdc-yellow bg-fdc-yellow/10 text-fdc-yellow' : 'border-fdc-border bg-black/20 text-lime-200'}`}
-              >
-                GUN #{gun}
-              </button>
-            )) : (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {gunNumbers.length ? gunNumbers.map((gun) => {
+              const assignment = gunUserAssignments.assignmentsByGun.get(
+                gunAssignmentKey(mapping?.firingUnitId, gun),
+              ) || null;
+              const busy = gunUserAssignments.busyKey === gunAssignmentKey(mapping?.firingUnitId, gun);
+              return (
+                <div
+                  key={gun}
+                  className={`gun-user-xo-card border p-2 ${Number(gun) === Number(selectedGunNumber) ? 'border-fdc-yellow bg-fdc-yellow/10' : 'border-fdc-border bg-black/20'}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedGunNumber(gun);
+                      setShowGunModal(false);
+                    }}
+                    className={`min-h-12 w-full px-3 py-2 text-center font-numeric text-h3 font-bold touch-manipulation active:bg-fdc-olive/30 ${Number(gun) === Number(selectedGunNumber) ? 'text-fdc-yellow' : 'text-lime-200'}`}
+                  >
+                    GUN #{gun}
+                  </button>
+                  <GunUserAssignmentSelect
+                    compact
+                    firingUnitId={mapping?.firingUnitId || ''}
+                    gunNumber={gun}
+                    unitLabel={mapping?.firingUnit?.shortName || mapping?.firingUnit?.unitName || mapping?.firingUnit?.callSign || 'Firing Unit'}
+                    users={gunUserAssignments.users}
+                    assignment={assignment}
+                    canAssign={gunUserAssignments.canAssign}
+                    disabled={gunUserAssignments.loading}
+                    busy={busy}
+                    onAssign={(userId) => gunUserAssignments.assign({
+                      targetFiringUnitId: mapping?.firingUnitId,
+                      gunNumber: gun,
+                      userId,
+                      unitLabel: mapping?.firingUnit?.shortName || mapping?.firingUnit?.unitName || mapping?.firingUnit?.callSign || 'Firing Unit',
+                    })}
+                  />
+                </div>
+              );
+            }) : (
               <div className="col-span-2 py-6 text-center text-fdc-muted">ไม่พบหมายเลขปืน</div>
             )}
           </div>
@@ -884,28 +1501,20 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
       ) : null}
 
       {showRecordModal ? (
-        <ModalShell title="บันทึกผลการยิง" onClose={() => setShowRecordModal(false)} placement="center">
-          <div className="space-y-2">
-            {sortedRecordRows.length ? sortedRecordRows.map((row) => (
-              <button
-                type="button"
-                key={`${selectedCommand?.id || 'record'}-${row.shotNumber}`}
-                onClick={() => {
-                  setSelectedRecord(row);
-                  setShowRecordModal(false);
-                }}
-                className={`grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-2 border px-3 py-2 text-left touch-manipulation active:bg-fdc-olive/30 ${activeRecord?.shotNumber === row.shotNumber ? 'border-fdc-yellow bg-fdc-yellow/10' : 'border-fdc-border bg-black/20'}`}
-              >
-                <span className="whitespace-nowrap text-body font-bold text-fdc-yellow">นัดที่ {row.shotNumber}</span>
-                <span className="min-w-0 truncate text-body font-bold text-fdc-text">{recordAmmoLabel(row)}</span>
-                <span className="whitespace-nowrap font-numeric text-body font-bold text-fdc-yellow">{text(row.count)}</span>
-                <span className="whitespace-nowrap font-numeric text-body font-bold text-lime-300">DF {padMil(row.df)}</span>
-                <span className="whitespace-nowrap font-numeric text-body font-bold text-lime-300">QE {padMil(row.qe)}</span>
-              </button>
-            )) : (
-              <div className="py-6 text-center text-fdc-muted">ยังไม่มี Record</div>
-            )}
-          </div>
+        <ModalShell title="แผ่นบันทึกการยิง" onClose={() => setShowRecordModal(false)} placement="center" size="wide">
+          {gunRecordSheet.rows.length ? (
+            <GunRecordTable
+              sheet={gunRecordSheet}
+              command={selectedCommand}
+              activeRecord={activeRecord}
+              onSelect={(row) => {
+                setSelectedRecord(row);
+                setShowRecordModal(false);
+              }}
+            />
+          ) : (
+            <div className="py-6 text-center text-fdc-muted">ยังไม่มี Record</div>
+          )}
         </ModalShell>
       ) : null}
 

@@ -29,6 +29,7 @@ source: TC-3-09.81 Ch.10 radar registration notes
 - Grid coordinate ใน repo เป็นหน่วย 10 เมตรสำหรับ range math; target/burst delta ต้องคูณ `10m`
 - ข้อมูลไม่ครบ เช่น target grid, active FP, หรือ GTL geometry ต้องคืน warning และห้ามเดา correction เงียบ ๆ
 - `ยิงซ้ำ` และ `จบภารกิจ` เป็น lifecycle rows; save ได้ใน `MissionRound` แต่ห้าม plot เป็น burst point; การ save `จบภารกิจ` ต้อง set mission status เป็น `END_OF_MISSION`
+- TPQ correction ที่บันทึกด้วย `ammo.count=N` คงเป็นหนึ่ง `MissionRound`/Firing Sheet row พร้อม `shotSpan` เดียว; Gun READY/FIRE แยกทุก actual shot และผลการตรวจแยก observation-only ราย actual shot
 
 ## Backend Contract
 
@@ -36,7 +37,8 @@ source: TC-3-09.81 Ch.10 radar registration notes
 - API:
   - `GET /api/missions/:id/tpq36-adjust-firing`
   - `POST /api/missions/:id/tpq36-adjust-firing/preview`
-- v1 ไม่เพิ่ม Prisma migration/table; persistence ผ่าน existing `MissionRound`
+- ห้ามเพิ่ม table เฉพาะ AN/TPQ-36; persistence ผ่าน existing `MissionRound` และ shared owner `firingPointId + firingUnitId`
+- TPQ projection/save ต้องส่ง exact pair ที่เลือก; คู่ใหม่เริ่ม record/FIRE gate ของตนเอง และเมื่อกลับคู่เดิมต้อง restore rows เดิม
 - JSON metadata สำคัญ:
   - `corrections.adjustSource = "AN_TPQ_36"`
   - `corrections.burstGrid`

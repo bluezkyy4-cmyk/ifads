@@ -206,7 +206,7 @@ export default function FireCommandOrderPanel({ selectedUnitId }) {
     setDirtyFO(false);
   }, [selectedUnitId, scenario?.id, selectedUnit?.sop]);
 
-  const canEdit = user.role === 'ADMIN' || user.role === 'FDO';
+  const canEdit = ['ADMIN', 'FDO', 'COMPUTER'].includes(user.role);
 
   function updateFC(field, value) {
     setFc(prev => ({ ...prev, [field]: value }));

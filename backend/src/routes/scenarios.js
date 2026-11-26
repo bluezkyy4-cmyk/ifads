@@ -6,11 +6,224 @@ const { canAccessScenario } = require('../services/scenarioAccess');
 const {
   ensureObserverScenarioAccess,
   getActiveObserverMappingForUser,
+  findObserverScenario,
 } = require('../services/observerAccess');
+const { parseManualGridCoordinate, respondGridCoordinateError } = require('../utils/gridCoordinates');
+const { FIRING_POINT_ORDER_BY } = require('../services/firingPointOrder');
+const { OBSERVER_ORDER_BY } = require('../services/observerOrder');
+const { visibleUnitActivityWhere } = require('../services/unitActivityLog');
+const {
+  ALL_VISIBLE_ENTITY_HISTORY_EVENT_TYPES,
+  VISIBLE_ENTITY_HISTORY_EVENT_TYPES,
+} = require('../services/entityHistory');
+const {
+  FIRE_STATION_OWNER_INCLUDE,
+  serializeFireStation,
+} = require('../services/fdcHierarchy');
 
 const router = express.Router();
 
 router.use(authenticate);
+
+const ENTITY_HISTORY_TYPES = new Set(['UNIT', 'FP', 'TGT', 'OBSERVER']);
+const CHART_VISIBILITY_TYPES = {
+  MISSION: { delegate: 'fireMission', field: 'missionId', key: 'missionIds' },
+  POSITION: { delegate: 'position', field: 'positionId', key: 'positionIds' },
+  OBSERVER: { delegate: 'observer', field: 'observerId', key: 'observerIds' },
+};
+
+function encodeUnitActivityCursor(row) {
+  if (!row) return null;
+  return Buffer.from(JSON.stringify({ occurredAt: row.occurredAt.toISOString(), id: row.id })).toString('base64url');
+}
+
+function decodeUnitActivityCursor(value) {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(String(value), 'base64url').toString('utf8'));
+    const occurredAt = new Date(parsed.occurredAt);
+    if (!parsed.id || Number.isNaN(occurredAt.getTime())) return null;
+    return { occurredAt, id: String(parsed.id) };
+  } catch {
+    return null;
+  }
+}
+
+router.get('/:id/unit-activity-logs', requireRole('ADMIN', 'COMMANDER', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
+  if (!await canAccessScenario(prisma, req.user, req.params.id)) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์ดู Scenario' });
+  }
+  const elevated = ['ADMIN', 'COMMANDER'].includes(req.user.role);
+  const requestedScope = String(req.query.scope || '').toLowerCase();
+  const unitId = String(req.query.unitId || '').trim();
+  if (!elevated && (requestedScope === 'all' || requestedScope === 'system')) {
+    return res.status(403).json({ error: 'สิทธิ์นี้ดู Log ได้เฉพาะหน่วยที่เลือก' });
+  }
+  if (!elevated && !unitId) {
+    return res.json({ items: [], nextCursor: null, serverTimeZone: 'Asia/Bangkok' });
+  }
+  if (unitId) {
+    const unit = await prisma.firingUnit.findFirst({ where: { id: unitId, scenarioId: req.params.id }, select: { id: true } });
+    if (!unit) return res.status(404).json({ error: 'ไม่พบหน่วยยิงใน Scenario นี้' });
+  }
+
+  const cursor = decodeUnitActivityCursor(req.query.cursor);
+  if (req.query.cursor && !cursor) return res.status(400).json({ error: 'cursor ไม่ถูกต้อง' });
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+  const q = String(req.query.q || '').trim();
+  const and = [visibleUnitActivityWhere()];
+  if (requestedScope === 'system') and.push({ unitScopes: { none: {} } });
+  else if (unitId) and.push({ unitScopes: { some: { firingUnitId: unitId } } });
+  if (q) {
+    and.push({
+      OR: [
+        { searchText: { contains: q, mode: 'insensitive' } },
+        { actionLabel: { contains: q, mode: 'insensitive' } },
+        { actorName: { contains: q, mode: 'insensitive' } },
+        { targetLabel: { contains: q, mode: 'insensitive' } },
+        { observerLabel: { contains: q, mode: 'insensitive' } },
+        { unitScopes: { some: { unitLabel: { contains: q, mode: 'insensitive' } } } },
+      ],
+    });
+  }
+  if (cursor) {
+    and.push({
+      OR: [
+        { occurredAt: { lt: cursor.occurredAt } },
+        { occurredAt: cursor.occurredAt, id: { lt: cursor.id } },
+      ],
+    });
+  }
+  const rows = await prisma.unitActivityLogEvent.findMany({
+    where: { scenarioId: req.params.id, ...(and.length ? { AND: and } : {}) },
+    include: { unitScopes: { orderBy: { unitLabel: 'asc' } } },
+    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+    take: limit + 1,
+  });
+  const hasMore = rows.length > limit;
+  const items = hasMore ? rows.slice(0, limit) : rows;
+  res.set('Cache-Control', 'no-store');
+  return res.json({
+    items,
+    nextCursor: hasMore ? encodeUnitActivityCursor(items[items.length - 1]) : null,
+    serverTimeZone: 'Asia/Bangkok',
+  });
+});
+
+function chartVisibilityPayload(rows = []) {
+  const hidden = { missionIds: [], positionIds: [], observerIds: [] };
+  rows.forEach((row) => {
+    if (row.missionId) hidden.missionIds.push(row.missionId);
+    if (row.positionId) hidden.positionIds.push(row.positionId);
+    if (row.observerId) hidden.observerIds.push(row.observerId);
+  });
+  return { hidden };
+}
+
+router.get('/:id/chart-visibility', async (req, res) => {
+  if (!await canAccessScenario(prisma, req.user, req.params.id)) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์ดู Scenario' });
+  }
+  const rows = await prisma.chartVisibilityPreference.findMany({
+    where: { userId: req.user.id, scenarioId: req.params.id },
+    select: { missionId: true, positionId: true, observerId: true },
+  });
+  res.json(chartVisibilityPayload(rows));
+});
+
+router.put('/:id/chart-visibility', async (req, res) => {
+  if (!await canAccessScenario(prisma, req.user, req.params.id)) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์ดู Scenario' });
+  }
+  const entityType = String(req.body?.entityType || '').toUpperCase();
+  const entityId = String(req.body?.entityId || '').trim();
+  const hidden = req.body?.hidden === true;
+  const config = CHART_VISIBILITY_TYPES[entityType];
+  if (!config || !entityId || typeof req.body?.hidden !== 'boolean') {
+    return res.status(400).json({ error: 'entityType, entityId และ hidden ไม่ถูกต้อง' });
+  }
+
+  const entity = await prisma[config.delegate].findFirst({
+    where: { id: entityId, scenarioId: req.params.id },
+    select: { id: true },
+  });
+  if (!entity) return res.status(404).json({ error: 'ไม่พบ entity ใน Scenario นี้' });
+
+  const where = { userId: req.user.id, [config.field]: entityId };
+  if (hidden) {
+    const uniqueKey = `userId_${config.field}`;
+    await prisma.chartVisibilityPreference.upsert({
+      where: { [uniqueKey]: where },
+      update: { scenarioId: req.params.id },
+      create: {
+        userId: req.user.id,
+        scenarioId: req.params.id,
+        [config.field]: entityId,
+      },
+    });
+  } else {
+    await prisma.chartVisibilityPreference.deleteMany({ where });
+  }
+
+  res.locals.suppressScenarioBroadcast = true;
+  res.locals.entityChange = {
+    scenarioId: req.params.id,
+    entityType: 'chart-visibility',
+    entityId,
+    action: hidden ? 'hidden' : 'shown',
+  };
+  const payload = { scenarioId: req.params.id, entityType, entityId, hidden };
+  req.io.toUser?.(req.user.id).emit('chart-visibility:updated', payload);
+  res.json(payload);
+});
+
+function encodeHistoryCursor(item) {
+  return Buffer.from(JSON.stringify({ occurredAt: item.occurredAt.toISOString(), id: item.id })).toString('base64url');
+}
+
+function decodeHistoryCursor(value) {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(String(value), 'base64url').toString('utf8'));
+    const occurredAt = new Date(parsed.occurredAt);
+    return parsed.id && !Number.isNaN(occurredAt.getTime()) ? { occurredAt, id: String(parsed.id) } : null;
+  } catch { return null; }
+}
+
+router.get('/:id/entity-history/summary', requireRole('ADMIN', 'FDO', 'COMPUTER', 'COMMANDER'), async (req, res) => {
+  if (!await canAccessScenario(prisma, req.user, req.params.id)) return res.status(403).json({ error: 'ไม่มีสิทธิ์ดู Scenario' });
+  const rows = await prisma.entityHistoryEvent.groupBy({
+    by: ['subjectType', 'subjectId'],
+    where: { scenarioId: req.params.id, eventType: { in: ALL_VISIBLE_ENTITY_HISTORY_EVENT_TYPES } },
+    _max: { occurredAt: true },
+  });
+  const summary = { UNIT: {}, FP: {}, TGT: {}, OBSERVER: {} };
+  rows.forEach((row) => { if (summary[row.subjectType] && row._max.occurredAt) summary[row.subjectType][row.subjectId] = row._max.occurredAt; });
+  res.json(summary);
+});
+
+router.get('/:id/entity-history', requireRole('ADMIN', 'FDO', 'COMPUTER', 'COMMANDER'), async (req, res) => {
+  if (!await canAccessScenario(prisma, req.user, req.params.id)) return res.status(403).json({ error: 'ไม่มีสิทธิ์ดู Scenario' });
+  const subjectType = String(req.query.subjectType || '').toUpperCase();
+  const subjectId = String(req.query.subjectId || '');
+  if (!ENTITY_HISTORY_TYPES.has(subjectType) || !subjectId) return res.status(400).json({ error: 'subjectType และ subjectId ไม่ถูกต้อง' });
+  const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+  const cursor = decodeHistoryCursor(req.query.cursor);
+  if (req.query.cursor && !cursor) return res.status(400).json({ error: 'cursor ไม่ถูกต้อง' });
+  const rows = await prisma.entityHistoryEvent.findMany({
+    where: {
+      scenarioId: req.params.id,
+      subjectType,
+      subjectId,
+      eventType: { in: VISIBLE_ENTITY_HISTORY_EVENT_TYPES[subjectType] },
+      ...(cursor ? { OR: [{ occurredAt: { lt: cursor.occurredAt } }, { occurredAt: cursor.occurredAt, id: { lt: cursor.id } }] } : {}),
+    },
+    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }], take: limit + 1,
+    select: { id: true, eventType: true, occurredAt: true, metadata: true },
+  });
+  const items = rows.slice(0, limit);
+  res.json({ items, nextCursor: rows.length > limit ? encodeHistoryCursor(items[items.length - 1]) : null });
+});
 
 function nullableNumber(value) {
   if (value === '' || value == null) return null;
@@ -197,10 +410,7 @@ router.get('/', async (req, res) => {
   if (req.user?.role === 'OBSERVER') {
     const mapping = await getActiveObserverMappingForUser(prisma, req.user.id);
     if (!mapping || !mapping.active) return res.json([]);
-    const scenario = await prisma.scenario.findUnique({
-      where: { id: mapping.scenarioId },
-      include: { positions: true, _count: { select: { missions: true } } },
-    });
+    const scenario = await findObserverScenario(prisma, mapping);
     return res.json(scenario ? [scenario] : []);
   }
   if (req.user?.role === 'XO') {
@@ -222,10 +432,19 @@ router.get('/', async (req, res) => {
   res.json(scenarios);
 });
 
-router.post('/', requireRole('ADMIN', 'FDO'), async (req, res) => {
+router.post('/', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
   const { name, llhcEasting, llhcNorthing, azimuthOfLay, gunAltitude, targetPrefix } = req.body;
+  let parsedLlhcEasting;
+  let parsedLlhcNorthing;
+  try {
+    parsedLlhcEasting = parseManualGridCoordinate(llhcEasting);
+    parsedLlhcNorthing = parseManualGridCoordinate(llhcNorthing);
+  } catch (error) {
+    if (respondGridCoordinateError(res, error)) return;
+    throw error;
+  }
   const scenario = await prisma.scenario.create({
-    data: { name, llhcEasting, llhcNorthing, azimuthOfLay, gunAltitude, targetPrefix: targetPrefix || 'AA' },
+    data: { name, llhcEasting: parsedLlhcEasting, llhcNorthing: parsedLlhcNorthing, azimuthOfLay, gunAltitude, targetPrefix: targetPrefix || 'AA' },
   });
   res.status(201).json(scenario);
 });
@@ -233,7 +452,13 @@ router.post('/', requireRole('ADMIN', 'FDO'), async (req, res) => {
 router.get('/:id', async (req, res) => {
   const access = await ensureObserverScenarioAccess(prisma, req, res, req.params.id);
   if (!access.allowed) return;
+  if (access.mapping) {
+    const scenario = await findObserverScenario(prisma, access.mapping);
+    if (!scenario) return res.status(404).json({ error: 'Scenario not found' });
+    return res.json(scenario);
+  }
   await ensureLegacyFiringPoints(prisma, req.params.id);
+  const includeMissions = String(req.query.includeMissions || '').toLowerCase() !== 'false';
   const scenario = await prisma.scenario.findUnique({
     where: { id: req.params.id },
     include: {
@@ -244,21 +469,32 @@ router.get('/:id', async (req, res) => {
       },
       firingPoints: {
         include: { firingUnit: true },
+        orderBy: FIRING_POINT_ORDER_BY,
+      },
+      fireStations: {
+        include: FIRE_STATION_OWNER_INCLUDE,
         orderBy: { createdAt: 'asc' },
       },
-      fireStations: true,
-      observers: true,
+      fdcHierarchyEdges: {
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      },
+      observers: { orderBy: OBSERVER_ORDER_BY },
       registrationCorrections: { orderBy: { createdAt: 'desc' } },
       safetyBlockExecutions: { orderBy: { updatedAt: 'desc' } },
       missionFiringPointSetups: { orderBy: { updatedAt: 'desc' } },
-      missions: { orderBy: { createdAt: 'asc' } },
+      ...(includeMissions ? { missions: { orderBy: { createdAt: 'asc' } } } : {}),
     },
   });
   if (!scenario) return res.status(404).json({ error: 'Scenario not found' });
-  res.json(hydrateScenarioFiringUnitLocations(scenario));
+  res.set('Cache-Control', 'private, no-cache');
+  const hydrated = hydrateScenarioFiringUnitLocations(scenario);
+  res.json({
+    ...hydrated,
+    fireStations: (hydrated.fireStations || []).map(serializeFireStation),
+  });
 });
 
-router.put('/:id', requireRole('ADMIN', 'FDO', 'XO'), async (req, res) => {
+router.put('/:id', requireRole('ADMIN', 'FDO', 'COMPUTER', 'XO'), async (req, res) => {
   if (req.user?.role === 'XO') {
     const allowed = await canAccessScenario(prisma, req.user, req.params.id);
     if (!allowed) return res.status(403).json({ error: 'XO cannot access this scenario' });
@@ -270,6 +506,13 @@ router.put('/:id', requireRole('ADMIN', 'FDO', 'XO'), async (req, res) => {
   const data = {};
   const fields = ['name', 'llhcEasting', 'llhcNorthing', 'azimuthOfLay', 'gunAltitude', 'targetPrefix', 'sop', 'safetyConfig'];
   fields.forEach(f => { if (req.body[f] !== undefined) data[f] = req.body[f]; });
+  try {
+    if (data.llhcEasting !== undefined) data.llhcEasting = parseManualGridCoordinate(data.llhcEasting);
+    if (data.llhcNorthing !== undefined) data.llhcNorthing = parseManualGridCoordinate(data.llhcNorthing);
+  } catch (error) {
+    if (respondGridCoordinateError(res, error)) return;
+    throw error;
+  }
   if (data.safetyConfig !== undefined) data.safetyConfig = sanitizeSafetyConfig(data.safetyConfig);
   const scenario = await prisma.scenario.update({ where: { id: req.params.id }, data });
   res.json(scenario);
@@ -300,7 +543,7 @@ router.get('/:id/mission-firing-point-setups', async (req, res) => {
   res.json(setups);
 });
 
-router.put('/:id/safety-block-executions', requireRole('ADMIN', 'FDO', 'XO'), async (req, res) => {
+router.put('/:id/safety-block-executions', requireRole('ADMIN', 'FDO', 'COMPUTER', 'XO'), async (req, res) => {
   try {
     const {
       firingPointId,
@@ -326,12 +569,22 @@ router.put('/:id/safety-block-executions', requireRole('ADMIN', 'FDO', 'XO'), as
     if (!firingPoint || firingPoint.scenarioId !== req.params.id) {
       return res.status(404).json({ error: 'Firing Point ไม่อยู่ใน scenario นี้' });
     }
+    const executionUnitId = String(gunId || firingPoint.firingUnitId || '');
+    const executionUnit = executionUnitId
+      ? await prisma.firingUnit.findUnique({
+          where: { id: executionUnitId },
+          select: { id: true, scenarioId: true },
+        })
+      : null;
+    if (!executionUnit || String(executionUnit.scenarioId) !== String(req.params.id)) {
+      return res.status(400).json({ error: 'หน่วยยิงไม่อยู่ใน scenario นี้' });
+    }
     if (req.user?.role === 'XO') {
       const mapping = await prisma.xoUserMapping.findFirst({
         where: {
           userId: req.user.id,
           scenarioId: req.params.id,
-          firingUnitId: firingPoint.firingUnitId,
+          firingUnitId: executionUnit.id,
           active: true,
         },
         select: { id: true },
@@ -351,7 +604,7 @@ router.put('/:id/safety-block-executions', requireRole('ADMIN', 'FDO', 'XO'), as
         scenarioId: req.params.id,
         firingPointId: String(firingPointId),
         charge: String(charge),
-        gunId: nullableString(gunId),
+        gunId: executionUnit.id,
         weaponType: nullableString(weaponType),
         curve: nullableString(curve),
         signature: String(signature),
@@ -361,7 +614,7 @@ router.put('/:id/safety-block-executions', requireRole('ADMIN', 'FDO', 'XO'), as
         ...(executedAt ? { executedAt: new Date(executedAt) } : {}),
       },
       update: {
-        gunId: nullableString(gunId),
+        gunId: executionUnit.id,
         weaponType: nullableString(weaponType),
         curve: nullableString(curve),
         signature: String(signature),
@@ -380,7 +633,7 @@ router.put('/:id/safety-block-executions', requireRole('ADMIN', 'FDO', 'XO'), as
   }
 });
 
-router.delete('/:id/safety-block-executions', requireRole('ADMIN', 'FDO'), async (req, res) => {
+router.delete('/:id/safety-block-executions', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
   const where = {
     scenarioId: req.params.id,
     ...(req.query.firingPointId ? { firingPointId: String(req.query.firingPointId) } : {}),
@@ -392,7 +645,7 @@ router.delete('/:id/safety-block-executions', requireRole('ADMIN', 'FDO'), async
 });
 
 // Position management
-router.post('/:id/positions', requireRole('ADMIN', 'FDO', 'HCO'), async (req, res) => {
+router.post('/:id/positions', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
   try {
     const {
       type,
@@ -406,8 +659,8 @@ router.post('/:id/positions', requireRole('ADMIN', 'FDO', 'HCO'), async (req, re
       highAngle,
       visible,
     } = req.body;
-    const parsedEasting = nullableNumber(easting);
-    const parsedNorthing = nullableNumber(northing);
+    const parsedEasting = parseManualGridCoordinate(easting, { required: true, allowComputedDecimal: true });
+    const parsedNorthing = parseManualGridCoordinate(northing, { required: true, allowComputedDecimal: true });
     const parsedAltitude = nullableNumber(altitude) ?? 0;
 
     if (!type || parsedEasting == null || parsedNorthing == null) {
@@ -432,13 +685,23 @@ router.post('/:id/positions', requireRole('ADMIN', 'FDO', 'HCO'), async (req, re
     req.io.to(req.params.id).emit('chart:update', { action: 'position_added', position });
     res.status(201).json(position);
   } catch (error) {
+    if (respondGridCoordinateError(res, error)) return;
     console.error('position create failed', error);
     res.status(400).json({ error: 'บันทึกเป้าหมายไม่ได้' });
   }
 });
 
-router.put('/:scenarioId/positions/:posId', requireRole('ADMIN', 'FDO', 'HCO'), async (req, res) => {
+router.put('/:scenarioId/positions/:posId', requireRole('ADMIN', 'FDO', 'COMPUTER', 'COMMANDER', 'HCO'), async (req, res) => {
   try {
+    const existing = await prisma.position.findUnique({
+      where: { id: req.params.posId },
+      select: { id: true, scenarioId: true },
+    });
+    if (!existing || String(existing.scenarioId) !== String(req.params.scenarioId)) {
+      return res.status(404).json({ error: 'ไม่พบเป้าหมายใน Scenario นี้' });
+    }
+    const allowed = await canAccessScenario(prisma, req.user, existing.scenarioId);
+    if (!allowed) return res.status(403).json({ error: 'Cannot access this scenario' });
     const {
       type,
       easting,
@@ -451,8 +714,8 @@ router.put('/:scenarioId/positions/:posId', requireRole('ADMIN', 'FDO', 'HCO'), 
       highAngle,
       visible,
     } = req.body;
-    const parsedEasting = nullableNumber(easting);
-    const parsedNorthing = nullableNumber(northing);
+    const parsedEasting = parseManualGridCoordinate(easting, { required: true, allowComputedDecimal: true });
+    const parsedNorthing = parseManualGridCoordinate(northing, { required: true, allowComputedDecimal: true });
     const parsedAltitude = nullableNumber(altitude) ?? 0;
 
     if (!type || parsedEasting == null || parsedNorthing == null) {
@@ -479,12 +742,13 @@ router.put('/:scenarioId/positions/:posId', requireRole('ADMIN', 'FDO', 'HCO'), 
     req.io.to(req.params.scenarioId).emit('chart:update', { action: 'position_updated', position });
     res.json(position);
   } catch (error) {
+    if (respondGridCoordinateError(res, error)) return;
     console.error('position update failed', error);
     res.status(400).json({ error: 'บันทึกเป้าหมายไม่ได้' });
   }
 });
 
-router.delete('/:scenarioId/positions/:posId', requireRole('ADMIN', 'FDO', 'HCO'), async (req, res) => {
+router.delete('/:scenarioId/positions/:posId', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
   await prisma.position.delete({ where: { id: req.params.posId } });
   req.io.to(req.params.scenarioId).emit('chart:update', { action: 'position_deleted', positionId: req.params.posId });
   res.json({ ok: true });
@@ -565,7 +829,7 @@ router.post('/:id/registration-corrections', requireRole('ADMIN', 'FDO', 'COMPUT
   }
 });
 
-router.delete('/:scenarioId/registration-corrections/:correctionId', requireRole('ADMIN', 'FDO'), async (req, res) => {
+router.delete('/:scenarioId/registration-corrections/:correctionId', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
   const existing = await prisma.registrationCorrection.findUnique({
     where: { id: req.params.correctionId },
     select: { scenarioId: true },

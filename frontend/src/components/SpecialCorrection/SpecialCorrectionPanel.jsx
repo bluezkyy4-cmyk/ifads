@@ -759,9 +759,15 @@ function getGunRows(firingUnit) {
 
 function getPrimaryGun(firingUnit, fallbackCount = 0) {
   const count = Number(firingUnit?.gunCount) || fallbackCount || 0;
+  const existingNumbers = (Array.isArray(firingUnit?.gunMvvs) ? firingUnit.gunMvvs : [])
+    .map((row, index) => Number(row?.gun) || index + 1)
+    .filter((gun) => Number.isInteger(gun) && gun > 0);
+  const gunNumbers = existingNumbers.length === count
+    ? existingNumbers
+    : Array.from({ length: count }, (_, index) => index + 1);
   const primaryGun = Number(firingUnit?.sop?.primaryGun) || 1;
-  if (count <= 0) return 1;
-  return primaryGun >= 1 && primaryGun <= count ? primaryGun : 1;
+  if (!gunNumbers.length) return 1;
+  return gunNumbers.includes(primaryGun) ? primaryGun : gunNumbers[0];
 }
 
 function normalizeMils(value) {

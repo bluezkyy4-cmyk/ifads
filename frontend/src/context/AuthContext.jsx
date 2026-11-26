@@ -15,6 +15,25 @@ export function AuthProvider({ children }) {
   });
   const [loading, setLoading] = useState(true);
 
+  function clearLocalAuth(notice = '') {
+    if (notice) sessionStorage.setItem('fdc_auth_notice', notice);
+    localStorage.removeItem('fdc_token');
+    localStorage.removeItem('fdc_session');
+    delete api.defaults.headers.common['Authorization'];
+    setToken(null);
+    setUser(null);
+    setSession(null);
+  }
+
+  useEffect(() => {
+    const handleSessionInvalidated = (event) => {
+      clearLocalAuth(event?.detail?.message || 'บัญชีนี้เข้าสู่ระบบจากอุปกรณ์อื่นแล้ว');
+      setLoading(false);
+    };
+    window.addEventListener('fdc:session-invalidated', handleSessionInvalidated);
+    return () => window.removeEventListener('fdc:session-invalidated', handleSessionInvalidated);
+  }, []);
+
   useEffect(() => {
     if (token) {
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
@@ -41,12 +60,7 @@ export function AuthProvider({ children }) {
     if (localStorage.getItem('fdc_token')) {
       await api.post('/auth/logout').catch(() => {});
     }
-    localStorage.removeItem('fdc_token');
-    localStorage.removeItem('fdc_session');
-    delete api.defaults.headers.common['Authorization'];
-    setToken(null);
-    setUser(null);
-    setSession(null);
+    clearLocalAuth();
   }
 
   return (

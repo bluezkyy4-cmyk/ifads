@@ -23,10 +23,22 @@ Adjust initial: Cell120 actualAmmoCount = adjustRounds * 1 adjusting piece
 
 - non-adjust `roundsPerGun`: `methodOfFireEffect` / `methodOfFFE`; `unitToFireGunCount` จาก [[unit-to-fire-mapping|Unit to Fire Mapping]]
 - `ADJUST FIRE` initial shot ใช้ `Adjusting Element` เป็นปืนรายกระบอก เช่น `#2 ①` -> `Cell 120 = ①`
+- Correction Record `ยิงหาผล` เก็บ `ammo.count` เป็นจำนวนต่อกระบอก แต่ recipient scope เป็นทุกกระบอกของ Firing Unit และยอดจำหน่ายจริง = `ammo.count × FiringUnit.gunCount` (fallback 4); READY/FIRE ต้องครบทุกกระบอกก่อนสร้าง actual-shot event เดียว
+- Initial Fire Order ใช้ `Method of Fire for Effect` เป็น `roundsPerGun`; Firing Sheet cell 121 เป็นยอดรวมทั้ง Unit เท่านั้นและห้ามใช้เป็น Gun `shotSpan`. ตัวอย่าง 4 ปืน × 1 นัด: cell 121 = `④` แต่แต่ละ Gun มี `shotSpan.count = 1`
+- จำนวนต่อกระบอกจาก command line/active Gun record เป็น actual shots: `③` หมายถึงปืน eligible ต้องทำ `READY → FIRE` แยก 3 นัด พร้อมเลข actual shot และจำนวนที่เหลือ
+- READY/FIRE แสดง `เหลือ` เฉพาะเมื่อ `shotSpan.count > 1`; คำสั่งหนึ่งนัดแสดงเพียงเลขนัด ส่วนหลาย นัดนับ current shot รวมในจำนวนที่เหลือและลด `3 → 2 → 1`.
+- ใน Normal Adjust Fire ทุก actual shot ที่ปืน eligible ยิงครบสร้าง `MissionFireEvent` ของนัดนั้นทันที; นัดถัดไปกลับ `NOT_READY` และใช้หลักฐานเดิมตลอด `shotSpan`; RESET readiness ต้องไม่ลบ progress ที่ยิงจริง
 - ไม่มีเงื่อนไขจำกัด `FIRE FOR EFFECT` / `SUPPRESSION` / `IMMEDIATE SUPPRESSION`; เมื่อเป็น non-adjust mission และมีคำสั่งยิงแล้ว `Cell 120` ใช้กฎคูณจำนวนกระบอกเสมอ
-- Normal worksheet record flow หลัง initial คูณ `unitToFireGunCount` เฉพาะ Record `ยิงซ้ำ`
-- M17 Panel 3 Firing Sheet export เป็น overlay เฉพาะ M17: row `fireType = "ยิงหาผล"` ใช้ count จริง `ammo.count * unitToFireGunCount`; rule นี้ไม่เปลี่ยน legacy CFF normal worksheet record flow
+- Normal worksheet Record `ยิงซ้ำ` ใช้ firing scope ของ correction ก่อนหน้า: `ปรับการยิง`/หลักฐานกะกำหนด = 1 กระบอก, `ยิงหาผล` = `FiringUnit.gunCount` (fallback 4), และยิงซ้ำต่อเนื่องสืบ scope เดิม; observation/EOM ไม่ร่วมตัดสิน
+- ถ้า `ยิงซ้ำ` เป็น correction แรก ให้ fallback ไปยัง firing scope ของ Initial Fire Order; Direct FFE `BATTERY` 4 ปืน + ยิงซ้ำ 3 ต้องจำหน่ายเพิ่ม 12 นัด
+- Observer Record Evidence + EOM เก็บผลตรวจ/ผลแก้กับ `sourceShotNumber` ใน `EOM.corrections.recordEvidenceResult`; source shot และ suffix ถูก rewind ออกจาก FIRE/Gun/ammo, grouped row เก็บ prefix ก่อน source, และ EOM คง `ammo.count = 0`/ไม่มี shot span ทำให้ยอดจบที่นัดก่อน source
+- EOM `บันทึกหลักฐานกะกำหนด จภ.` mirror Shell/Fuze สำหรับ full worksheet row ได้ แต่ count 0, ไม่เริ่ม ammo phase, ไม่เพิ่มยอดและไม่ส่ง Gun
+- Observer `ไม่ยิง` คง correction/computation ใน Record/Firing Sheet แต่มี `ammo.count = 0`, ไม่ส่ง Gun, ไม่เปลี่ยน ammo phase/ยอดสะสม/เลข actual shot และไม่จบ mission; นัดยิงจริงถัดไปใช้เลข source เดิม ส่วน `จภ.` เป็น action แยก
+- Normal Adjust Fire correction persist หนึ่ง `MissionRound` ต่อหนึ่งคำสั่ง: `ammo.count=N` สร้าง `shotSpan` N นัดและ Firing Sheet หนึ่งแถว; observation-only แยกหนึ่ง record ต่อ actual shot และคง `ammo.count=0`.
+- Count, latest record และ ammo phase ต้อง scope exact `missionId + firingPointId + firingUnitId`; ห้ามรวมแถวจากคู่ Unit/FP อื่นใน CFF เดียวกัน.
+- M17 Panel 3 Firing Sheet export ยังคำนวณ row `fireType = "ยิงหาผล"` ด้วย `ammo.count * unitToFireGunCount`; Normal legacy CFF `ยิงหาผล` ใช้ทุกกระบอกของ Firing Unit และ `ยิงซ้ำ` สืบ scope จาก correction ก่อนหน้า
 - `ยิงซ้ำ` และ M17 overlay `ยิงหาผล` ไม่ใช่ ammo identity และไม่เริ่ม ammo phase ใหม่เอง; boundary ยังยึด `Shell + Fuze` และ `จภ.`
+- EOM แบบ `บันทึกหลักฐานกะกำหนด จภ.` ใช้ Shell/Fuze เป็น calculation source ได้แต่มี `ammo.count = 0`; worksheet ต้องเว้น cumulative count และ ammo type ของแถว EOM (`base + 14/+15`) เพราะยอดถูกปิดที่แถวยิงก่อนหน้า และห้ามเริ่ม ammo phase/ส่ง Gun.
 - เลขวงกลม worksheet/Cell120 ต้องรองรับ `①`–`㊿` (เช่น `30 ROUNDS` = `㉚`)
 
 ## Ammo Phase Boundary
@@ -51,3 +63,11 @@ Adjust initial: Cell120 actualAmmoCount = adjustRounds * 1 adjusting piece
 - [[../firing-sheet|Firing Sheet Rule]]
 - [[../../TC-3-09.81/ch09-fire-mission-processing|Ch.9 — Record of Fire (Table 9-11)]]
 - [[../../TC-3-09.81/ch16-ammunition|Ch.16 Ammunition (Shell/Fuze)]]
+
+## Mass Fire Count Rule
+
+- Fire For Effect ต่อหน่วยใช้ `methodOfFireEffect × gunCount`.
+- Mass Fire Adjust Fire ที่มี `adjustingContext` นับ initial `adjustRounds` และ repeat ก่อน Effect เฉพาะ Unit ของ Adjusting Element; Unit standby เป็น 0. ตั้งแต่ Record `ยิงหาผล` เป็นต้นไปแต่ละ Unit นับ `ammo.count × gunCount` และ repeat สืบ all-guns scope ของทั้งสองหน่วย.
+- Legacy group ที่ไม่มี `adjustingContext` คงกฎเดิม. Running total ของ LEFT/RIGHT แยกกันโดยห้ามสะสมข้าม Unit.
+- Higher initial count ใช้ Cell 158/174, ammo type 159/175 และ Cell 121 แสดงยอดแยก เช่น `⑥ / ⑥`.
+- Lower sheet แสดงเฉพาะยอดและ history ของ Unit ตนเอง. EOM/companion count 0 ไม่เพิ่มยอด และ boundary คำนวณแยก Unit+Shell+Fuze.

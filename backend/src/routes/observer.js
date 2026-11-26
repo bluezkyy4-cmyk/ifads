@@ -4,8 +4,15 @@ const prisma = require('../db/prisma');
 const { authenticate, requireRole } = require('../middleware/auth');
 const {
   getActiveObserverMappingForUser,
+  observerMappingInclude,
   publicObserverMapping,
 } = require('../services/observerAccess');
+const {
+  normalizeObserverPosition,
+  normalizeObserverProfile,
+  observerLocationFromPosition,
+} = require('../services/observerProfile');
+const { respondGridCoordinateError } = require('../utils/gridCoordinates');
 
 const router = express.Router();
 
@@ -32,12 +39,106 @@ router.get('/me', requireObserver, async (req, res) => {
   res.json({ mapping: publicObserverMapping(mapping) });
 });
 
+// Self-service mutations always resolve ownership from the authenticated mapping.
+async function requireOwnObserverMapping(req, res) {
+  const mapping = await getActiveObserverMappingForUser(prisma, req.user.id);
+  if (!mapping || !mapping.active) {
+    res.status(404).json({ error: 'Observer mapping not found' });
+    return null;
+  }
+  return mapping;
+}
+
+async function respondWithOwnMapping(req, res) {
+  const mapping = await getActiveObserverMappingForUser(prisma, req.user.id);
+  res.json({ mapping: publicObserverMapping(mapping) });
+}
+
+router.patch('/me/profile', requireObserver, async (req, res) => {
+  const mapping = await requireOwnObserverMapping(req, res);
+  if (!mapping) return;
+  const profile = normalizeObserverProfile(req.body || {});
+  await prisma.observer.update({
+    where: { id: mapping.observerId },
+    data: profile,
+  });
+  await respondWithOwnMapping(req, res);
+});
+
+router.post('/me/positions', requireObserver, async (req, res) => {
+  const mapping = await requireOwnObserverMapping(req, res);
+  if (!mapping) return;
+  let data;
+  try {
+    data = normalizeObserverPosition(req.body || {});
+  } catch (error) {
+    if (respondGridCoordinateError(res, error)) return;
+    throw error;
+  }
+  await prisma.$transaction(async (tx) => {
+    const position = await tx.observerPosition.create({
+      data: { observerId: mapping.observerId, ...data },
+    });
+    if (!mapping.observer?.activePositionId) {
+      await tx.observer.update({
+        where: { id: mapping.observerId },
+        data: {
+          activePositionId: position.id,
+          ...observerLocationFromPosition(position),
+        },
+      });
+    }
+  });
+  await respondWithOwnMapping(req, res);
+});
+
+router.put('/me/positions/:positionId', requireObserver, async (req, res) => {
+  const mapping = await requireOwnObserverMapping(req, res);
+  if (!mapping) return;
+  const positionId = String(req.params.positionId || '');
+  const ownedPosition = mapping.observer?.positions?.find((position) => String(position.id) === positionId);
+  if (!ownedPosition) return res.status(404).json({ error: 'Observer position not found' });
+  let data;
+  try {
+    data = normalizeObserverPosition(req.body || {});
+  } catch (error) {
+    if (respondGridCoordinateError(res, error)) return;
+    throw error;
+  }
+  await prisma.$transaction(async (tx) => {
+    const position = await tx.observerPosition.update({ where: { id: positionId }, data });
+    if (String(mapping.observer?.activePositionId || '') === positionId) {
+      await tx.observer.update({
+        where: { id: mapping.observerId },
+        data: observerLocationFromPosition(position),
+      });
+    }
+  });
+  await respondWithOwnMapping(req, res);
+});
+
+router.post('/me/positions/:positionId/activate', requireObserver, async (req, res) => {
+  const mapping = await requireOwnObserverMapping(req, res);
+  if (!mapping) return;
+  const positionId = String(req.params.positionId || '');
+  const position = mapping.observer?.positions?.find((item) => String(item.id) === positionId);
+  if (!position) return res.status(404).json({ error: 'Observer position not found' });
+  await prisma.observer.update({
+    where: { id: mapping.observerId },
+    data: {
+      activePositionId: position.id,
+      ...observerLocationFromPosition(position),
+    },
+  });
+  await respondWithOwnMapping(req, res);
+});
+
 router.get('/admin/users', requireRole('ADMIN'), async (_req, res) => {
   const users = await prisma.observerUserMapping.findMany({
     include: {
       user: { select: { id: true, username: true, displayName: true, role: true } },
       scenario: { select: { id: true, name: true } },
-      observer: true,
+      observer: { include: { positions: { orderBy: { createdAt: 'asc' } }, activePosition: true } },
     },
     orderBy: [{ scenarioId: 'asc' }, { observerId: 'asc' }, { createdAt: 'asc' }],
   });
@@ -70,11 +171,7 @@ router.post('/admin/users', requireRole('ADMIN'), async (req, res) => {
           observerId,
           active: Boolean(active),
         },
-        include: {
-          user: { select: { id: true, username: true, displayName: true, role: true } },
-          scenario: { select: { id: true, name: true } },
-          observer: true,
-        },
+        include: observerMappingInclude,
       });
     });
     res.status(201).json(publicObserverMapping(result));
@@ -111,13 +208,10 @@ router.put('/admin/users/:id', requireRole('ADMIN'), async (req, res) => {
           ...(observerId !== undefined ? { observerId } : {}),
           ...(active !== undefined ? { active: Boolean(active) } : {}),
         },
-        include: {
-          user: { select: { id: true, username: true, displayName: true, role: true } },
-          scenario: { select: { id: true, name: true } },
-          observer: true,
-        },
+        include: observerMappingInclude,
       });
     });
+    await req.io.notifyObserverAccessChange(result.userId);
     res.json(publicObserverMapping(result));
   } catch (error) {
     res.status(400).json({ error: 'บันทึก Observer user ไม่สำเร็จ' });
@@ -130,12 +224,9 @@ router.delete('/admin/users/:id', requireRole('ADMIN'), async (req, res) => {
   const result = await prisma.observerUserMapping.update({
     where: { id: existing.id },
     data: { active: false },
-    include: {
-      user: { select: { id: true, username: true, displayName: true, role: true } },
-      scenario: { select: { id: true, name: true } },
-      observer: true,
-    },
+    include: observerMappingInclude,
   });
+  await req.io.notifyObserverAccessChange(result.userId);
   res.json(publicObserverMapping(result));
 });
 

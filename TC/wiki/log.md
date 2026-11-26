@@ -1,106 +1,717 @@
 # Change Log
 
-## 2026-11-09 | Software | Neutral inactive HUB FP markers — AGT-20261109-007
+## 2026-11-26 | backend/docs | Mass Fire dispatched evidence recovery
+
+- ตรวจข้อมูลจริง AA1054 พบ dispatch นัด 2 และ DF/QE ถูกเขียนใน `gunEvidenceRows` ครบ แต่ raw Mass Fire worksheet/command `recordRows` ยังมีเฉพาะ initial row ทำให้ READY gate ปฏิเสธก่อนอ่าน dispatch.
+- แก้ Gunline presentation และ evidence gate ให้ merge/fallback immutable dispatch record ตาม `shotSpan`; dispatch ใหม่บันทึก record เข้า `recordRows` ด้วย. AA1054 หลังแก้ resolve นัด 2 เป็น DF `0574`, QE `649` และ gate ตอบ `GUN_EVIDENCE_DISPATCH` โดยไม่ต้องส่งซ้ำ.
+- Validation: targeted Gun evidence/Gunline tests `33/33`, backend tests `234/234`, source syntax, real database read-back และ `git diff --check` ผ่าน.
+
+## 2026-11-26 | backend/frontend/docs | Mass Fire evidence recovery and equal worksheet rows
+
+- เพิ่ม background computation สำหรับ correction ของ Mass Fire member จาก issued snapshot ของ exact Unit+FP และ persist `MissionRound.computed` พร้อม source signature; เมื่อ correction/context เปลี่ยน projection จะไม่ใช้ DF/QE เก่า.
+- คง action column ของ Lower member ไว้เสมอ: ถ้ายังไม่มี DF/QE ปุ่มส่งหลักฐานแสดงแบบ disabled พร้อมเหตุผล และ enable ผ่าน realtime refresh หลังคำนวณสำเร็จ; Higher ยังคง read-only.
+- เติม record body ให้ครบ 13 tracks ความสูงเท่ากัน และใช้ internal scroll เมื่อเกิน 13 แถว เพื่อคืนรูปแบบ Firing Sheet ที่กระชับโดยไม่เกิดพื้นที่ว่างยืดผิดสัดส่วน.
+- Validation: backend tests `233/233`, frontend tests `339/339`, targeted Mass Fire/Gun evidence tests `24/24` และ production frontend build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | backend/frontend/docs | Mass Fire independent Firing Sheets and Cell 144 scroll
+
+- เปลี่ยน Mass Fire Firing Sheets เป็นลำดับ `LEFT member → RIGHT member → Higher summary`; member sheet แสดงเฉพาะ exact Unit+FP ของตน และ Higher วาง LEFT/RIGHT ติดกันโดยแยก cumulative ammo (`⑥ / ⑥`) ไม่สะสมข้ามหน่วย.
+- เพิ่ม dynamic projection จาก canonical MissionRounds สำหรับ sheet เดิมโดยไม่ migration. `ยิงซ้ำ` create/update/delete sync สอง exact contexts แบบ atomic ผ่าน group/action id; EOM ไม่เพิ่มยอดและ ammo boundary คำนวณแยก Unit.
+- เฉพาะ Mass Fire ตรึง Cell 1–143/record header และ footer Cell 352–361 แล้วให้ body ตั้งแต่ Cell 144 เลื่อนภายใน; แถวเกิน 13 ใช้ `R14+`. Gun evidence อ่าน projected rows ได้แม้เกิน physical worksheet rows.
+- อัปเดต Firing Sheet, Ammo Count, Fire Mission Processing และ responsive rules. ตรวจข้อมูลจริง AA1053 แล้วแก้ legacy `⑥ / ⑫` เป็น `⑥ / ⑥` พร้อม virtual companion repeat `㉔ / ㉔` โดยไม่เขียนฐานข้อมูล. Validation: backend tests `218/218`, frontend tests `330/330`, targeted Mass Fire/Gun evidence tests `33/33` และ production frontend build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | frontend/backend/docs | DUAL render, listener and payload performance
+
+- ตัด render loop หลักของ DUAL โดยเอา volatile `capturedAt` ออกจาก live computation snapshot, เติมเวลาเฉพาะ Save/Issue และใช้ stable Mass Fire fingerprint พร้อม parent state bailout.
+- เปลี่ยน Firing Chart selected highlight เป็น static glow, ยกเลิก interval 350 ms และ resize canvas backing buffer เฉพาะเมื่อขนาด/DPR เปลี่ยน; mount เฉพาะ LOG หรือ SAFETY-T ที่เปิดและไม่ mount worksheet-sync computation ซ่อนใน DUAL.
+- Gunline listener จำกัด exact Scenario/Mission/Unit/FP, coalesce refresh และ poll เฉพาะ offline; ScenarioContext แยก refresh policy เพื่อไม่โหลด scenario+missions จาก Gunline/Met ทุก event พร้อม conditional ETag และ `includeMissions=false`.
+- เพิ่ม Firing Table catalog `rangeMeta`, shared promise cache สำหรับ catalog/detail และ DUAL Log page 20 เพื่อลด request, payload และ DOM ซ้ำ โดย API default/persisted state/permission/workflow เดิมไม่เปลี่ยน.
+- Validation: frontend tests `330/330`, backend tests `214/214`, production build และ runtime DUAL ผ่าน; renderer idle sample `0% CPU` (ก่อนแก้ประมาณ `100%`) และ warm mission click resolve `63 ms`. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | frontend/backend/database/docs | Four-digit Firing Sheet DIR and DEFL
+
+- เพิ่ม canonical formatter สำหรับ absolute mils ใน Firing Sheet ทุกประเภท: Round Half to Even, normalize วงรอบ `0000–6399` และ zero-pad 4 หลัก. ใช้กับ DIR Cell 30/46, Primary CHT DF/DF Cell 89/106 และ record `base + 6 / base + 8`; correction magnitude เช่น `base + 7` ไม่เปลี่ยน.
+- ใช้ normalization ทั้ง frontend generation/read projection, backend Mass Fire builder และ Firing Sheet create/update API จึงครอบ Normal, Mass Fire, M17, TPQ-36 และ Special Correction โดยไม่เปลี่ยน API shape.
+- เพิ่ม backfill แบบ dry-run/apply และ apply กับฐานข้อมูลปัจจุบัน: scan 26 sheets, ซ่อม 5 sheets, verification เหลือ 0. Mass Fire `AA1052` ได้ Higher `Cell 150=0053`, `152=0064`, `182=0553`, `184=0559` และ Member Primary/record ตรงกัน.
+- Validation: backend tests `202/202`, frontend tests `314/314`, targeted mil/Mass Fire tests `7/7`, production build, database read-back, idempotent backfill dry-run และ `git diff --check` ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | frontend/backend/docs | HUB-DUAL Gunline simulation controls
+
+- เพิ่ม toggle `จำลองปืน` ใน GUNLINE STATUS ซึ่งจำค่าต่อ user/scenario/HUB-DUAL side; ADMIN และ FDO/COMPUTER เจ้าของ FDC สามารถสลับปืนรายกระบอก `READY ↔ HOLD` โดย backend ตรวจ FDC ownership/subtree และ exact Mission/Unit/FP/shot. MIRROR ยังคง read-only.
+- ย้าย action เป็น Footer `HOLD / FIRE` ครึ่งต่อครึ่ง, เพิ่ม bulk HOLD แบบ transaction, เก็บ HOLD ใน actual-shot metadata โดยคง compatibility ของ top-level command และถอด RESET ออกจาก UI โดยไม่ลบ endpoint เดิม. FIRE ยังคงใช้ได้เมื่อปิด Simulation.
+- แยก shot assignment ออกจาก evidence gate เพื่อแสดงปืนที่ต้องยิงด้วยขอบทึบและปืนบรรจุรอด้วยขอบเส้นประอย่างถูกต้อง; ลด gun card desktop 20%, คง touch target 44px บน tablet/mobile และใช้ส้ม/แดงนีออนพร้อมข้อความสถานะ.
+- เพิ่ม regression tests สำหรับ assignment ที่ไม่ขึ้นกับ evidence, HOLD progress และ preference key/row classification; อัปเดต Fire Mission Processing และ responsive HUB contracts.
+- Validation: backend tests `200/200`, frontend tests `312/312`, production build, syntax checks และ targeted `git diff --check` ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size; live browser host ไม่พร้อมจึงตรวจ visual ด้วย source/responsive contract แทน.
+
+## 2026-11-23 | backend/frontend/database/docs | Higher Mass Fire evidence and equal Footer actions
+
+- เปลี่ยน Higher Mass Fire Firing Sheet ให้แสดง frozen computation evidence ของสมาชิกทั้งสองหน่วยในแถว LEFT/RIGHT ของตนเองที่ cell 150–157 และ 182–189 โดยคง field ที่ snapshot ไม่มีเป็นช่องว่าง, ยอดสะสมแบบวงกลมที่ 158/190 และ ammo type ที่ 159/191.
+- ซ่อม Higher Sheet ปัจจุบันจาก Member Sheet ต้นทางแบบเติมเฉพาะช่องว่างสำเร็จ 14 cells โดยไม่ทับค่าเดิม; ร้อย.ป.472 และ ร้อย.ป.473 แสดง CHT DF, correction, DF, range, site, elevation และ QE แล้ว.
+- ปรับ issued-state Footer ให้ปุ่ม `เปิด Firing Sheet รวม` และ `ยกเลิกทั้งกลุ่ม` แบ่งความกว้างเท่ากัน `50% / 50%` พร้อม gap 8px ทั้ง desktop และ mobile; แนวทาง UI/UX audit คง data density, contrast, focus และ touch target เดิม.
+- Validation: backend tests `199/199`, frontend tests `312/312`, Mass Fire regression `3/3`, production build, database read-back และ `git diff --check` ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | frontend/docs | Mass Fire summary sheet access and issued actions
+
+- แก้ `เปิด Firing Sheet รวม` ใน DUAL ให้โหลด sheet จาก exact `Mission + Mass Fire groupId + role HIGHER` แทนการพึ่ง active-Mission cache; เปิดแบบ read-only และถ้าไม่พบ Higher จะแสดงข้อผิดพลาดโดยไม่ fallback ไป Lower member sheet.
+- ปรับ issued-state Footer ให้ปุ่ม Firing Sheet เป็นพื้น neon green/ตัวอักษรดำ และปุ่มยกเลิกทั้งกลุ่มเป็นพื้น neon red/ตัวอักษรดำ พร้อม hover/focus/disabled state, touch target 44px และ static glow โดยไม่มี continuous animation.
+- เพิ่ม pure resolver regression ครอบคลุม exact sheet, Higher group role, missing-group no-fallback และ exact DUAL firing point; อัปเดต Firing Sheet rule hub, wiki mirror และ responsive contract.
+- Validation: frontend tests `309/309`, Mass Fire backend regression `3/3`, production build, `git diff --check`, source-contract checks และ UI/UX loading/animation accessibility audit ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | frontend/docs | Mass Fire single-surface refinement
+
+- รวม Mass Fire action เป็น Footer เต็มความกว้างใน Firing Chart surface เดิม ตัด Unit/status/readiness line ออกจากหน้าจอ และให้ ready state เป็น neon green พร้อมตัวอักษรดำ; reduced-motion และ accessible disabled reason ยังคงอยู่.
+- ปรับ Mass Fire Order modal เป็นฟอร์มพื้นเดียวเรียง Fire Order elements `1-10`; LEFT/RIGHT ใช้แถวราบกับ divider แทน member cards, แยก Adjusting Element/CHG ต่อหน่วย และคง Common Survey/Common Azimuth gate กับ payload เดิม.
+- Responsive contract คง Chakra Petch, focus state, control ขั้นต่ำ `44px`, fullscreen mobile และไม่มี horizontal overflow.
+- Validation: frontend tests `306/306`, production build และ targeted whitespace/source-contract checks ผ่าน; visual browser host ไม่พร้อมใช้งาน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | frontend/backend/database/docs | DUAL two-unit Mass Fire
+
+- เพิ่ม required `นามหน่วยยิง` ใน Unit Detail ของ Higher FDC และ migration `mass_fire_unit_name`; DUAL Firing Chart footer ตรวจ Target เดียวกัน, CONTROL, distinct Unit/FP, Higher subtree, CHG และ EOM แล้ว pulse neon green พร้อม readiness reason.
+- เพิ่ม Fire Order modal รวมที่รองรับ Adjust Fire/Fire for Effect และ Warning Order อื่น, แยก CHG/Adjusting Element ต่อหน่วย, Special Instructions พร้อม mils และ explicit Common Survey/Common Azimuth confirmation. Backend issue สอง setup, commands, alerts และ 3 Firing Sheets แบบ serializable transaction/idempotent request.
+- Higher sheet เรียง LEFT/RIGHT ที่ cell 148/180, ปล่อย computation ว่าง และสะสม count ที่ 158/190; Lower sheet แสดง computation เฉพาะตน, own count วงกลม และ other-unit count ไม่วงกลม. Normal worksheet auto-sync ห้าม overwrite Mass Fire projection.
+- Cancellation เป็น group operation และ block หลังมี Record of Fire. เพิ่ม reduced-motion/mobile-safe UI, doctrine/system contract mirrors และ Safety changelog โดยไม่เปลี่ยน Safety-T geometry/config.
+- Validation: frontend tests `306/306`, backend tests `198/198`, Mass Fire regression `3/3`, Prisma validate/generate, migration deploy, backend syntax checks และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | backend/frontend/docs | Higher FDC inherited firing-unit scope
+
+- แก้ Unit Detail ของ Higher FDC ให้แสดง effective Firing Unit จาก Lower Level subtree แยกจาก direct assignment พร้อมไอคอน hierarchy, ข้อความ `ดึงจากหน่วยรอง` และ FDC ต้นทาง; แถว FDC มี `เพิ่มหน่วยยิง` สำหรับ assign unit ที่ยังว่างทันที และ Higher FDC บันทึก direct assignment เป็นศูนย์ได้เมื่อมี inherited unit.
+- TREE node แสดง effective unit มุมขวาบนไม่เกินสองบรรทัด ใช้ Unit แรก + `MORE (+N)` และคงสัญลักษณ์ inherited; responsive layout ใช้ Chakra Petch, icon+text, touch target และ reflow โดยไม่สร้าง horizontal overflow.
+- แก้ Fire Order/Mission Setup authority gate ให้ Owner ของ Higher FDC ใช้ Firing Unit ทุกหน่วยใน subtree ของตนกับภารกิจที่ส่งไป Lower FDC ใต้การควบคุมได้ แต่ Owner ระดับ Lower ยังข้าม sibling subtree ไม่ได้. ยืนยันกับข้อมูลจริงว่า `นอย.พัน / ศอย.พัน` ใช้ `ร้อย.ป.473` กับภารกิจปลายทาง `ร้อย.ป.472` ได้.
+- เพิ่ม regression tests สำหรับ inherited scope/source, TREE projection, Higher-owner sibling-unit authority และ Higher FDC ที่ไม่มี direct unit. Validation: frontend tests `302/302`, backend tests `192/192`, production build และ syntax checks ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/backend/docs | Firing Point Unit-context and lay fallback
+
+- เอาช่อง `Firing Unit *` ออกจาก modal `Firing Points`; ตอนเพิ่มใช้ Unit context ที่ยืนยันจาก HUB/DUAL ภายใน และตอนแก้ไขไม่ส่ง `firingUnitId` จึงไม่ย้าย administrative ownership โดยไม่ตั้งใจ.
+- จัดฟอร์มใหม่เป็นชื่อ FP เต็มแถวกับ Easting/Northing/Altitude ที่ reflow 3/2/1 คอลัมน์ตาม viewport โดยคง Chakra Petch, internal modal scroll และไม่สร้าง horizontal overflow.
+- แก้ AOL/DF ที่ขึ้น `—` ทั้งที่ Unit มีข้อมูล: FP ใหม่ inherit ค่า Unit, FP เก่า fallback ตาม Unit context ใน HUB/DUAL และตอน Active เติมค่า lay ที่ขาดโดยไม่ทับค่า FP ที่มีอยู่; Safety AOL ยังคงมี priority และ DF ตอน Active ยังคง `4400`.
+- เพิ่ม pure lay resolver tests ครอบคลุม Unit fallback, FP precedence และ Safety activation precedence. Validation: frontend tests `300/300`, backend tests `190/190`, production build และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | Firing Sheet repeat and fuze-transition cells
+
+- แก้ worksheet record command cell (`base + 4`) ให้ `ยิงซ้ำ` แสดง `ยซ. <จำนวนต่อกระบอกแบบเลขวงกลม>` แทน Unit label และให้แถวนัดแรกที่เปลี่ยนชนวนแสดงชนวนใหม่เพียงครั้งเดียว; สำหรับ `AA1050` ได้ `Cell 244 = ช.เวลา` และ `Cell 276 = ยซ. ③`.
+- Normalize ค่าแก้ว่าง/zero/directional zero เช่น `สูงขึ้น 0` เป็น `-` เฉพาะ display โดย computation ยังคง zero fallback และไม่เปลี่ยน `MissionRound`, shot span, firing scope หรือยอดจำหน่ายกระสุน.
+- เพิ่ม pure display utility และ regression tests ครอบคลุม zero correction, Fuze transition, repeat counts `①/③/㉚` และ mapping `AA1050`; ใช้แนวทาง `ui-ux-pro-max` รักษา data density/contrast เดิมโดยไม่เพิ่ม surface หรือเปลี่ยน typography.
+- Validation: frontend tests 289/289, targeted worksheet tests 5/5, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | Gun global command alert parity
+
+- เปลี่ยน Gun incoming operational alert จาก compact card มุมจอเป็น global `CommandAlertDeck` surface เดียวกับ FDO/Observer: backdrop สีดำ block ทั้ง viewport, card กลาง `720 × 270px` บน desktop/สูง `250px` บน mobile, safe-area, focus trap, body scroll lock และรับทราบได้จาก card/backdrop/Enter/Space/Escape.
+- คงคิวเก่าสุดก่อน, ซ้อนสูงสุด 3 ชั้นพร้อม `+N ALERTS`, optimistic ACK fade `150 ms` และคืน card พร้อม inline error เมื่อ ACK ล้มเหลว; pending queue ยัง recover หลัง refresh/reconnect/กลับ foreground และล้าง alert mapping เดิมทันทีเมื่อ Gun mapping เปลี่ยน.
+- แก้ tone/kicker ให้ EOM เป็นแดง `END OF MISSION`, ยกเลิก EOM เป็นฟ้า `END OF MISSION CANCELLED` และ Active FP เป็นฟ้า `FIRING POINT UPDATE`; Command Alert อยู่เหนือ flash หลักฐาน ขณะที่ routing exact `Scenario + Unit + Gun + Active FP`, `NEW` badge และกฎ flash/auto-switch เดิมไม่เปลี่ยน.
+- ลบ compact operational stack renderer/CSS/helper ที่เลิกใช้ และปรับ `alert.md`, wiki mirror, Gun app และ responsive contract ให้ตรงกับ surface ใหม่. ใช้แนวทาง `ui-ux-pro-max` สำหรับ blocking hierarchy, touch/keyboard interaction, safe-area และ reduced-motion โดยคง Chakra Petch token เดิม.
+- Validation: frontend tests 281/281, backend tests 183/183, Prisma schema valid, production build และ whitespace checks ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size; live visual inspection ไม่พร้อมเพราะ browser access host ตอบ unavailable.
+
+## 2026-11-22 | frontend/backend/docs | Persistent Gun incoming-data alerts
+
+- ขยาย Gun Operational Alert Stack ให้รับทุก Fire Order issue/re-issue, evidence dispatch/re-dispatch, EOM/ยกเลิก EOM และ Active FP set/change/clear โดย route exact `Scenario + Unit + Gun + Active FP`; ไม่สร้างจาก polling, manual SYNC, chart/entity refresh, raw Firing Sheet หรือ READY/FIRE ของ Gun เอง.
+- ย้ายการสร้าง alert เข้า transaction เดียวกับ canonical Fire Order/dispatch/EOM/Active FP write และ emit หลัง commit; เพิ่ม EOM red tone, Active FP primary `FP <ชื่อ>`, sender จาก Fire Station Owner ที่ยืนยันได้ และ oldest-first stack ที่รับ interaction เฉพาะ card หน้า/ACK fade `150 ms`.
+- คืน green full-screen flash 10 ครั้งและ auto-select นัดล่าสุดให้ target ปัจจุบัน; target อื่น flash เหลือง 1 ครั้ง, คง `NEW` ที่ Target List และไม่สลับ target. เพิ่ม reduced-motion/static fallback และ exact-FP pending recovery หลัง refresh/reconnect.
+- เพิ่ม regression coverage สำหรับ Fire Order reissue identity, EOM/Active FP payload, exact active-FP routing, queue order และ EOM title. Validation: backend tests 183/183, frontend tests 281/281, Prisma schema valid, production build และ targeted whitespace checks ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size. Live visual inspection ไม่พร้อมเพราะ browser access host ตอบ unavailable.
+
+## 2026-11-22 | frontend/docs | Observer sequential firing-result modal refinement
+
+- ทำให้ workflow `ผลการตรวจ → การปฏิบัติต่อไป → ผลการแก้` ใช้ modal `80vw × 60dvh` ทุก viewport พร้อม internal scroll และ footer ภายใน surface; ขั้นผลตรวจแสดง `บันทึกผลการตรวจนัดที่ X` กึ่งกลาง สีเขียวนีออน และขีดเส้นใต้คำว่า `ผลการตรวจ`.
+- จัดขั้นผลการแก้ใหม่เป็น `กส. / ชนวน / นัด` บรรทัดแรก ตามด้วย `ส่งผลการแก้`; ตัด header `แกน` และคอลัมน์ `ส่งแก้ ON/OFF` เฉพาะ operational workflow โดยส่งทุกแกนที่ชนวนอนุญาตและ normalize ช่องว่างเป็น zero canonical. หน้า `ประวัติ` และ FDO ไม่เปลี่ยน.
+- เพิ่มสูตรทางทิศสีแดงนีออนใต้ control จากผลตรวจเดิมและ ฟตม. ด้วย Round Half to Even เช่น `ซ้าย 5 × ฟตม. 2.8 → ขวา 10`; การแก้ correction ไม่ย้อนเปลี่ยน observation.
+- Validation: frontend tests 277/277, targeted Observer adjustment tests 18/18, production build และ targeted whitespace checks ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size. Live visual inspection ไม่พร้อมเพราะ browser access host ตอบ unavailable.
+
+## 2026-11-22 | frontend/backend/schema/docs | FDC alert Chain of Command roles
+
+- กระจาย CFF, Observer action, Fire Order, หลักฐาน, READY และ FIRE จากสถานีปลายทางขึ้น ancestor ทุกระดับและลง subtree ของปลายทาง โดยไม่ข้ามไป sibling branch; สถานีปลายทางเป็น `ปฏิบัติ` ส่วนสถานีที่รับทราบตามสายเป็น `เฝ้าฟัง`.
+- เพิ่ม acknowledgement ระดับสถานีพร้อม revision/audit: Owner คนหนึ่งรับทราบแล้วปิดให้ Owner ทุกคนในสถานี, COMPUTER รับทราบได้เฉพาะสถานีตน และ FDO proxy ได้เฉพาะสถานีที่อยู่ใน recipient set เดียวกัน. ADMIN/COMMANDER คง global watch และ HCO watch เฉพาะ operational alert เดิม.
+- เพิ่ม badge icon ที่หัว card โดย `ปฏิบัติ` ใช้ขอบทึบและ `เฝ้าฟัง` ใช้ขอบเส้นประโดยไม่เพิ่มบรรทัดที่ห้าของเนื้อหา; DUAL แสดงสถานีตนตรงกลางก่อน แล้วจึงแสดง eligible proxy station ใน panel และ FIRE flash 5 วินาทีใช้ visual role เดียวกัน.
+- เพิ่ม migration `20261122000300_fdc_alert_station_acknowledgements` และ backfill acknowledgement เดิมเป็นระดับสถานี; apply กับฐานข้อมูล local แล้ว.
+- Validation: backend tests 180/180, frontend tests 273/273, Prisma schema valid/migrations up to date, production build และ whitespace checks ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | Anywhere acknowledgement and visible HUB alert stack
+
+- เปลี่ยน HUB/DUAL Command Alert Deck ให้ click/tap ตรง card หรือพื้นที่ backdrop/contained overlay ใดก็รับทราบรายการหน้า พร้อม block interaction ไม่ให้ทะลุไป workspace และคง optimistic fade `150 ms`/ACK recovery เดิม.
+- ทำชั้นซ้อน HUB ให้เห็นชัดขึ้นด้วยระยะเหลื่อม `20/40px` และป้าย `+1/+2` บน rear cards; ยังคงแสดงสูงสุด 3 ชั้น, front card geometry `720 × 270px`, mobile `250px` และ DUAL geometry เดิม.
+- Validation: frontend tests 270/270, production build และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-11-22 | frontend/backend/schema/docs | Unified FDC graph and multi-owner stations
+
+- เปลี่ยน FDC hierarchy เป็นกราฟเดียวทั้ง Scenario: node สถานีรวม Owner หลายคนไว้ใน footer ขวาล่าง, แสดงสองบรรทัดแรกและ `MORE (+N)` เพื่อเปิด modal รายชื่อทั้งหมด; relationship ที่ยังไม่เชื่อมวางในแถบ `UNLINKED` ใต้ชั้นลึกสุดและมีหัวต่อรอ higher level.
+- ย้ายการจัด Owner เข้า `รายละเอียดสถานี` ด้วย `Match to User` แบบหลายบัญชี โดยยังบังคับหนึ่ง User ต่อหนึ่ง FDC ในแต่ละ Scenario; `Choose Lower Level` ยังคงสร้าง Chain of Command และกราฟรวมความสัมพันธ์ User/FDC โดยไม่สร้าง self-loop ภายในสถานีเดียวกัน.
+- เพิ่ม `FireStationOwner` พร้อม migration/backfill จาก `matchedUserId`, endpoint เปลี่ยน Owner แบบ atomic/stale-safe และ compatibility projection สำหรับข้อมูลเดิม; Scenario, station list, hierarchy, CFF/Observer routing ใช้ union ของ Owner subtree และ deduplicate ผู้รับ.
+- DUAL เพิ่ม Owner selector แยก LEFT/RIGHT: สถานี Owner คนเดียวเลือกอัตโนมัติและเข้า MIRROR, หลาย Owner เริ่ม CONTROL จนเลือก Owner ชัดเจน; realtime removal ล้าง Owner และกลับ CONTROL.
+- Apply migration กับฐานข้อมูล local แล้วและตรวจ Scenario/station/hierarchy endpoints ได้ HTTP 200. Validation: backend tests 177/177, frontend tests 261/261, Prisma schema valid/migrations up to date และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size และ live visual inspection ไม่พร้อมเพราะ browser access host ไม่ตอบสนอง.
+
+## 2026-11-20 | frontend/docs | FDC station hierarchy editor and read-only graph
+
+- ย้าย `Match to User` และ `Choose Lower Level` ทุกชั้นเข้า `รายละเอียดสถานี`; สถานีเดิมยันทันทีพร้อม confirmation/optimistic conflict, ADMIN จัดการได้ทั้งหมด, FDO เฉพาะ authority subtree และ COMPUTER อ่านอย่างเดียว. Hierarchy refresh แยกจาก Scenario load และรักษา Call Sign/ชื่อหน่วย draft ระหว่าง realtime update.
+- เปลี่ยน `TREE` เป็น read-only top-down SVG graph ทุกสถานี มี station filter, GRAPH/OUTLINE, zoom/reset/FIT, connector `MATCHED USER`/`CONTROLS`, ancestor+subtree highlight และ relationship detail. ใช้ Chakra Petch tokens, internal graph scrolling, reduced-motion และ touch target ขั้นต่ำ 44px โดยไม่เพิ่ม frontend dependency หรือ backend API/schema.
+- เพิ่ม deterministic graph layout/path/detail tests และ realtime Scenario refresh จาก `fdc-hierarchy:updated`. Validation: frontend tests 259/259, backend hierarchy tests 3/3, Prisma schema valid/migrations up to date และ production build ผ่าน; live visual inspection ไม่พร้อมเพราะ browser access host ไม่ตอบสนอง และ build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-11-20 | frontend/backend/schema/docs | FDC hierarchy and Computer role parity
+
+- เพิ่ม Scenario-scoped FDC Chain of Command สำหรับ role FDO/COMPUTER: หนึ่ง child มี FDO parent ได้หนึ่งคน, COMPUTER เป็น leaf, กัน cycle/stale reparent และจำกัด FDO ให้แก้เฉพาะ authority subtree ของตน ส่วน ADMIN แก้ได้ทั้งหมด.
+- เปลี่ยน canonical Fire Station association เป็น `matchedUserId` พร้อม UI `Match to User`; เพิ่มหน้า `TREE` เต็ม Unit Detail workspace และ action `Choose Lower Level`, responsive desktop/mobile, confirmation ก่อนย้าย/ถอด และ realtime refresh. COMPUTER ที่สร้าง FDC match ตนเองอัตโนมัติ.
+- ส่ง pending CFF/Observer alerts ไป matched user และ approved FDO/COMPUTER ทั้ง subtree โดยคง ADMIN/COMMANDER global; generalize workspace เป็น FDC workspace เพื่อให้ DUAL ของ FDO mirror HUB/CLASSIC workspace ของ COMPUTER ได้.
+- ให้ COMPUTER ทำงาน operational เท่ากับ FDO บน HUB/CLASSIC รวม Fire Order, Gun dispatch/status, Scenario/Unit/Target operations; DUAL และการแก้ Match/hierarchy ยังคงเฉพาะ ADMIN/FDO ตามสิทธิ์ที่กำหนด.
+- เพิ่ม migration `20261120000200_fdc_hierarchy`, backend/frontend unit coverage และอัปเดต Fire Mission Processing, Fire Order, Alert, Responsive Web rules. Validation: backend tests 175/175, frontend tests 255/255, Prisma validation และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size.
+- หลังพบหน้า Scenario ตอบ `Internal server error` จากฐานข้อมูล local ที่ยังไม่ apply migration ได้รัน `prisma migrate deploy` สำเร็จ; health endpoint ตอบ 200, relation query ของ Scenario ผ่าน และ `prisma migrate status` ยืนยัน schema up to date.
+
+## 2026-11-20 | frontend/backend/docs | Four-line alert content and typography hierarchy
+
+- ลด operational alert ทุก surface เหลือเนื้อหาหลัก 4 บรรทัด `ชื่อเหตุการณ์+เลขนัด / หมายเลขเป้าหมาย / ถึง Call sign - นามหน่วย / จาก Call sign - นามหน่วย`; ตัด detail, Scenario/FDC context และ gun-status block ออกจาก card โดยคง English kicker, queue count และ temporary ACK error.
+- `CORRECTION_SAVED` แสดง `ผู้ตรวจการณ์ส่งผลการแก้นัดที่ X`; เพิ่ม recipient payload ตามทิศทาง CFF/Observer → Fire Station, Fire Order/หลักฐาน → Firing Unit, READY/FIRE → Fire Station และ FIRE-confirmed → Observer. ทั้ง sender/recipient ห้าม fallback ไป technical ID, username หรือ display name.
+- ปรับ typography hierarchy ให้ Target เด่นสุด, `จาก` ใช้สีประจำ alert/ขนาด/น้ำหนักสูงกว่า และ `ถึง` ใช้ขาวโทนกลางเป็นข้อความรอง; Day mode ใช้ neutral dark และ contrast ของข้อความล่างไม่น้อยกว่า 4.5:1 โดยคง Chakra Petch ตาม `fontset.md`.
+- ใช้ geometry เดิมที่ทำให้ HUB ทุกชนิดเท่ากันและ DUAL contained อยู่ใน panel ของตน พร้อม optimistic close `150 ms`. Validation: backend tests 171/171, frontend tests 250/250, Prisma validation และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-11-20 | frontend/backend/docs | Standardized alert geometry and sender identity
+
+- ทำให้ HUB command alert ทุกชนิดใช้ card หน้า `720 × 270px` (mobile สูง `250px`) และ DUAL แสดงใน panel ของตนแบบเต็มความกว้างใน gutter `12px` สูงไม่เกิน `260px`; queue ด้านหลังยังย่อชั้นได้โดยไม่เปลี่ยน routing/workflow.
+- ลดการปิดเป็น optimistic fade `150 ms` สำหรับ HUB/DUAL/Gun/Observer alert และ FIRE flash ที่กดปิดได้; เมื่อ ACK ล้มเหลวจะคืน card เดิมเข้าคิวและแจ้ง error.
+- เพิ่ม sender contract `จาก Call sign - นามหน่วย` โดย CFF/Observer ใช้ Observer, Fire Order/หลักฐานใช้ Fire Station และ READY/FIRE/fire-confirmed ใช้ Firing Unit; ห้าม UI fallback เป็น ID หรือ display name และ hydrate legacy payload จาก relation/snapshot โดยไม่ migration schema.
+- ใช้ Chakra Petch tokens, touch target และ reduced-motion ตาม UI/UX skill และ Responsive Web Rule. Validation: backend tests 170/170, frontend tests 246/246, Prisma validation และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-11-20 | frontend/backend/docs | HUB and DUAL Command Alert Deck
+
+- รวม CFF, Observer action, Initial Fire Order, หลักฐาน, READY และ FIRE เป็น persistent queue เดียวที่เรียงเก่าสุดก่อน; HUB แสดง card deck กลางจอพร้อม background fade/blur และ block workspace จนรับทราบ card หน้า.
+- DUAL ใช้ visual deck เดียวกันแต่ contained ภายใน LEFT/RIGHT เท่านั้น ไม่ล้ำ Firing Chart/อีกฝั่ง; route CFF/Observer ตาม Scenario+Destination FDC, operational alert ตาม Scenario+Unit/FP และ context ที่ match สองฝั่งแสดงเฉพาะ side ที่ focus.
+- เพิ่ม persistent staff `FIRE_ORDER_ISSUED`, ตัด HUB FIRE flash ที่ซ้ำกับ persistent FIRE card, รองรับ stack 3 ชั้น, overflow count, 0.5-second fade, keyboard/focus, safe-area, day/night และ reduced motion โดยไม่เปลี่ยน canonical Fire Order/READY/FIRE workflow.
+- Validation: frontend tests 236/236, backend tests 167/167, backend syntax check และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-11-19 | frontend/backend/docs | Confirmed Unit selection and Observer coordinate clearing
+
+- เพิ่ม detail-only Unit modal ต่อจาก HUB picker และ DUAL Unit DDL โดยยังไม่เปลี่ยน context จนกด `ยืนยัน`; modal reuse ฟอร์ม UNIT DETAIL เดิม, รักษา realtime draft และรองรับ Save/Cancel/Confirm โดย Confirm ระหว่างแก้ไขจะบันทึกก่อน apply Unit.
+- เพิ่มปุ่มเคลียร์พิกัด ACTIVE ใน Observer Post ของ HUB/DUAL พร้อม endpoint ที่ล้าง `activePositionId` และ location mirror แต่เก็บ `ObserverPosition` ทุก record เพื่อเลือกกลับมาใช้ได้; Chart และ Scenario refresh แบบ realtime.
+- Modal ใช้ desktop `80vw × 88dvh`, mobile fullscreen/safe-area และ touch target อย่างน้อย 44px โดยไม่เปลี่ยน Unit/FP workflow หรือ database schema.
+- Validation: frontend tests 230/230, backend tests 165/165, backend syntax check, production build และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-18 | Gunline | Simplify disabled FIRE label
+- ปรับปุ่มยิงฝั่ง role `GUN`: ก่อนอนุญาตยิงให้ปุ่ม disabled แสดงเพียง `FIRE`; หลังยิงแล้วแสดงเพียง `FIRED`. ตัดข้อความรอศูนย์ฯ และ progress ออกจากปุ่มยิงเฉพาะสถานะ disabled โดยคงข้อความรอศูนย์ฯ บน READY/HOLD.
+- ไม่เปลี่ยน READY/FIRE gate, backend, payload หรือ shot progress เมื่อปุ่มยิง enabled.
+- Validation: targeted progress tests 8/8, frontend tests 210/210, production build และ `git diff --check` ผ่าน. Isolated Chrome ยืนยัน 375×812 และ 812×375 ว่า READY disabled ยังแสดงข้อความรอ, FIRE disabled แสดงเพียง `FIRE`, ปุ่มสูง 64px และไม่มี horizontal overflow; regression test ยืนยันสถานะยิงแล้วแสดง `FIRED`.
+
+## 2026-11-18 | Gunline | Disabled actions wait for FDC
+- ปรับ Footer role `GUN` ให้ปุ่ม `READY/HOLD` และ `FIRE/FIRED` ที่ disabled แสดง `รอคำสั่งจากศูนย์อำนวยการยิง` เป็นบรรทัดรองแทน progress พร้อม accessible name; ปุ่มที่ enabled ยังคงแสดงนัดปัจจุบัน/นัดคงเหลือ และไม่เปลี่ยน backend gate หรือ workflow.
+- ใช้ semantic Chakra Petch type tokens และข้อความ wrap ภายในปุ่มครึ่งจอ เพื่อรองรับ portrait/landscape โดยคงชื่อ action บรรทัดแรก.
+- Validation: targeted progress tests 7/7, frontend tests 209/209, production build และ `git diff --check` ผ่าน. Isolated Chrome ยืนยัน 375×812 และ 812×375 ว่าปุ่ม disabled ทั้งคู่แสดงข้อความรอครบ, สูง 64px และไม่มี horizontal overflow; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-18 | GUNLINE STATUS | Require dispatched evidence before READY
+- เพิ่ม evidence gate กลางให้ `READY / NOT READY / FIRE`: Initial Fire Order ใช้เป็นหลักฐานของชุดเริ่มแรกได้ แต่ correction/ยิงซ้ำ/ยิงหาผลภายหลังต้องมี immutable Gun dispatch ที่ครอบคลุม actual shot ปัจจุบันก่อน; Firing Sheet ที่คำนวณแต่ยังไม่ส่งหลักฐานไม่สามารถเปลี่ยนสถานะปืนได้.
+- HUB แสดงเหตุผลรอส่งหลักฐานใน panel และ backend revalidate ทั้งปุ่ม ADMIN/FDO กับหน้า Gun เพื่อกันการข้ามขั้นผ่าน API; ไม่เปลี่ยน Fire Order payload, schema หรือจำนวนกระสุน.
+- Validation: targeted Gunline/dispatch/FIRE tests 37/37, backend tests 127/127, frontend tests 195/195, production build, syntax check และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-18 | AA1031 | Repeat Fire inherits Initial Fire Order scope
+- แก้ `ยิงซ้ำ` ที่เป็น correction แถวแรกให้ fallback ไปยัง firing scope ของ Initial Fire Order ทั้ง frontend worksheet และ backend backfill; Direct FFE BATTERY 4 ปืน + ยิงซ้ำ 3 จึงเพิ่ม 12 นัด.
+- ซ่อมข้อมูล AA1031 เฉพาะ cell 158 จาก `⑦` เป็น `⑯` หลังตรวจว่า diff มีเพียง cell เดียว; ไม่แก้ worksheet อีก 6 รายการที่ dry-run ตรวจพบโดยไม่ได้รับคำสั่ง.
+- Validation: backend tests 125/125, frontend tests 192/192, production build และ `git diff --check` ผ่าน; dry-run หลังซ่อมไม่พบ AA1031 ค้างและเหลือ worksheet อื่น 6 รายการโดยไม่มี unresolved record.
+
+## 2026-11-18 | Gunline | Separate per-gun FFE shots from Unit total
+- แก้ initial Gunline projection ไม่ให้นำ Firing Sheet cell 121 ซึ่งเป็นยอดรวมทั้ง Unit ไปเป็นจำนวน actual shots ต่อปืน; Direct FFE `1 นัด` ของ Unit 4 ปืนจึงแสดง 1 นัดต่อ Gun ขณะที่ FDO ยังคงจำหน่ายรวม 4 นัด.
+- เพิ่ม `roundsPerGun` ใน command snapshot, initial `shotSpan` แบบ explicit, legacy projection fallback และ regression coverage สำหรับ FFE 1×4, 2×4 และ Adjust Fire เดิม โดยไม่เปลี่ยน schema/API/Fire Order payload.
+- Validation: backend tests 118/118, frontend tests 191/191, production build, syntax check และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-18 | HUB Gunline Status | Compact two-line gun labels
+- ยุบข้อความบนกล่อง Gunline Status เหลือสองบรรทัด `GUN N` และ `READY / NOT READY`, ตัดข้อความ progress ภายในกล่อง และคง `FIRED` สำหรับสถานะยิงแล้ว; ไม่เปลี่ยน READY/FIRE workflow, API หรือ reference layout.
+- Validation: frontend tests 191/191, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-18 | Fire For Effect | Per-gun READY and total ammunition
+- HUB GUNLINE STATUS แสดง G1–Gn จาก Unit `gunCount` แม้ไม่มี Gun User mapping และให้ ADMIN/FDO สลับ READY/NOT READY รายกระบอกของ actual shot ปัจจุบัน โดยตรวจ exact mission/Unit/FP, Active FP, eligibility, EOM และ FIRED ฝั่ง server.
+- `ยิงหาผล N นัด` ส่งครบทุกกระบอกของ Unit และเก็บ `ammo.count=N` เป็นจำนวนต่อกระบอก; FDO Record/Firing Sheet จำหน่ายรวม `N × gunCount`, ขณะที่ทุกกระบอกต้อง READY/FIRE ครบก่อนสร้าง actual-shot event เดียว.
+- เพิ่ม regression coverage สำหรับ 4/6 gun slots, FFE READY gate และ FFE ammunition multiplication. Validation: backend tests 114/114, frontend tests 191/191, production build, syntax check และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-18 | Computation | Guard empty Unit/FP context
+- แก้ `resolveMissionFiringContext` ไม่ให้อ่าน `activeFiringPoint` จาก `null` เมื่อ CFF/หน้าจอยังไม่มี Unit และ FP ที่ resolve ได้; empty context คืนสถานะว่างตามปกติแทน Scenario render crash.
+- เพิ่ม regression test ครอบคลุม mission ที่ไม่มี Unit/FP context. Validation: targeted resolver tests 7/7, frontend tests 190/190, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-18 | AA1030 | Resolve new CFF from current Unit and Active FP
+- แก้ worksheet computation context ให้ CFF ใหม่ที่ไม่มี `cff.firingUnit` ใช้ Unit ที่เลือกใน HUB + Active FP; หลังออก Fire Order แล้วใช้ issued snapshot/setup เป็น immutable context และ hydrate firing data จาก exact FP.
+- เชื่อม current HUB context เข้า hidden worksheet auto-sync เพื่อให้ Observer round refresh คำนวณ DF/QE และ rebuild Firing Sheet เดิมได้ โดยคง backend dispatch safety gate เดิม.
+- เพิ่ม regression tests สำหรับ new CFF, issued context หลังสลับ Unit/FP และ legacy setup ที่ snapshot ไม่มี Unit. Validation: frontend tests 189/189, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-18 | ENTITY | Compact modal-header controls
+- ย้าย summary `UNIT/FP/TGT-CFF/OBSERVER/UNLINKED/ORPHAN`, search, relationship filters และ `GRAPH/LIST` จาก body ไปอยู่ใน header ของ ENTITY modal เฉพาะ HUB/DUAL โดย portal เข้า shared Modal header slot และยังใช้ Viewer state ชุดเดิม; Classic/Commander ไม่เปลี่ยน.
+- Desktop `>=1440px` เรียงใน header บรรทัดเดียว; viewport ต่ำกว่านั้นใช้ icon/compact search และที่ `<=900px` wrap เป็นสองแถว พร้อม 44px touch targets, focus/aria labels และไม่เพิ่ม page-level overflow.
+- Validation: frontend tests 186/186 และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-18 | UNIT DETAIL | Fixed-height three-panel workflow
+- ปรับ UNIT DETAIL desktop เป็น `90vw × 90dvh` และ mobile full viewport; Panel รายการกับรายละเอียด scroll ภายในแยกกันพร้อม footer คงที่ โดยปุ่ม `เพิ่มหน่วยยิง/สถานี/ผู้ตรวจการณ์` กินเต็มความกว้าง Panel 2.
+- คลิก record เปิดรายละเอียด read-only ก่อน, selected row เรืองเฉพาะ surface, เอาปุ่มแก้ไขออกจาก record และคงปุ่มลบ compact; Panel 3 ใช้ footer `แก้ไข` หรือ `บันทึก / ยกเลิก` ครึ่งต่อครึ่ง และรองรับ server refresh ของ record ที่เลือก.
+- JSX parser และ targeted `git diff --check` ผ่าน; production build ถูก block โดยงานเดิมใน `EntityRelationshipViewer.jsx` ที่ import `Binoculars` ซึ่ง `lucide-react@0.395.0` ไม่มี export.
+
+## 2026-11-17 | ENTITY | Lock selected path against node hover
+- เมื่อ click/tap เลือก Entity node แล้ว ให้ persistent selection เป็น active path สูงสุดและ ignore hover/focus preview จาก node อื่นจนกว่าจะ deselect; ล้าง transient node state ทันทีตอนเลือกเพื่อไม่ให้เส้นกับ Detail rail สลับบริบท.
+- คง History association hover/focus ของ TGT ที่เลือกไว้ เพื่อ preview exact Unit/FP branch ตาม workflow เดิม; ก่อนเลือก node ยังใช้ fine-pointer hover และ keyboard focus preview ได้ปกติ.
+- Validation: Entity relationship tests 26/26, frontend tests 186/186, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-17 | Gunline | Columnar Record, per-ammo expenditure, and footer access
+- ปรับ `แผ่นบันทึกการยิง` ฝั่ง Gun เป็น semantic table 9 คอลัมน์ `บรรทัดที่ / ประเภทการยิง / กส. / ชนวน / จำนวน / ว. / DF / QE / จำหน่ายสะสม` บน near-full viewport modal; ทุกช่องกึ่งกลาง มีเส้นแบ่ง, sticky header/คอลัมน์แรก และ internal x/y scroll.
+- นับจำหน่ายเฉพาะ per-gun actual shot ที่เป็น `FIRED`, normalize และแยกยอดตาม `Shell + Fuze`, รองรับ partial grouped shot span, และแสดงทั้งยอดสะสมรายแถว/สรุปแยกชนิด. FIRE legacy/stale ที่ไม่มี Record ชนิดตรงกันจะขึ้นคำเตือนและไม่ถูกเดาไปปนกับชนิดล่าสุด; ไม่แก้ schema/API/inventory.
+- ย้ายปุ่ม `แผ่นบันทึกการยิง` ไป Footer เต็มแถวเหนือ READY/FIRE; EOM ยังเปิด Record ได้และต่อแถวสุดท้าย `จบภารกิจ` โดยไม่เพิ่มกระสุน. สถานะ `บรรจุแต่ไม่ยิง` ทำให้ `ชนวน/ว.` ใช้ orange/amber surface exact เดียวกับ DF/QE และ override time-fuze green cue.
+- Validation: frontend 186/186, backend 111/111, production build และ `git diff --check` ผ่าน. Isolated Chrome ยืนยัน 375×812/812×375 ว่า modal ไม่ดัน root ล้น, table เลื่อนภายใน, AA1028 สรุป `รบ./ช.ไว = 7`, AA1026 แสดง EOM + unmatched FIRE warning, และ AA1011 มี `DF/QE/ชนวน/ว.` สีส้มตรงกันที่ `rgb(196, 151, 42)`.
+
+## 2026-11-17 | Fire Order | Unit, Gun User, and ammunition defaults
+- Issue Fire Order draft ใหม่ default Element 1 เป็น Unit ที่เลือกผ่าน canonical `BATTERY` และ Element 6 เป็น `1`; ค่า SOP ไม่สามารถทับ default สองจุดนี้.
+- Element 2 `Adjusting Element` เปลี่ยนเป็น DDL เฉพาะ active Gun User assignments ของ Unit ปัจจุบัน, แสดง `#N DisplayName`, เลือกปืนเลขต่ำสุดอัตโนมัติ และ block Adjust Fire ถ้าไม่มีปืนที่ match; payload ยังเก็บเพียง `#N`.
+- Lot/Charge ของ adjustment และ effect แยกเป็น `งวดงาน` default `ก` กับ read-only `ส่วนบรรจุ` จาก computation CHG; รวมกลับเป็น canonical payload เดิม. เพิ่ม mobile reflow และ 44px controls โดยไม่เปลี่ยน reference layout `>=1440px`.
+- Validation: frontend tests 186/186, production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-17 | HUB/DUAL CFF LIST | Persistent NEW CFF attention
+- เพิ่ม tag `NEW CFF` และ yellow pulse ที่ CFF record ใน operational HUB/DUAL เมื่อ canonical mission ยัง `PENDING`, ไม่มี target number และไม่มี issued Fire Order ทั้ง mission/setup; คง cue หลัง reload และไม่แสดงใน TGT LIST, Observer mode หรือ Classic.
+- Fire Order ครั้งแรกจาก Unit/FP ใดดับ cue ผ่าน `fireorder:issued` realtime refresh; การแก้ CFF เดิมไม่สร้าง state ซ้ำ และ cancel หลังเคย issued ไม่คืน `NEW CFF` เพราะ target number ยังยืนยัน lifecycle เดิม.
+- ใช้เหลืองสว่าง `#FFD45F`, tag ตัวอักษรดำ, row glow ที่ไม่เปลี่ยน geometry, day/night contrast และ Reduced Motion แบบ static cue. Validation: frontend tests 177/177, production build และ `git diff --check` ผ่าน; browser access host ไม่พร้อมจึงตรวจ visual browser pass ไม่ได้.
+
+## 2026-11-17 | Gunline | Match time-fuze cue to DF/QE green
+- เปลี่ยนการ์ด `ชนวน / ช.เวลา` และช่อง `ว.` ให้ใช้ surface เดียวกับ DF/QE: พื้น `lime-400` (`#a3e635`), ขอบ `lime-300` (`#bef264`) และตัวอักษรดำ พร้อมคง static glow รอบนอก. ค่า `ว.` ใน Record และ tag `ช.เวลา` ของ Target List ใช้ `lime-300`.
+- คง static cue, ข้อความ และ accessible label เดิม จึงไม่เพิ่ม animation และไม่ใช้สีเป็นตัวระบุเพียงอย่างเดียว.
+- Validation: frontend tests 171/171, production build และ `git diff --check` ผ่าน. Isolated Chrome ยืนยันทั้งสองการ์ดได้พื้น `rgb(163, 230, 53)`, ขอบ `rgb(190, 242, 100)`, label `rgba(0, 0, 0, 0.7)`, value สีดำ และไม่มี horizontal overflow.
+
+## 2026-11-17 | Gunline | Hide EOM firing controls and rename Record
+- เมื่อ target ปัจจุบันของ role `GUN` เป็น `จภ. / EOM` ให้ซ่อน footer `READY/HOLD/FIRE` ทั้งชุดและคืนพื้นที่ด้านล่าง โดยยังคงกรอบแดง, Target List, SYNC, DF/QE, รายละเอียด และ Record ไว้; backend guard เดิมยังปฏิเสธ status mutation หลัง EOM.
+- เปลี่ยนชื่อปุ่มและ modal เฉพาะหน้า Gun จาก `บันทึกผลการยิง` เป็น `แผ่นบันทึกการยิง`; ไม่เปลี่ยนชื่อใน FDO/Observer/HUB/DUAL/Classic.
+- เมื่อ active record เป็น `ช.เวลา` ให้เน้นสีเขียวค้างทั้งช่อง `ชนวน / ช.เวลา` และช่อง `ว.` รวม label/value/border/glow พร้อม accessible label; ไม่ใช้ animation วนซ้ำ.
+- ปรับ modal `แผ่นบันทึกการยิง` เป็น single surface เรียง Record ลงมาและคั่นด้วยเส้นแทน card; Record ที่ใช้ `ช.เวลา` แสดง `ว.` ของนัดนั้นในแถวเดียวกัน.
+- Validation: targeted Gun EOM/time-fuze tests 17/17, backend tests 109/109, frontend tests 171/171, production build และ `git diff --check` ผ่าน. Isolated Chrome ที่ 375×812 ยืนยัน EOM ไม่มี footer, bottom padding คืนเป็น 16px, Record เปิดได้, single surface/เส้นแบ่งทำงาน, `ช.เวลา` เน้นเขียวทั้ง `ชนวน` และ `ว.`, แถว Record แสดง `ว. 23.6`, และ `scrollWidth=375`.
+
+## 2026-11-17 | Gunline | Non-blocking EOM red glow
+- เปลี่ยน EOM ของ role `GUN` จาก full-screen red overlay ที่ล็อกหน้า เป็นกรอบ/เรืองแดงค้างแบบ `pointer-events:none` พร้อมป้าย `จภ. / EOM` ใน header; หน้า DF/QE และรายละเอียดเดิมยังมองเห็นครบ.
+- Target List, SYNC และ Record ยังเปิดใช้งานได้ระหว่าง EOM. ปิดเฉพาะ READY/HOLD/FIRE และคง backend `409 GUNLINE_END_OF_MISSION` เพื่อกัน mutation หลังจบภารกิจ; XO ไม่เปลี่ยน.
+- เพิ่ม pure UI-state regression test ยืนยันว่า EOM ไม่ block screen/Record แต่ยัง block status mutation.
+- Validation: targeted EOM/sync tests 19/19, backend tests 109/109, frontend tests 170/170, production build และ `git diff --check` ผ่าน. Isolated Chrome ที่ 375×812 บน `Joegun / AA1026` ยืนยัน glow active, ไม่มี full-screen overlay, `pointer-events:none`, Record modal เปิดได้, READY/FIRE disabled และ `scrollWidth=375`.
+
+## 2026-11-17 | Gunline | Manual no-cache SYNC control
+- เพิ่มปุ่ม `SYNC` ขวาบนของหน้า role `GUN` ก่อนปุ่มออก ใช้ Lucide refresh icon + text, touch target 44px, disabled/loading state, reduced-motion fallback และ success feedback โดยไม่เพิ่มให้ XO.
+- Manual SYNC เข้า refresh queue เดิมแต่บังคับ no-cache fetch ของ `/gunline/me` และ `/gunline/commands`; backend ตอบสอง endpoint ด้วย `Cache-Control: no-store`. Target/record ที่เปิด, READY/FIRE และ immutable dispatch ไม่ถูกเปลี่ยน.
+- ตรวจข้อมูลจริงของ `Joegun`, target `AA1027`, นัด 8: FDO worksheet และ Gun immutable dispatch ตรงกันที่ `DF 3719 / QE 309 / ช.ไว`; FIRE ยืนยันแล้ว จึงไม่แก้ persisted evidence.
+- Validation: targeted sync tests 18/18, backend tests 98/98, frontend tests 148/148, production build, syntax check และ `git diff --check` ผ่าน. Isolated Chrome ที่ viewport 375×812 ยืนยัน `scrollWidth=375`, ปุ่ม SYNC `95×44px`, ปุ่มออกยังอยู่ใน viewport และ success toast แสดงหลังแตะ. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-17 | Gunline | Reconcile FDO and Observer evidence
+- แก้ Gun realtime coverage ให้ฟัง round add/update/delete และ Firing Sheet update เพิ่มจาก command, Fire Order, assignment, mission, chart และ entity events เดิม เพื่อรับการเปลี่ยนหลักฐานจาก FDO/Observer ครบขึ้น.
+- เพิ่ม visible-tab reconciliation `/api/gunline` ทุก 5 วินาทีแม้ socket ยัง ONLINE เพื่อซ่อมกรณี event หลุด; ใช้ refresh queue เดิมจึง coalesce request, กัน response เก่า และไม่ reset target/record เมื่อ snapshot ไม่เปลี่ยน.
+- Backend ส่ง `firing-sheet:updated` หลัง create/update สำเร็จ. คงกฎ explicit first dispatch, immutable dispatched snapshot หลัง FIRE และไม่สลับไป target อื่นอัตโนมัติ.
+- Validation: targeted Gun sync tests 17/17, backend tests 98/98, frontend tests 147/147, production build, syntax check และ `git diff --check` ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-17 | Gunline | Persistent full-red EOM state
+- เพิ่ม `endOfMission` ใน Gun command projection จาก canonical EOM row ที่ตรง exact Mission + Firing Unit + Active FP; ไม่ใช้ global mission status จึงไม่ทำให้ปืนผิดหน่วย/ผิดที่ตั้งยิงขึ้น EOM.
+- หน้า role `GUN` แสดง full-viewport red state ค้างพร้อม `จภ. / END OF MISSION` และ target number, ล็อก READY/HOLD/FIRE/Record, ปิด Record modal ที่ค้าง และยังเปิด Target List เพื่อเลือก target อื่นได้. Target List แสดง tag `EOM`; XO ไม่เปลี่ยน.
+- Gun ฟัง `mission:status` เพื่อเข้า/ออก EOM realtime และ backend ปฏิเสธ `received/ready/hold/fire` ระหว่าง EOM ด้วย `409 GUNLINE_END_OF_MISSION` เพื่อปิด race จาก client เก่า.
+- Validation: backend tests 95/95, frontend tests 144/144, production build, syntax check และ `git diff --check` ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size; browser access host ไม่พร้อม จึงตรวจ mobile layout จาก responsive CSS/build แทน visual browser pass.
+
+## 2026-11-17 | ENTITY | Graph zoom and active-path scroll follow
+- เพิ่ม control `− / 100% / + / FIT` แบบ fixed bar เหนือ Graph internal scroll รองรับ zoom `50–160%`, รักษาจุดกึ่งกลาง viewport ขณะ zoom และใช้ FIT เพื่อเห็น canvas ทั้งหมดโดยไม่ขยายเกิน 100%; List view และ canonical Entity data ไม่เปลี่ยน.
+- เมื่อ scroll แนวตั้ง node ที่อยู่ใน exact selected/hovered/focused path และหลุด viewport จะ follow เข้ามา พร้อมจัด active group แบบ compact ต่อคอลัมน์และคำนวณ SVG edge ใหม่. Node ที่กำลัง hover/focus คงตำแหน่งใต้ pointer และ active nodes วาดเหนือ dimmed nodes.
+- แยก layout/follow/fit เป็น pure utility พร้อม regression tests; zoom/scroll/filter/selection คงอยู่เมื่อ Scenario realtime refresh และ controls ใช้ Lucide icon, focus state, reduced-motion และ touch target 44px ตาม responsive/font contract.
+- Validation: frontend tests 142/142, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-17 | Primary Computation | Exact-pair EOM cancellation
+- เพิ่มปุ่ม `ยกเลิก EOM` ที่ header ของ `PRIMARY COMPUTATION` ใน HUB และ DUAL สำหรับ ADMIN/FDO โดยแสดงเฉพาะ exact Mission+Unit+FP ที่มี canonical EOM; action อยู่ก่อน Expand, มี confirmation/loading state และ touch target ตาม responsive contract.
+- เพิ่ม atomic `DELETE /missions/:id/end-of-mission` ลบเฉพาะ EOM lifecycle row ของคู่ที่เลือก โดยคง Fire Order, setup, Record, FIRE events, Gun dispatch/evidence/status และ artifacts อื่น. หากยังมี EOM คู่อื่น mission คง `END_OF_MISSION`; คู่สุดท้ายคืน `previousMissionStatus` พร้อม legacy fallback.
+- เพิ่ม pure lifecycle/context utilities และ regression tests ทั้ง backend/frontend; scenario reload, realtime events และ worksheet sync ใช้เส้นทางเดิมหลังยกเลิก. Validation: backend 91/91, frontend 137/137, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-17 | Observer Record | Exact shot pairing and post-FIRE edit mode
+- แก้ off-by-one ของ Observer Record: FIRE นัด `N-1` ปลดล็อกแถวผลแก้ `N` และคลิกแถวต้องโหลด `ผลตรวจ N-1 | ผลแก้ N` จาก correction source เดียวกับ summary; กรณี FIRE 1–8 จึงแสดงแถว 2–9.
+- Record เดิมเปิด read-only พร้อมปุ่ม `แก้ไข`; หลังแตะจึงเปิด controls และแบ่ง footer เป็น `บันทึก / ยกเลิก` ครึ่งต่อครึ่ง. Cancel คืน snapshot โดยไม่เรียก API; draft ใหม่ยังใช้ปุ่มบันทึกเต็มแถว. UI ยึด touch target 44px และ gap 8px.
+- เพิ่ม Observer paired-record transaction เพื่อบันทึก observation/correction พร้อมกันและอนุญาต administrative amendment หลัง FIRE เฉพาะแกนผลตรวจ/ผลแก้. Record/Firing Sheet sync และมี `postFireAmendment`; shot identity, Gun snapshot, FireEvent และ READY/FIRE history ยังคง immutable.
+- กำหนด canonical default ทางระยะเป็น `เพิ่ม` และ backend ปฏิเสธค่ามากกว่า 0 ที่ไม่มีด้าน เพื่อไม่ให้ UI แสดง `เพิ่ม` แต่บันทึก `null` แล้ว worksheet fallback เป็น `ลด`.
+- ซ่อมข้อมูลจริงตามคำยืนยัน: คง AA1024 นัด 8 เป็น `ลด 25` และเปลี่ยนเฉพาะนัด 9 จาก `side=null / 25` เป็น `เพิ่ม 25` ผ่าน paired-record API. สำรองก่อนแก้ไว้ที่ `/tmp/fdc-aa1024-shot9-before-20261117.json`; sync Auto Worksheet แล้ว Cell 242 แสดง `เพิ่ม 25` และแถว 9 เป็น `DF 4547 / QE 385`.
+- Validation: backend 83/83, frontend 128/128, production build, syntax check และ actual AA1024 projection ผ่าน; projection แสดงแถว 2–9 โดยแถว 8=`ลด 25`, แถว 9=`เพิ่ม 25`. Browser plugin host ไม่พร้อม จึงใช้ isolated headless Chrome ตรวจ/กระตุ้น worksheet sync แทน.
+
+## 2026-11-16 | Record Evidence | Manual observations by FIRE-confirmed shot
+- ปรับ `คำนวณหลักฐานกะกำหนด` ของ FDO และ Observer ให้ใช้ actual shot จาก `MissionFireEvent` ของ Unit+FP เดียวกัน แล้วเลือกนัดและกรอกผลการตรวจเอง; นัดที่ไม่มี correction record แต่ยิงแล้วจึงยังแสดงและบันทึกได้ ส่วนนัดที่ยังไม่ FIRE ถูกปฏิเสธทั้ง UI และ backend.
+- เพิ่ม atomic batch API สำหรับ observation 1–4 นัด โดย upsert เฉพาะ observation-only record (`ammo.count=0`) และไม่แก้ correction/computed/จำนวนกระสุนของ record ที่บันทึกหรือยิงไว้แล้ว. FDO/Observer ใช้ canonical observation เดียวกันและค่าบันทึกล่าสุดชนะ.
+- `ช.ไว` รองรับ `ซ้าย/ขวา/0` และตัวหารตามจำนวนที่เลือกจริง; `ช.เวลา` บังคับ 4 นัดและ infer เงื่อนไขจากแตกอากาศ/กระทบแตก. ผลคำนวณเติมเฉพาะ draft ผลการแก้ใหม่ และปิด calculator สำหรับ saved correction.
+- UI ใช้ inline controls และ checkbox touch target 44px ภายใน surface เดิมตาม responsive/font contract; เพิ่ม fire-signal arrays และ regression tests ครอบรายการ fired/pending shot รวมถึง shot ที่ไม่มี correction.
+- Validation: backend 83/83, frontend 126/126 และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Observer Record | Restore modal for fired shots without corrections
+- แก้ modal `บันทึกผลการยิง` ฝั่ง Observer ที่ล้มเป็นหน้าว่างเมื่อรายการ actual shot มีนัดที่ไม่มี correction record ตาม behavior ใหม่ โดยทำ correction summary ให้รองรับ `round=null` และแสดง `ไม่มีผลการแก้` ตามเดิม.
+- ตรวจ flow จริงบน `/observer`: เปิด modal ของ AA1024 ได้, แสดง Record 5 นัด และนัดที่ไม่มี correction เปิดเป็นแถว `ยิงแล้ว / ไม่มีผลการแก้` โดยไม่มี runtime exception ใหม่.
+- Validation: frontend tests 126/126 และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Observer Record | Progressive Input disclosure
+- ซ่อน Input ทั้งก้อนเมื่อเปิด modal `บันทึกผลการยิง` ให้เห็น Record กับ footer ก่อน; เพิ่มปุ่ม footer `เพิ่มผลการแก้` เพื่อเปิด fresh draft และเปลี่ยนเป็น `บันทึกผลการแก้` ขณะ Input เปิด.
+- หลัง save สำเร็จ Input ย่อกลับอัตโนมัติ; แตะ saved Record row ยังเปิด Input สำหรับแก้ command เดิม. คง `END OF MISSION`, FIRE gate, payload, grouped evidence และ Firing Sheet เดิม.
+- ใช้ footer เดิมแบบ responsive/touch-first จึงคงความสูงปุ่มอย่างน้อย 44px และไม่เพิ่ม horizontal overflow ที่ 375px.
+
+## 2026-11-16 | Observer Record | Split visible shot rows and remove round banner
+- แยก grouped correction เฉพาะรายการ Record ของ modal Observer เป็นหนึ่งบรรทัดต่อ actual shot เช่น `3 - 4 / ②` แสดง `3 / ①` และ `4 / ①`; ทั้งสองบรรทัดยังอ้าง `MissionRound` เดียว จึงไม่แตก Firing Sheet, dispatch หรือหลักฐาน Gun.
+- เอาโซน read-only `ผลการแก้ นัดที่ / นัดที่` เหนือ Input ออก ให้เริ่มตรง `ประเภทการยิง / นัด`; จำกัดการเปลี่ยนแปลงเฉพาะ `/observer` และคง payload/backend/FDO surfaces เดิม.
+- ย้ายเลขนัดไปหัวตารางคู่: `ผลการตรวจ` แสดงนัดที่ผ่านมา และ `ผลการแก้` แสดงช่วงนัดถัดไปซึ่งอัปเดตทันทีตามจำนวนที่ผู้ใช้ปรับ.
+- เพิ่ม regression test สำหรับ display projection ของ grouped command และตรวจ frontend test/build พร้อม targeted diff check.
+
+## 2026-11-16 | Adjust Fire | Grouped evidence with per-shot FIRE and observation
+- เปลี่ยนคำสั่ง correction หลายนัดให้คงเป็น `MissionRound`/Firing Sheet หนึ่งแถวพร้อม `shotSpan`; actual shots ในช่วงใช้ immutable evidence และ recipient Gun set เดียวกัน แต่ Gun/HUB ต้อง READY/FIRE แยกทีละนัดพร้อมเลขนัดจริงและจำนวนที่เหลือ.
+- สร้าง `MissionFireEvent` ทุก actual shot และให้ Observer บันทึก observation-only `ammo.count=0` แยกรายยิง; ระหว่างกลางกลุ่มล็อก correction ใหม่จนบันทึกผลตรวจของนัดสุดท้าย. Observation ไม่ส่งไป Gun.
+- `ยิงซ้ำ` reuse exact prior dispatch snapshot/recipients; group ถูกล็อกแก้/ลบหลังมี FIRE นัดแรก. ใช้ semantics เดียวกันกับ Normal, M17 และ AN/TPQ-36 โดยไม่เปลี่ยนรูป Firing Sheet หนึ่งแถวต่อคำสั่ง.
+- รัน maintenance แบบ conservative กับข้อมูลเดิม: regroup 12 single-shot rows เป็น 5 grouped commands และลบ material rows ซ้ำ 7 แถวใน AA1011, AA1014, AA1016 และ AA1019; AA1018 ถูกข้ามเพราะมี dispatch/FIRE history. Backup ก่อนแก้อยู่ที่ `/var/folders/83/8td9lg8n4h78fwld81swstsw0000gn/T/fdc-regroup-multi-shot-rounds-1794828548892.json`; dry-run ซ้ำไม่พบกลุ่มค้าง.
+- Validation: backend tests 81/81, frontend tests 116/116 และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Firing Sheet | Restore Repeat Fire evidence dispatch
+- คืน eligibility และปุ่ม `ส่งหลักฐาน` ให้ saved normal Adjust Fire record `ยิงซ้ำ` เมื่อ worksheet row ของ shot นั้นมี DF/QE แม้ไม่มี correction; dispatch เป็น shot ใหม่และไม่ทับหลักฐานนัดก่อนหน้า.
+- คงการปฏิเสธ draft, observation-only, `จบภารกิจ`, M17, TPQ-36 และ Special Correction รวมถึง permission ADMIN/FDO, Unit/FP scope, immutable snapshot, READY/FIRE และ shot-specific recheck เดิม.
+- เพิ่ม backend regression tests ครอบ Repeat Fire ที่ไม่มี correction และ EOM ที่ยังส่งไม่ได้; ไม่เปลี่ยน API, schema, payload contract หรือ layout ของ Firing Sheet.
+- Validation: backend tests 78/78, frontend tests 115/115, production build, syntax checks และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Record of Fire | Isolate Record and FIRE gate by Unit + FP
+- เปลี่ยน canonical Record identity เป็น `Mission + Firing Point + Firing Unit`; Normal Adjust, M17 และ AN/TPQ-36 เริ่ม `roundSeq`/FIRE gate ใหม่เมื่อเปลี่ยนคู่ และ restore ชุดเดิมเมื่อกลับคู่เดิม. Observer derive คู่จาก Fire Order ปัจจุบันและเห็นชุดเดียวกับ FDO.
+- เพิ่ม owner `firingPointId/firingUnitId` ใน `MissionRound`, unique key ของ `MissionFireEvent` ที่รวม Unit, pair-scoped projection/create/edit/split/delete, Gun dispatch/rewind และ context cue ใน record modal; ป้องกัน record/evidence ของ Unit หรือ FP อื่นปะปนกัน.
+- เพิ่ม migration และ backfill แบบ evidence-first. ฐานข้อมูลปัจจุบันย้าย 103/103 records ใน 17 missions สำเร็จจาก Gun dispatch/setup/Fire Order/CFF active FP; verification ไม่พบ missing owner, duplicate sequence หรือ dispatch mismatch. Migration ซ่อม Gunline อีกชุดที่ค้างอยู่ไม่ได้ถูกนำมารันร่วมโดยอัตโนมัติ.
+- Validation: Prisma validate/generate, backend 77/77, frontend 108 top-level / 115 total, production build, syntax checks และ targeted diff checks ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Gunline | Repair missing targets after Fire Order Unit change
+- ตรวจข้อมูลจริงพบ `AA1024` ของ `ผตน.11` มี Gunline command ครบ แต่ Gun #1–#2 ยังเก็บ relational `firingUnitId` ของหน่วยเก่า แม้ `commandData.firingUnitId` ถูกอัปเดตเป็นหน่วยใน Fire Order ล่าสุดแล้ว; `/api/gunline/commands` กรองด้วย relational field จึงซ่อน `AA1024` จาก Target List ของหน่วยที่ได้รับคำสั่งจริงและเหลือเพียง `AA1001`.
+- ปรับ Gunline command upsert ให้อัปเดต ownership fields `scenarioId / missionId / firingUnitId / firingPointId / gunNumber` พร้อม snapshot ทุกครั้ง เพื่อให้ re-issue หรือการเปลี่ยน Unit ของ Mission + FP เดิมย้าย command ไป Unit ล่าสุดอย่างครบถ้วน.
+- เพิ่ม migration ซ่อม command เดิมโดยเทียบ `command_data.firingUnitId` กับ Unit ที่อยู่ใน Scenario เดียวกัน และเพิ่ม regression test สำหรับ stale relational ownership.
+- รัน repair กับฐานข้อมูลปัจจุบันแล้ว: `AA1024` ของ Gun #1–#4 มี relational/snapshot Unit ตรงกัน และ query ตาม scope ของ Gun #1 คืนทั้ง `AA1001` กับ `AA1024`. Targeted Gunline tests 8/8, syntax check และ `git diff --check` ผ่าน; full backend suite ปัจจุบันผ่าน 68/74 โดยมี 6 failures ใน fire-confirmation/evidence/observer suites ที่อยู่นอก ownership path นี้.
+
+## 2026-11-16 | Observer | Simplify correction save button
+- ปรับเฉพาะปุ่มบันทึกใน modal `บันทึกผลการยิง` ของ Observer ให้แสดงข้อความเดียว `บันทึกผลการแก้` โดยตัดข้อความรองสถานะ FIRE และเลขนัดออกทั้ง visible label และ accessible name.
+- คง loading feedback, สี ready/waiting, disabled gate, การแก้ record เดิม, ปุ่มเปิด modal และสถานะพร้อมเลขนัดด้านนอกไว้ตามเดิม; ไม่เปลี่ยน API, payload, permission หรือ persisted state.
+- Validation: frontend tests 100 top-level / 107 total, production build และ targeted `git diff --check` ผ่าน. ข้อความสั้นลงภายใน touch target เดิม `min-h-14` จึงไม่เพิ่ม overflow ที่ 375px; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Adjust Fire | One shot per Record row
+- เปลี่ยน POST/PUT ของ normal `MissionRound` ให้จำนวนมากกว่า 1 แตกเป็นหนึ่ง row ต่อนัดแบบ atomic เช่น `6 - 7 / count 2` กลายเป็น `6 / count 1` และ `7 / count 1`; frontend เดิมจึงแสดงแยกบรรทัดและแต่ละแถวแก้ผลการตรวจได้อิสระ.
+- รักษา observation-only `count=0`, computed/correction/ammo fields และจำนวนกระสุนรวม; ไม่เพิ่ม schema. Socket event ส่งทั้ง first round และ `rounds[]` เพื่อให้ consumer เดิมยัง refresh ได้.
+- เพิ่ม batch tests สำหรับ explicit range, start label expansion, single-shot และ zero-count observation. Backend tests 59 top-level / 64 total ผ่าน.
+- รัน maintenance แบบตรวจ dispatch ก่อนแก้ข้อมูล: legacy multi-shot 7 records ไม่มี Gun dispatch ถูกแยกเป็น 16 single-shot records รวม AA1016 `6 - 7` เป็นแถว `6` และ `7`; หลังตรวจไม่เหลือ `ammo.count > 1` และจัด `roundSeq/roundLabel` ของ correction rows ใน mission ที่เกี่ยวข้องให้ต่อเนื่อง.
+- Validation: frontend tests 100 top-level / 107 total, production build และ targeted `git diff --check` ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Record Evidence | Dynamic quick-fuze denominator
+- ปรับ `คำนวนหลักฐานกะกำหนด` โหมด `ช.ไว` ให้ค่าเฉลี่ยทางทิศหารด้วยจำนวน records/นัดที่เลือกจริง: เลือก 1/2/3/4 ใช้ตัวหาร 1/2/3/4 และแสดงตัวส่วนเดียวกันในสมการ.
+- รวม calculation กลางให้ modal ของ Observer และ FDO ใช้ผลชุดเดียวกัน; คงเพดาน selection 4 นัด, Round Half to Even, ทางระยะ และเงื่อนไข `ช.เวลา` 4 นัดเดิม.
+- เพิ่ม tests ครอบ denominator 1–4 และ record ที่มีหลายนัด; ไม่เปลี่ยน API, schema, payload หรือข้อมูลที่บันทึกไว้เดิม.
+- Validation: frontend tests 100 top-level / 107 total, targeted calculation tests, production build และ targeted `git diff --check` ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Gunline | Align shot ammunition and fuze setting
+- ตรวจข้อมูลจริง `AA1018` พบว่า Gun แสดง DF/QE ของนัดที่ 11 ซึ่งเป็น `TIME` แต่ detail card ยังอ่าน `QUICK` จาก issued Fire Order และแสดง `ใน ยผ.` แทนค่า `ว. 17.8` ของแถวนั้น.
+- ปรับ Gun Adjust Fire ให้ `จำนวน / กส. / ชนวน / ว.` อ่าน active record นัดเดียวกับ DF/QE; glow อ่าน active record และ Target List tag อ่าน latest record โดยคง Unit/Lot/Charge/TOF จาก issued Fire Order.
+- เพิ่ม `shell`, `fuze`, `fuzeSetting` ใน Gunline record projection และ dispatch snapshot; legacy snapshot ที่ไม่มีค่า `ว.` fallback exact worksheet row ขณะที่ snapshot ใหม่คง immutable precedence.
+- เพิ่ม backend/frontend regression tests สำหรับ record-over-command precedence, legacy ammo parsing, time-fuze setting snapshot และ legacy fallback.
+- Validation: backend tests 56, frontend tests 102, production build และ `git diff --check` ผ่าน; read-only AA1018 projection ยืนยันนัดที่ 11 เป็น `DF 5784 / QE 366 / ① / รบ. / TIME / ว. 17.8`.
+
+## 2026-11-16 | Observer | Paired observation and correction input
+- ปรับเฉพาะ Input ของ modal `/observer` `บันทึกผลการยิง` ให้แสดง `ผลการตรวจ | ผลการแก้` คู่กันสำหรับทางทิศ/ทางระยะ/สกต.; Record list ยังเป็นสรุปผลการแก้ และไม่เปลี่ยน layout ฝั่ง FDO/HUB/DUAL/Classic.
+- รองรับการกรอกย้อนกลับทั้งสองฝั่ง: ทางทิศใช้ OT Factor กลับด้านซ้าย/ขวาและ Round Half to Even, ทางระยะ map `หน้า/หลัง ↔ เพิ่ม/ลด`, สกต. map `สูง/ต่ำ ↔ ต่ำลง/สูงขึ้น`, และศูนย์ทางทิศเป็น `ไม่แก้`. ถ้าไม่มี OT Factor จะคงค่าต้นทางและแจ้งใน Input; ทางระยะที่เว้นว่างบันทึกเป็น `0` โดยไม่มี side.
+- เก็บผลการตรวจทั้ง canonical `corrections.observed*` ให้ FDO อ่านได้และ `observerObserved*` สำหรับ round-trip ของ Observer พร้อมใช้ `recordKind=combined` เมื่อมีผลการตรวจ บน `MissionRound` เดิม โดยไม่เพิ่ม API/schema/permission.
+- เพิ่ม pure tests สำหรับ forward/reverse, zero, missing OT, clear, half-even tie, range default zero และ shared FDO fields; อัปเดต Fire Mission Processing root/wiki mirror กับ responsive contracts.
+- Validation: frontend tests 91 top-level / 98 total, production build และ targeted `git diff --check` ผ่าน. Browser CUA host ไม่พร้อมใช้งาน จึงไม่มี visual browser pass; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Observer | Move FIRE waiting state into record buttons
+- เอา banner `WAITING FIRE / FIRE RECEIVED / WAITING NEXT FIRE` ออกจากหน้า Observer summary และ modal `บันทึกผลการยิง`; ตัด helper warning ที่ซ้ำใต้ Input.
+- ปุ่มเปิด `บันทึกผลการยิง` แสดงข้อความรอง `รอ FIRE ORDER`, `รอ FIRE นัดที่ N` หรือ `รับ FIRE แล้ว · นัดที่ N` พร้อม semantic amber/green state และยังเปิด modal ได้ระหว่างรอเพื่อดู/แก้ record เดิม.
+- ปุ่ม `บันทึกการปรับแก้` ใน modal แสดงสถานะในตัวปุ่ม: draft ใหม่ถูก disabled ระหว่างรอ, พร้อมบันทึกเมื่อรับ FIRE และ record เดิมยังแก้ได้โดยไม่ถูก gate ของนัดใหม่ล็อก. คง server-side FIRE gate, socket/toast, API, schema, payload และฐานข้อมูลเดิม.
+- Validation: frontend tests 78 top-level / 85 total และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+- อัปเดต Fire Mission Processing root/wiki mirror และ responsive contracts ให้ตรงกับ button-state behavior ใหม่.
+
+## 2026-11-16 | Gunline | Hide Firing Sheet correction details
+- ตัดกล่อง `หลักฐานที่ส่งจาก Firing Sheet` และค่าแก้ทางทิศ/ทางระยะ/สกต. ออกจากหน้า `/gunline` เพื่อให้ Gun เห็นเฉพาะข้อมูลปฏิบัติที่ต้องใช้ยิงและลดความสับสน.
+- คง dispatch metadata, record นัดล่าสุด, DF/QE, READY/FIRE, green/yellow flash, Target List badge และ `NEW` tag ตามเดิม; ไม่เปลี่ยน backend, API, schema, payload หรือ Firing Sheet workflow.
+- อัปเดต Fire Mission Processing root/wiki mirror ให้ระบุชัดว่า correction metadata ใช้ภายใน projection ได้แต่ห้ามแสดงเป็นกล่องรายละเอียดบนหน้า Gun.
+- Validation: frontend tests 78 top-level / 85 total ผ่าน, production build และ targeted `git diff --check` ผ่าน. Browser CUA host ไม่พร้อม จึงตรวจด้วย build/static source assertions แทน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-16 | Gunline | New firing evidence alert
+- เพิ่ม detection ฝั่ง role `GUN` จาก successful `/gunline/commands` snapshots: command ใหม่, `recordRows[].shotNumber` ใหม่ หรือ dispatch version/signature ใหม่แจ้งครั้งเดียว; initial load, record edit/delete ทั่วไป, status change และ duplicate refresh ไม่แจ้งซ้ำ.
+- หลักฐานของ target ปัจจุบันเลือก record นัดล่าสุดทันทีและ full-viewport green flash 10 ครั้งใน 5 วินาที. หลักฐาน target อื่นใน FP ปัจจุบัน yellow flash 1 ครั้งใน 0.5 วินาที, ไม่สลับ target และเพิ่ม session-local unread แยก target; green alert มี priority. XO ไม่ใช้ behavior นี้.
+- ปุ่ม Target List แสดง numeric unread badge เฉพาะ FP ที่เลือก; row แสดง `NEW` ข้างหมายเลข target และล้างเฉพาะเมื่อผู้ใช้เลือก target นั้น. Unread ของ FP อื่นยังเก็บแต่ซ่อนจนเลือก FP, ไม่ replay flash ตอนสลับ FP และ reset เมื่อ reload/login หรือ mapping เปลี่ยน.
+- Overlay ไม่ block controls, respect safe-area, ใช้ `aria-live` และ static color-frame fallback สำหรับ `prefers-reduced-motion`; badge/tag ใช้ Chakra Petch semantic label size และรักษา DF/QE grid ที่ 375px.
+- เพิ่ม pure tests สำหรับ latest shot, resent dispatch, duplicate/edit/delete suppression, multi-target batch, unread dedup/prune และ explicit per-target clear. Validation: frontend tests 74 top-level / 81 total ผ่าน, production build และ targeted `git diff --check` ผ่าน. Browser CUA host ไม่พร้อม จึงตรวจ responsive ด้วย build/static CSS แทน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+- อัปเดต Fire Mission Processing root/wiki mirror และ Responsive Web rule ให้ตรงกับ Gunline behavior ใหม่; ไม่เปลี่ยน backend, API, schema, payload หรือ permission.
+
+## 2026-11-16 | Observer | Exclude FDO observation-only rows from correction records
+- ตรวจ AA1018 พบว่า `MissionRound` ชนิด `observation` ของ FDO ถูก Observer นำไปรวมในลำดับผลการแก้ จึงดันรายการที่ควรเป็นนัด `2, 3` ให้แสดงเป็น `2, 3, 4` และทำให้ FDO/Observer เห็นเลขนัดไม่ตรงกัน.
+- เพิ่ม Observer record projection ที่นับและเปิดแก้เฉพาะ `correction`, `combined` และ legacy record ที่ไม่มี `recordKind`; `observation` ของ FDO ไม่แสดงใน Record list และไม่เลื่อนเลขผลการแก้ถัดไป.
+- Record Evidence ยังคงได้รับ observation-only row พร้อมเลขนัดเดิม เพื่อไม่ทำข้อมูลหลักฐานกะกำหนดหายหรือเปลี่ยนความหมาย. ไม่แก้/ลบข้อมูล AA1018 เดิม และไม่เปลี่ยน API, schema, payload หรือ permission.
+- Validation: frontend tests 70 top-level / 77 total ผ่าน และ production build กับ targeted `git diff --check` ผ่าน. Fixture แบบ AA1018 ให้ Observer records `2, 3`, next `4`, evidence labels `2, 1, 3`. Browser CUA host ไม่พร้อมใช้งาน จึงไม่มี visual browser pass ใน session นี้; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+- อัปเดต Fire Mission Processing root/wiki mirror และ Observer responsive contract ให้ตรงกับ projection ใหม่.
+
+## 2026-11-16 | Adjust Fire | Zero correction plots and selectable zero evidence
+- ตีความผลการแก้ที่บันทึกแล้วซึ่งว่างหรือเป็น `-`/`—` เป็นผลตรวจ `0` และแสดงตำบลระเบิดที่พิกัดกึ่งกลางของ modal `ตำบลกลุ่มระเบิด`; marker ศูนย์ไม่รับ visual stagger จึงอยู่ `ทางทิศ 0 / ทางระยะ 0` จริง พร้อมคำอธิบาย `ตรงแนว / เป้าหมาย`.
+- ผลการตรวจ `0`, `-`, `—` หรือว่างใน source ของ `คำนวนหลักฐานกะกำหนด` normalize เป็น `0`, เลือกได้และนับเป็นหนึ่งนัดทั้ง shared calculator ของ Observer และ FDO. ไม่แก้ record ต้นทางและไม่สร้าง persisted explosion point.
+- คงการตัด `ยิงซ้ำ`/`จบภารกิจ` และ first-round correction ออกจาก fallback; ไม่เปลี่ยน M17, AN/TPQ-36, API, schema, payload หรือ permission.
+- Validation: frontend tests 70 ผ่าน, production build และ targeted `git diff --check` ผ่าน. Headless Chrome ด้วย mocked API ตรวจ HUB/Classic/DUAL ที่ 1440px และ HUB ที่ 375/768px: marker อยู่ `translate(50 50)`, zero evidence enable/เลือกเป็น `1/4`, ไม่มี page error และไม่มี mutation ระหว่างตรวจ. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+- อัปเดต Fire Mission Processing root/wiki mirror ให้ตรงกับ zero semantics ใหม่.
+
+## 2026-11-15 | Observer | Record footer actions
+- ตัดปุ่มลบออกจาก modal `บันทึกผลการยิง` เฉพาะหน้า `/observer`, เปลี่ยนชื่อ action หลักเป็น `บันทึกการปรับแก้` และจัด footer เป็นสองช่องร่วมกับ `END OF MISSION`.
+- รวม body เป็น single surface เต็ม modal และใช้เส้นแนวนอนแบ่ง Record/Input/read-only/footer แทน section card ที่มีกรอบและพื้นหลังแยก.
+- ไม่เปลี่ยน API/payload/permission และไม่กระทบปุ่มหรือ flow ลบของ HUB/DUAL/Classic.
+
+## 2026-11-15 | Observer | Record Evidence calculation workflow
+- เพิ่มประเภทการยิงฝั่ง `/observer` ที่แสดงชื่อ `คำนวนหลักฐานกะกำหนด`; เมื่อเลือกแล้วปุ่มเต็มความกว้าง enable และ pulse เฉพาะกรอบ ก่อนเปิด calculator เดียวกับ FDO.
+- แยก Record Evidence calculator เป็น shared component เพื่อให้ FDO และ Observer ใช้สูตร, Round Half to Even, OT Factor, Q/TIME conditions และ source presentation ชุดเดียวกัน. ค่าใหม่เติม draft โดยไม่ auto-save; การแก้ saved round PUT ทันทีผ่าน Observer OWN route เดิม.
+- แก้ source builder ให้แตก `roundLabel/count` แบบหลายลูกเป็นแถวละหนึ่งนัด: ช่วง `5 - 6 - 7` แสดงเป็น `นัด 5`, `นัด 6`, `นัด 7` แยกกัน จำนวนแถวละ 1 และผลตรวจที่ยังว่างแสดง `—` แบบ disabled แทนการถูกกรองออก.
+- เพิ่ม responsive modal ที่ใช้ internal scroll, `96dvh`, safe-area และ touch target 44px โดยไม่เปลี่ยน backend schema/API หรือ permission.
+- Validation: frontend tests 67 ผ่าน (รวม explicit range, count expansion และ observation-only source), production build และ targeted diff checks ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-15 | UI | Admin Scenario landing and member modal
+- เปลี่ยน post-login home ของ ADMIN จาก `/admin` เป็น Scenario List ที่ `/`; role อื่นและ route `/admin` เดิมไม่เปลี่ยน.
+- ปุ่ม `ADMIN` ใน Scenario List และ HUB/DUAL header เปิด Member Management modal กลางพร้อม black backdrop, body scroll lock, focus trap, Escape/backdrop close และ focus return. Desktop ใช้ `92vw × 88dvh`; mobile ใช้ fullscreen `dvh` พร้อม safe-area และ internal scroll.
+- ย้าย approve/reject/suspend dialog ของสมาชิกมาใช้ shared modal stack เพื่อให้ nested modal จัด focus/scroll lock ถูกต้อง และเพิ่ม `ADVANCED ADMIN` สำหรับไปเครื่องมือ Firing Tables/Devices/User mappings เดิม.
+- ไม่เปลี่ยน API, database schema, payload หรือ permission; ใช้ Chakra Petch และ theme tokens เดิม.
+- Validation: frontend tests 64 ผ่าน, production build และ `git diff --check` ผ่าน. Browser CUA host ไม่พร้อมใช้งาน จึงยังไม่ได้เก็บ visual pass จากเบราว์เซอร์ใน session นี้; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-15 | UI | Single-surface record modal and separate plot dialog
+- ปรับ Legacy Adjust modal `บันทึกผลการยิง` ใน HUB/DUAL/Classic ให้เป็นพื้นเขียวเข้ม HUB เดียวและมุมเหลี่ยม ใช้เส้นแบ่ง summary/ผลการตรวจ/ผลการแก้แทนกรอบการ์ด. Desktop เหนือ 1100px ใช้สองตารางสัดส่วน 25:43; จอเล็กเรียงแนวตั้งและคง internal scroll, sticky headers และ touch targets เดิม.
+- ย้ายแผนภาพออกจากพื้นที่ตารางไป modal `ตำบลกลุ่มระเบิด` เปิดซ้อนผ่าน `แสดงตำบลกลุ่มระเบิด`; หน้าต่างหลักยัง mounted จึงคง draft, edit state และ scroll. ใช้ focus trap/Escape/return focus ของ Modal เดิม และ reset สถานะเมื่อปิดหน้าต่างหลัก เปลี่ยน CFF หรือออกจาก Adjust.
+- Modal แผนภาพใช้ palette เดียวกัน กริดจัตุรัส และ semantic Chakra Petch tokens; รองรับ safe-area และจอแนวนอนเตี้ยด้วย scroll ภายใน. ใช้ข้อมูลและ handlers เดิม ไม่มีการเปลี่ยนสูตร, API, payload หรือสิทธิ์ และการเปิด/ปิดไม่เขียนข้อมูล.
+- Validation: production build และ targeted `git diff --check` ผ่าน. ทดสอบ headless Chrome ด้วย mocked API ใน HUB/Classic/DUAL; ตรวจ viewport 375/768/1440/1920px และ 844×390, เส้นแบ่ง/overflow/สัดส่วนกริด, draft/edit/scroll preservation, focus trap/return focus, Escape/close/backdrop, เปิดหน้าต่างหลักใหม่แล้วแผนภาพปิด และ row save/delete callbacks ผ่าน. ไม่มีการใช้ฐานข้อมูลจริงในการทดสอบ UI; build มีคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+- อัปเดต Fire Mission Processing root/wiki mirror และ responsive rules ให้ตรงกับ layout และ lifecycle ใหม่.
+
+## 2026-11-15 | UI | Remove ready-state copy from ENTITY activation footer
+- ตัดข้อความ `พร้อมใช้งานความสัมพันธ์ที่เลือก` ออกจาก Footer ของ Detail Panel เมื่อ activation พร้อมใช้งาน; คงข้อความช่วยเหลือเฉพาะ disabled/error state และคงปุ่ม HUB/DUAL เดิม.
+
+## 2026-11-15 | UI | Activate HUB and DUAL context from ENTITY
+- เพิ่ม activation footer เฉพาะ TARGET/CFF ใน ENTITY modal: normal HUB ใช้ `ACTIVATE IN HUB`; DUAL ใช้ `ACTIVATE LEFT PANEL` / `ACTIVATE RIGHT PANEL` และเปลี่ยน focus ตามฝั่งที่กด. Commander กับ Classic ไม่ได้รับ action นี้.
+- ผูก History ด้วย canonical Unit/FP IDs: relationship เดียว auto-select, หลาย relationship ต้องเลือกแถว History; fine-pointer hover และ keyboard focus preview กิ่งเดียว ส่วน stale/cancelled Fire Order อ่านได้แต่เลือกไม่ได้.
+- Normal HUB reuse Active FP workflow เดิมรวม AOL/DF 4400/Safety แล้วเปิด TGT LIST/เลือก Mission; DUAL เปลี่ยนเฉพาะ browser-scoped side context ไม่เรียก global activation. Modal ปิดหลังสำเร็จและคงเปิดพร้อม error เมื่อไม่สำเร็จ.
+- ปรับ Detail rail เป็น scroll body + safe-area footer, touch target อย่างน้อย 44px และ DUAL actions stack บน mobile. เพิ่ม pure tests สำหรับ exact association/history, stale records, validation และ destination-specific DUAL update.
+- Validation: frontend tests 64 ผ่านและ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-15 | Runtime fix | Scenario load after chart visibility and Observer ordering
+- พบฐานข้อมูล local ยังไม่ได้ใช้ migration `20261115000300_chart_visibility_observer_order` และ Prisma Client เก่าไม่รู้จัก `Observer.sortOrder` / `chartVisibilityPreference`; query ของ Scenario ที่ใช้ลำดับ Observer ใหม่จึงล้มเหลว.
+- Apply migration ที่มีอยู่ด้วย `prisma migrate deploy`, generate Prisma Client ใหม่ และ restart backend ผ่าน nodemon เพื่อใช้ client ใหม่. ไม่มีการ reset/delete ฐานข้อมูลหรือเปลี่ยนสิทธิ์ผู้ใช้.
+- Validation: migrations ทั้ง 15 รายการ up to date; อ่าน Scenario list และรายละเอียดด้วย query ชุดเดียวกับ route ได้ครบ 4 Scenario / 10 Observer, อ่าน chart visibility ได้, backend/proxy health ตอบปกติ และ observer access/order tests ผ่าน 7 รายการ.
+
+## 2026-11-15 | UI | Legacy record modal hierarchy and HUB palette
+- ปรับ modal บันทึกผลการยิงของ HUB/DUAL/Classic เฉพาะ Legacy Adjust: ใช้พื้นเขียวเข้ม/เส้นขอบ olive/ข้อความจาก HUB และมุมเหลี่ยมตาม feedback ล่าสุดของผู้ใช้. ลดสีรายคอลัมน์และชนวน, ยกเลิกแสงเรือง และคงความชัดของ saved rows; ผลการแก้ ซ้าย/เพิ่ม/สูงขึ้น ใช้ olive, ขวา/ลด/ต่ำลง ใช้แดง พร้อมเครื่องหมายเลือกและ accessible labels.
+- แยกหัวข้อผลการตรวจ/ผลการแก้ชัดขึ้น, จัดระดับปุ่มแก้ไข/บันทึก/ลบ, ใช้ semantic Chakra Petch tokens, numeric fields ไม่ตัดบรรทัด, sticky table headers และ keyboard-focusable scroll regions. Modal ใช้ focus trap, Escape และ return focus จาก component เดิม.
+- Desktop ตั้งแต่ 1800px ใช้สาม panel คู่กัน; 1101–1799px วางสองตารางคู่กันและแผนภาพด้านล่าง; 1100px ลงมาเรียงแนวตั้งพร้อม safe-area/internal scroll และเป้าหมายสัมผัส 44px. คงข้อมูลและสถานะแผนภาพเมื่อซ่อน/แสดง และคง EOM เป็นแถวแดงเรียบ.
+- แก้ render blockers ที่พบระหว่างตรวจทั้งสาม surface: ย้าย activeMetRecord ให้ Classic ใช้ได้ และกำหนด default editForm ว่างให้ DUAL read-only CFF Details. ไม่เปลี่ยน API, payload, permissions, สูตร หรือ handlers ของการบันทึก.
+- Validation: frontend tests 58 ผ่าน; production build ผ่าน (คำเตือนเดิมเรื่อง Browserslist และ bundle size). ตรวจ Chrome ด้วย API fixtures ที่ 375/768/1440/1920px, เปิด modal จาก HUB/DUAL/Classic, saved/edit/draft/save/delete/EOM, สีหลัง toggle, Cell No., ซ่อน/แสดงแผนภาพ, keyboard trap/Escape, day-theme contrast และ touch targets. ใช้ฐานข้อมูลจำลองใน browser เท่านั้น. Contrast ของข้อความใน palette ใหม่ไม่น้อยกว่า 4.64:1; diff checks ผ่าน.
+- อัปเดต Fire Mission Processing root/wiki mirror และ responsive rule; รักษางานเดิมใน workspace. สไตล์ใหม่ไม่ครอบ Observer, M17, TPQ36, Precision หรือ Record Evidence.
+
+## 2026-11-14 | UI | Entity hover and focus path preview
+- เพิ่ม transient path preview ให้ Graph/List: fine-pointer hover และ keyboard focus แสดง node glow, exact end-to-end edges และลดเฉด node อื่นเหมือน click โดยไม่เปลี่ยน persistent selection, Detail Panel, draft หรือ `aria-pressed`; pointer/focus ออกแล้วกลับ path ที่คลิกไว้.
+- ล็อก path ระหว่าง inline edit และจำกัด pointer preview ด้วย `(hover: hover) and (pointer: fine)` เพื่อไม่ให้ touch device เกิด hover ค้างหรือ first-tap conflict; keyboard focus ring และ tap selection เดิมยังคงอยู่.
+- เพิ่ม pure interaction-precedence test และอัปเดต Fire Mission Processing root/mirror กับ responsive rules. Validation: frontend tests 36, production build และ `git diff --check` ผ่าน; build มีคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-14 | UI | Composite Target/CFF end-to-end Entity paths
+- รวม CFF กับ Target เป็น logical `TARGET/CFF` node เดียวใน Graph/List โดยแสดง Target Number และ CFF number/Warning Order สองบรรทัด; relationship เหลือสี่คอลัมน์ `UNIT → FP → TARGET/CFF ← OBSERVER` โดยไม่เปลี่ยน API หรือ schema.
+- ทุก selection แสดง exact end-to-end branch ทั้งสองฝั่ง: Unit ถึง Observer, Observer ถึง Unit และ FP/TARGET-CFF ถึงต้นทางที่สัมพันธ์จริง โดยไม่ไหลไป target พี่น้อง.
+- รวม Observer, Warning Order และข้อมูลเป้าหมายไว้ใน composite inline editor. คง detail/edit panel ด้านขวา และให้ Graph/List ด้านซ้ายวัดความกว้างจริงเพื่อกระจายสี่คอลัมน์เต็ม canvas โดยไม่เหลือโซนว่าง; summary strip ไม่มี track ว่างจากคอลัมน์ CFF เดิม.
+- Validation: frontend tests 35 ผ่าน; production build และ `git diff --check` ตรวจใน session เดียวกัน.
+
+## 2026-11-14 | UI | Directional Entity relationship selection
+- เปลี่ยน Entity node selection จาก undirected connected-component traversal เป็น directional path: UNIT/OBSERVER กระจายถึง TGT, FP/CFF แสดงครบเฉพาะกิ่ง และ TGT ย้อนเฉพาะ Unit/FP กับ Observer/CFF ที่สัมพันธ์จริงโดยไม่ไหลไป TGT พี่น้อง.
+- Graph highlight ด้วย exact edge id; Graph/List ใช้ node path เดียวกัน ขณะที่ search/filter คง behavior เดิม. เพิ่ม screen-reader path summary โดยไม่เปลี่ยน layout, API, database, permission หรือ inline edit.
+- เพิ่ม pure resolver tests ครอบคลุมหลาย FP/Unit, Observer หลาย CFF, shared TGT, intermediate branch และ manual target.
+- Validation: frontend tests 35, production frontend build และ `git diff --check` ผ่าน; build มีคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-14 | Software/UI | COMMANDER Entity inline editing and realtime node status
+- เพิ่ม application role `COMMANDER` แยกจาก XO พร้อม registration/approval/login routing, สิทธิ์อ่านทุก Scenario และ dedicated routes `/commander` กับ `/commander/scenario/:id/entity`; ไม่เพิ่มสิทธิ์ Fire Order, computation, Safety หรือ XO workflow และถอด Entity entry ออกจาก XO.
+- เพิ่ม inline `EDIT / SAVE / CANCEL` ใน Entity detail rail สำหรับ ADMIN/FDO/COMMANDER ครอบคลุม Unit, FP, Observer active position, CFF, logical TGT และ manual TGT; system ID/status/target number/derived links ยัง read-only. Observer coordinate update sync active ObserverPosition กับ compatibility mirror ใน transaction เดียว.
+- ลด node เหลือสองบรรทัดและสูง 56px, ตัด type label ที่ซ้ำหัวคอลัมน์, แสดง `O`/`NEW` เป็น absolute tag มุมขวาบนไม่กินพื้นที่ node. `NEW` ใช้ server `createdAt` 5 นาทีทุกเครื่อง; เพิ่ม nullable `Position.createdAt` โดยไม่ backfill target เก่า.
+- Realtime refresh คง filter/selection และ dirty fields พร้อม rebase ช่องที่ยังไม่แตะและแจ้ง remote update; orphan แก้ไม่ได้. อัปเดต Fire Mission Processing root/mirror, responsive rules และ Agentic schema.
+- Apply migration `20261114000100_commander_entity_edit` กับฐานข้อมูล local แล้ว. Validation: frontend tests 31, backend tests 36, production frontend build, Prisma schema validation และ `git diff --check` ผ่าน; build มีคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-14 | Software | Observer OWN-only access and correction button colors
+- จำกัด Observer ให้ใช้เฉพาะ CFF ของ active mapped Observer ใน Scenario เดียวกัน รวม legacy nested Observer ID; missing/conflicting identity ถูกปฏิเสธ. บัญชีที่ผูก Observer เดียวกันใช้ OWN ร่วมกัน. ข้อกำหนดนี้แทนที่ Scenario-wide Observer adjustment records เมื่อ 2026-11-12.
+- เพิ่ม authenticated API allowlist, ownership guards สำหรับ read/write/rounds/EOM, server-side filtering ของ list/snapshot/count และ response projection ที่ไม่แนบรายงานเทคนิค. Foreign/missing mission IDs ตอบ 404, API รายงาน/aggregate ที่อยู่นอกหน้า Observer ตอบ 403. Round mutations ของ Observer รักษา computed data เดิมฝั่ง server; ไม่เปลี่ยนสิทธิ์ของ role อื่นหรือ schema.
+- แยก Observer refresh/presence/user rooms ออกจาก Scenario payload broadcasts. Socket connect/join ตรวจ role/status จากฐานข้อมูล; admin remap/disable ถอน room เดิมและแจ้ง access-changed เฉพาะบัญชี. Frontend ใช้คิวโหลด mapping, reset context ตาม ownership, ปิด modal/draft เมื่อหมดสิทธิ์ และไม่รับ response จาก scope เก่า.
+- Modal บันทึกผลการยิงของ Observer ใช้สีเขียวเดียวกันสำหรับ ซ้าย/เพิ่ม/สูงขึ้น และสีแดงเดียวกันสำหรับ ขวา/ลด/ต่ำลง โดยคง labels, typography และ selection behavior เดิม.
+- Validation: backend tests 34 และ frontend tests 26 ผ่าน; production frontend build ผ่าน (มีคำเตือนเดิมเรื่อง Browserslist และ bundle size). ตรวจ Chrome ด้วยข้อมูลจำลองและ API routes จริงบน in-memory fixture ที่ CSS viewport 375px/1440px: OWN-only list, สีปุ่มทั้งสองชุด, remap ขณะ snapshot ค้าง, ownership loss ขณะเปิด modal และ disabled mapping ผ่าน. ไม่ใช้หรือเปลี่ยนฐานข้อมูลจริงในการทดสอบ.
+- ปรับ Fire Mission Processing rule และ wiki mirror พร้อม responsive/obs.md ให้ตรงกับสิทธิ์ใหม่; รักษางานเดิมที่แก้ค้างไว้ใน workspace.
+
+## 2026-11-14 | UI | Fire Mission Entity relationship viewer
+- เพิ่ม `ENTITY` ข้าง `UNIT DETAIL` ใน HUB/DUAL/Classic สำหรับ `ADMIN/FDO` และข้าง `GUN/FP` สำหรับ `XO`; role อื่นไม่เห็น entry point และ viewer เป็น read-only ไม่มี edit/delete/link/unlink action.
+- ปรับ relationship model ให้ TGT เป็น nexus สองสาย: `UNIT → FP → TGT` จาก Firing Unit/Firing Point/setup และ `OBSERVER → CFF → TGT` จากเจ้าของ CFF/target projection ทำให้ Commander ตรวจได้ทั้งหน่วยยิงที่รับเป้าหมายและผู้ตรวจการณ์ที่ส่ง CFF โดยไม่สร้าง schema หรือ database record เพิ่ม.
+- เพิ่ม Graph/List โดยวาง TGT เป็น nexus กลางระหว่าง firing path และ CFF provenance path, connected-path highlight, detail rail, search, `ALL/CONNECTED/UNLINKED`, `MANUAL · UNLINKED`, `ORPHAN`, live ScenarioContext refresh และ modal `92vw × 88dvh`; mobile fullscreen safe-area เริ่มที่ List พร้อม internal scroll และ touch target 44px.
+- เพิ่ม pure relationship builder และ regression tests สำหรับ 1:N Unit/FP, CFF/TGT หลาย FP, Observer source, manual target และ orphan references; ไม่เปลี่ยน API, payload, permission middleware, calculation หรือ persisted state.
+
+## 2026-11-12 | UI | Scenario action strip and shared presence footer
+- เปลี่ยน Scenario AppHeader จาก action ที่มองเป็นปุ่มแยกกรอบให้เป็นแถบยาวต่อเนื่องคั่นด้วยเส้น รวม mode/theme/logout โดยคง semantic button, title, aria, focus-visible และ action เดิมทั้งหมด.
+- ย้าย socket presence ออกจาก header ลง status footer เดียวกับ `ONLINE / MET / NO MET`; แสดง username + role, รองรับรายการยาวด้วย internal scroll และ day/night theme.
+- เปิด status footer ชุดเดียวกันใน HUB, DUAL และ CLASSIC พร้อม touch target/safe-area สำหรับจอแคบ โดยไม่เปลี่ยน socket, API, permission, calculation หรือ persisted state.
+
+## 2026-11-12 | Software/UI | Shared FP order and richer Firing Unit picker
+- ย้ายลำดับ Firing Point จาก browser localStorage ไปเป็น `FiringPoint.sortOrder` ระดับ Scenario พร้อม migration/backfill, transactional reorder endpoint และ real-time mutation event; HUB บันทึกเมื่อปล่อย drag ส่วน DUAL, Chart, Gunline และ XO อ่านลำดับ canonical เดียวกันทุก user/device และ FP ใหม่ต่อท้าย.
+- เพิ่ม pure validation สำหรับ reorder เพื่อ reject duplicate/unknown ids และ preserve FP ที่ถูกสร้างพร้อมกัน; migration ถูก apply กับฐานข้อมูลปัจจุบันแล้ว โดย 4 Scenario / 15 FP มีลำดับต่อเนื่องครบ.
+- ปรับ HUB Firing Unit trigger/modal ให้แสดงชื่อหน่วย / Call Sign และบรรทัดรองโทน muted `AZ / DF / GUNS / MVV` จากข้อมูลจริง รองรับ night/day โดยไม่เปลี่ยน selection, API payload หรือ Fire Mission Processing context.
+
+## 2026-11-12 | UI | Group HUB/DUAL panel header actions
+- รวมปุ่มและ action-like addon ของ Panel header ใน HUB/DUAL เป็น trailing group ชิดขวาเรียงติดกับ expand/minimize โดยคงลำดับ action และให้ปุ่มขยายเป็นปุ่มสุดท้าย.
+- ล็อกปุ่ม expand/minimize เป็นสี่เหลี่ยมจัตุรัส `24×24px` บน dense desktop และ `44×44px` ที่ touch breakpoint/expanded surface พร้อมคง focus ring, aria และ interaction เดิม; ไม่มี API, payload, permission, calculation หรือ persisted state เปลี่ยนแปลง.
+
+## 2026-11-12 | Software | Reverse observation from Observer correction
+- Legacy Adjust Fire modal derive ผลตรวจนัดก่อนหน้าจาก saved correction ของ Observer อัตโนมัติ: ทางทิศกลับด้าน หาร OT Factor และปัด Round Half to Even ใกล้ 1 mil; ทางระยะแสดงเฉพาะ `หน้า/หลัง` จาก `เพิ่ม/ลด`; ค่า `ไม่แก้/0` แสดง `0` โดยไม่มีด้าน และไม่เดาค่าตำบลกระสุน.
+- ค่าที่ derive เป็น client draft พร้อม source signature เท่านั้น ไม่เปลี่ยน API/schema/payload/socket; saved observation หรือค่าที่ผู้ใช้แตะเองมีสิทธิ์สูงกว่า และ source ที่แก้/ลบจะกระทบเฉพาะ auto-derived row.
+- เพิ่ม pure utility และ regression tests สำหรับทิศ, OT Factor, label ช่วง, half-to-even, หน้า/หลัง, zero, invalid factor และ lifecycle rows; จำกัด behavior ที่ Legacy Adjust Fire ของ HUB/DUAL/Classic.
+- แก้ React hook-order regression ที่ทำให้ Scenario render ล้มหลังข้อมูลโหลด และเปลี่ยน precedence เป็นรายช่อง: saved observation ที่มีค่าเดิมยังชนะ แต่ช่องว่าง/`-` แสดงค่าคำนวณย้อนกลับได้โดยไม่ persist หรือทับ record; เพิ่ม regression tests สำหรับ saved partial observation.
+
+## 2026-11-12 | Software | Pair-level Fire Order cancel from HUB TGT LIST
+- แยกปุ่มลบ CFF-derived row ใน HUB `TGT LIST` ออกจาก full CFF delete: ปุ่มส่ง `missionId + Active firingPointId` ไปยัง Fire Order cancel endpoint จึงลบเฉพาะ setup/worksheet/Met-Special artifacts ของคู่นั้น ขณะที่ CFF ยังอยู่ใน `CFF LIST` และ Fire Order ของ FP อื่นยังคงอยู่.
+- จำกัดปุ่ม pair cancel ให้ `ADMIN/FDO`; `COMPUTER/HCO` ยังใช้ full CFF delete เดิมใน `CFF LIST`, manual target ยังลบ Position เดิม และ Firing Chart ยังใช้ full CFF delete ส่วนข้อความยืนยันของ TGT ระบุชัดว่า CFF จะไม่ถูกลบ.
+- ป้องกันการลบ TGT ของ mission ที่ไม่ได้กำลังเปิดจากการล้าง worksheet selection ของ active mission และเพิ่ม regression test สำหรับ CFF ที่มี issued Fire Order สอง FP.
+
+## 2026-11-12 | Software | Scenario-wide Observer adjustment records
+- เอา Observer ownership check ออกจาก workflow `บันทึกผลการยิง` ของ `/observer`: Observer ที่มี active mapping ใน Scenario เดียวกันสามารถเปิด editor, เพิ่ม/แก้/ลบ MissionRound และบันทึก END OF MISSION ให้ CFF แบบ ADJUST FIRE ทุกภารกิจได้.
+- Backend เปลี่ยน round create/update/delete และ status EOM จาก mapped-observer ownership เป็น same-scenario access; การแก้ CFF ต้นฉบับยังคงจำกัดเฉพาะ Observer เจ้าของเดิม และไม่มี schema/payload เปลี่ยนแปลง.
+
+## 2026-11-12 | UI | HUB/DUAL expandable panels and burst-panel visibility
+- เพิ่มปุ่ม expand/minimize ขวาสุดให้ operational panel ทุกตัวใน normal HUB และ DUAL; ใช้ panel instance เดิมใน accessible dialog layer ขนาด desktop `92vw × 88dvh` และ mobile fullscreen พร้อม body-lock, focus trap, Escape/backdrop close, focus return และ nested modal stacking โดยไม่สร้าง polling/socket/chart/computation ซ้ำ.
+- ยกเว้น Observer, Classic, Unit selector, panel ที่อยู่ใน modal และ Firing Plan demo; action เดิมทั้งหมดคงอยู่ และไม่มี API, payload, permission, calculation, Fire Order/Safety snapshot หรือ persisted state เปลี่ยนแปลง.
+- เพิ่มปุ่มซ่อน/แสดง `ตำบลระเบิด` ขวาสุดใน modal `บันทึกผลการยิง`; เมื่อซ่อน `ผลการตรวจ` และ `ผลการแก้` ขยายรับพื้นที่ในสัดส่วน `5:9` โดยข้อมูล record และ explosion plots ไม่ถูกล้าง. Frontend tests 9 รายการและ production build ผ่าน.
+
+## 2026-11-12 | UI | Responsive HUB Primary Computation with locked desktop baseline
+- ล็อก HUB reference surface ที่ CSS viewport `1440px` ขึ้นไปไว้เหมือนเดิม และเพิ่ม scoped responsive overrides เฉพาะ normal HUB Primary Computation สำหรับ controls, correction, output values, Adjust Fire header และ footer actions ต่ำกว่า breakpoint โดยไม่แตะ DUAL, Classic, detail modal, Observer mode หรือ manual Chart Data.
+- ช่วง `1200–1439px` ใช้ grid แบบ compact พร้อม internal scroll owner; ต่ำกว่า `1200px` ให้ normal HUB เรียง page flow เป็นคอลัมน์เดียวและใช้ touch target อย่างน้อย 44px; mobile ใช้ controls/outputs สองคอลัมน์และ stack correction/actions. ไม่มี API, payload, computation, reactivity, permission หรือ persisted state เปลี่ยนแปลง.
+- เพิ่มกฎ Reference Viewport Preservation ใน responsive rule และบันทึก surface contract ที่ `responsive/hub.md`.
+
+## 2026-11-11 | UI | Observer profile modal single surface
+- ปรับ modal ข้อมูลผู้ตรวจการณ์ให้เป็นพื้นผิวต่อเนื่องเดียว โดยตัดกรอบ card และสีพื้นซ้อนของข้อมูลประจำตัว ฟอร์มพิกัด และรายการพิกัดออก ใช้ระยะห่างกับเส้นแบ่งภายในแทน พร้อมคงเส้นเขียวนีออน ไอคอน และข้อความสำหรับตำแหน่ง `ACTIVE`; ไม่มี API, payload, permission หรือ mission behavior เปลี่ยนแปลง.
+
+## 2026-11-11 | Software | Observer self profile and multiple active positions
+- ทำแถบ identity/grid บน `/observer` ให้กดเปิดตัวจัดการข้อมูลของตนเอง แก้ Call Sign, ชื่อ/ตำแหน่ง, ชื่อย่อ และเพิ่ม/แก้ named coordinates ได้หลายจุดด้วยฟอร์ม touch-first ที่ใช้ Grid input 4 หลักเดิม.
+- เพิ่ม `ObserverPosition` และ `activePositionId`; migration backfill พิกัดเดิมเป็น `ตำแหน่งเดิม`, ตำแหน่งแรก auto-active และปุ่ม `ACTIVE` สลับจุดใช้งานโดย mirror Grid/Alt ไป fields เดิมเพื่อคง Chart/Polar/Shift compatibility.
+- จำกัด API ด้วย authenticated Observer mapping, snapshot `positionId + Grid/Alt` ลง CFF ใหม่โดยไม่เปลี่ยน CFF เก่า, เพิ่ม unit tests สำหรับ profile/grid/mirror และอัปเดต Fire Mission Processing กับ `responsive/obs.md`.
+
+## 2026-11-11 | Software | Observer approval creates its own identity
+- เอาช่องเลือก `Observer` ออกจาก modal `APPROVE USER`; การอนุมัติ role `OBSERVER` เลือกเฉพาะ Scenario และไม่ต้อง match กับ Observer ที่มีอยู่.
+- Backend สร้าง Observer identity ใหม่จาก username/display name ภายใน transaction เดียวกับการอนุมัติ แล้วผูกบัญชีกับ identity ใหม่นั้น เพื่อให้หน้า Observer ใช้งานได้โดยไม่แย่ง mapping ของผู้ตรวจการณ์รายอื่น; flow ของ GUN/XO และ schema เดิมไม่เปลี่ยน.
+
+## 2026-11-11 | UI | HUB Unit picker neon trigger
+- เอาลูกศรออกจากปุ่มเลือก Firing Unit ของ HUB, จัดชื่อหน่วยกึ่งกลาง และเพิ่ม persistent neon-green border/text/glow ทั้ง night/day theme โดยไม่เปลี่ยน modal, Unit selection handler หรือ workflow.
+
+## 2026-11-11 | Software | HUB Firing Unit modal picker
+- เปลี่ยน HUB Firing Unit จาก native DDL เป็นปุ่มเต็มแถวตาม selected Unit; กดแล้วเปิด modal รายการหน่วย พร้อม selected check, keyboard focus, touch target 44px+, internal scroll และตัวเลือก `ไม่เลือกหน่วยยิง` เพื่อคง blank-state workflow เดิม.
+- ใช้ handler/localStorage/context reset เดิมทั้งหมด จึงไม่เปลี่ยน Unit selection semantics, API, payload, permission หรือ persisted setup; DUAL LEFT/RIGHT ยังคง DDL แยกฝั่ง.
+
+## 2026-11-11 | Software | Fire Order Unit to Fire follows selected Unit
+- แก้ modal `ออกคำสั่งการยิงเริ่มแรก` ให้ตัวเลือก `BATTERY` ในข้อ `1. Unit to Fire` แสดงชื่อย่อของ Firing Unit ที่เลือกจริง เช่น `ร้อย.ป.471` เป็น `ร้อย.471` แทน label คงที่ `ร้อย.472`; ตัวเลือกหมวด คู่ และรายกระบอกยังเหมือนเดิม.
+- HUB, DUAL และ Classic resolve Unit จาก override/computation/setup ก่อน CFF legacy, ใช้ Unit เดียวกันโหลด Fire Order SOP และ scope draft ด้วย `missionId + firingPointId + firingUnitId`; payload `unitToFire` ยังคง canonical และไม่มี API/schema/permission เปลี่ยน.
+
+## 2026-11-11 | Software | Preserve zero-deflection record evidence
+- แก้ modal `บันทึกหลักฐานกะกำหนด` ให้รายการผลตรวจทางทิศที่บันทึกค่า `0` ยังคงแสดงเป็นรายนัด เลือกได้ และนับเป็นหนึ่งนัดในการพิจารณา แทนการถูกตัดออกเหมือนค่าว่าง.
+- ค่า `0` มีส่วนร่วมในการคำนวณเป็นศูนย์ตามจริง ขณะที่ช่องว่างหรือค่าที่ไม่ถูกต้องยังไม่ถูกนำมาแสดงหรือคำนวณ; ไม่มี API, schema, permission หรือ workflow เปลี่ยน.
+
+## 2026-11-11 | Software | Unit Detail modal width
+- ขยาย Unit Detail modal ใน HUB/DUAL เป็น 80% ของ viewport และยกเลิก `max-w-6xl` ที่เคยจำกัดความกว้างบนจอใหญ่.
+- คง mobile responsive override เดิมให้ modal ใช้ความกว้างเต็มพื้นที่ปลอดภัยบนจอแคบ; ไม่มี business logic, API หรือข้อมูลเปลี่ยน.
+
+## 2026-11-10 | Software | Unit detail, Fire Order stability, and four-digit grid input
+- Unit Detail ใช้ Unit id เป็น edit identity, refresh form จาก server record ล่าสุด, normalize `gunMvvs` ตามหมายเลขปืน, เปิด edit ได้ทั้งแถว และเพิ่ม top-down Gun Layout จาก range/lateral offsets จริงโดยปืนหลักเป็น origin และ AOL ชี้ขึ้น.
+- HUB Unit DDL initialize จาก localStorage ครั้งเดียวต่อ scenario/user และล้างเฉพาะเมื่อ Unit ถูกลบ; Fire Order draft scope ด้วย `missionId + firingPointId`, pair เดียวกันที่ server ออกแล้ว lock form และยกเลิก direct reload ซ้ำหลัง submit/legacy socket event.
+- เพิ่ม shared Grid Coordinate input/parser: manual E/N รับเลขสูงสุด 4 หลัก, blur/Enter เติมศูนย์ด้านขวา, optional empty คงว่าง และ backend ตอบ 400 เมื่อเกินกฎ; ใช้กับ Scenario, CFF, Observer, FP, Hip Shoot, Chart position forms, TPQ และ Observer mobile.
+- เพิ่ม regression tests กฎ grid; backend tests และ frontend production build ผ่าน. Browser interaction หลาย session และ visual pass 375px ยังไม่ได้รันในรอบนี้.
+
+## 2026-11-10 | Software | HUB Firing Unit selector and shared FP activation
+- เพิ่ม Firing Unit DDL แบบไม่มีกรอบเหนือ HUB `FIRING POINT`, จำค่าตาม scenario/user และไม่ fallback ไป CFF, Unit แรก หรือ Unit ที่มี active FP เมื่อยังไม่ได้เลือก
+- Unit ที่เลือกเป็น context เดียวของ FP activation, Primary Computation, Safety, Chart label, Mission setup และ Fire Order; เปลี่ยน Unit แล้วล้าง selection/transient ของ CFF/target แต่คงรายการ FP ส่วนกลางทั้งหมด
+- Backend activation ยอมจับคู่ Unit กับ FP ใดก็ได้ใน scenario เดียวกัน และ setup/Fire Order บันทึก Unit จาก computation จริง; snapshot Unit อื่นถูกมองว่า stale
+- ซ่อน Unit selector ซ้ำใน Primary Computation, ปิด ACTIVE/+FP/Hip Shoot จนเลือก Unit และเพิ่ม responsive single-column behavior บนจอ 375px
+- Chart ของ HUB แสดง FP ที่ไม่ active เป็น crosshair สีเทาเสมอและเหลือเฉพาะเลขลำดับมุมซ้ายบน; hover/selection ไม่คืนสี Unit และไม่แสดงชื่อหน่วยหรือความสูงของจุดที่ไม่ active ส่วน DUAL คงสีแยกฝั่งเดิม
+- ตัด global Firing Unit marker layer ออกจาก HUB Chart Preview/Fullscreen/Conduct Safety และเปลี่ยนสี FP ให้เป็น status-only: active ใช้เขียวนีออนคงที่ `#a3e635`, non-active ใช้สีเทา โดยไม่อ่าน Unit ผู้สร้าง FP; Observer/target และ DUAL ไม่เปลี่ยน
+- เพิ่มสิทธิ์ `FDO` (รวม `ADMIN`) ใน DUAL CFF Details ให้เปิดและใช้งานหน้าบันทึกผลการยิงแบบตรวจการณ์ (`ผลการตรวจ / ผลการแก้ / plot`) ผ่าน handler เดิม รวมถึงเลือก modal M17/AN/TPQ-36 ตามวิธีปรับการยิงโดยไม่กระทบ context อีกฝั่ง; backend MissionRound เดิมรองรับ FDO อยู่แล้ว
+
+## 2026-11-10 | Software | Registration LAN bypass and client-IP rate limiting
+- แก้คอขวดที่ frontend proxy ทำให้ผู้สมัครทุกคนแชร์ limiter key `::1`: Vite ส่ง forwarded client IP และ Express เชื่อเฉพาะ trusted proxy ก่อนใช้ `req.ip`
+- การสมัครจาก private client IP ผ่าน private/localhost Origin bypass rate limit; public/ngrok หรือ request ที่ไม่มี Origin จำกัดเฉพาะ payload ที่ validation ผ่านที่ 30 ครั้งต่อ IP ใน 15 นาที
+- เปลี่ยน Redis key เป็น `fdc:auth:register:v2:*` เพื่อไม่รับ lock เดิม, คง public Redis fail-closed และเพิ่มเวลารอจริงใน response/UI เมื่อถูกจำกัด
+- เพิ่ม regression tests สำหรับ LAN/public classification, IPv4/IPv6, spoofed forwarded header, memory limit และ Redis unavailable; ไม่มี DB schema หรือ approval workflow เปลี่ยน
+- ตรวจผ่าน Vite proxy จริงแล้ว LAN audit เห็น `127.0.0.1` แทน `::1` และตอบ `lan-bypass`; public malformed 35 ครั้งไม่กินโควตา, valid ครั้งที่ 1-30 ผ่าน limiter และครั้งที่ 31 ตอบ `429` พร้อม `Retry-After: 900`; backend/frontend tests, production build และ `git diff --check` ผ่าน
+
+## 2026-11-10 | Software | User registration and admin approval
+- เพิ่ม public registration ด้วย role เดิมที่ขอได้ทุกระดับยกเว้น `ADMIN`; บัญชีใหม่เป็น `PENDING` และ login ไม่ได้จนกว่าจะอนุมัติ
+- เพิ่มวงจรสถานะ `PENDING / APPROVED / REJECTED / SUSPENDED`, review note, reviewer/timestamp, audit events และการ revoke session ทันทีเมื่อ reject/suspend; middleware ตรวจ role/status ล่าสุดจากฐานข้อมูลทุก request
+- เพิ่มหน้า Login แบบ `LOGIN / REGISTER`, ลบกล่องรหัสผ่านตัวอย่าง, และส่ง ADMIN ไป `/admin`; หน้า Admin มี User Approval พร้อม filter/count และ mapping แบบ transaction สำหรับ GUN/XO/OBSERVER
+- เพิ่ม rate limit สมัครแบบ in-memory สำหรับ LAN และ Redis fail-closed สำหรับ public deployment พร้อม environment configuration; migration รักษาบัญชีเดิมเป็น `APPROVED`
+- ตรวจ API lifecycle จริงครบ register, pending login, approve, approved login, suspend, suspended login, self guard และ GUN mapping rollback/transaction; ทดสอบ UI desktop และ iPhone SE 375px ไม่พบ page overflow
+- `prisma validate/generate`, backend tests, frontend tests, frontend production build และ `git diff --check` ผ่านในรอบส่งมอบ
+
+## 2026-11-10 | Software | Scenario real-time synchronization
+- เพิ่ม `entity:changed` payload ที่มี `eventId`, scenario/entity/action ชัดเจนหลัง mutation สำเร็จ และเพิ่ม acknowledgement ให้ `join:scenario`; Redis room routing เดิมยังเป็นเส้นทาง multi-backend
+- Frontend ใช้ Socket.IO connection เดียวต่อแท็บ พร้อม serialized refresh queue ที่ batch/dedupe 120 ms, follow-up เมื่อ event มาระหว่างโหลด และ guard response เก่าข้าม scenario
+- หลัง join/reconnect/กลับมา visible จะโหลด snapshot ล่าสุด; socket offline ใช้ polling 5 วินาทีเฉพาะ visible tab และหยุดเมื่อ reconnect
+- เชื่อม Scenario, missions, Gunline/XO list/detail และ modal-derived state เข้ากับ API authoritative refresh; Safety pending auto-save ถูกยกเลิกเมื่อ server Safety state ใหม่ถูก apply เพื่อป้องกัน draft เก่าเขียนทับกลับ
+- เพิ่ม automated tests สำหรับ mutation event payload/emission และ refresh queue batching/dedupe/in-flight follow-up; frontend production build ผ่าน
+- ข้อจำกัดการตรวจรอบนี้: ยังไม่ได้รัน browser interaction แบบสาม session/หลายเครื่อง และยังไม่ได้ทำ Redis multi-backend integration test จริง; ตรวจได้เฉพาะ automated unit tests, source review และ production build
+
+## 2026-11-09 | Maintenance | Direct-command repository workflow
+- คืน operating model ให้ผู้ช่วยหลักทำงานตามคำสั่งโดยตรง โดยคง standing rules และ product source ปัจจุบันไว้
+- ถอน operating infrastructure และกฎประวัติรายโฟลเดอร์ที่เพิ่มภายหลัง initial import
+- ลบรายงานและหลักฐานที่ผูกกับระบบเดิม พร้อมปรับ index และประวัติฟีเจอร์ให้ไม่ชี้ไปไฟล์ที่เลิกใช้
+
+## 2026-11-09 | Software | Neutral inactive HUB FP markers
 - เมื่อ HUB มี explicit active FP แล้ว จุด FP อื่นที่ idle ใช้สี neutral dim แทนสีส้ม/ครีมตาม Unit จึงไม่ดูเหมือน ACTIVE ค้างจาก DUAL
 - จุด active ยังคงสี/ป้าย Unit และ hover/selection ยังมองเห็น; สีเขียว/ฟ้าของ DUAL และ consumers ที่ไม่ส่ง explicit active FP ไม่เปลี่ยน
 - เป็น display-only change ไม่มี API, DB, persisted activation, Safety, targeting หรือสูตรคำนวณเปลี่ยน
 
-## 2026-11-09 | Software | HUB active FP isolation after DUAL — AGT-20261109-006
+## 2026-11-09 | Software | HUB active FP isolation after DUAL
 - แก้ HUB Chart Preview, fullscreen Chart และรายการ FP ให้เน้นเฉพาะ canonical `hubActiveFiringPoint` ของ HUB context ปัจจุบัน ไม่เรืองทุก `activeFiringPointId` ที่ persist แยกราย Unit
 - DUAL ยังคงใช้ LEFT/RIGHT highlighted FP และจำ selection ใน browser ตามเดิม; การสลับ DUAL → HUB ไม่ลบ DUAL selection และไม่เรียก activation API
 - เป็น display-only fix ไม่มีการเปลี่ยน API, DB, Safety, target, สูตรคำนวณ หรือ persisted activation; browser interaction retest ยังไม่ถูกรัน
 
-## 2026-11-09 | Software | DUAL Safety-T simultaneous reactivity — AGT-20261109-005
+## 2026-11-09 | Software | DUAL Safety-T simultaneous reactivity
 - เพิ่ม auto-execute controller แยกใน LEFT/RIGHT workspace นอก Detail modal; ใช้ Unit + shared FP + Primary CHG + RK/signature ของฝั่งตัวเองและ debounce 350 ms
 - เก็บ execution ที่เพิ่งคำนวณเป็น side-local override ที่ตรวจ Unit/FP/CHG/signature ทำให้สองฝั่งแสดง SAFE/UNSAFE box pulse พร้อมกันได้โดยไม่ขึ้นกับ Chart focus หรือการเปิด Detail
 - DUAL execute บันทึก snapshot เดิมแต่ไม่เขียน shared `formationCharge`; HUB/Classic คง behavior เดิม และไม่มีการเปลี่ยนสูตร Safety, geometry, API หรือ DB schema
-- เพิ่ม persistence queue และ context/unmount guards ป้องกัน request เก่าหรือ Detail ที่ปิดแล้วเขียนทับ execution ใหม่; production build และ independent code review ผ่าน
+- เพิ่ม persistence queue และ context/unmount guards ป้องกัน request เก่าหรือ Detail ที่ปิดแล้วเขียนทับ execution ใหม่; production build และการตรวจ source ผ่าน
 - ข้อจำกัด: canonical DB key ยังเป็น scenario + FP + CHG; กรณีสอง Unit ใช้ FP+CHG เดียวกัน local override แยกได้ใน session ปัจจุบัน แต่หลัง reload ยังขึ้นกับ snapshot ล่าสุดจนกว่าจะมี schema workspace key
 
-## 2026-11-09 | Diagnostic | DUAL Safety preview/runtime — AGT-20261109-004
+## 2026-11-09 | Diagnostic | DUAL Safety preview/runtime
 - ตรวจแบบ read-only พบว่า DUAL `SafetyTPreview` ไม่ execute snapshot; auto-execute อยู่ใน `SafetyPanel` ที่ mount เมื่อเปิด Detail จึงค้าง `VERIFYING` ก่อนเปิด modal
 - Safety resolver ยังบังคับ legacy `point.firingUnitId === unit.id` ซึ่งขัดกับ DUAL shared FP และ snapshot ปัจจุบัน key แค่ `scenario + FP + CHG` จึงเขียนทับกันเมื่อ LEFT/RIGHT ใช้คู่เดียวกัน
-- `MIN/MAX ALT` ปัจจุบันเป็น deterministic dummy 200/300 series ไม่ได้มาจาก target altitude; การเปลี่ยนจะกระทบ VI/SI/QE และอยู่นอกขอบเขตทีมซอฟต์แวร์ทั่วไปตาม `agents/WORKFLOW.md`
-- ไม่มี product code, API, DB, doctrine หรือสูตร Safety ถูกแก้; เก็บรายงานที่ `agents/AGT-20261109-004-report.md`
+- `MIN/MAX ALT` ปัจจุบันเป็น deterministic dummy 200/300 series ไม่ได้มาจาก target altitude; การเปลี่ยนจะกระทบ VI/SI/QE และอยู่นอกขอบเขตการตรวจครั้งนี้
+- ไม่มี product code, API, DB, doctrine หรือสูตร Safety ถูกแก้
 
-## 2026-11-09 | Software | DUAL Unit + active FP pairing — AGT-20261109-003
+## 2026-11-09 | Software | DUAL Unit + active FP pairing
 - แก้ DUAL ACTIVE ให้เปลี่ยนเฉพาะ `firingPointId` ของฝั่งและคง Unit DDL เดิม ไม่สลับไป `point.firingUnitId` legacy เช่นหน่วย 472
 - เปลี่ยน Unit ที่ใช้ได้แล้วคง FP เดิม, LEFT/RIGHT ใช้ Unit หรือ FP ซ้ำกันได้, และ restore ตรวจ Unit/FP แยกกัน; ต้องเลือก Unit ก่อนกด ACTIVE
 - Primary Computation รับ context Unit ที่เลือก + พิกัด FP ที่เลือกผ่าน side-local point copy; Chart active crosshair ใช้ชื่อ Unit จาก DUAL context ไม่ใช้ legacy owner
 - ไม่เปลี่ยน HUB/CLASSIC activation, API, DB หรือ Safety geometry; `npm run build` และ `git diff --check` ผ่าน
 - ข้อจำกัด: persisted setup ยัง keyed ด้วย `missionId + firingPointId`; Mission+FP เดียวกันสองฝั่งยังไม่แยก workspace ใน DB และรอบนี้ยังไม่ได้ทดสอบ interaction ผ่าน browser จริง
 
-## 2026-11-09 | Software | Active FP unit-name label — AGT-20261109-002
+## 2026-11-09 | Software | Active FP unit-name label
 - Chart preview แสดงชื่อหน่วยมุมขวาบน crosshair เฉพาะ FP ที่ ACTIVE; หมายเลข FP และพฤติกรรม marker เดิมคงอยู่
 - ไม่เพิ่มเส้นเชื่อม FP→target ไม่เปลี่ยนการคำนวณ, Safety, API หรือฐานข้อมูล
 - หลัง source review เพิ่มการจำกัดชื่อให้อยู่ในขอบ canvas และแยกตำแหน่งจากเลข FP ที่มุมขวาบน; final source review ผ่าน แต่ยังไม่ยืนยันภาพ desktop/mobile ใน browser
 
-## 2026-11-09 | Software | DUAL FP list visibility — AGT-20261109-001
+## 2026-11-09 | Software | DUAL FP list visibility
 - DUAL FP card แสดง `scenario.firingPoints` ทุกจุดตลอด ไม่กรองตาม Unit DDL หรือสถานะ ACTIVE; หมายเลขแถวและข้อมูล unit/Grid/Alt/AOL/DF เดิมยังอยู่
 - ไม่เปลี่ยนการกด ACTIVE/EDIT, computation, Safety, API หรือฐานข้อมูล; HUB/CLASSIC คงพฤติกรรมเดิม
-- `npm run build`, `git diff --check` ผ่าน; independent source review ไม่พบปัญหาในขอบเขตนี้ แต่ QA browser retest ไม่มีรายงานกลับ จึงยังไม่ยืนยันผล interaction
+- `npm run build`, `git diff --check` และการตรวจ source ผ่าน; browser retest ไม่มีผลยืนยัน จึงยังไม่ยืนยัน interaction
 
-## 2026-11-06 | Software | HUB DUAL side-local FP and full-width panels — AGT-20261106-001
+## 2026-11-06 | Software | HUB DUAL side-local FP and full-width panels
 - แยก DUAL ACTIVE FP ต่อ LEFT/RIGHT จาก global HUB active: ใช้ shared FP records แต่ EDIT/ACTIVE ใน DUAL ไม่เปลี่ยน global activation; จำ unit/FP ใน browser ต่อ scenario/user และตรวจสมาชิกเมื่อโหลดใหม่
 - ปรับ FP/CFF/TGT rows และ Primary/Safety-T placeholders ให้เต็ม card, ลบข้อความท้าย workspace, และทำ Safety-T header สูงเท่าการ์ดอื่นโดย metadata เลื่อนแนวนอนที่ฟอนต์อ่านได้
 - Build ผ่าน; ไม่มี DB/API หรือ Safety geometry changes
-- Independent review พบ Firing Sheet ของ DUAL อาจอ่าน global mission; แก้ให้ modal โหลด/เลือกเฉพาะ mission + FP ของฝั่งที่กด และไม่ fallback ข้าม FP
-- Follow-up review พบ renderer ยังอาจ overlay correction จาก global mission ทับ saved cells; DUAL modal จึงใช้ saved cells ตรง ๆ และส่ง mission ของฝั่งให้ renderer
-- QA ตรวจ 1440/375px ไม่พบ horizontal page overflow และ header Safety-T สูง 31/44px; พบ EDIT บนมือถือกว้าง 41px จึงเพิ่ม minimum width เป็น 44px ก่อน retest
+- การตรวจพบว่า Firing Sheet ของ DUAL อาจอ่าน global mission; แก้ให้ modal โหลด/เลือกเฉพาะ mission + FP ของฝั่งที่กด และไม่ fallback ข้าม FP
+- การตรวจรอบถัดไปพบ renderer อาจ overlay correction จาก global mission ทับ saved cells; DUAL modal จึงใช้ saved cells ตรง ๆ และส่ง mission ของฝั่งให้ renderer
+- ตรวจ 1440/375px ไม่พบ horizontal page overflow และ header Safety-T สูง 31/44px; พบ EDIT บนมือถือกว้าง 41px จึงเพิ่ม minimum width เป็น 44px ก่อน retest
 - หลังผู้ใช้แจ้ง FU จาก global HUB ยังขึ้นใน DUAL และ FP ไม่ครบ: DUAL Chart ซ่อน FU entity/normal active marker, แสดง FP ทุกจุดด้วยสีหน่วย และ FP card แสดง records ทั้งหมดก่อนเลือก unit
-- QA retest ใน Chrome ยืนยัน Chart DUAL เห็น FP #1–#6 ครบตาม records 6 จุด, ไม่มี FU popup, EDIT 44×44px/ACTIVE 57×44px ที่ 375px และ document ไม่ล้น; ยังไม่ได้กด ACTIVE/EDIT หรือทดสอบ reload
-- Source review พบเลข FP ใน list หลังกรองหน่วยรีเซ็ตต่างจาก Chart; แก้ให้เลขแถวอิงลำดับ scenario-wide เดียวกับ Chart
+- Chrome retest ยืนยัน Chart DUAL เห็น FP #1–#6 ครบตาม records 6 จุด, ไม่มี FU popup, EDIT 44×44px/ACTIVE 57×44px ที่ 375px และ document ไม่ล้น; ยังไม่ได้กด ACTIVE/EDIT หรือทดสอบ reload
+- การตรวจ source พบเลข FP ใน list หลังกรองหน่วยรีเซ็ตต่างจาก Chart; แก้ให้เลขแถวอิงลำดับ scenario-wide เดียวกับ Chart
 
-## 2026-11-06 | Software | HUB DUAL review fixes — AGT-20261106-001
+## 2026-11-06 | Software | HUB DUAL review fixes
 - คืนปุ่ม `Initial Data` และ `Firing Sheet` ใน footer ของ Primary Computation DUAL; ปรับ Safety-T header metadata ให้ย่อขนาดก่อนและเลื่อนได้หากยังไม่พอ โดยไม่ตัดค่า
 - ตั้งฐานตัวอักษร Safety-T/Chart micro label เป็น 11px ตาม fontset; Safety-T ยัง scale ทั้ง diagram ตามพื้นที่ และ Chart ลดความถี่ label อย่างสม่ำเสมอเมื่อ grid แน่น
-- `npm run build` ผ่านหลัง follow-up; QA retest ถูกปิดโดยไม่มีรายงานกลับมา และยังไม่ได้ยืนยัน populated Safety-T หรือ two-unit workflow ใน browser
+- `npm run build` ผ่านหลัง follow-up; browser retest ไม่มีผลยืนยัน และยังไม่ได้ยืนยัน populated Safety-T หรือ two-unit workflow
 
-## 2026-11-05 | Software | HUB DUAL layout refinement — AGT-20261105-002
+## 2026-11-05 | Software | HUB DUAL layout refinement
 - จัด side cards เป็น Firing Unit → Firing Point → CFF/TGT → Primary Computation → Safety-T; เพิ่ม `+FP`/`Hip Shoot` พร้อมส่ง unit/CHG เริ่มต้นจากฝั่งที่กด โดยไม่สลับ FP ที่เลือกหลังบันทึก
 - ย่อ Primary Computation controls, ซ่อน selector หน่วยซ้ำ, และจัด mobile controls เป็นสองคอลัมน์โดยไม่เพิ่ม scrollbar ภายใน; Safety-T ย้าย metadata เข้า header และย่อ diagram ตามความกว้าง panel จริงเพื่อคง footer limits ในพื้นที่เดียวกัน
 - Shared Chart เน้น FP ที่เลือกของ LEFT/RIGHT ด้วยเขียว/ฟ้าและคงสี target เดียว; ซ่อน ONLINE/MET/NO MET footer เฉพาะ DUAL
-- อัปเดต Fire Mission Processing และ Safety root/mirror rules; `npm run build` ผ่านก่อน independent review, ไม่มี schema/geometry changes และไม่มีผลต่อ Proposal
+- อัปเดต Fire Mission Processing และ Safety root/mirror rules; `npm run build` และการตรวจ source ผ่าน ไม่มี schema/geometry changes และไม่มีผลต่อ Proposal
 
-## 2026-11-05 | Software | HUB DUAL View — AGT-20261105-001
+## 2026-11-05 | Software | HUB DUAL View
 - เพิ่ม display mode `DUAL` ระหว่าง HUB และ CLASSIC พร้อมหน้าสามส่วน 30/40/30: firing unit ซ้าย, Firing Chart กลาง, firing unit ขวา; จอแคบเรียงเป็นแนวตั้ง
 - แยก unit, Firing Point, CFF/TGT selection, Primary Computation และ Safety-T runtime ต่อฝั่ง; chart interaction ใช้ LEFT/RIGHT focus และ Safety Area ใช้ร่วมกัน
 - ผูก Compute และ Fire Order modal/delete กับ Mission + Firing Point ของฝั่งที่เรียก โดยไม่เพิ่ม DB schema; เพิ่ม Safety rules และ changelog side-scoped
 - จำกัด Fire Order compatibility fallback ที่ไม่มี FP ให้ใช้ได้เมื่อมี setup เดียว; DUAL-side selected unit เป็น source ของ computation และ SOP defaults; อัปเดต root/mirror Fire Mission Processing rules
-- Production build และ regression ของ Fire Order fallback ผ่าน; code review ตรวจซ้ำแล้วผ่านหลังแก้ 3 รายการ (legacy Fire Order isolation, side-unit SOP defaults, shared header actions)
-- ตรวจ DUAL บน desktop browser ได้ แต่ authenticated scenario มี firing unit เดียวและ API คืน 401; จึงยังไม่ยืนยัน live two-unit workflow หรือ viewport แคบ และ QA reviewer ไม่มี final retest report
+- Production build และ regression ของ Fire Order fallback ผ่าน; การตรวจ source ผ่านหลังแก้ 3 รายการ (legacy Fire Order isolation, side-unit SOP defaults, shared header actions)
+- ตรวจ DUAL บน desktop browser ได้ แต่ authenticated scenario มี firing unit เดียวและ API คืน 401; จึงยังไม่ยืนยัน live two-unit workflow หรือ viewport แคบ
 
-## 2026-11-03 | Proposal | v4 — AGT-20261103-004
+## 2026-11-03 | Proposal | v4
 - ปรับบทนำและ10หัวข้อตามหลักการและเหตุผลล่าสุด37จุด รวม6ย่อหน้าในตาราง คง8ตาราง28องค์ประกอบ; เน้นข้อมูลร่วม ความถูกต้องของผลการคำนวณ การติดตามการปฏิบัติและที่มาของหลักฐาน
-- Writer/Evidence/Innovation/Document Editorและผู้ตรวจโครงสร้างทำงานจริงผ่านsessiondelegation ไม่มีการเพิ่มสูตรหรือรายละเอียดปฏิบัติการ และไม่มีตัวเลขผลทดลองที่แต่งเพิ่ม
+- ไม่มีการเพิ่มสูตรหรือรายละเอียดปฏิบัติการ และไม่มีตัวเลขผลทดลองที่แต่งเพิ่ม
 - ตรวจOOXML ภาษาไทย/Complex Script ตัวหนา/ตัวเอียงและกฎหน้ากระดาษ; แก้semanticbolddriftก่อนส่งออก ตรวจภาพ12หน้าครบและWordจริง12หน้า ยืนยันย่อหน้า1.5ซม./Single และตารางWorkflowครบ
-- เผยแพร่[Proposalv4](../../proposals/I-FADs_Proposal_v4.docx)โดยไม่ทับv3 hashต้นทางคงเดิม; บันทึกข้อแตกต่างตัวจัดบรรทัดและผลตรวจใน[รายงานQA](qa/AGT-20261103-004-report.md)
+- เผยแพร่ [Proposal v4](../../proposals/I-FADs_Proposal_v4.docx) โดยไม่ทับ v3 และ hash ต้นทางคงเดิม
 
-## 2026-11-03 | QA | Generic software and document checks — AGT-20261103-002
+## 2026-11-03 | QA | Generic software and document checks
 - ผู้ใช้ยอมรับขอบเขตซอฟต์แวร์ทั่วไปแทนการรันคำนวณ/กระบวนการยิง เปิดเฉพาะ frontend Vite5177 และทดสอบใน Chrome Incognito ด้วย API/proxy/socket ที่แยกไป loopback port1 ไม่เปิด backend หรือใช้บัญชีจริง
-- พบ3ปัญหาทั่วไป: ไม่แนะนำเมื่อฟอร์มว่าง, transport failure แสดงเป็น credentials error, label ไม่เชื่อม input เก็บภาพ/AX และให้ Evidence Reviewer ตรวจอิสระ; ยังไม่ได้แก้โค้ด
+- พบ 3 ปัญหาทั่วไป: ไม่แนะนำเมื่อฟอร์มว่าง, transport failure แสดงเป็น credentials error และ label ไม่เชื่อม input; ยังไม่ได้แก้โค้ด
 - ตรวจ client redirect /admin→/login และภาพ375×667 โดยไม่อ้าง server permission/มือถือจริง/accessibility ทั้งหมด; transport failure ที่เห็นคือ ERR_UNSAFE_PORT ไม่ใช่backend outage
-- Evidence Reviewer ตรวจ Proposal5ฉบับและarchive122รายการตรงhash/manifest/CRC ลิงก์ปัจจุบันresolveได้ เอกสารเดิมไม่เปลี่ยน
-- ปิดหน้าต่างทดสอบและหยุดViteที่เปิดเองแล้ว งานนี้เป็นรายงานQAเฉพาะขอบเขต ไม่มีผลพัฒนาที่รับรองใหม่จึงไม่ส่งออกProposalรุ่นใหม่ ผลและส่วนที่ยังไม่ทดสอบอยู่ใน [รายงาน](../../agents/AGT-20261103-002-report.md)
-
-## 2026-11-03 | maintenance | Nine-role Agent team and mandatory Coordinator routing
-- งาน AGT-20261103-001: ตั้งคำสั่ง 9 บทบาทใน [agents/](../../agents/README.md) พร้อม WORKFLOW/TEMPLATES/tasks registry และตัวตั้งค่า .codex/agents/; แก้ schema ก่อน root AGENTS/CLAUDE/FOLDER
-- เรียก Agent จริงผ่าน session tools: role_author เขียนบทบาท, tooling_builder สร้างเครื่องมือ และ qa_design ตรวจอิสระ; role_author เปลี่ยนบทบาทตรวจโค้ดที่ tooling_builder เขียน ไม่ตรวจรับบทบาทของตนเอง
-- เครื่องมือ standard-library Python 3.11+ ตรวจ TOML/role parity/ลิงก์/ทะเบียน และช่วยเลือกเวอร์ชัน/ตรวจ saved-source SHA-256/Word lock; 13 regression tests ผ่านโดย Tooling Developer, Code Reviewer และ QA รายงานตรวจไม่ใช่ผลทดลองผู้ใช้จริง
-- ปรับ allowlist ให้เฉพาะ project-managed config/agents/FOLDER ติดตามได้ คง hooks/local files อื่นที่ถูก ignore และจำกัด 3 ผู้ช่วยพร้อม Coordinator
-- เปิดวงจรอัปเดต Proposal อัตโนมัติภายใน session เมื่อ accepted batch มีผลต่อเนื้อหา ผ่านหลักฐาน/เนื้อหา/ภาพก่อนส่งมอบ; งานตั้งทีมนี้ไม่มีผลต่อสาระ Proposal จึงไม่สร้างรุ่นใหม่ และตรวจ hash เอกสารเดิมคงเดิม
-- ตรวจ codex --version ยังล้มเหลว ENOENT เพราะ executable ขาด จึงไม่อ้าง native custom-agent load ผ่าน; ไม่ติดตั้ง CLI ใหม่ ไม่ทดสอบ app UI หรือส่งออก DOCX ในงานนี้ รายละเอียดใน [รายงานตรวจรับ](../../agents/AGT-20261103-001-report.md)
+- ตรวจ Proposal 5 ฉบับและ archive 122 รายการตรง hash/manifest/CRC ลิงก์ปัจจุบัน resolve ได้ และเอกสารเดิมไม่เปลี่ยน
+- ปิดหน้าต่างทดสอบและหยุด Vite ที่เปิดเองแล้ว งานนี้เป็นการตรวจเฉพาะขอบเขต ไม่มีผลพัฒนาที่รับรองใหม่จึงไม่ส่งออก Proposal รุ่นใหม่
 
 ## 2026-11-03 | maintenance | Flat Proposal document list
 - ตามคำสั่งผู้ใช้ วาง DOCX ทั้ง 5 เวอร์ชันโดยตรงใน `proposals/` ที่ root และนำโฟลเดอร์ I-FADs/versions ออกจากพื้นที่นี้
 - เก็บไฟล์เดิมทั้งหมดใน `qa/I-FADs_proposal_archive_2026-11-03.zip` ตรวจ SHA-256 ของทุกไฟล์ใน archive ก่อนย้ายและนำโฟลเดอร์ซ้อนออก คงเอกสาร DOCX ทุกไบต์
-- ปรับกฎหลัก/กฎลูกและ index ให้ตรงกับรูปแบบใหม่ เก็บประวัติการย้ายใน `qa/I-FADs_flatten_2026-11-03.json`; ทางเข้าจาก wiki เดิมยังเปิด DOCX ได้
-
-## 2026-11-03 | maintenance | Root folder governance and Proposal relocation
-- ตามคำสั่งผู้ใช้ ตั้ง [FOLDER.md ที่ root](../../FOLDER.md) เป็นจุดเริ่มกฎโฟลเดอร์ ครอบคลุม 162 โฟลเดอร์งาน พร้อมกฎที่สืบทอดและประวัติ; ยกเว้น raw read-only, dependency/tool configuration และ generated output ตามรายการในกฎหลัก
-- ปรับ schema ก่อน AGENTS.md/CLAUDE.md และ wiki/AGENTS.md โดยคงกฎพื้นที่งานเดิมสำหรับงานที่ไม่ได้รับคำสั่งขยายขอบเขต
-- ย้าย v1, v1.1, v1.2, v2, v3 ไป [proposals/I-FADs/versions](../../proposals/I-FADs/README.md) ที่ root พร้อมไฟล์ประกอบทั้งหมด ตรวจ SHA-256 ก่อน/หลัง แก้เฉพาะเส้นทางในสคริปต์และ README; ไม่รันตัวสร้าง DOCX และไม่แก้เนื้อหาเอกสาร
-- คง symlink ทางเข้าจากที่เดิมเพื่อรักษาลิงก์ย้อนหลัง ปรับ index และบันทึกการจับคู่เส้นทางใน migration-2026-11-03.json ที่โฟลเดอร์โครงการ Proposal
+- ปรับกฎหลักและ index ให้ตรงกับรูปแบบใหม่; ทางเข้าจาก wiki เดิมยังเปิด DOCX ได้
 
 ## 2026-10-29 | content | Proposal v3 latest section drafts and formatting
 - สร้าง [[proposals/I-FADs/v3/I-FADs_Proposal_v3.docx|Proposal v3]] โดยใช้ร่างข้อ 1–9 ที่ปรับในบทสนทนาล่าสุด ข้อ 1 เปลี่ยนเป็น “ที่มาและความสำคัญ” ข้อ 5 ใช้ชื่อ “การใช้งานและกลุ่มผู้ใช้” และคงข้อ 10 ตาม v2 ที่บันทึกไว้
@@ -221,14 +832,14 @@
 ## 2026-10-29 | proposal | I-FADs v1.2 match executive-summary indent
 - ผู้ใช้แจ้งว่าการย่อหน้า 1.5 นิ้วลึกเกินไป ให้ใช้ระยะเท่ากับย่อหน้าแรกใต้บทสรุปผู้บริหาร ตรวจจากไฟล์ v1.1 ที่ผู้ใช้บันทึกล่าสุดพบค่า 851 twips หรือประมาณ 1.5 ซม.
 - สร้าง [[proposals/I-FADs/v1.2/I-FADs_Proposal_v1_2.docx|Proposal v1.2]] โดยใช้ค่าดังกล่าวกับตำแหน่งเยื้องบรรทัดแรก ทั้งค่าตรงและ styles ที่สืบทอด คง line spacing 1.0 และข้อความ/รูปแบบอื่นของผู้ใช้ เก็บ snapshot ต้นทางและ manifest ใน directory v1.2
-- ตรวจภาพครบ 8 หน้าและเปิด Microsoft Word ยืนยันระยะย่อหน้าที่เลือกแสดงประมาณ 1.5 ซม. เทียบเนื้อหากับต้นทางโดย agent ตรวจหลักฐาน ผลตรวจอยู่ใน `v1.2/qa/`
+- ตรวจภาพครบ 8 หน้าและเปิด Microsoft Word ยืนยันระยะย่อหน้าที่เลือกแสดงประมาณ 1.5 ซม. พร้อมเทียบเนื้อหากับต้นทาง ผลตรวจอยู่ใน `v1.2/qa/`
 - แก้ [[Agentic/docx-formatting-rules|กฎ DOCX]] ให้ระยะ 1.5 ซม. ตามตัวอย่างแทนคำสั่ง 1.5 นิ้วเดิม และเชื่อมฉบับล่าสุดใน index โดยไม่เขียนทับไฟล์ต้นทาง
 
 ## 2026-10-29 | proposal | I-FADs v1.1 first-line indentation and single spacing
 - ผู้ใช้ขอให้ทุกตำแหน่งที่มีการย่อหน้าใช้ first-line indent 1.5 นิ้ว และ line spacing 1.0 พร้อมเลือกใช้ฉบับที่กำลังแก้ใน Word และบันทึกก่อนดำเนินการ
 - สร้าง [[proposals/I-FADs/v1.1/I-FADs_Proposal_v1_1.docx|Proposal v1.1]] จากสำเนาไฟล์ที่ผู้ใช้บันทึกเวลา 12:29 น. เก็บต้นทางใน `v1.1/qa/user-saved-source.docx`; คงข้อความที่ผู้ใช้แก้ไว้ทั้งหมด 108 ย่อหน้าและ 3 ตาราง ไม่คืนข้อความหรือ page break ที่ผู้ใช้ลบจาก v1
 - ปรับค่าระยะเยื้องบรรทัดแรกที่มีอยู่เป็น 2160 twips (1.5 นิ้ว/3.81 ซม.) ทั้งค่าตรงและ styles ที่สืบทอด และตั้ง line spacing เป็น 240 แบบ auto (Single/1.0) คงการจัดแนว Thai Distributed และระยะก่อน/หลังตามไฟล์ผู้ใช้ รวมถึงตำแหน่งไม่เยื้องและ hanging indent
-- ตรวจ OOXML และเทียบข้อความกับสำเนาต้นทางโดย agent ตรวจหลักฐาน ตรวจภาพครบ 8 หน้า และเปิดใน Microsoft Word ยืนยันในกล่อง Paragraph ว่า First line 3.81 cm และ Line spacing Single ผลตรวจอยู่ใน `v1.1/qa/`
+- ตรวจ OOXML และเทียบข้อความกับสำเนาต้นทาง ตรวจภาพครบ 8 หน้า และเปิดใน Microsoft Word ยืนยันในกล่อง Paragraph ว่า First line 3.81 cm และ Line spacing Single ผลตรวจอยู่ใน `v1.1/qa/`
 - ปรับ [[Agentic/docx-formatting-rules|กฎ DOCX]] ตามระยะเยื้องใหม่ และเชื่อมไฟล์ใน index; ไม่เขียนทับไฟล์ที่ผู้ใช้กำลังแก้หรือเปลี่ยนค่าเริ่มต้นของ Word
 
 ## 2026-10-29 | proposal | I-FADs Proposal v1 formatting and project name
@@ -241,13 +852,13 @@
 ## 2026-10-29 | content | persistent project DOCX formatting rules
 - สร้าง [[Agentic/docx-formatting-rules|DOCX Formatting Rules]] จากข้อกำหนดผู้ใช้ ครอบคลุม A4, ขอบกระดาษ, Angsana New 16 pt, ระยะบรรทัด, ตัวเอียง/ตัวหนา, ภาษาไทย/Complex Script, บรรทัดว่างจริง, การตัดคำ และเลขหน้า
 - คงข้อยกเว้นรายงานประเมินแยกต่างหาก และระบุว่ากฎอ้างอิงข้อ 7 กับต้นฉบับ Proposal/V23 ยังไม่ได้รับ ห้ามสมมติข้อกำหนดที่ขาด
-- เพิ่ม trigger ใน [[Agentic/schema|canonical schema]] ก่อนเชื่อมกฎใน [[Agentic/00-overview|standing-rules hub]] และ index พร้อมสร้าง `TC/wiki/AGENTS.md` ให้ค้นพบกฎเมื่อทำงานเอกสารใน wiki
+- เพิ่ม trigger ใน [[Agentic/schema|canonical schema]] ก่อนเชื่อมกฎใน [[Agentic/00-overview|standing-rules hub]] และ index
 - กฎใช้กับเอกสารของโปรเจกต์ต่อเนื่องตามคำสั่งผู้ใช้ ไม่เปลี่ยนค่าเริ่มต้น Word ทั้งระบบ และยังไม่ได้ปรับไฟล์ `.docx` เดิมใน session นี้
 
 ## 2026-10-29 | report | expanded software innovation report and DOCX export
 - จัดทำ [[reports/software-innovation/FDC_Software_Innovation_Report.docx|รายงานนวัตกรรมซอฟต์แวร์ FDC ฉบับเต็ม]] จากร่าง 11 หัวข้อ เกลาภาษาและขยายความตามคำขอ โดยคงภาพรวมหลายบทบาทและเกณฑ์คุณค่า 5 ด้าน
 - เพิ่มบทสรุปผู้บริหาร ตารางหน้าที่สี่ชั้น ตารางกลุ่มผู้ใช้ และตารางสถานะหลักฐาน แยกความสามารถตามคำอธิบาย ประโยชน์ที่มุ่งหวัง และแนวคิดอนาคต ไม่เพิ่มผลทดลอง ต้นทุน การรับรอง หรือภาพหน้าจอจำลอง
-- ใช้ agents ตรวจความตรงตามหลักฐานและภาษา ปรับข้อความเรื่องชื่อผลงาน ช่องทางเดิม และสถานะผลประเมินให้ตรงข้อมูลต้นทาง
+- ตรวจความตรงตามหลักฐานและภาษา แล้วปรับข้อความเรื่องชื่อผลงาน ช่องทางเดิม และสถานะผลประเมินให้ตรงข้อมูลต้นทาง
 - สร้างต้นฉบับข้อมูล `reports/software-innovation/report-content.json` และตัวสร้าง `build_report.py` พร้อม `fonts.conf` สำหรับเรนเดอร์ภาษาไทยผ่าน bundled runtime ตรวจภาพครบ 9 หน้าใน `qa2/` แล้ว
 - เชื่อมรายงานใน index; การเปลี่ยนแปลงทั้งหมดอยู่ใน TC/wiki ไม่แก้ระบบซอฟต์แวร์หรือ TC/raw
 
@@ -315,13 +926,13 @@
 
 ## 2026-10-28 | content | five-minute innovation pitch script
 - สร้าง [[synthesis/innovation-pitch-5min|บทพูดและข้อความ 5 สไลด์]] พร้อมแนวตอบข้อทักท้วง โดยจัดสรรเวลา 50+55+50+70+45 วินาที รวม 4:30 นาที เผื่อ 30 วินาที ยังไม่ได้จับเวลาพูดจริง
-- Agent ตรวจหลักฐานทบทวนร่างแล้ว ปรับถ้อยคำเป็นกลุ่มผู้ใช้เป้าหมายหลักเพื่อไม่สับสนกับผู้ใช้งานจริง คงสถานะผู้ตอบรับ 3–5 คนและต้นทุนประมาณการ
+- การตรวจหลักฐานทบทวนร่างแล้ว ปรับถ้อยคำเป็นกลุ่มผู้ใช้เป้าหมายหลักเพื่อไม่สับสนกับผู้ใช้งานจริง คงสถานะผู้ตอบรับ 3–5 คนและต้นทุนประมาณการ
 - เชื่อมร่างกับ index, [[synthesis/innovation-presentation-brief|สาระสำคัญ]] และ [[qa/innovation-award-preparation|บันทึกสัมภาษณ์]]; เป็นบทพูดและข้อความบนสไลด์ ยังไม่ได้สร้างไฟล์ PPTX
 
 ## 2026-10-28 | query | resume innovation presentation with existing evidence
 - ผู้ใช้ขอกลับมาทำงานนำเสนอและยืนยันว่าไม่มีผลทดลองผู้ใช้หรือต้นทุนจริงเพิ่ม ให้ใช้สถานะเดิมในการร่าง
 - ปรับสถานะ [[qa/innovation-award-preparation|บันทึกสัมภาษณ์]], [[synthesis/innovation-presentation-brief|ร่างสาระสำคัญ]] และ [[Agentic/system-development-approach|Session Notes]] ให้กลับมาดำเนินต่อ โดยคงประวัติการพักงาน
-- ให้ agent ตรวจคำกล่าวอ้างและร่างบทพูด 5 ช่วง จัดสรรเวลาซ้อม 4:30 นาทีและเผื่อ 30 วินาที ไม่อ้างว่าได้จับเวลาพูดจริงแล้ว
+- ตรวจคำกล่าวอ้างและร่างบทพูด 5 ช่วง จัดสรรเวลาซ้อม 4:30 นาทีและเผื่อ 30 วินาที ไม่อ้างว่าได้จับเวลาพูดจริงแล้ว
 
 ## 2026-10-28 | frontend | Remove CFF/TGT detail icons
 - เอาปุ่มไอคอนรายละเอียดออกจากทุกแถว CFF/TGT และปรับ grid เหลือพื้นที่สำหรับปุ่มแสดง/ซ่อนและลบ โดย Summary อยู่ใน Panel เดิม
@@ -331,8 +942,6 @@
 - โหมดแก้ไขใน Panel ผูกกับ CFF ที่เป็นเจ้าของร่าง; ยืนยันก่อนสลับรายการขณะแก้ไขและก่อนทิ้งร่างเมื่อเริ่มแก้ไข CFF อื่น คงร่างไว้หากยกเลิก ไม่มีการบันทึกข้อมูลระหว่างทดสอบ
 - frontend build และ diff check ผ่าน ตรวจ Desktop: เลือกรายการ, แก้ไข/ยกเลิก, popup รายละเอียด และยืนยัน/ยกเลิกการเปลี่ยนรายการ รวมถึงสลับผ่าน TARGET LIST แล้วกลับไปร่างเดิม; ตรวจ 375×667 พบ layout HUB เดิมยังล้นแนวนอนและตัดข้อความบางส่วน
 
-## 2026-10-27 | tooling | Agent skill security reference
-- ตรวจ repo LLMSecurity/awesome-agent-skills-security ตามคำขอและดาวน์โหลดไว้ที่ ~/.codex/references/awesome-agent-skills-security เป็นแหล่งอ้างอิง พบเพียง README/CONTRIBUTING และ pull request template ไม่มี SKILL.md หรือ package ที่ติดตั้งได้ จึงไม่ได้ติดตั้งเป็น executable skill
 - ค้นคำ tricker ไม่พบ ผู้ใช้ยืนยันว่าหมายถึง trigger; พบคำ trigger ในคำอธิบายงานวิจัย แต่ไม่มี trigger สำหรับเรียกใช้งาน skill
 
 ## 2026-10-27 | frontend | Correct edited table cell markup
@@ -440,12 +1049,12 @@
 
 ## 2026-10-27 | query | innovation interview answer 15
 - บันทึกสถานะต้นทุนว่ามีเพียงยอดประมาณ ยังไม่ได้รวบรวมรายละเอียดหรือหลักฐาน และยังไม่แจ้งจำนวนเงิน/ช่วงเวลา
-- อัปเดต [[Agentic/system-development-approach|System Development Approach]] และให้ agent อัปเดต [[qa/innovation-award-preparation|Innovation Award Preparation]] โดยยังไม่กล่าวอ้างผลความคุ้มค่าจากตัวเลข
+- อัปเดต [[Agentic/system-development-approach|System Development Approach]] และ [[qa/innovation-award-preparation|Innovation Award Preparation]] โดยยังไม่กล่าวอ้างผลความคุ้มค่าจากตัวเลข
 - ส่งข้อ 16 เรื่องผู้ดูแลเอกสารอ้างอิงและช่วยผู้ใช้หลังส่งมอบหรือย้ายหน้าที่; ยังรอคำตอบ
 
 ## 2026-10-27 | query | innovation interview answers 13 and 14
 - บันทึกว่าคู่เทียบที่เคยใช้มีเฉพาะวิธีค้นแฟ้มหรือไฟล์เดิมของหน่วย ยังไม่มีผลวัดให้ตรวจหรือข้อเปรียบเทียบกับระบบอื่น
-- บันทึกจุดต่างตามรายงานผู้ใช้ว่าแต่ละบันทึกเชื่อมเอกสารอ้างอิงเฉพาะรายการใน [[Agentic/system-development-approach|System Development Approach]] และให้ agent อัปเดต [[qa/innovation-award-preparation|Innovation Award Preparation]]
+- บันทึกจุดต่างตามรายงานผู้ใช้ว่าแต่ละบันทึกเชื่อมเอกสารอ้างอิงเฉพาะรายการใน [[Agentic/system-development-approach|System Development Approach]] และอัปเดต [[qa/innovation-award-preparation|Innovation Award Preparation]]
 - คงข้อจำกัดว่าเป็นคำรายงานรุ่นสาธิต ไม่ใช่หลักฐานความใหม่เป็นรายแรก; ส่งข้อ 15 เรื่องข้อมูลต้นทุน ยังรอคำตอบ
 
 ## 2026-10-27 | query | innovation interview answers 10 to 12
@@ -454,33 +1063,33 @@
 - เลือกเวลาค้นถึงแหล่งอ้างอิงที่ถูกต้องเทียบกับวิธีเดิมเป็นตัวชี้วัดหลักด้านเอกสาร ยังไม่มีค่าเป้าหมายหรือผลวัด; ส่งข้อ 13 เรื่องทางเลือกที่เคยเปรียบเทียบ ยังรอคำตอบ
 
 ## 2026-10-27 | query | innovation interview answer 9
-- บันทึกว่าวิธีเดิมใช้แฟ้มหรือไฟล์ที่มีการระบุแหล่งอ้างอิงอยู่แล้วใน [[Agentic/system-development-approach|System Development Approach]] และให้ agent ปรับ [[qa/innovation-award-preparation|Innovation Award Preparation]]
+- บันทึกว่าวิธีเดิมใช้แฟ้มหรือไฟล์ที่มีการระบุแหล่งอ้างอิงอยู่แล้วใน [[Agentic/system-development-approach|System Development Approach]] และปรับ [[qa/innovation-award-preparation|Innovation Award Preparation]]
 - ระบุว่าการนำเสนอห้ามอ้างว่าวิธีเดิมไม่มีแหล่งอ้างอิง และยังต้องยืนยันข้อจำกัดกับคุณค่าที่ระบบเพิ่มขึ้น
 - ส่งข้อ 10 เรื่องข้อจำกัดจริงของการตรวจจากแฟ้มหรือไฟล์เดิม; ยังรอคำตอบ
 
 ## 2026-10-27 | query | innovation interview answer 8
 - บันทึกการเลือก “ตรวจย้อนกลับถึงแหล่งข้อมูลและเอกสารอ้างอิงได้ชัดเจน” เป็นผลลัพธ์หลักที่ต้องการของกลุ่มผู้ตรวจสอบหลักฐาน
-- เพิ่มวัตถุประสงค์ร่างใน [[Agentic/system-development-approach|System Development Approach]] และให้ agent ปรับ [[qa/innovation-award-preparation|Innovation Award Preparation]] โดยยังไม่เติมค่าเป้าหมายหรือกล่าวอ้างผลสำเร็จ
+- เพิ่มวัตถุประสงค์ร่างใน [[Agentic/system-development-approach|System Development Approach]] และปรับ [[qa/innovation-award-preparation|Innovation Award Preparation]] โดยยังไม่เติมค่าเป้าหมายหรือกล่าวอ้างผลสำเร็จ
 - ส่งข้อ 9 เรื่องวิธีเดิมที่ผู้ตรวจใช้ตามหาแหล่งข้อมูลและเอกสารอ้างอิง; ยังรอคำตอบ
 
 ## 2026-10-27 | query | innovation interview answers 6 and 7
 - บันทึกว่าเกณฑ์ 5 ด้านมาจากคำชี้แจงของหน่วย/ผู้จัด ยังไม่มีประกาศหรือแบบคะแนนฉบับเต็ม
 - บันทึกการเลือกนายทหารหรือเจ้าหน้าที่ผู้ตรวจสอบหลักฐานเป็นกลุ่มเป้าหมายหลักใน [[qa/innovation-award-preparation|Innovation Award Preparation]] และ [[Agentic/system-development-approach|System Development Approach]]
-- Agent ตรวจเรื่องเล่าย้ำให้แยกกลุ่มเป้าหมายจากผู้ใช้จริง และแยกบทบาทผู้จัดทำเอกสารกับผู้บังคับบัญชาที่รับรายงาน; ส่งข้อ 8 เรื่องผลลัพธ์หลัก ยังรอคำตอบ
+- การตรวจเรื่องเล่าย้ำให้แยกกลุ่มเป้าหมายจากผู้ใช้จริง และแยกบทบาทผู้จัดทำเอกสารกับผู้บังคับบัญชาที่รับรายงาน; ส่งข้อ 8 เรื่องผลลัพธ์หลัก ยังรอคำตอบ
 
 ## 2026-10-27 | query | innovation interview answers 4 and 5
 - บันทึกสถานะตามคำตอบข้อ 4 ว่าเคยสาธิตให้ดู แต่ผู้ชมนอกทีมยังไม่ได้ใช้ระบบด้วยตนเอง; ไม่กล่าวอ้างการใช้งานจริงหรือการยอมรับจากผู้ใช้
 - บันทึกคำตอบข้อ 5 ว่าเหลือเวลาก่อนส่งผลงานหรือนำเสนอมากกว่า 30 วัน โดยยังไม่กำหนดวันที่แทนผู้ใช้
-- อัปเดต [[Agentic/system-development-approach|System Development Approach]] และมอบหมาย agent อัปเดต [[qa/innovation-award-preparation|Innovation Award Preparation]]; ส่งข้อ 6 เรื่องที่มาเกณฑ์ ชื่อเวที และน้ำหนักคะแนน ยังรอคำตอบ
+- อัปเดต [[Agentic/system-development-approach|System Development Approach]] และ [[qa/innovation-award-preparation|Innovation Award Preparation]]; ส่งข้อ 6 เรื่องที่มาเกณฑ์ ชื่อเวที และน้ำหนักคะแนน ยังรอคำตอบ
 
 ## 2026-10-27 | query | innovation interview answer 3
 - บันทึกคำตอบ “2 3” ใน [[qa/innovation-award-preparation|Innovation Award Preparation]] และ [[Agentic/system-development-approach|System Development Approach]] ว่าผู้ใช้รายงานทั้งประสบการณ์ตนเองและปัญหาซ้ำของเจ้าหน้าที่ผู้จัดทำข้อมูล
-- Agent ตรวจหลักฐานย้ำว่ายังไม่ใช่คำยืนยันอิสระสองกลุ่มหรือคำรับรองจากผู้บังคับบัญชา เพราะยังไม่ได้รับตัวอย่างหรือคำยืนยันต้นฉบับ
+- การตรวจหลักฐานย้ำว่ายังไม่ใช่คำยืนยันอิสระสองกลุ่มหรือคำรับรองจากผู้บังคับบัญชา เพราะยังไม่ได้รับตัวอย่างหรือคำยืนยันต้นฉบับ
 - ส่งข้อ 4 เรื่องการใช้งานด้วยตนเองของคนนอกทีมพัฒนา; ยังรอคำตอบ
 
 ## 2026-10-27 | query | innovation interview answer 2
 - บันทึกคำตอบข้อ 2 ใน [[qa/innovation-award-preparation|Innovation Award Preparation]] และ [[Agentic/system-development-approach|System Development Approach]] เป็นข้อกังวลที่ผู้ใช้รายงานเรื่องที่มา/ความถูกต้องของข้อมูลและการเข้าใจภาพรวม
-- Agent ตรวจหลักฐานย้ำว่าการย้อนถึงแหล่งข้อมูลไม่ใช่การรับรองความถูกต้องของผลทั้งหมด และยังไม่ควรสรุปว่าวิธีเดิมใช้ข้อมูลผิด
+- การตรวจหลักฐานย้ำว่าการย้อนถึงแหล่งข้อมูลไม่ใช่การรับรองความถูกต้องของผลทั้งหมด และยังไม่ควรสรุปว่าวิธีเดิมใช้ข้อมูลผิด
 - ส่งข้อ 3 เพื่อแยกแหล่งยืนยันปัญหาระหว่างผู้ตรวจงาน เจ้าหน้าที่ ประสบการณ์ตนเอง และการคาดการณ์; ยังรอคำตอบ
 
 ## 2026-10-27 | query | innovation interview answer 1
@@ -490,7 +1099,7 @@
 
 ## 2026-10-27 | query | innovation award preparation and evidence review
 - สร้าง [[qa/innovation-award-preparation|Innovation Award Preparation]] บันทึกโจทย์ผู้ใช้ เกณฑ์ 5 ด้าน ผลตรวจหลักฐาน ขอบเขตผู้รับประโยชน์ที่ยังต้องยืนยัน และโครงเนื้อหานำเสนอ
-- ตั้ง agent ตรวจหลักฐานและตรวจเรื่องเล่านำเสนอแบบ read-only ภายใน TC; ผลตรวจยังไม่พบชุดประเมินผู้ใช้ ต้นทุนรวม หรือเกณฑ์ประกวดฉบับจริงในชุดที่ตรวจ
+- ตรวจหลักฐานและเรื่องเล่านำเสนอแบบ read-only ภายใน TC; ผลตรวจยังไม่พบชุดประเมินผู้ใช้ ต้นทุนรวม หรือเกณฑ์ประกวดฉบับจริงในชุดที่ตรวจ
 - เริ่ม grill-me ทีละข้อ; คำถามแรกเรื่องปัญหาหลักยังรอคำตอบ ไม่ยืนยันผลสำเร็จหรือเติมตัวเลขแทนผู้ใช้
 - เพิ่มลิงก์ใน index; ไม่เปลี่ยนโค้ดระบบหรือ TC/raw
 
@@ -504,7 +1113,7 @@
 - กำหนดให้เอกสาร Architecture ใช้คำว่า `ส่วนยิง` แทน `แนวปืน`
 
 ## 2026-08-03 | repository | initial GitHub publication prep
-- เพิ่ม `.gitignore` สำหรับ environment secrets, dependencies, build output, local editor/agent state, runtime databases และ OS metadata
+- เพิ่ม `.gitignore` สำหรับ environment secrets, dependencies, build output, local tool state, runtime databases และ OS metadata
 - เพิ่ม `backend/.env.example` พร้อมค่าพัฒนาแบบปลอดภัย โดยไม่เผยแพร่ `backend/.env`
 - ตรวจ frontend production build, JavaScript syntax ฝั่ง backend และ Prisma schema ผ่าน
 
@@ -2609,3 +3218,744 @@
 - สร้าง wiki structure จาก TC 3-09.81 (April 2016)
 - สร้างไฟล์ ch01–ch08, 00-overview
 - ระบุ critical gaps ใน computation engine
+# 2026-11-15 — ENTITY node timestamps and canonical relationship history
+
+- Added Scenario-scoped immutable `EntityHistoryEvent` storage, migration/backfill, summary API, and cursor-paged per-node API for ADMIN/FDO/COMMANDER.
+- Recorded Unit active-FP movement, FP creation/entry/exit, Observer CFF provenance/reassignment, Target/CFF creation, manual target creation, and Fire Order issue/cancel in domain transactions.
+- Added latest-activity timestamps at the lower-right of ENTITY nodes and a realtime, newest-first HISTORY section in the right Detail Panel with 20-row Load More paging.
+- Kept Target identity tied to `FireMission.id`, so duplicate displayed target numbers retain separate histories; stored compact snapshots survive entity deletion until Scenario cascade.
+- Verified Prisma format/generate/validate, backend tests, frontend utility tests, production build, and diff checks.
+- Applied migration `20261115000100_entity_history` to local PostgreSQL `fdc_db`; backfill produced 86 events (`UNIT` 12, `FP` 15, `TGT` 31, `OBSERVER` 28), and `prisma migrate status` reports the schema is up to date.
+- Compacted ENTITY Detail HISTORY to one line per record, removed per-row underline separators, fixed relative time at the right, and replaced backfilled context with an inline `BACKFILLED` marker.
+- Reworked ENTITY History as relationship-only: creation events are removed/stopped, visible API history is limited to CFF sent, Unit/FP entered, and Fire Order issued, while exit/reassignment/cancellation remain stored but hidden. Operational row labels replace the `BACKFILLED` marker.
+- Applied migration `20261115000200_entity_history_relationship_only` to local `fdc_db`; creation history is now `0`, with 30 retained relationship events (`OBSERVER_CFF_SENT` 18 and `TARGET_FIRE_ORDER_ISSUED` 12), and the database reports all 14 migrations applied.
+- Corrected ENTITY `UNIT → FP` relationships to derive solely from each Unit's `activeFiringPointId`; shared FP now receives multiple active Unit edges, while creator ownership and Mission setup no longer fabricate graph relationships.
+- Corrected ENTITY Target paths to use issued Fire Order ownership: selecting/hovering/focusing a TGT now includes only its commanded Unit+FP pair, ignores unrelated Units sharing that FP, and shows a target-only neon-red dashed `Unit → FP` overlay when the commanded Unit has since departed. Legacy Fire Orders resolve snapshot Unit before setup fallback; pending setup-only links no longer count as TGT firing relationships.
+- Extended exact Fire Order traversal to Observer paths: Observer selection/hover/focus now fans through every owned CFF/TGT but includes only each TGT's commanded Unit+FP pair, stops pending targets before the firing branch, shows departed Unit overlays, and deduplicates repeated historical Unit–FP segments.
+- Removed the repeated `GRID` prefix from ENTITY coordinate values and node subtitles; coordinates now render directly as `EEEE NNNN`, while the Detail Panel retains its separate `GRID` field label.
+
+# 2026-11-15 — Dashboard Firing Chart visibility and Observer Post parity
+
+- Added account-scoped Dashboard Firing Chart visibility for TGT/CFF, manual Target, Firing Point, and Observer nodes; preferences persist per signed-in user and synchronize only to that user's sessions.
+- Added `HIDE` to selectable TGT/CFF and Observer chart actions, plus `EDIT` for Observer nodes, in both embedded Dashboard and its fullscreen chart.
+- Added Observer Post list parity with Firing Point: persisted scenario-wide drag ordering and row-level Hide/Edit actions.
+- Changed the panel switch to a direct title toggle: click `FIRING POINT` to show `OBSERVER POST`, then click the title again to return; the canonical order remains Firing Point first, Observer Post second.
+- Added Prisma migration `20261115000300_chart_visibility_observer_order`, observer ordering services/tests, personal visibility APIs, realtime user-room updates, and frontend visibility utilities/tests.
+- Verified Prisma schema validation, backend tests (42), frontend tests (60), production build, whitespace checks, and local PostgreSQL migration status (15 migrations, schema up to date).
+
+# 2026-11-15 — Observer Record aligned rows and locked footer
+
+- Aligned Observer saved Record values into shared columns without row divider lines, using label/data contrast and alternating row surfaces.
+- Added a two-line mobile Record grid with no horizontal overflow while preserving whole-row selection and keyboard focus.
+- Moved `บันทึกการปรับแก้ / END OF MISSION` outside the modal scroll owner so only Record/Input content scrolls and the actions remain visible.
+- Changed Record Evidence source semantics so a missing or dash deflection is displayed and calculated as selectable zero without mutating the saved MissionRound.
+
+# 2026-11-16 — Observer sequential round labels
+
+- Fixed the post-save draft reset so a multi-shot record advances from its actual final shot instead of reusing the pre-refresh mission snapshot.
+- Normalized overlapping legacy Observer labels by MissionRound sequence, so `4`, `5 - 6`, duplicate `5` renders and computes as `4`, `5 - 6`, `7`; editing and saving the corrected row repairs its persisted label.
+
+# 2026-11-16 — Gunline FIRE confirmation and Observer gate
+
+- Added ADMIN/FDO `FIRE` action to HUB `GUNLINE STATUS`; it validates the latest Fire Order Unit/FP, requires every eligible gun to be READY, marks the group FIRED, and reports clear blocked reasons.
+- Added durable `MissionFireEvent` storage and migration/backfill, plus completion detection for the existing per-gun Gunline FIRE workflow.
+- Added sanitized realtime `mission:fire-confirmed` delivery to Observer, observer snapshot `fireSignal`, waiting/received UI, and server-enforced one-FIRE-per-new-correction gating while keeping saved records editable.
+- Added pair-level Fire Order cancel cleanup for fire events and preserved events across Gunline RESET.
+- Added fire confirmation unit tests; Prisma format/validate/generate, backend tests, frontend tests, and production build pass.
+- Applied migration `20261116000100_mission_fire_events` to local `fdc_db`; no legacy FIRED command required backfill and migration status is up to date.
+
+# 2026-11-16 — Firing Sheet evidence dispatch to Gun
+
+- Added explicit ADMIN/FDO dispatch for saved normal Adjust Fire correction rows from the active Firing Sheet, using a screen-only floating action after the `ชนิด` edge without changing worksheet A–U cells or print output.
+- Added versioned `MissionRoundGunDispatch` snapshots scoped by MissionRound and FP, legacy compatibility through `gunDispatchRequired`, Unit-to-Fire recipient validation, NOT READY reset, resend-on-edit, and confirmed-FIRE protection.
+- Gunline now exposes only dispatched new correction rows, selects and announces new/resubmitted evidence in realtime, and shows final DF/QE together with direction/range/burst corrections.
+- Pair Fire Order cleanup removes only that FP's dispatches; round/CFF cleanup cascades, while direct sheet deletion preserves sent operational snapshots with SetNull.
+- Applied migration `20261116000200_mission_round_gun_dispatch` to local PostgreSQL `fdc_db`; Prisma validate/generate, backend tests, frontend tests, production build, and alternate-port backend startup pass.
+
+# 2026-11-16 — Remove Gunline pending READY label
+
+- Removed the `SHOT … · รอ READY อีก … ปืน` status label from the HUB `GUNLINE STATUS` body.
+- Kept Fire eligibility, per-gun READY/FIRED state, button enablement, tooltip, and backend confirmation logic unchanged.
+
+# 2026-11-16 — Stabilize Firing Sheet dispatch rows
+
+- Aligned desktop Gun dispatch actions to the worksheet content-box rows by sharing one grid-row definition and compensating for the worksheet border.
+- Classified evidence dispatch mutations separately from Firing Sheet edits so realtime refresh no longer switches the open FP/Sheet after sending.
+- Preserved HUB/DUAL sheet selection, worksheet records, and dispatch state across background refresh failures; applied sent state immediately before server reconciliation.
+- Corrected the action-grid record offset by one track after visual verification, so each icon now sits beside its own rendered record instead of the following row.
+
+# 2026-11-16 — Integrate Firing Sheet dispatch column
+
+- Replaced the separate desktop dispatch overlay with a screen-only `42px` action column inside the Worksheet CSS Grid.
+- Action cells now share each record's exact grid row, eliminating row-offset alignment logic while leaving A–U numbering, persistence, print output, and the mobile action dock unchanged.
+
+# 2026-11-16 — Recheck replacement firing records
+
+- Replaced shot-number-only FIRE locking with round/dispatch-aware status for new Gun evidence while preserving legacy round behavior.
+- Deleting a normal Adjust Fire operational record now rewinds FireEvent, dispatch snapshots, Gun evidence rows, and shot status for that shot only across every FP; other shots are preserved and observation-only deletion remains display/data-only.
+- Replacement records expose an enabled `ตรวจใหม่และส่งหลักฐาน` action. Dispatching repairs pre-existing stale events transactionally, resets affected Guns to NOT READY, and requires READY/FIRE again.
+
+# 2026-11-16 — Scoped system-wide FIRE alert
+
+- Added ephemeral `mission:fire-alert` delivery for every successful Gun FIRE press and once per ADMIN/FDO group FIRE, without changing durable `MissionFireEvent` confirmation or Observer correction gating.
+- Added a staff-only scenario socket room plus exact Gun, XO, and Observer user-room recipients; alerts carry mission, Unit, FP, Observer, shot, eligible-gun, target, source, and trigger metadata.
+- Added a shared full-viewport red overlay that flashes 10 times in 5 seconds, restarts on a newer FIRE, stays non-blocking above modals, announces text with color, and uses a static reduced-motion fallback.
+- Scoped HUB/DUAL/Classic, Gun, and XO by exact visible mission + Unit + FP; Gun also requires an eligible gun number, Observer is exact-owner regardless of selected own target, and Commander receives every FIRE in the open scenario.
+- Added backend routing/payload tests and frontend role/context matching tests; backend tests, frontend tests, and production build pass.
+
+# 2026-11-16 — Persistent Gun time-fuze status
+
+- Added a static amber glow to the Gun `ชนวน` card whenever the current command uses `ช.เวลา`, including initial page load and realtime refresh.
+- Added persistent `ช.เวลา` tags to matching targets in the Gun Target List without changing target selection; XO remains unchanged.
+- Added canonical/localized fuze classification tests and documented the persistent, non-animated 375px-safe behavior.
+
+# 2026-11-16 — Hide FDO observation panel by default
+
+- Changed the staff-side Legacy `บันทึกผลการยิง` modal in HUB/DUAL/Classic to start with `ผลการตรวจ` hidden and `ผลการแก้` expanded across the full workspace.
+- Added an accessible header action to explicitly show or hide `ผลการตรวจ`; reopening the modal always returns to the forced-hidden default.
+- Kept observation records, drafts, reverse-derived values, APIs, permissions, and the Observer field modal unchanged.
+
+# 2026-11-16 — Per-gun Gun User assignment
+
+- Added optional Gun User selectors to every saved Firing Unit gun row, with ADMIN/FDO editing and COMPUTER/HCO read-only display.
+- Added XO assignment controls inside the existing Gun selector modal, limited to the XO-mapped Firing Unit.
+- Reused `GunlineDeviceMapping` with atomic move/replace/clear operations, same-scenario limits for FDO/XO, cross-scenario ADMIN moves, audit logging, conflict handling, and realtime refresh.
+- Blocked reducing a Unit's gun count while active Gun User mappings would fall outside the new range; Gunline command and READY/FIRE behavior remain unchanged.
+
+# 2026-11-16 — Enforce every ordered Gun round
+
+- Added per-shot `requiredRounds`/`completedRounds` tracking from the active Gun evidence count, including circled values `①`–`㊿` and Fire Order fallback.
+- Each successful FIRE now consumes exactly one ordered round; an incomplete command returns to NOT READY and requires a fresh READY before the next FIRE from Gun or HUB/FDO group control.
+- Delayed `FIRED`, durable `MissionFireEvent`, and Observer correction unlock until every eligible gun completes the full per-gun count, while retaining the scoped red alert on every successful FIRE cycle.
+- Added Gun `รอบ n/total`, HUB `FIRE n/total`, and per-gun `ยิงแล้ว x/y` progress; operational RESET preserves completed fire, while replacement evidence resets only the affected shot.
+- Verified backend tests, frontend utility tests, and production build.
+
+# 2026-11-16 — Gun follows FDO Active FP
+
+- Made normal HUB/FDO `FiringUnit.activeFiringPointId` authoritative for role `GUN`; Gunline now switches FP, Target List, command, and active record automatically on realtime refresh while XO retains manual FP selection.
+- Removed the Gun FP override, added an explicit `รอ FDO ACTIVE FP` locked state, and stopped fallback to a command/first FP when FDO clears Active FP.
+- Expanded Gun mapping to the Scenario-wide ordered FP list so an FDO-selected shared FP remains resolvable even when legacy FP ownership belongs to another Unit.
+- Added server-side Active FP validation to Gun `received/ready/hold/fire`, with conflict refresh handling that prevents stale READY/FIRE actions during an FP switch without resetting per-FP operational status.
+- Added backend/frontend Active FP tests; backend tests, frontend tests, and production build pass.
+
+# 2026-11-16 — Per-shot Observer result modal and FDO observation parity
+
+- Replaced the Observer inline result editor with a dedicated nested modal for the actual shot selected from Record; the paired columns now mean observation for that shot and correction beginning on the following shot.
+- Kept one persisted correction/evidence group for multi-shot fire while saving one observation record per actual shot. Mid-group saves observation only; saving the final shot creates the next correction, so shot 4 now advances to shot 5.
+- Made FDO observation lookup prefer canonical `corrections.observedShotNumber` and preserved Observer numeric range values in saved drafts, preventing grouped correction labels from hiding shots 3–4.
+- Verified 118 frontend tests, 81 backend tests, and the production build.
+
+# 2026-11-16 — Unified FDO/Observer Record behavior and fired-record rewind
+
+- Unified Normal Adjust Fire actual-shot behavior across FDO and Observer: grouped correction counts project one observation slot per shot, Observer rows show `บันทึกแล้ว / กรอกได้ / รอ FIRE`, and new corrections start after the final surviving shot.
+- Restricted Record deletion to ADMIN/FDO. Observation-only deletion keeps FIRE/correction state, while deleting a correction—including a fired correction—rewinds correction/observation records, FIRE events, Gun dispatch/evidence/status, and Normal Firing Sheet state from that shot onward inside the exact Mission+Unit+FP context.
+- Expanded the delete response with suffix cleanup ids and realtime Gun/Observer refresh data.
+- Changed Gun and HUB progress labels to hide `เหลือ 1` for a one-shot command and use actual grouped-shot remaining counts for multi-shot commands.
+- Verified 120 frontend tests, 82 backend tests, production build, and whitespace checks.
+
+# 2026-11-16 — Observer Record master-detail modal
+
+- Replaced the nested actual-shot modal with one two-panel Observer firing-result surface: compact Record list on the left and selected-shot details on the right.
+- Kept list and detail scrolling independent, moved their actions into the corresponding panel footers, and retained the paired observation/correction editor without changing persistence behavior.
+- Added a no-overflow mobile flow that switches between Record and detail with a touch-safe `กลับ Record` action while preserving the Record Evidence modal as the only nested workflow.
+- Verified all 120 frontend tests and the production build.
+
+# 2026-11-16 — Align Observer Record row with correction shot
+
+- Changed Observer row semantics so Record `N` displays observation `N-1` beside correction `N`; selecting Record 2 now loads observation 1 and correction 2.
+- Made `เพิ่มผลการแก้` open `nextRoundStart` after the final saved correction span instead of following the currently required observation signal.
+- Added compatibility lookup for legacy combined rows while keeping new observations as standalone records, plus explicit grouped-row correction/observation shot metadata.
+- Verified all 122 frontend tests and the production build.
+
+# 2026-11-16 — Observer per-axis correction send toggles
+
+- Added independent default-ON correction-send switches beside Observer direction, range, and burst observation inputs with accessible switch semantics.
+- Compressed each switch to a fixed-width two-line `ส่งแก้ / ON-OFF` control beside the number input at every breakpoint, avoiding extra row height on mobile.
+- OFF keeps the derived draft recoverable, renders `ไม่แก้/0` or direction-preserving zero correction, persists zero for that axis on a new correction, and preserves the existing value when editing a saved correction.
+- Kept the footer action text unchanged and applied the same axis rules to saved Record Evidence updates without adding API or schema fields.
+- Verified all 124 frontend tests and the production build.
+
+## 2026-11-17 | frontend | Compact record-evidence rows and direction toggle
+
+- ปรับ modal `คำนวณหลักฐานกะกำหนด` ที่ใช้ร่วมกันทั้ง FDO/Observer: ทิศผลการตรวจเปลี่ยนจาก native select เป็นปุ่มกดสลับคำ `ซ้าย → ขวา → 0` พร้อม accessible label และ focus state.
+- ลดความสูงของแต่ละ record โดยตัด vertical cell padding ออกทั้ง ช.ไว/ช.เวลา แต่คง checkbox, toggle และ input ที่ขั้นต่ำ `44px` ตาม touch baseline; ไม่เปลี่ยน payload, สูตร หรือ persisted state.
+- Validation: frontend tests 128/128, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-17 | frontend/backend | Observer edit unlocks the complete Record
+
+- เมื่อ Observer เลือก Record เดิมยังเปิด read-only ก่อน แต่หลังแตะ `แก้ไข` จะปลดล็อกทุก control ที่เห็น: ประเภทการยิง, จำนวนนัด (พิมพ์หรือใช้ −/+), กส., ชนวน, calculator ตามประเภท, ผลการตรวจ และผลการแก้.
+- Paired Observer Record API อัปเดต `fireType`, normalized shot span/count, shell, fuze และ correction fields ของ Record เดิมจริง; การแก้หลัง FIRE เก็บ previous correction+ammo snapshot, sync Record/Firing Sheet และคง Gun/FIRE evidence เดิม.
+- Validation: backend 83/83, frontend 128/128, targeted Observer authorization/API test, syntax check และ production build ผ่าน.
+
+## 2026-11-17 | frontend/backend/data | Record Evidence EOM, repeat ammo, and Observer FIRE attention
+
+- แบ่ง action ของ Observer `คำนวณหลักฐานกะกำหนด` เป็นปุ่มคำนวณกับ switch `จบภารกิจ OFF/ON`; เมื่อ ON การบันทึกจะสร้าง correction และ canonical EOM count 0 พร้อมเปลี่ยน mission status ใน transaction เดียว และส่ง sync ให้ FDO/Firing Sheet ขีดเส้นใต้ตาม EOM boundary.
+- ปรับกฎจำหน่ายกระสุน `ยิงซ้ำ` ให้สืบ firing scope จาก correction ก่อนหน้าที่มีผลจริง: หลังปรับการยิง/หลักฐานกะกำหนดใช้ 1 กระบอก, หลังยิงหาผลใช้ทั้งกองร้อย (`gunCount`, fallback 4), และยิงซ้ำต่อเนื่องสืบ scope เดิมโดยข้าม observation/EOM.
+- เพิ่ม backfill แบบ dry-run/transaction/verify และปรับ Firing Sheet ปกติ 10 จาก 30 แผ่นสำเร็จโดยไม่มี Unit/FP ที่ resolve ไม่ได้; ตรวจยืนยันหลังเขียนครบ 10 แผ่น.
+- คงชนวนของ correction ก่อนหน้าเป็นค่าเริ่มต้นของนัดถัดไปทั้ง FDO/Observer และอัปเดตกฎ canonical/mirror ให้ตรงกับ behavior.
+- เมื่อมี FIRE-confirmed shot ที่รอ Observer บันทึก ปุ่ม `บันทึกผลการยิง` แสดง `นัดที่ N ยิงมาแล้ว` และ pulse ต่อเนื่องจนกดเปิด Record modal; shot ใหม่เริ่มเตือนใหม่ และ reduced-motion ใช้ static glow.
+- Validation: backend 86/86, frontend 131/131, route/backfill syntax, production build และ database backfill verification ผ่าน.
+
+## 2026-11-17 | frontend | Unlock Observer Record Evidence EOM switch
+
+- แก้สาเหตุ `จบภารกิจ OFF` กดไม่ได้ใน Record Evidence: UI เดิมผูกการสร้าง correction กับ FIRE ล่าสุด ขณะที่ API ตรวจจาก correction sequence ถัดไปและ FIRE ของนัดก่อนหน้า.
+- เปลี่ยน UI ให้เปิด correction/EOM switch สำหรับ Record ถัดไปที่ถูกต้อง แม้มี FIRE นัดใหม่กว่าแล้ว; ยังคงล็อก Record ผิดลำดับและนัดกลาง grouped command ที่ยังไม่จบ.
+- เพิ่ม regression tests สำหรับแถวถัดไปที่ว่างและ sequence ที่ต้องล็อก; frontend tests 133/133 และ production build ผ่าน.
+
+## 2026-11-17 | frontend/backend | Record Evidence EOM without counting the pending shot
+
+- เปลี่ยน Observer Record Evidence `จบภารกิจ ON` ให้เก็บตัวแก้ครบใน nested `EOM.corrections.recordEvidenceResult` แต่ไม่สร้าง correction/shot span ของช่องนัดถัดไป; canonical EOM คง count 0 และไม่ส่ง Gun.
+- UI แสดง `0 · ไม่นับเป็นนัดยิง`, ระบุเลขนัดที่จะไม่สร้าง, เปลี่ยน CTA/confirmation ให้ชัด และหลัง EOM ไม่สร้าง placeholder นัดถัดไปซ้ำ; Observer/FDO แสดงผลหลักฐานรวมใน EOM label.
+- Firing Sheet ใช้ EOM เป็น boundary และ underline ยอดก่อนหน้าโดยไม่เพิ่มกระสุนหรือขยับตำบลยิง; backend ปฏิเสธการใช้ flow นี้ย้อนกลับไปไม่นับ correction ที่บันทึกแล้วและรองรับ retry แบบ idempotent.
+- Validation: backend transaction/authorization tests, frontend utility tests, production build และ whitespace check ผ่าน.
+
+## 2026-11-17 | frontend/backend | Always-active Observer EOM and source-shot rewind
+
+- เอา `disabled` ออกจาก switch `จบภารกิจ OFF/ON` ของ Observer Record Evidence ทุก state; กดจากหน้า view จะเข้า edit state และพร้อมบันทึกโดยไม่ต้องผ่าน correction/FIRE sequence gate.
+- เมื่อเปิด EOM จาก saved หรือ FIRE-confirmed Record ให้ย้ายผลตรวจ/ผลแก้และ source shot เข้า canonical EOM count 0, rewind FIRE/Gun dispatch/evidence และลบ Record suffix ตั้งแต่นัดนั้น ทำให้ยอดกระสุนจบที่นัดก่อนหน้า.
+- รองรับ grouped correction: หากเลือกนัดกลางกลุ่ม ระบบคง prefix ก่อนนัด EOM พร้อมปรับ count/shot span แล้วตัดเฉพาะนัดที่เลือกและ suffix; Observer/FDO แสดง source shot และหลักฐานใน EOM โดย Firing Sheet underline ยอดก่อน source.
+
+## 2026-11-17 | frontend/backend/docs | Separate no-fire calculation from end of mission
+
+- เปลี่ยน switch ใน Observer Record Evidence จาก `จบภารกิจ` เป็น `ไม่ยิง OFF/ON` และคืนปุ่ม `จภ.` แยกไว้ที่ footer panel รายการ; ไม่ยิงไม่เปลี่ยน mission status.
+- `ไม่ยิง` คงผลตรวจ ผลแก้ และการคำนวณทุกช่องใน Record/Firing Sheet ตามปกติ แต่บังคับ count 0, ไม่จำหน่ายกระสุน, ไม่ส่ง Gun และไม่ขยับเลข actual shot; นัดยิงจริงถัดไปใช้เลข source เดิม.
+- FDO Record of Fire แสดงแถวไม่ยิงพร้อม computed data, worksheet ammo phase/underline ข้ามแถวนี้ และ Gun mapping ข้ามแถว count 0 โดยไม่เลื่อนข้อมูลของแถวยิงจริงถัดไป.
+- Validation: backend 98/98, frontend 147/147, production build, targeted Observer/Gun tests และ whitespace check ผ่าน.
+
+## 2026-11-17 | frontend/docs | Simplify Observer fire/no-fire control
+
+- ตัด helper text `ไม่ยิง · คำนวณตามปกติ · ไม่จำหน่ายกระสุน...` ออกจากหัวรายละเอียด และเปลี่ยน switch จาก `ไม่ยิง ON/OFF` เป็นคำสลับ `ยิง / ไม่ยิง` โดยใช้สีเดียวกันทั้งสองสถานะ.
+- เมื่อเลือก `ไม่ยิง` คง CountStepper ชุดเดิมไว้ แสดง 0 และ disabled แทนการสร้างกล่องสถานะใหม่; ปุ่มบันทึกคงข้อความเดิม ขณะที่ backend behavior count 0/ไม่ส่ง Gun/คำนวณปกติไม่เปลี่ยน.
+- Validation: frontend 151/151, production build, UX disabled-state review และ whitespace check ผ่าน.
+
+## 2026-11-17 | frontend/docs | Confirm Adjust Fire EOM path
+
+- เปลี่ยนปุ่ม `จภ.` ของ Observer สำหรับ `ADJUST FIRE` ให้เปิด modal เลือก `จภ. อย่างเดียว` หรือ `บันทึกหลักฐานกะกำหนดและ จภ.` แทนการจบทันที.
+- ทางหลักฐานมีปุ่มเปิด Record Evidence calculator เดิมและล็อกการไปต่อจนคำนวณสำเร็จ; ทั้งสองทางมีหน้าสรุป `ยืนยัน จภ.` อีกชั้นก่อน submit จริง.
+- ทางหลักฐานส่ง correction ที่คำนวณพร้อม canonical EOM ผ่าน paired Observer Record transaction เดียว ส่วน mission type อื่นคง confirmation เดิม.
+- Validation: frontend 151/151, production build, Observer EOM transaction tests 10/10, UX confirmation/z-index review และ whitespace check ผ่าน.
+
+## 2026-11-17 | frontend/backend/docs | Full Record Evidence EOM firing row
+
+- ปรับ EOM ทาง `บันทึกหลักฐานกะกำหนดและ จภ.` ให้ mirror ผลการแก้, Shell และ Fuze จาก nested result ลง canonical EOM row พร้อมชื่อแสดง `บันทึกหลักฐานกะกำหนด จภ.`.
+- Firing Sheet/Record of Fire ใช้ correction ของ EOM หลักฐานปรับตำบลและคำนวณ CHT RG, ADJ RG, FS/TI, DRIFT, CHT DF/DF, 20-R, SI, ELEV และ QE ครบทั้ง row แทนการเว้นช่องหลัง `จภ.`.
+- คงกฎความปลอดภัยเดิม: ammo count 0, ไม่เริ่ม ammo phase ใหม่, ไม่เพิ่มยอดจำหน่าย และไม่ส่ง Gun.
+- Validation: backend 98/98, frontend 151/151, production build, UX table/accessibility review และ whitespace check ผ่าน.
+
+## 2026-11-17 | frontend/docs | Precision Registration uses final pre-EOM Firing Sheet record
+
+- เปลี่ยน Precision Registration ให้หยุดที่ `จภ.` และใช้ record สุดท้ายก่อนหน้าเฉพาะแถวที่มี DHD DF, RG, ELEV และ QE ครบ; ป้องกัน `null` ของ EOM ถูกแปลงเป็นศูนย์
+- ใช้ Firing Sheet source cells โดยตรง: TI `base+5`, ท ใช้ยิง `base+8`, RG `base+9`, ELEV `base+12`, QE `base+13`; AA1025 resolve เป็น Cell 293/296/297/300/301 ตามลำดับ
+- แสดง `CELL N` ใน Precision Registration และเก็บ provenance ใน saved correction snapshot เพื่อดูย้อนหลังได้โดยไม่เพิ่ม schema/API
+- เพิ่ม utility tests สำหรับ pre-EOM resolver, incomplete/EOM boundary และ worksheet numeric parsing; frontend tests และ production build ผ่าน
+
+## 2026-11-17 | frontend/backend | Full Member Management account editing
+
+- เพิ่มปุ่ม Edit ทุก account ใน `MEMBER MANAGEMENT` พร้อม modal แก้ username, display name, optional password reset, assigned/requested role, status, review note และ role mapping; แสดง ID, timestamps, reviewer, session count และ last seen แบบ read-only
+- เพิ่ม ADMIN-only `PUT /auth/admin/users/:id` แบบ transaction: validate ทุก field, upsert/cleanup GUN/XO/OBSERVER mapping, revoke sessions เมื่อ reset password หรือปิดบัญชี, audit การเปลี่ยน และกัน admin ปัจจุบันเปลี่ยน role/status ของตนเอง
+- API ไม่ส่ง password hash, token, IP หรือ user agent; Observer ที่ย้าย Scenario สร้าง identity ของบัญชีใน Scenario ใหม่โดยไม่ match Observer อื่น
+- Edit modal ใช้ body scroll, desktop สูงสุด 900px และ mobile fullscreen/safe-area ผ่าน shared modal stack
+- Validation: backend tests 100/100, frontend tests 151/151, production build และ syntax checks ผ่าน
+
+## 2026-11-17 | frontend/backend/docs | Sequential Observer firing-result workflow
+
+- เปลี่ยน modal `บันทึกผลการยิง` ของ Observer เป็น workflow ทีละ actual shot: บันทึกผลการตรวจก่อน แล้วเปิดการยิงต่อเฉพาะเมื่อผลตรวจของ grouped command ครบทุกนัด; นัดกลางรอ FIRE นัดถัดไปโดยไม่สร้าง correction แทรก.
+- Modal การยิงต่อมี `ปรับการยิง / ยิงซ้ำ / ยิงหาผล / จบภารกิจ` และ `บันทึกหลักฐานฯ`; ผลการแก้คำนวณจากผลตรวจเดิมแล้วแก้ไขได้ก่อนบันทึก. ยิงซ้ำล็อกหลักฐาน กส. และชนวนเดิม โดยแก้ได้เฉพาะจำนวนนัด.
+- แยก Record เก่าไว้ใน `ประวัติ` แบบ read-only ก่อนกดแก้ไข; หน้า operational ใช้ single-column surface พร้อม step indicator, safe-area footer, loading state, คำเตือนเมื่อไม่มี ฟตม. และเตือนก่อนปิด draft ที่ยังไม่บันทึก.
+- Backend บล็อก correction/EOM ถ้ายังบันทึกผลตรวจ FIRE-confirmed ไม่ครบกลุ่ม และรองรับ `บันทึกหลักฐานฯ + จภ.` โดยใช้ observation ที่บันทึกก่อนหน้าใน transaction เดิม.
+- Firing Sheet ของ `บันทึกหลักฐานฯ/จภ.` แสดงคำย่อใน column `ภต/วิธียิง/กส./ชนวน` (เช่น Cell 292) และเว้น cumulative ammo/type ของ EOM row (เช่น Cell 302–303); computed firing data ช่องอื่นยังคงครบ.
+- Validation: backend 101/101, frontend 156/156, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-17 | frontend/backend/docs | CFF DIR and Observer correction-only step 3
+
+- นำ Firing Unit ออกจาก CFF ทุก surface และให้ backend ตัด legacy unit binding จาก CFF ใหม่; Fire Order/HUB ยังคงเป็นผู้กำหนด Unit ที่ใช้ยิง.
+- Grid CFF คำนวณ DIR Observer → Target ด้วย Round Half to Even, snapshot เป็น `observerTargetDirection`, block เมื่อ Observer ไม่มีพิกัด และแสดง Firing Sheet Cell 18 เป็น `XXXX YYYY (ภต XXXX)` พร้อม issued snapshot/legacy fallback.
+- ปรับ CFF controls ให้สูงสม่ำเสมอ, required field ใช้ `*` + ARIA + red glow และลด primary action ให้กระชับโดยคง touch target 44px.
+- Observer ขั้น 3 แสดงเฉพาะผลการแก้และส่งแก้; โหลดผลการตรวจล่าสุดมาสร้างผลการแก้เบื้องต้นใหม่เมื่อ reopen โดยทางทิศคูณ ฟตม. และ correction-only save ไม่เปลี่ยน observation record เดิม.
+- Validation: backend 103/103, frontend 160/160, production build และ `git diff --check` ผ่าน. Browser access host ไม่พร้อม จึงไม่ได้เก็บ visual screenshot ในรอบนี้.
+
+## 2026-11-17 | frontend/backend/docs | Compact Observer correction controls
+
+- จัด `กส. / ชนวน / นัด` ให้อยู่บรรทัดเดียวทั้ง modal เลือกการยิงต่อและขั้นผลการแก้ พร้อม compact stepper ที่คง touch target.
+- `ปรับการยิง` ล็อก 1 นัดใน UI, payload และ Observer record backend แม้ client ส่ง count มากกว่า 1; รูปแบบการยิงอื่นยังเลือกจำนวนได้.
+- ตัด step/title ซ้ำออกจาก body และย้าย `ประวัติ` ไปอยู่ shell header ข้างปุ่ม `ปิด`; สถานะยังประกาศผ่าน `aria-live` สำหรับ screen reader.
+- Validation: backend 103/103, frontend 160/160, production build และ `git diff --check` ผ่าน.
+- เปลี่ยนข้อความนำขั้นผลการตรวจเป็น `บันทึกผลตรวจการนัดที่ X` โดยใช้ actual shot ที่กำลังบันทึก.
+- ยกเลิกการบังคับ 1 นัดสำหรับ `ปรับการยิง`; compact stepper กลับมาแก้จำนวนได้ และ backend รับจำนวนตาม payload ตามปกติ.
+
+## 2026-11-17 | frontend/docs | Rehydrate saved observations in Record Evidence
+
+- ให้ `คำนวนหลักฐานกะกำหนด` โหลดผลการตรวจ observation-only ตาม actual shot กลับเข้าทุกแถว โดยรองรับทั้ง canonical `burstHeightType/burstHeightValue` และ legacy `burstHeight`.
+- Auto-select 4 นัดล่าสุดที่ข้อมูลครบ; สำหรับข้อมูลจริง AA1029 resolve นัด 8–10 เป็น `กระทบแตก` และนัด 11 เป็น `แตกอากาศ 20`. Mission refresh ระหว่างเปิด modal เติมเฉพาะช่องว่างและไม่ทับค่าที่ผู้ใช้กำลังแก้.
+- เพิ่ม hydration utility tests; frontend tests 163/163 และ production build ผ่าน.
+
+## 2026-11-17 | frontend/backend/docs | Repeat Fire reuses Fire Data, not corrections
+
+- แก้ Observer `ยิงซ้ำ` ไม่ให้ copy ผลการแก้เดิม และปรับคำอธิบายให้ระบุว่าใช้หลักฐานยิง/กส./ชนวนจากคำสั่งก่อนหน้าโดยไม่คำนวณตัวแก้ซ้ำ.
+- บังคับ backend normalization ให้ correction fields ของ `ยิงซ้ำ` เป็น `null` ทั้ง FDO และ Observer; command ยังคงมี shot span และจำนวนใหม่ตามผู้ใช้สั่ง.
+- Firing Sheet reuse ค่า Fire Data ของแถวก่อนหน้าแบบ exact และ ignore ตัวแก้ที่ตกค้างใน legacy repeat records; Gun ยังคง reuse immutable dispatch snapshot และ recipient set เดิม.
+- Validation: backend 104/104, frontend 165/165, production build และ targeted repeat-fire tests ผ่าน.
+
+## 2026-11-17 | frontend/backend/docs | Time-fuze Observer axis policy and evidence hydration
+
+- เรียงผลการตรวจ Observer sequential เป็น `สกต. / ทางระยะ / ทางทิศ` โดยคงผลการแก้เป็น `ทางทิศ / ทางระยะ / สกต.`.
+- นัดที่ยิงด้วย `ช.เวลา` รับเฉพาะผลตรวจ สกต.; correction `ช.เวลา` รับทิศ/ระยะได้เฉพาะการเปลี่ยนจากชนวนอื่นเป็น `ช.เวลา` ครั้งแรก หลังจากนั้นรับเฉพาะ สกต. และ server normalize ค่าที่ไม่อนุญาตเป็น `null` ครบทั้ง Observer และ generic staff round writes.
+- เติมผลตรวจ `observedBurst` เข้า Record Evidence อัตโนมัติ: `0` เป็น `กระทบแตก`, ตัวเลขอื่นเป็น `แตกอากาศ` พร้อมค่า และบันทึก canonical burst-height fields สำหรับข้อมูลใหม่.
+- Validation: backend 109/109, frontend 169/169, production build, syntax check และ `git diff --check` ผ่าน.
+
+## 2026-11-17 | frontend/docs | Remove Observer time-fuze helper strip
+
+- นำแถบคำอธิบาย `ช.เวลา · บันทึกเฉพาะ สกต.` ออกจากขั้นผลการตรวจ Observer เพื่อลดพื้นที่ซ้ำ โดยคง automatic `กระทบแตก/แตกอากาศ`, disabled axes, payload normalization และ validation เดิมทั้งหมด.
+
+## 2026-11-17 | frontend/docs | Observer end-of-mission full-screen alert
+
+- เมื่อ CFF ที่ Observer เลือกจบภารกิจแล้ว เปลี่ยน summary action เป็น label `จบภารกิจ` เต็มความกว้าง และแสดง red glow ครอบทั้ง viewport โดยไม่ block controls.
+- เพิ่ม reduced-motion fallback เป็น static red frame/glow และใช้ข้อความร่วมกับสีเพื่อคง accessibility.
+- Validation: frontend 170/170, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-17 | frontend/docs | Observer two-row action footer
+
+- จัด footer หน้า Observer เป็นสองแถว: `แก้ไข / แผ่นบันทึกการยิง` อยู่แถวบน และ `ส่งคำขอยิงใหม่` เป็น primary action เต็มความกว้างในแถวล่าง.
+- คง permission/disabled state และ handler เดิมของแต่ละ action พร้อมเพิ่ม bottom content inset ตามความสูง footer และ safe-area เพื่อไม่ให้เนื้อหาถูกบัง.
+- Validation: frontend 170/170, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-17 | frontend/docs | Clarify Observer CFF edit action
+
+- เปลี่ยน label ปุ่ม footer จาก `แก้ไข` เป็น `แก้ไขคำขอยิง` เพื่อแยกความหมายจาก `แผ่นบันทึกการยิง` โดยคง handler, permission และ responsive layout เดิม.
+- Validation: frontend 171/171, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-17 | frontend/docs | Suppress Observer EOM glow during new CFF
+
+- ซ่อนกรอบแดง EOM ทันทีเมื่อ Observer เปิด `ส่งคำขอยิงใหม่` และคงการซ่อนตลอด Warning Order/CFF flow โดยไม่แก้ canonical mission status.
+- หากปิดหรือยกเลิก flow แล้วกลับมาภารกิจ EOM เดิม หรือเลือกภารกิจ EOM จาก CFF LIST ให้กรอบแดงกลับตามสถานะจริง; การส่ง CFF ใหม่ยังเลือก mission ใหม่ตาม behavior เดิม.
+- Validation: targeted EOM tests 4/4, frontend 178/178, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-17 | frontend/docs | Select newly submitted Observer CFF
+
+- หลัง Observer ส่งคำขอยิงใหม่ ให้ refresh mission snapshot แบบ immediate ก่อนเลือก mission ID ที่เพิ่งสร้างและปิด CFF flow เพื่อไม่ให้รายการเก่าดึง selection กลับไป CFF ก่อนหน้า.
+- หาก CFF ถูกสร้างสำเร็จแต่ refresh ไม่สำเร็จ ให้ปิด flow พร้อมแจ้งให้กด `SYNC` โดยไม่เลือกข้อมูล stale เป็นคำขอใหม่.
+- Validation: frontend 178/178, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-17 | frontend/backend/docs | Member Management single surface and pending badge
+
+- ปรับ `MEMBER MANAGEMENT` เป็น single surface เต็ม modal: ตัด `USER APPROVAL` summary card และ account panels ซ้อนออก ใช้ status toolbar กับเส้นแนวนอนแบ่ง record และคง internal scroll/fixed footer เดิม.
+- เพิ่ม neon-green numeric badge ด้านบนปุ่ม `ADMIN` ใน HUB/DUAL เมื่อมี pending account; เลขศูนย์ไม่แสดง และ mobile ยังคงเห็น badge แม้ซ่อน action label.
+- Account register/moderation ส่ง metadata-only `admin:users-changed` ไปยัง approved ADMIN user rooms; Scenario page ใช้ socket เดิม refresh count/list และ refetch pending count หลัง reconnect โดยไม่เปิด connection ใหม่.
+- Validation: backend 112/112, frontend 186/186, production build และ `git diff --check` ผ่าน; browser automation host ไม่พร้อมจึงไม่ได้เก็บ visual screenshot ใน session นี้.
+
+## 2026-11-18 | frontend/backend/docs | Observer Fire For Effect next actions
+
+- เปิด `บันทึกผลการยิง` และ fire-signal ของ Observer ให้รองรับ `FIRE FOR EFFECT` ด้วย actual-shot gate เดียวกับ AF; ช่วงยิงเริ่มต้นอ้างจำนวนต่อปืนจาก Fire Order และเปิด action หลังผลตรวจครบชุดเท่านั้น.
+- Modal การยิงต่อของ FFE แสดงเฉพาะ `ยิงซ้ำ / จบภารกิจ`; ซ่อน `ปรับการยิง`, `ยิงหาผล` และ `บันทึกหลักฐานฯ` พร้อม backend guard ป้องกัน request ที่ไม่อนุญาต.
+- เลข `ยิงซ้ำ` เริ่มหลังปลายช่วง FFE จริง ใช้ effect fuze สำหรับผลตรวจ และ FDO ส่ง repeat record ไป Gun ได้โดย fallback ไปหลักฐาน Fire Order/Gunline เดิมพร้อม recipient ทุกปืน.
+- Validation: backend 124/124, frontend 191/191, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-18 | frontend/docs | Blank Observer observation defaults to zero
+
+- หน้า Observer `บันทึกผลการยิง` ยืนยันผลตรวจที่ว่างทั้งชุดได้ โดย normalize ทุกแกนที่ใช้งานเป็น `0` ก่อนสร้าง observation payload; ถ้ามีค่าจริงอย่างน้อยหนึ่งแกนจะไม่เติมศูนย์ให้ช่องอื่นเอง.
+- สำหรับ `ช.เวลา` ค่าเริ่มต้นศูนย์ใช้เฉพาะ สกต. และตีความเป็นกระทบแตก ส่วนทางทิศ/ทางระยะที่ axis policy ปิดยังคงเป็น `null`.
+- เพิ่ม regression tests สำหรับชนวนปกติ, ชนวนเวลา และ partial input; frontend 195/195, production build และ `git diff --check` ผ่าน.
+
+## 2026-11-18 | frontend/backend/docs | Isolated UNIT DETAIL drafts and unmapped GUN approval
+
+- แยก draft ของ Firing Unit, FDC Station และ Observer ต่อ browser tab: realtime Scenario refresh อัปเดตรายการแต่ไม่เขียนทับ form ระหว่าง edit/create; cancel โหลด canonical ล่าสุด, tab switch คง draft และ record ที่ถูกลบระหว่างแก้ไขถูก block ไม่ให้บันทึก.
+- แก้อาการปุ่ม `แก้ไข` กระพริบด้วย edit-mode reconciliation guard และเพิ่ม regression tests สำหรับ view sync, draft preservation, remote delete และ dirty-state detection.
+- อนุมัติบัญชี role `GUN` ได้โดยไม่กำหนด Scenario, Unit หรือ Gun Number; ไม่สร้าง mapping ตอน approve และให้กำหนด Gun User รายกระบอกภายหลังจาก UNIT DETAIL.
+- Validation: backend 128/128, frontend 200/200, production build ผ่าน; คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-18 | frontend/docs | Block implicit UNIT DETAIL save
+
+- ปิด implicit submit ใน Firing Unit, FDC Station และ Observer เพื่อไม่ให้ interaction ที่กด `แก้ไข` หรือกด Enter ไหลต่อไปเรียก save หลัง DOM สลับปุ่ม.
+- Mutation ของ UNIT DETAIL เรียกได้เฉพาะปุ่ม `บันทึก` แบบ explicit; ปุ่ม `แก้ไข` prevent default/propagation และยังคง draft isolation จาก realtime refresh.
+- Validation: frontend 200/200, production build และ `git diff --check` ผ่าน; browser automation host ไม่พร้อมจึงตรวจจาก event path, tests และ build.
+
+## 2026-11-18 | frontend/backend/docs | Destination FDC owner CFF alerts
+
+- เพิ่ม Owner ให้ FireStation โดย FDC ใหม่ใช้ผู้สร้างอัตโนมัติ และ ADMIN เปลี่ยน legacy/incorrect Owner เป็น approved FDO จาก Station Manager ได้; CFF เก็บ relational Destination เพิ่มจาก JSON snapshot เดิมโดยไม่อิง Unit หรือ FP.
+- จำกัด `NEW CFF` glow ของ FDO ให้ตรง Destination FDC Owner ขณะที่ ADMIN/COMMANDER รับทุก CFF; HUB, DUAL และ Classic ใช้ eligibility helper เดียวกันและยังคงมองเห็น CFF อื่นตามสิทธิ์เดิม.
+- เพิ่ม global full-screen CFF alert ทุกหน้าหลัง login พร้อม per-user acknowledgement, queue เก่าไปใหม่, targeted user-room events และ reconnect/visibility reconciliation; รับทราบ popup ไม่ดับ row cue ซึ่งยังรอ Fire Order ครั้งแรก.
+- Validation: backend 136/136, frontend 204/204, Prisma format/generate และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-18 | database | Restore Scenario loading after schema rollout
+
+- แก้ `โหลด Scenario ไม่ได้ / Internal server error` ซึ่งเกิดจาก backend ใช้ FireStation Owner, CFF Destination และ atomic CFF counter ก่อนฐานข้อมูล local ใช้ migrations ที่เกี่ยวข้อง.
+- ตรวจว่าไม่มี CFF number ซ้ำก่อนสร้าง unique index แล้วใช้ pending migrations ทั้งสามรายการสำเร็จ โดยไม่ลบ Scenario, CFF, Mission หรือ Firing data.
+- Validation: `prisma migrate status` ยืนยัน schema เป็นปัจจุบัน และ query Scenario พร้อม FireStation Owner / Mission Destination อ่านข้อมูลจริงได้ 4 Scenario, 7 FDC และ 42 missions.
+
+## 2026-11-18 | frontend/docs | Neon-green CFF request alert
+
+- เปลี่ยน global CFF request alert จากกรอบเหลืองเต็มจอเป็น centered command card บน scrim เขียว-ดำที่ยังเห็น surface เดิม พร้อม `RadioTower` และ pulse เฉพาะไอคอน/หัวแถบ; ข้อมูล CFF, Observer, Scenario และ Destination FDC ไม่กระพริบ.
+- เปลี่ยน `NEW CFF` row glow/tag ของ HUB, DUAL และ Classic เป็นสีเขียวนีออนทั้ง night/day; Reduced Motion ใช้ static glow และคง acknowledgement/Fire Order lifecycle เดิม.
+- Validation: frontend 204/204, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-18 | frontend/backend/schema/docs | Atomic CFF and TGT number assignment
+
+- เพิ่ม `Scenario.cffCounter` พร้อม migration backfill จาก CFF สูงสุด และ unique identity `scenarioId + cffNumber`; CFF ใหม่ increment counter แบบ atomic ใน transaction เดียวกับ create แทน `_max + 1` และการลบไม่ลด counter.
+- TGT ใหม่ increment `missionCounter` แบบ atomic ใน transaction เดียวกับ Fire Order/EOM; Fire Order retry serializable conflict สูงสุด 5 ครั้ง ขณะที่ suppression ที่อ้าง TGT เดิมยังไม่ increment.
+- ตัดเลข TGT preview ก่อน issue และเพิ่ม shared success modal สำหรับเลข CFF/TGT ที่ commit แล้ว; กด panel/backdrop/ปุ่มปิด/Escape ได้ และ TGT รอปิด modal ก่อนทำ Firing Sheet flow ต่อ.
+- Validation: backend 136/136, frontend 204/204, Prisma validate/generate, production build และ `git diff --check` ผ่าน; ตรวจล่าสุดฐานข้อมูลเป็น up to date และ migration `20261118000200_atomic_mission_numbers` ถูก apply แล้ว (session นี้ไม่ได้สั่ง deploy โดยตรง).
+
+## 2026-11-18 | frontend/backend/database/docs | Persistent Observer mission alerts by FDC
+
+- เพิ่ม persistent per-user alert queue สำหรับ successful mission-operation writes จาก Observer ได้แก่แก้ CFF, ผลการตรวจ/ผลการแก้, ยิงซ้ำ, ยิงหาผล, หลักฐาน, ไม่ยิง และ EOM; แต่ละ request เป็น event แยกและเรียงเก่าไปใหม่ โดยไม่ backfill action เก่า.
+- ผูก event กับ Destination FireStation ณ เวลาที่ส่ง ไม่ใช้ Unit/FP; FDO owner ปัจจุบันของ FDC พร้อม ADMIN/COMMANDER เป็นผู้รับ และกรณีไม่มี FDC แจ้ง global roles ด้วย `UNASSIGNED FDC` โดยไม่ขวาง Observer. Owner change refresh pending queue ไปหา owner ใหม่ ขณะที่ event เก่าไม่ย้ายตาม Mission destination ที่แก้ภายหลัง.
+- รวม CFF แรกและ Observer events ใน blocking Neon Green card เดิม, เพิ่ม dynamic title/detail, คง click/keyboard acknowledgement แต่ตัดข้อความ `คลิกที่ใดก็ได้เพื่อรับทราบ`; `NEW CFF` row glow ยังคงเฉพาะ CFF แรกจนออก Fire Order.
+- เพิ่ม migration `20261118000300_observer_mission_alert_events` และ apply สำเร็จกับฐานข้อมูล local. Validation: backend 139/139, frontend 205/205, Prisma format/validate/generate, production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-18 | backend/docs | Suppress observation-only FDO alerts
+
+- ตัด alert event สำหรับผลการตรวจแบบ observation-only ทั้ง sequential Observer Record และ manual/Record Evidence observation batch; canonical observation, socket refresh และ workflow บันทึกยังทำงานเดิม.
+- ผลการแก้, ยิงซ้ำ, ยิงหาผล, หลักฐานกะกำหนด, ไม่ยิง, EOM และการแก้ CFF ยังคงสร้าง persistent alert และ route ด้วย Destination FDC เดิม.
+
+## 2026-11-18 | frontend/backend/docs | Confirmed FIRE alert for owning Observer
+
+- ส่ง `mission:fire-alert` ไป user room ของ Observer เจ้าของ CFF เมื่อ canonical `MissionFireEvent` ถูกยืนยันจาก FDO/ADMIN control หรือ Gunline; ฝั่ง Gun รอ eligible guns ครบก่อนแจ้ง Observer จึงไม่แจ้งซ้ำรายกระบอก.
+- Alert ฝั่ง Observer คง red flash/reduced-motion behavior เดิม แต่ลดข้อความเหลือสองบรรทัด: หมายเลขเป้าหมาย และ `นัดที่ XX ยิงไปแล้ว`; role อื่นคงรายละเอียด FIRE/source เดิม.
+
+## 2026-11-18 | frontend/backend/docs | Targeted FDO-to-Gun incoming alerts
+
+- เมื่อ ADMIN/FDO ออก Initial Fire Order หรือส่งหลักฐานของ actual shot ระบบส่ง `gunline:incoming-alert` ตรงไปยัง active Gun User ที่ match `Scenario + Unit + Gun Number` ของแต่ละ command; Gun แสดง `คำสั่งยิงใหม่`, `หลักฐานนัดใหม่` หรือ `อัปเดตหลักฐาน` พร้อม Target/เลขนัดและ refresh canonical command ทันที.
+- Idempotent dispatch retry ไม่แจ้งซ้ำ และ Gun client deduplicate direct event กับ command/dispatch snapshot refresh ชุดเดียวกัน โดยไม่ส่ง alert นี้ไป XO หรือ Gun User กระบอกอื่น.
+- Validation: backend 143/143, frontend 208/208 และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-18 | frontend/backend/schema/docs | Persistent FIRE acknowledgement for Observer
+
+- เปลี่ยน FIRE-confirmed alert ของ Observer จาก red flash 5 วินาทีเป็น persistent red command card: แสดง Target/CFF กับ `นัดที่ XX ยิงไปแล้ว`, กด panel/backdrop หรือ Enter/Space/Escape เพื่อรับทราบ, กัน click-through และเรียงคิวเก่าไปใหม่โดยไม่มี toast อังกฤษซ้ำ.
+- เพิ่ม `ObserverFireAlert` และ acknowledgement ต่อบัญชี สร้างหนึ่งรายการใน transaction เดียวกับ canonical `MissionFireEvent` เมื่อ eligible guns ครบหรือ FDO/ADMIN group FIRE สำเร็จ; socket เป็น fast path และ pending API กู้คิวหลัง refresh/reconnect/visibility restore.
+- เพิ่มกฎกลาง `alert.md`, wiki mirror และ Standing-Rule Trigger ใน schema/AGENTS/CLAUDE พร้อมปรับ Fire Mission Processing/Responsive Web; ไม่ backfill FIRE เก่า.
+- Validation: backend 148/148, frontend 213/213, Prisma validate/generate, production build และ `git diff --check` ผ่าน; migration `20261118000400_persistent_observer_fire_alerts` apply สำเร็จ.
+
+## 2026-11-18 | backend/database/docs | Atomic Gun FIRE delivery and AA1044 repair
+
+- แก้ split-state ของ FIRE จาก Gun: การอัปเดต `GunlineCommand` เป็น `FIRED`, การยืนยัน canonical `MissionFireEvent` และการสร้าง persistent `ObserverFireAlert` อยู่ใน serializable transaction เดียวกัน; หากยืนยัน event/alert ไม่สำเร็จ command จะ rollback และยังลอง FIRE ใหม่ได้ แทนการค้างเป็น FIRED ที่ FDO มองไม่เห็น.
+- ซ่อม AA1044 เฉพาะนัดที่ 2 จากหลักฐาน Gun #1 เดิม (`FIRED` เวลาเดิม) หลังยืนยันว่า Gun #2 ถูก block ด้วย adjusting-gun scope; เพิ่ม canonical fire event และ Observer alert แบบ idempotent โดยไม่แก้สถานะหรือสร้างการยิงให้ Gun #2.
+- Regenerate Prisma Client และ restart backend หลัง migration; ตรวจฐานข้อมูล AA1044 มี fire events นัด 1–2, alert นัด 2 และ health endpoint ตอบปกติ. Validation: backend 148/148 และ syntax check ผ่าน.
+
+## 2026-11-18 | backend/docs | Observer FIRE alert permission repair
+
+- เพิ่มเฉพาะ `GET /api/observer-fire-alerts/pending` และ `POST /api/observer-fire-alerts/acknowledge` เข้า Observer route allowlist เพื่อให้โหลดและรับทราบ persistent FIRE alert ได้; method และ alert route อื่นยังคง fail-closed.
+- แก้อาการ red FIRE card แสดง `Insufficient permissions` แม้บัญชีเป็น Observer เจ้าของภารกิจ โดยไม่ขยายสิทธิ์อ่านข้อมูล FDO/Gun หรือ Scenario อื่น.
+- Validation: route-policy regression test และ backend suite ผ่าน 148/148.
+
+## 2026-11-18 | frontend/backend/schema/docs | Unit-axis operational activity log
+
+- เพิ่ม persistent operational Log แยกจาก generic AuditLog โดยใช้ Unit scope เป็นแกนเชื่อม active FP, Target/CFF, Observer และ Gun command; ADMIN/COMMANDER ดูทั้ง Scenario ส่วน FDO/COMPUTER/HCO ดู Unit ที่เลือก.
+- เพิ่ม API cursor pagination 50 รายการ, backend live-search filter, database/server timestamp ถึงวินาที, metadata-only socket invalidation และ mission-scope propagation เมื่อออก Fire Order/link โดยไม่ backfill legacy logs.
+- ตัด preview/polling/chart visibility/silent compute/worksheet autosync/acknowledgement และ idempotent retry; correction/observation log เก็บเฉพาะชื่อ action ไม่เก็บค่าตัวเลข.
+- เพิ่ม read-only single-surface viewer ใน HUB/Classic ถัดจาก Firing Table และ Commander header; desktop `92vw × 88dvh`, mobile fullscreen, internal horizontal scroll. DUAL ถูกเลื่อนไปพัฒนาภายหลังโดยล็อก requirement ว่า LEFT/RIGHT ต้องแยก context.
+- Migration `20261118000500_unit_activity_logs` apply สำเร็จกับฐานข้อมูล local. Validation: backend 153/153, frontend 216/216, Prisma validate/generate/status, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-18 | frontend/backend/database/docs | Correct Log action semantics and target grouping
+
+- แก้ Observer paired-record classification ให้ observation-only เป็น `บันทึกผลการตรวจ`, correction-only เป็นชนิดผลการแก้ และ paired write ระบุทั้งสอง action; Gun/FDO route ที่ลงท้าย `/fire` แสดง `ยิงไปแล้ว` โดยไม่อิง aggregate command status.
+- ซ่อม Log เดิมด้วย persistent Observer alert correlation: AA1044 เวลา 16:04:42 เป็นผลการตรวจ, 16:04:47 เป็นผลการแก้ และ 16:05:00 เป็นยิงไปแล้ว พร้อม normalize action code/search text.
+- ปรับตารางให้ header/cell ทุกคอลัมน์อยู่กึ่งกลาง, Action เป็นข้อความล้วนไม่มีกรอบหรือพื้นหลัง และ Target contiguous group สลับ Amber/Cyan เมื่อหมายเลขเปลี่ยน โดยค่าไม่มี Target เป็น neutral.
+- Migrations `20261118000600_repair_unit_activity_log_labels` และ `20261118000700_normalize_observer_activity_actions` apply สำเร็จ. Validation: backend 155/155, frontend 217/217, production build, Prisma migration status และ `git diff --check` ผ่าน; visual browser automation ใช้งานไม่ได้ใน session นี้เพราะ browser access host unavailable.
+
+## 2026-11-18 | frontend/docs | DUAL side-scoped Log and Safety-T toggle
+
+- เปลี่ยนการ์ดสุดท้ายของ DUAL LEFT/RIGHT เป็น toggle ที่ default `LOG` และสลับ `SAFETY-T` จากชื่อบน header โดยแต่ละฝั่งเก็บ mode และ Unit scope แยกกัน.
+- Log แบบปกติแสดง Timestamp, Target, Observer, Action และเมื่อขยาย panel instance เดิมจะแสดงครบ 7 fields พร้อมรักษา search/scroll/realtime state.
+- Safety-T auto-execute, snapshot/signature, verdict context และ persistence ยังคงทำงานขณะ Log แสดง; ไม่เปลี่ยน API, schema, permission หรือ canonical Safety data.
+- Validation: frontend tests ผ่าน 217/217, production build และ `git diff --check` ผ่าน; browser host ของ visual automation ไม่พร้อมใช้งานใน session นี้.
+
+## 2026-11-19 | frontend/backend/docs | DUAL Observer Post, Chart visibility and contained alerts
+
+- เพิ่ม toggle `FIRING POINT | OBSERVER POST` แยก LEFT/RIGHT พร้อม Edit/order/per-user visibility ชุดเดียวกับ HUB และเปิด eye control ของ CFF/TGT ให้ซ่อนเฉพาะ marker บน Firing Chart กลาง.
+- ย้าย persistent CFF/Observer alert ของ Scenario ปัจจุบันและ ephemeral FIRE flash เข้า side workspace: linked mission route ด้วย Unit+FP และ FIRE ใช้ exact operational context โดยไม่ล้ำ Chart.
+- กรอง `MISSION_LINKED` ออกจาก Activity Log ก่อน search/pagination แต่คง event ภายในสำหรับ mission scope propagation; unlink/action อื่นไม่เปลี่ยน.
+- Validation: frontend tests 221/221 และ backend tests 156/156 ผ่าน พร้อม production build; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-19 | frontend/docs | DUAL Destination FDC context
+
+- เพิ่ม Destination FDC DDL ใต้ Unit selector ของ LEFT/RIGHT และจำค่าต่อ scenario/user แยกฝั่ง โดยไม่เปลี่ยน Unit, Active FP หรือ canonical Fire Station ownership.
+- จัด Unit/FDC selector เป็น label ซ้าย 25% กึ่งกลาง (`เลือกหน่วยยิง`, `เลือกศอย.`) และ DDL ขวา 75% พร้อม day/night contrast และ touch-height เดิม.
+- `NEW CFF` glow และ persistent CFF alert ก่อนมี setup แสดงเฉพาะฝั่งที่เลือก FDC ตรงกับ destination; exact Unit+FP setup มี priority และ CFF อื่นยังมองเห็นใน list ทั้งสองฝั่งตามเดิม.
+- หากยังไม่มีฝั่งใดเลือกหรือ match Destination FDC ให้ persistent alert fallback ทั้งสองฝั่งเพื่อไม่ทำคำขอสูญหาย แต่ row จะไม่เรือง `NEW CFF` จนเลือก FDC ที่ตรงกัน.
+- Validation: frontend tests 223/223, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-19 | frontend/docs | White Observer triangle on every Firing Chart
+
+- เปลี่ยน Observer plot จาก crosshair สีฟ้าเป็นสามเหลี่ยมโปร่งสีขาวชี้ขึ้น `20×20px` พร้อมจุดกลางรัศมี `1px`; label และ altitude ใช้สีขาวโดยไม่เพิ่ม glow หรือ fill.
+- ใช้ renderer กลางกับ HUB, DUAL, Classic, Safety preview, Hip Shoot และ fullscreen พร้อมคง hit radius, selection, Polar, hide/show และ mission line เดิม; M17/Record-of-Fire plot ไม่เปลี่ยน.
+- ปรับ DUAL Chart ให้ FP ที่ไม่ active จาก LEFT/RIGHT เป็นสีเทาแบบ HUB และคงเขียว/ฟ้าเฉพาะ active FP; hover/selection ไม่เปลี่ยนกลับเป็นสีหน่วย.
+- ขยาย Observer Post list/record ให้เต็ม panel width ทั้ง HUB/DUAL โดยให้ copy ยืดและ action อยู่ท้ายแถว พร้อมคง responsive wrapping เดิม.
+- กำหนดรูปแบบนี้เป็นมาตรฐานถาวรทั้งระบบโดยไม่เพิ่ม API, schema, localStorage หรือ user preference.
+- Validation: frontend tests 227/227, production build และ `git diff --check` ผ่าน; visual browser host ไม่พร้อมใช้งานใน session นี้ และ build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle size.
+
+## 2026-11-19 | frontend/backend | Frontend port 4702
+
+- เปลี่ยน Vite dev server จาก port `5173` เป็น `4702` และเปิด `strictPort` เพื่อไม่ให้ระบบเลื่อนไปใช้ port อื่นโดยไม่แจ้ง.
+- ปรับ Backend CORS default, private-network port, `.env` และ `.env.example` ให้รับ Frontend จาก `4702`; Backend คง port `3001` และ DB/Redis/Gunline ไม่เปลี่ยน.
+- Validation: Frontend tests 227/227, Backend tests 156/156, production build, proxy health `http://127.0.0.1:4702/api/health` และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data กับ bundle size.
+
+## 2026-11-19 | frontend/backend | Public DDNS host allowance
+
+- เพิ่ม `artillery7.ddns.net` ใน Vite `server.allowedHosts` แบบ exact hostname เพื่อให้ Router/DDNS path เข้า Frontend port `4702` ได้ โดยคง ngrok host allowance เดิม.
+- เพิ่ม `http://artillery7.ddns.net:4702` ใน Backend `CORS_ORIGINS` และ reload Backend เพื่อให้ HTTP/API/Socket.IO จาก public DDNS origin ผ่าน.
+- Validation: local Host-header API health, public page และ public `/api/health` ตอบ `200`; CORS response คืน exact `Access-Control-Allow-Origin` พร้อม credentials และ `git diff --check` ผ่าน.
+
+## 2026-11-19 | frontend/backend/schema/docs | DUAL and Gun operational alert stacks
+
+- เปลี่ยน DUAL alert เป็น non-blocking stack ภายใน LEFT/RIGHT: CFF/Observer route ด้วย Destination FDC เท่านั้น ส่วน Fire Order/หลักฐาน/READY/FIRE route ด้วย Unit ของ side; ไม่ fallback ทั้งสองฝั่งและไม่ล้ำ Firing Chart.
+- เพิ่ม persistent `OperationalAlert` กับ acknowledgement แบบ revision-aware. READY และ FIRE แยก card ต่อ Mission/Unit/FP/Shot/phase, แสดง eligible gun blocks และ revision ใหม่ reopen ได้หลังผู้ใช้เคยรับทราบ.
+- Stack แสดงสูงสุด 4 card, ใหม่สุดเต็มที่ด้านล่าง, card เก่า compact, overflow เป็น `+N ALERTS`; แตะ card fade 0.5 วินาทีแล้ว acknowledge ขณะที่แตะนอก card ไม่ปิดและไม่ block UI.
+- หน้า Gun รับ persistent stack เฉพาะ Initial Fire Order และหลักฐานที่ match active Scenario/Unit/Gun Number โดยไม่แสดง READY/FIRE ของตนเอง. HUB/Classic/Observer คง surface เดิม.
+- เพิ่ม migration `20261119000100_operational_alert_stack`, pending/ack API, socket upsert/ack และ regression tests. Validation: frontend 230/230, backend 159/159, Prisma validate/generate และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist และ bundle size.
+
+## 2026-11-19 | frontend/backend/docs | FDC owner mapping and DUAL destination routing
+
+- ใช้ canonical `FireStation.ownerUserId` แบบ FDO 1 → หลาย FDC: ADMIN ต้องเลือก approved FDO ใน field `FDC OWNER` ตอนสร้าง/แก้ ส่วน FDO ที่สร้างเองเป็น owner อัตโนมัติ; ยกเลิกการผูก ADMIN ผู้สร้างเป็น owner.
+- HUB CFF/Observer alert คง route ตาม FDO owner ของ FDC จึงรับครบทุก FDC ที่ผูกกับบัญชีเดียวกัน. DUAL โหลด persistent queue ตาม Scenario และ route/glow ด้วย FDC selector ของ LEFT/RIGHT โดยไม่อิง logged-in user หรือ owner.
+- เพิ่ม DUAL-only socket events และ acknowledgement scope ที่ตรวจ exact Scenario + Destination FDC; ไม่มี fallback ข้าม FDC และ acknowledgement ยังคงแยกต่อบัญชี.
+- Existing FDC ที่ owner ว่างยังคงไว้ให้ ADMIN เลือกอย่าง explicit ไม่เดา owner จาก creator/history.
+- Validation: backend 164/164, frontend 230/230, production build, Prisma validate, route syntax checks และ `git diff --check` ผ่าน; port 3001 ยังคงปิดตามคำสั่งผู้ใช้.
+
+## 2026-11-20 | frontend/docs | Mandatory Observer coordinate gate
+
+- เพิ่ม blocking gate หน้า Observer เมื่อพิกัด ACTIVE ขาด Easting หรือ Northing: แสดง `กรุณาใส่พิกัดที่อยู่ของตนเอง` แล้วพาไป modal แยก `รายการพิกัดที่อยู่ของ ผตน.{ชื่อย่อ}` โดยปิดหนีไม่ได้จนกว่าจะบันทึกพิกัดที่ใช้ได้.
+- แยก position manager ออกจาก profile sheet เพื่อใช้ร่วมกัน, ให้ตำแหน่งแรกเปิด form อัตโนมัติและอาศัย backend ตั้ง ACTIVE ตาม canonical transaction; หลังบันทึกยังคงหน้ารายการไว้ให้ตรวจสอบก่อนปิด.
+- เพิ่ม shared modal focus trap/body lock ให้ Observer shell, รองรับ one-column mobile layout, zero coordinate ที่เป็นตัวเลขจริง และ legacy observer coordinate fallback.
+- Validation: frontend tests 239/239 และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-20 | frontend/backend/schema/docs | DUAL FDO workspace mirror and single active login
+
+- ย้าย Destination FDC ขึ้น top context row ของ DUAL และเพิ่ม `MIRROR | CONTROL` แยก LEFT/RIGHT; MIRROR resolve `FireStation.ownerUserId` แล้วแสดง persisted FDO workspace จาก HUB, Classic หรือ focused CONTROL side ของ DUAL แบบ read-only พร้อม LIVE/OFFLINE revision status.
+- เพิ่ม `FdoWorkspaceState` ต่อ `Scenario + FDO`, API read/publish และ staff socket update; persist เฉพาะ canonical Unit/FP/CFF-or-TGT/list selection ไม่เก็บ draft/modal/scroll และ offline ใช้ snapshot ล่าสุด.
+- บังคับ active auth session เดียวต่อ user ด้วย partial unique index. Login ซ้ำตอบ conflict ก่อน โดย session เดิมยังทำงาน; เมื่อผู้ใช้ยืนยันจึง revoke/disconnect เครื่องเดิมและสร้าง session ใหม่ พร้อม client redirect กลับ login เมื่อถูกแทนที่.
+- เพิ่ม responsive DUAL toolbar, accessible takeover modal และ regression tests สำหรับ workspace normalization/revision/entity resolution กับ takeover policy; ไม่เปลี่ยน Fire Order, computation, Safety หรือ Activity Log payload.
+- Migration `20261120000100_fdo_workspace_single_session` apply สำเร็จและ schema up to date. Validation: backend 169/169, frontend 243/243, production build, Prisma generate/validate, route syntax checks และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle size.
+
+## 2026-11-20 | frontend/docs | DUAL stacked FDC and Unit toolbar
+
+- จัด DUAL context toolbar ใหม่ให้ `เลือกศอย.` อยู่บน `เลือกหน่วยยิง` ทางซ้าย และให้แผง `MIRROR/CONTROL + status` คร่อมสองแถวทางขวาด้วยความสูงเท่ากันทั้ง LEFT/RIGHT.
+- คงโครงเดียวกันบน mobile โดยใช้ touch row ขั้นต่ำ `44px`, status ellipsis พร้อมค่าครบใน `title`, Chakra Petch และ behavior/persisted selection เดิมทั้งหมด.
+- Validation: frontend tests 243/243, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-20 | frontend | Stabilize FDO HUB hook order
+
+- ย้าย FDO Classic workspace publish effect ให้อยู่ก่อน Scenario loading/error return เพื่อให้ `ScenarioLayout` เรียก React hooks จำนวนและลำดับเดิมตั้งแต่ render แรกจนข้อมูล Scenario โหลดเสร็จ; แก้ `Rendered more hooks than during the previous render` ตอน FDO เข้า HUB โดยไม่เปลี่ยน workspace payload หรือ workflow.
+- Validation: static hook-order scan ของ `ScenarioLayout` พบ returns-before-hook 0, frontend tests 246/246, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-20 | frontend/docs | Read-only DUAL MIRROR computation and Firing Sheet
+
+- ปรับ DUAL MIRROR Primary Computation ให้ Unit และตัวเลือกคำนวณเป็น read-only value blocks ขณะที่ Destination FDC ยังเป็น DDL; Correction ใช้เต็มความกว้างและย้าย RK/TK/DK ลงแถวถัดไป.
+- จัด output เป็น 4+4 โดยเพิ่ม `เวลาแล่น` ต่อจาก TI และให้แถวถัดไปเริ่มด้วย CHT DF ก่อน DFT/DR/DFT+DK; mobile ยัง reflow โดยไม่สร้าง page-level overflow.
+- Footer MIRROR เหลือปุ่ม `ดู Firing Sheet` เต็มแถว. Sheet ที่เปิดจาก MIRROR เป็น read-only และไม่โหลด/แสดง/เรียก action ส่งหลักฐานไป Gun; CONTROL คงพฤติกรรมเดิม.
+- Validation: frontend tests 250/250, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-20 | frontend/docs | Compact olive DUAL MIRROR computation
+
+- ลด Adjust Fire method ใน header เหลือเฉพาะค่าแบบข้อความลอย ไม่มี label หรือกรอบ; จัด CHG/Angle/Shell/Fuze/Special Correction และ Correction เป็น single-line read-only text.
+- รวม Primary Computation MIRROR blocks, RK/TK/DK และ output ให้ใช้ olive palette เดียวกันทั้ง night/day; คง output labels ตำแหน่งเดิมและจัดค่ากึ่งกลาง. Viewport แคบใช้ ellipsis พร้อม title/accessible label โดย CONTROL และ HUB ไม่เปลี่ยน.
+- Validation: frontend tests 250/250, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-20 | frontend/docs | Black neon DUAL MIRROR palette
+
+- คง layout และ single-line typography ของ DUAL MIRROR Primary Computation เดิม แต่เปลี่ยน controls, Correction, RK/TK/DK, output และ Header/Footer actions เป็นพื้นดำ ขอบ/เงาเขียวนีออน.
+- ใช้ palette เดียวกันทั้ง Night/Day เฉพาะบล็อก MIRROR; HUB, DUAL CONTROL, calculation, Firing Sheet และ workflow ไม่เปลี่ยน.
+- Validation: frontend tests 250/250, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-20 | frontend/docs | State-mapped DUAL MIRROR glow
+
+- คง layout/read-only ของ DUAL MIRROR Primary Computation แต่ลด base blocks เป็นพื้นดำ ขอบ olive บาง ไม่มี outer glow ทั้ง Night/Day.
+- จำกัด glow ไว้ที่ Correction, `ENTRY RG`, directional correction ที่ active, `DEFL ที่ใช้ยิง`, `QE` และ `TI` เมื่อใช้ time fuze; ตัด glow จาก CHG/Angle/Shell/Fuze/Special Correction, RK/TK/DK, `CHT RANGE`, `CHT DF`, `เวลาแล่น` และ directional correction ที่ inactive.
+- สี glow สืบทอด state ของ Primary Computation: setup เขียว, linked/ready เหลืองอำพัน และ EOM แดง; Header/Footer action กลับไปใช้สี action ปกติ.
+- Validation: frontend tests 250/250, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | Observer CFF single-surface workflow
+
+- ปรับ Call for Fire modal เฉพาะ Observer เป็น single surface คั่น Transmission 1–3 ด้วยเส้น พร้อม footer `ส่งคำขอยิง` ที่มองเห็นตลอด; หน้ายืนยันแสดงข้อมูลตาม transmission และตรึง `ย้อนกลับ / ยืนยันส่ง CFF` ใน footer โดย HUB/Classic และ API payload เดิมไม่เปลี่ยน.
+- Transmission 1 เลือก ศอย. ด้วย Call Sign + นามหน่วย แสดงต้นทาง/Warning Order เป็น read-only และใช้ชื่อวิธี Adjust Fire ภาษาไทยที่ map เข้าค่า canonical เดิม; Transmission 2 ใช้ Grid/Polar/Shift toggle กับ field ตาม method; Transmission 3 จัด Target Description, Size/Projectile/Fuze และ Method/Remark/Danger Close เป็นสามบรรทัด. Suppression modes ใช้ surface เดียวกันและตัดปุ่มล้างออก.
+- เพิ่ม responsive reflow, single internal scroll owner, control ขั้นต่ำ 44px, focus/ARIA/reduced-motion states และ regression tests สำหรับ observer adjust-fire labels; ค่า input/select/read-only/confirmation จัดกึ่งกลางโดยคง label ชิดซ้าย.
+- เปลี่ยนหน้ายืนยัน Observer CFF จาก field grid เป็นประโยควิทยุ plain text แยก Transmission 1–3; suppression แสดงเฉพาะ Transmission ที่เกี่ยวข้องและไม่สร้าง section ว่าง โดยคง sticky footer และ payload เดิม. เพิ่ม formatter tests สำหรับ Grid/Polar/Shift, zero, optional fields, Danger Close และ suppression.
+- Validation: frontend tests 269/269, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+- ปรับวิธี Adjust Fire ของ Observer และ FDO ให้เริ่มที่ required placeholder `เลือกวิธีปรับการยิง`; Observer บล็อก confirm/submit และ FDO บล็อก Fire Order พร้อม required state สีแดงจนเลือก. เพิ่ม `ปรับการยิงปกติ` โดย reuse canonical `adjustFireMethod = "none"` เพื่อรักษา legacy computation และให้ confirmation/read-only แสดงชื่อใหม่แทน `-`.
+- Validation ของการปรับวิธี Adjust Fire: frontend tests 270/270, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | FDO HUB tablet panel flow
+
+- แก้ FDO normal HUB ต่ำกว่า `1200px` ให้ Unit selector และทุก Panel เรียงลงตาม workflow เดิม พร้อมกำหนด HUB surface เป็น vertical scroll owner เพื่อเลื่อนถึง `GUNLINE STATUS` ได้ครบ.
+- แก้ nested column grid ที่ทำให้ `CFF/TGT LIST` และ `PRIMARY COMPUTATION` ยุบหาย โดย flatten wrapper เฉพาะ FDO tablet/mobile และกำหนดให้ Panel ทั้งสองเป็นแถวอิสระใน scroll flow.
+- เพิ่ม minimum height ให้ Chart, Primary Computation, Correction, Safety-T และ Gunline Status บน Tablet; mobile ใช้ลำดับเดียวกันพร้อม safe-area ด้านล่างและ desktop `≥1440px` คง layout เดิม.
+- Validation: frontend tests 275/275, production build และ `git diff --check` ผ่าน; headless Chrome ที่ `1024×768` ยืนยัน `CFF/TGT LIST` สูง `222px`, `PRIMARY COMPUTATION` สูง `502px`, surface มี vertical overflow และเลื่อน Panel สุดท้ายเข้ามาใน viewport ได้. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | Observer next-action simplification
+
+- เปลี่ยน nested modal หลังผลตรวจเป็น `การปฏิบัติต่อไป`; AF เหลือ toggle 4 รายการกับปุ่มพื้นดำ `บันทึกหลักฐานฯ` ส่วน FFE คงเฉพาะ `ยิงซ้ำ / จบภารกิจ`. ย้าย `กส. / ชนวน / นัด` ออกจาก modal นี้และคงไว้เฉพาะขั้นผลการแก้.
+- เปลี่ยน `ยิงซ้ำ` ให้เข้าขั้นผลการแก้ก่อนบันทึก โดยล็อก กส./ชนวนจากหลักฐานยิงก่อนหน้า เปิดแก้เฉพาะจำนวนนัด ซ่อน correction axes และคง payload ตัวแก้เป็น `null`; ปุ่มหลักฐานเปิดได้ตลอดและแสดง empty state เมื่อยังไม่มีนัดที่ใช้คำนวณ.
+- เพิ่ม regression tests สำหรับ AF/FFE action set และ repeat-fire action classification. Validation: frontend tests 275/275 และ production build ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+- ตรวจ incident `AA1050` ผลการแก้นัดที่ 3: canonical `MissionRound` ถูกบันทึกครบใน exact Unit + FP (`ซ้าย 30 / ลด 200`) และ `CORRECTION_SAVED` alert ถูกสร้างตาม transaction. Alert ไม่ค้างในคิว FDO ปลายทางเพราะ FDO ระดับพันรับทราบแทนสถานีปลายทางแล้วตาม station-level proxy acknowledgement; record หลักไม่ถูกลบและยังอยู่ใน mission snapshot.
+
+## 2026-11-22 | frontend/docs | DUAL selected CFF neon and single-surface detail
+
+- Firing Chart กลางของ DUAL รวม CFF selection จาก LEFT/RIGHT, ตัด mission id ซ้ำ และวาด marker ที่เลือกด้วยแดงนีออนคงที่พร้อม label/detail ครบ โดยไม่เปลี่ยน hidden preference หรือ persisted workspace.
+- เปลี่ยน DUAL CFF DETAILS ให้ใช้ embedded summary โดยตรง และจัด HUB/DUAL modal กับ Classic CFF rail เป็น single surface ที่แบ่งทุก field/section ด้วยเส้น; คง edit/save/record action และ payload เดิม.
+- Validation: frontend tests 284/284, production build และ `git diff --check` ผ่าน; headless Chrome ยืนยันที่ `1024×768` ว่า field อยู่ 2 คอลัมน์ และที่ `375×812` ยุบเป็นคอลัมน์เดียว โดยทั้งสองขนาดเส้นแบ่งต่อเนื่อง, action สูง `44px` และไม่มี horizontal overflow. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | Observer EOM, footer, and Warning Order styling
+
+- ตัด viewport glow, pulse, box-shadow และ text-shadow ของสถานะ Observer EOM โดยคง label พื้นแดง `จบภารกิจ`, canonical status และ interaction อื่นเดิม.
+- เอาปุ่ม `แก้ไขคำขอยิง` ออกจาก Observer footer; จัด `แผ่นบันทึกการยิง` และ `ส่งคำขอยิงใหม่` เป็นสองแถวเต็มความกว้าง พร้อมคง permission ของ Record เดิม.
+- เปลี่ยนเฉพาะแถบ `WARNING ORDER` ใน Observer summary เป็นพื้น/ขอบแดงและตัวอักษรดำทุกประเภท โดยไม่กระทบ shared CFF modal หรือ FDO.
+- Validation: frontend tests 288/288, production build และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | DUAL compact operations stack
+
+- ปรับสัดส่วนแนวตั้งของ LEFT/RIGHT wide workspace เป็น `Context 10% / FP-Observer 15% / CFF-TGT 15% / Primary Computation 25% / Gunline Status 15% / Log-Safety-T 20%`; breakpoint ต่ำกว่า `1440px` ยังเรียงลงและเลื่อนภายใน surface ได้.
+- ลดความสูง context/FP/CFF records, จัด context เป็น `label 30% / value 40% / MIRROR-CONTROL 30%`, ทำ FP metadata เป็นบรรทัดเดียว และคง touch target `44px` บน mobile.
+- ทำ CONTROL Primary Computation ใช้ compact geometry เดียวกับ MIRROR, เพิ่ม `เวลาแล่น`, เปลี่ยน `ENTRY RG: CHT` เป็น `ENTRY RG`, เรียง output แปดช่องบรรทัดเดียว และใช้ปุ่ม `ดูแผ่นบันทึกการยิง` เขียวนีออน.
+- เพิ่ม Gunline Status ที่ผูก exact Unit + FP + Mission ของแต่ละ side (CONTROL ใช้สิทธิ์เดิม, MIRROR read-only), ย้าย Search/Refresh ของ Log ไป header และซ่อน `ONLINE / USERS / MET / NO MET` เฉพาะหน้า DUAL.
+- ไม่เปลี่ยน calculation, API, payload, Fire Order/Gunline/Safety canonical state หรือ permission เดิม.
+- Validation: frontend tests `288/288`, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size. Browser automation host ไม่พร้อมใช้งาน จึงตรวจ visual runtime ผ่าน build/static responsive rules ในรอบนี้.
+
+## 2026-11-22 | frontend/docs | DUAL equal computation rows and dynamic Gunline columns
+
+- ขยาย Primary Computation ให้เต็ม panel ด้วย visual row สูงเท่ากัน 5 แถว; Correction span สอง parent tracks และใช้ gap เดียวกันเพื่อให้ Correction กับ RK/TK/DK สูงเท่ากับ Controls, Outputs และ Footer จริงทั้ง CONTROL/MIRROR.
+- เปลี่ยน Gunline Status เฉพาะ DUAL จากค่าคงที่ 4 คอลัมน์เป็นหนึ่ง dynamic column ต่อ status record (`N ปืน = N columns`) ในแถวเดียวเต็มความกว้าง โดยคงข้อความ `GUN N / status` สองบรรทัดและ internal overflow เมื่อจำนวนปืนเกินพื้นที่.
+- ไม่เปลี่ยน computation, Gunline polling, READY/FIRE permission, API, payload หรือ persisted state.
+- Validation: frontend tests `288/288`, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | backend/frontend/docs | Gunline EOM precedence
+
+- ให้ canonical EOM ของ exact Mission + Unit + FP ชนะ evidence gate ใน `GET /gunline/status` และ Gun eligibility เพื่อไม่แสดง `รอส่งหลักฐานนัดที่ N` หลังจบภารกิจ.
+- HUB/DUAL Gunline Status แสดงแถบแดงเต็มความกว้าง ตัวอักษรดำ `จบภารกิจ / END OF MISSION`, ซ่อน FIRE/RESET และคงสถานะรายปืนเป็น read-only; การยกเลิก EOM คืน controls จาก scenario state แบบ realtime.
+- Validation: backend tests `184/184`, frontend tests `288/288`, production build และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | UNIT DETAIL 20/20/60 layout
+
+- ปรับ UNIT DETAIL modal บนจอกว้างเป็น `Section 20% / Record 20% / Detail 60%` ด้วย nested grid `1:4` และ `1:3`; breakpoint `≤1100px` ยังคงเรียงลงเต็มความกว้างเหมือนเดิม.
+- Validation: frontend tests `288/288`, production build และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | frontend/docs | Firing Unit single-surface gun layout
+
+- จัดข้อมูล Firing Unit ห้าช่องเป็นแถวเดียวบนจอกว้าง ย้ายจำนวนกระบอก/ปืนหลักเป็นแถวถัดไป และรวมแผนภาพกับตารางรายกระบอกไว้ใน single surface.
+- ตารางใช้ `#N`, tag ปืนหลัก, `ตร.` จาก MVV, ระยะลดเหลื่อมสองแกนในช่องเดียว, toggle เฉพาะคำ `มว.1/มว.2` และ Gun User; ตัดข้อความ scale ซ้ำออกจากแผนภาพ.
+- เพิ่ม `gunMvvs[].platoon` แบบ backward-compatible โดยข้อมูลเดิมแบ่งครึ่งอัตโนมัติ และตีความ MVV ว่างเป็นศูนย์ในการบันทึก/ค่าเฉลี่ยทุก computation surface โดยยังไม่เปลี่ยน Fire Order หรือ Gunline workflow.
+- Validation: frontend tests `292/292`, production build, runtime visual/read-only/edit review และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-22 | database/backend/frontend/docs | FDC Firing Unit assignment and operational scope
+
+- เพิ่ม direct `FireStation → FiringUnit` assignment แบบ one-FDC-per-Unit พร้อม migration ที่ไม่ backfill; การสร้าง/แก้ FDC ต้องเลือกอย่างน้อย 1 หน่วยและป้องกัน stale update, assignment ซ้ำ, cross-Scenario และการลบหน่วยสุดท้ายแบบ serializable.
+- Operational scope ใช้ union ของ direct units ตลอด Lower Level subtree; HUB จำกัด FDO/COMPUTER ตาม Owner subtree, DUAL จำกัดตาม FDC ของแต่ละ side และ Classic จำกัดตาม Destination FDC. เปลี่ยน FDC/Unit แล้วล้าง downstream context ที่ไม่สอดคล้อง.
+- Backend บังคับ scope ซ้ำสำหรับ Fire Mission Processing setup, Precision Registration reassign และ Fire Order issue รวม payload legacy ที่ไม่มี FP; CFF/alert routing และ issued snapshots เดิมไม่เปลี่ยน.
+- UNIT DETAIL เพิ่ม multi-select แบบ explicit save; TREE node แสดง Unit แรกมุมขวาบนและ `MORE (+N)` เปิด modal โดยรองรับ day/mobile/ellipsis และ legacy `NO FIRING UNIT`.
+- อัปเดต Fire Mission Processing, Fire Order และ responsive-web rules. Validation: Prisma format/validate/generate ผ่าน, backend tests `190/190`, frontend tests `297/297`, production build และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size. ไม่ได้ตรวจ visual runtime เพราะ frontend server/session สำหรับ feature surface ไม่ได้เปิดอยู่.
+- Incident follow-up: หน้า Scenario ตอบ 500 เพราะ local `fdc_db` ยังไม่ได้ apply migration ใหม่; รัน `prisma migrate deploy` สำเร็จแล้วและยืนยัน `Database schema is up to date`, relational Scenario query ที่ include FDC/Firing Unit ผ่านโดยไม่เกิด Prisma error.
+
+## 2026-11-23 | frontend/backend/data/docs | DUAL Firing Sheet issued Unit label repair
+
+- แก้ Firing Sheet command cells 67/77/118 ให้ `BATTERY` ใช้ชื่อ Firing Unit จาก issued Fire Order snapshot แทน fallback/hardcode `ร้อย.472`; summary view ใช้ resolver เดียวกันและคง canonical Unit-to-Fire อื่นเดิม.
+- เพิ่ม backfill แบบ dry-run/`--apply` ที่แก้เฉพาะคำนำหน้าชื่อหน่วยในสาม cell โดยไม่แตะค่าคำนวณหรือ cell อื่น; ซ่อม 13 จาก 23 sheets รวม AA1051 ใน transaction และตรวจซ้ำเหลือ 0.
+- AA1051 หลังซ่อม: Cell 67/77 เป็น `ร้อย.473 #1 ① รบ. ช.ไว`, Cell 118 เป็น `ร้อย.473 ①`; Fire Order/Setup/Snapshot เดิมยังผูก Unit 473 และ FP 473.
+- Validation: frontend tests `306/306`, backend tests `195/195`, production build, backfill verification และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | frontend/backend/docs | DUAL Gunline simulation visibility and authority
+
+- แสดง toggle `เปิดใช้งานจำลองปืน` ใน `GUNLINE STATUS` ของ DUAL ทั้ง CONTROL/MIRROR; MIRROR, context ไม่ครบ และ EOM แสดง disabled พร้อมเหตุผลแทนการซ่อน.
+- ให้ ADMIN/FDO ใน DUAL CONTROL จำลองปืนตาม exact FDC ของ LEFT/RIGHT ได้โดยไม่บังคับ owner; backend ยังคงตรวจ FDC subtree, Unit, FP, Mission, Shot, Active FP, eligibility, evidence gate และ EOM. HUB คงกฎ owner เดิม.
+- เพิ่ม regression tests สำหรับ DUAL ADMIN/FDO, MIRROR/incomplete context และปฏิเสธ COMPUTER ใน DUAL CONTROL.
+- Validation: backend tests `202/202`, frontend tests `316/316`, production build และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | frontend/backend/docs | Gunline control terminology
+
+- เปลี่ยนชื่อ toggle ใน `GUNLINE STATUS` ของ HUB/DUAL เป็น `ควบคุมปืน`; เมื่อ ON ผู้มีสิทธิ์กดกล่องปืนเพื่อสลับ `READY ↔ HOLD` แทน Gun User โดย audit ยังคงผู้กดจริง.
+- ปรับ tooltip, accessible label, disabled reason และ backend error copy ให้ใช้คำเดียวกัน โดยคง API code, permission, evidence gate และ local preference key เดิมเพื่อไม่รีเซ็ตค่า ON/OFF ของผู้ใช้.
+- Validation: backend tests `202/202`, frontend tests `316/316`, production build, syntax check และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | frontend/backend/docs | Gunline per-gun READY control context
+
+- แก้กล่องปืนในโหมด `ควบคุมปืน` ที่ถูก disabled เมื่อ `FiringUnit.activeFiringPointId` ไม่ตรงกับ FP ของ Fire Order แม้ exact Unit/FP/Mission/Shot และหลักฐานถูกต้อง.
+- Operator control ของ HUB/DUAL ใช้ exact selected panel context และ Fire Order เป็น authority; Gun User mobile ยังคงยึด Active FP และ backend revalidation เดิม.
+- คง evidence gate, eligibility, EOM, FIRED และ FDC subtree permission ทั้งหมด พร้อมแสดงสาเหตุ READY gate ของปืนที่ต้องยิงใน panel แทนการซ่อนไว้เฉพาะ tooltip.
+- Validation: verified current 6-gun record เปิด READY ได้ `6/6`, backend tests `204/204`, frontend tests `316/316`, production build และ syntax check ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | backend/docs | DUAL right-side Gunline context
+
+- แก้ AA1052 ฝั่งขวา Unit 473 / FP 473 ที่ Gunline control ถูกปิด เพราะ Fire action resolver อ่าน `mission.fireOrder` ของสมาชิก LEFT 472 แทน issued setup ของ exact pair.
+- Fire action เลือก `MissionFiringPointSetup.controls.issuedFireOrder` ของ Unit+FP ปัจจุบันก่อน และ fallback สมาชิก exact pair ใน `massFire.members` สำหรับข้อมูลเก่า; ฝั่งซ้าย/ขวาจึงมี shot/READY/FIRE state แยกกัน.
+- คง exact-context validation, FDC authority, evidence gate, EOM, eligibility และ Gun User Active FP behavior เดิม.
+- Validation: verified AA1052 RIGHT Unit 473 / FP 473 เปิด READY ได้ `6/6`, backend tests `205/205`, frontend tests `316/316`, production build และ syntax check ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | backend/frontend/docs | FDO Gunline READY/HOLD aggregation
+
+- เปลี่ยน staff Gunline alert จากความคืบหน้ารายปืนเป็น state card ระดับ exact `Mission + Unit + FP + Shot`: มี eligible gun HOLD ให้แจ้ง HOLD ทันที, ทุก eligible gun READY/FIRED จึงแจ้ง READY และสถานะ PENDING ถอน card เดิม. READY/HOLD/RESET persist การเปลี่ยนสถานะและ alert ใน serializable transaction เดียวกัน แล้ว emit หลัง commit; Gun User alert และ interaction เดิมไม่เปลี่ยน.
+- DUAL Mass Fire ส่ง unit card exact ไป Direct Lower FDC และแสดงใน panel ของฝั่งนั้น; Higher FDC/พื้นที่กลางได้รับ group summary ใบเดียวเมื่อ Lower ทุกหน่วย READY หรือทันทีเมื่อหน่วยใด HOLD. Group sender ใช้ `Higher FDC call sign - massFireUnitName`; group ส่งขึ้น ancestor เท่านั้นและไม่กระจายกลับลง Lower/sibling.
+- เพิ่ม delivery policy `EXACT` และ `UPWARD`, รองรับ Higher FDO รับทราบ unit card จาก DUAL panel โดยไม่ทำให้ card ปรากฏใน Higher HUB, ซ่อน legacy `GUN_READY_PROGRESS` และทำ inactive realtime revision ถอน card ที่เปิดอยู่.
+- เพิ่ม HOLD tone สีส้มพร้อม icon/text/border และคง card geometry เดียวกันใน HUB/DUAL, party contract 4 บรรทัด และการกดตรงไหนก็รับทราบ. อัปเดต `alert.md` และ Fire Mission Processing mirror ให้เป็นกติกากลาง.
+- Validation: backend tests `210/210`, frontend tests `317/317`, targeted syntax/tests และ production build ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | database/backend/frontend/docs | Mass Fire EOM group lifecycle
+
+- เปลี่ยน canonical EOM ของ Mass Fire ให้ปิดทั้งกลุ่ม 2 Unit+FP แบบ atomic ไม่ว่ากดจาก FDO, Observer, M17/TPQ หรือแก้ Record เดิมเป็น EOM; trigger member คง Record Evidence/ผลการแก้ ส่วน companion member สร้าง lifecycle-only EOM (`ammo.count=0`, `gunDispatchRequired=false`) และส่ง persistent Gun EOM alert แยกตาม exact context ของทั้งสองหน่วย.
+- เปลี่ยนการยกเลิก EOM ของ Mass Fire ให้ลบทั้ง 2 contexts ใน transaction เดียว, คืน mission status เพียงครั้งเดียว และส่ง alert ยกเลิกให้ Gun ทั้งสองหน่วย. สิทธิ์จำกัดเฉพาะ ADMIN หรือ FDO Owner ของ Higher FDC; UI ใช้ข้อความ/confirmation `ยกเลิก EOM ทั้งกลุ่ม` และซ่อน action จากผู้ไม่มีสิทธิ์. Fire Order ปกติยังคง lifecycle exact pair เดิม.
+- เพิ่ม response metadata `eomScope`, `massFireGroupId`, `affectedEomContexts` และรายการ EOM rounds/ids; socket `round:updated` ส่งทุก context ที่ได้รับผลเพื่อให้ DUAL ซ้าย/ขวาและ Gunline refresh พร้อมกัน.
+- เพิ่ม backfill แบบ dry-run/`--apply`; ซ่อม AA1052 โดยเพิ่ม EOM lifecycle-only ให้ Unit 473 / FP 473 พร้อม Gun alerts 6 กระบอก โดยคง EOM/Record เดิมของ Unit 472. ตรวจ apply รอบสองเป็น no-op และ audit หลังซ่อมพบ EOM 2 contexts กับ alert ครบ 12 กระบอก.
+- อัปเดต Fire Mission Processing, alert และ responsive rules พร้อม regression tests สำหรับ group resolver, metadata validation, cancel permission และ action key. Validation: backend tests `213/213`, frontend tests `320/320`, production build, syntax check, backfill verification และ targeted `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | backend/frontend/docs | Higher FDC Mass Fire sheet dispatch and group FIRE
+
+- ปุ่ม `เปิด Firing Sheet รวม` เปิด modal เดียวพร้อมแท็บ `LEFT / RIGHT / HIGHER`; socket refresh รักษาแท็บเดิม, Higher summary คง read-only และ ADMIN/Owner ของ Higher หรือ Direct Lower FDC ส่งหลักฐานจาก member sheet ได้หลัง backend ตรวจ ownership ซ้ำ.
+- เพิ่ม status/FIRE API ระดับ Mass Fire group โดยตรวจ exact Unit+FP ของสมาชิกทั้งสอง, actual shot เดียวกัน, evidence/READY และ EOM ก่อนเปิดปุ่ม. การยืนยัน FIRE update commands, สร้าง `MissionFireEvent` สอง exact contexts และ persist alerts ใน serializable transaction เดียว; expected-shot retry ที่ครบแล้ว idempotent และไม่ยิงนัดถัดไป.
+- DUAL Firing Chart issued footer คงแถวบน `เปิด Firing Sheet รวม / ยกเลิกทั้งกลุ่ม` และเพิ่มปุ่ม `FIRE` neon red เต็มความกว้างด้านล่าง พร้อม disabled reason, realtime refresh, offline reconciliation, focus-visible และ touch target 44px.
+- อัปเดต Firing Sheet, Fire Mission Processing, Alert และ responsive-web rules. Validation: backend tests `220/220`, frontend tests `332/332`, production build, syntax checks และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-23 | backend/data/docs | Mass Fire RIGHT evidence companion repair
+
+- แก้ member Firing Sheet ฝั่งขวาที่ไม่มีปุ่มส่งหลักฐาน เพราะ legacy `ยิงซ้ำ` มี canonical `MissionRound` เฉพาะฝั่งซ้าย แม้ worksheet จะ project แถวฝั่งขวาเพื่อแสดงยอดได้.
+- เพิ่ม analyzer/backfill แบบ dry-run/`--apply` สำหรับสร้าง repeat companion ใน exact `Unit + FP`, เติม `massFireGroupId + massFireActionId` ชุดเดียวกัน และตรวจซ้ำแบบ idempotent; virtual row ยังคง read-only และห้ามยืม `roundId` ข้ามหน่วย.
+- ซ่อม AA1053: เพิ่ม round `Unit 473 / FP 473` สำหรับนัด 2–4, ตรวจ projection ไม่เป็น virtual และ Gun evidence eligibility เป็น `true`; dry-run หลังซ่อมเหลือ incomplete stage `0`.
+- Validation: backend tests `222/222`, frontend tests `332/332`, production build, syntax checks, backfill idempotency และ `git diff --check` ผ่าน; build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-26 | database/backend/frontend/docs | Firing Unit platoon split
+
+- เพิ่ม `แยกหมวดปืน` ใน Unit Detail พร้อม confirmation modal; สร้าง child Firing Unit `มว.1 / มว.2` จริงโดยคง source unit, เลขปืนจริง, MVV และ membership เดิม. Child มีปืนหลัก/ระยะลดเหลื่อมอิสระและเริ่มโดยไม่มี Active FP; source/child ในชุดแยกยังลบไม่ได้.
+- Fire Order ของ source/child fix Element 1 เป็น `BATTERY`; Gunline ใช้ command identity รวม Firing Unit, รองรับเลขปืนแบบ sparse และส่ง command/direct alert/persistent alert ของ child ไป Gun User mapping เดิมที่ source ตามเลขปืนจริง.
+- เพิ่ม self relation/migration `FiringUnit.parentFiringUnitId + platoonKey`, split API แบบ idempotent/serializable, UI grouping/cue/responsive/day mode และ regression tests. Apply migration กับ local `fdc_db` สำเร็จและยืนยัน schema up to date.
+- Validation: Prisma validate/generate ผ่าน, backend tests `227/227`, frontend tests `334/334`, production build และ syntax checks ผ่าน. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-26 | operational test/data | Observer FFE routing to split 473 FDCs
+
+- ทดสอบ Scenario `ทดสอบระบบ` ผ่าน UI ด้วย role จริง: FDO สร้าง FDC และ OBSERVER ส่ง Call For Fire แบบ `FIRE FOR EFFECT`.
+- ถอด child unit ออกจาก `ร้อย.ป.473` เดิมโดยคง parent unit ไว้ แล้วสร้าง `TEST-473-1 / ศอย.ทดสอบ 473 มว.1` ผูก `ร้อย.ป.473 มว.1` กับ Owner `fdo`, และ `TEST-473-2 / ศอย.ทดสอบ 473 มว.2` ผูก `ร้อย.ป.473 มว.2` กับ Owner `computer`.
+- สร้าง Observer test mapping `agent_observer_1126` ไปยัง Observer `obs2` และส่ง `CFF #58` พิกัด `7960 7570`, ALT `520` ไป `TEST-473-1`; ส่ง `CFF #59` พิกัด `8096 7599`, ALT `350` ไป `TEST-473-2`.
+- Verification: success modal ยืนยัน CFF `#58/#59`; database ยืนยันทั้งสองเป็น `PENDING`, `warningOrder=FIRE FOR EFFECT`, สร้างโดย role `OBSERVER`, destination/พิกัด/direct Firing Unit ตรงตามที่กำหนด.
+
+## 2026-11-26 | backend/frontend/docs | Mass Fire single Adjusting Element lifecycle
+
+- เปลี่ยน Mass Fire `ADJUST FIRE` ให้ Element 2 เป็น DDL รวม Gun User assignments ของ LEFT/RIGHT และเลือกได้เพียง 1 กระบอก; backend revalidate exact Unit+FP+gun และ freeze `massFire.adjustingContext` โดย member อีกหน่วยเป็น standby.
+- ช่วง Adjust ใช้ READY/HOLD/FIRE, canonical shot, Observer signal และ MissionFireEvent จากปืนที่เลือกเท่านั้น. เมื่อบันทึก `ยิงหาผล` ระบบสร้าง paired rounds และเปลี่ยนเป็นทุกกระบอกของสองหน่วย; repeat หลัง Effect สืบ scope นี้ ขณะที่ legacy group ไม่มี metadata ใหม่คง behavior เดิม.
+- Firing Sheet และ ammo projection นับ initial/pre-effect repeat เฉพาะ Unit ที่เลือก แล้วนับ `ต่อปืน × gunCount` แยก LEFT/RIGHT ตั้งแต่ Effect. เพิ่ม regression tests สำหรับ phase transition, canonical shot, participant gating และยอดสะสมแยกหน่วย.
+
+## 2026-11-26 | backend/frontend/data/docs | Initial Fire Order evidence lifecycle
+
+- แก้ race condition ที่ Gunline command ถูกสร้างก่อน Firing Sheet ทำให้ initial `recordRows` ว่างและ HUB แสดง `รอส่งหลักฐานนัดที่ 1` ทั้งที่ Fire Order ออกแล้ว: คำสั่งใหม่ freeze `initialEvidence` จาก exact Mission+Unit+FP+Gun, server-issued timestamp, DF/QE และ rounds-per-gun โดยไม่พึ่ง Firing Sheet.
+- ใช้ fail-closed `INITIAL_FIRE_ORDER_EVIDENCE_INCOMPLETE` เพื่อ rollback Fire Order เมื่อข้อมูลบังคับไม่ครบ; Firing Sheet sync เป็น presentation-only และห้าม overwrite immutable DF/QE/shot span. HUB/DUAL refresh Gunline เมื่อ `fireorder:issued`, `firing-sheet:updated` และกลับเข้าแท็บ เพื่อ reconcile state ที่พลาด socket event.
+- เพิ่ม deterministic dry-run/`--apply` backfill และซ่อม Gunline commands เดิม 66 รายการรวม AA1055 ทั้ง 6 กระบอก; verification รอบสองเหลือ repairable `0`, unresolved `0`, และ AA1055 shot 1 ผ่าน evidence gate ครบ `6/6` ด้วย DF 263 / QE 319 / 1 นัดต่อกระบอก.
+- Validation: backend tests `237/237`, frontend tests `339/339`, production build, syntax checks, backfill idempotency และ targeted `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-26 | frontend/docs | HUB right-panel proportions
+
+- ปรับเฉพาะ normal HUB desktop right column จาก `CORRECTION / SAFETY-T / GUNLINE STATUS = 56/34/10` เป็น `50/30/20`; คอลัมน์ขวายังคงกว้าง `30%`, gap `8px`, Gunline minimum `78px` และไม่เปลี่ยน DUAL หรือ stacked tablet/mobile flow.
+- Validation: frontend production build และ targeted `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-26 | database/backend/frontend/docs | Fire mission flow integrity hardening
+
+- ยก canonical execution identity เป็น `Mission + Firing Unit + Firing Point` ตลอด setup, Fire Order, Firing Sheet, round, Gun command, evidence dispatch, FIRE และ EOM; normal issue สร้าง relational sheet identity กับ Initial Fire Order evidence ใน transaction เดียว และ legacy context ไม่ครบเป็น read-only/fail-closed.
+- รวม authority ที่ Owner FDC และ descendants เท่านั้น รองรับหนึ่ง user ถือหลาย FDC, ตัด WATCH/Destination ออกจากสิทธิ์ และบังคับ DUAL CONTROL ส่ง selected FDC/surface; READY/HOLD/FIRE ใช้ backend guard เดียวกัน.
+- Staff Fire Order/evidence/FIRE alert เป็น UNIT-scoped exact Unit+FP และ route UPWARD จาก FDC ของ Unit; group summary คง GROUP ที่ Higher. DUAL route exact context ก่อน delivery station.
+- Normal cancel/cleanup แยก exact Unit+FP รวม commands/dispatches/events/alerts; EOM ปกติคง pair lifecycle และ Mass Fire คง group-atomic lifecycle. เพิ่ม read-only integrity report `npm run db:audit-mission-flow -- --scenario=<scenarioId> --strict` เพื่อหา context/sheet/dispatch ค้างโดยไม่แก้ฐานข้อมูลอัตโนมัติ.
+- Validation: targeted authority, alert, exact-context and integrity-audit tests, Prisma validation/generation, full backend/frontend tests, production build และ `git diff --check` (บันทึกผลสุดท้ายใน handoff ของ session นี้).
+
+## 2026-11-26 | backend/docs | Active FP transaction and Unit-context repair
+
+- แก้ `PUT /api/firing-units/:id/active-firing-point` ที่ rollback ทั้ง transaction หลังบันทึก Active FP เพราะ operational alert ยัง query `FireStationOwner.scenarioId_userId` ซึ่งถูกยกเลิกเมื่อหนึ่ง FDO ถือหลาย FDC ได้. Active FP alert เปลี่ยนมายึด direct `FiringUnit.fireStationId`; legacy Unit ที่ยังไม่ผูก FDC fallback ไป assignment ของ actor ได้เฉพาะเมื่อมีเพียงหนึ่งสถานีและห้ามเดาเมื่อมีหลาย FDC.
+- แก้ Firing Sheet resolver ไม่ให้สร้าง normal context key จาก bare Gunline command แล้วปฏิเสธ Mass Fire member sheet ที่ exact Unit+FP ตรงกัน. คำสั่งใหม่ persist `firingSheetContextKey` จาก issued Fire Order; command เก่า fallback ด้วย relational Unit+FP แบบ exact เท่านั้น.
+- ตรวจฐานข้อมูล Scenario จริง: Unit `ร้อย.ป.472` ผูก `ศอย.ร้อย.ป.472`, Active FP `472`, Gun 6 กระบอกครบ; dry transaction สร้าง Active FP alerts ได้ 6 รายการและ rollback โดยไม่เปลี่ยนข้อมูลจริง.
+- Validation: targeted alert/Unit-context tests ผ่าน `17/17`, backend full suite ผ่าน `250/250`, syntax check และ targeted `git diff --check` ผ่าน.
+
+## 2026-11-26 | database/runtime | Restore DUAL Firing Sheet reads
+
+- แก้ modal DUAL Firing Sheet ที่ขึ้น `โหลด Firing Sheet ของ DUAL ไม่ได้`: runtime Prisma client ใช้ canonical sheet fields แล้ว แต่ฐานข้อมูลยังไม่ได้ deploy migration ทำให้ `firing_sheets.firing_unit_id` ไม่มีและ GET Firing Sheets ล้มทั้ง request.
+- ตรวจ preflight แล้วไม่พบ duplicate exact setup, invalid Unit FK หรือ duplicate inferred Special Correction context จากนั้น deploy `20261126000200_canonical_mission_execution_context` สำเร็จ.
+- ตรวจ AA1055 หลัง deploy ได้ NORMAL sheet exact `ร้อย.ป.472 + FP 472`, canonical `contextKey`, cell values 54 ช่อง; Prisma migration status เป็น up to date และ backend health ตอบ `200`.

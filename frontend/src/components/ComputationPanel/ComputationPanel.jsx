@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Check, LockKeyhole, RefreshCw, Send } from 'lucide-react';
 import api from '../../utils/api';
 import { useScenario } from '../../context/ScenarioContext';
 import { useAuth } from '../../context/AuthContext';
@@ -14,7 +15,6 @@ import {
   formatProjectileLabel,
   formatRoundsLabel,
   formatSpecialInstructions,
-  formatUnitToFireLabel,
   formatWarningOrderAbbr,
   FUZE_TYPES,
   getUnitToFireGunCount,
@@ -28,21 +28,46 @@ import { buildCorrectionIdentity, getCorrectionDisplayName } from '../../utils/c
 import { buildFiringTableChargeGroups } from '../../utils/firingTableChoices';
 import {
   buildFiringSheetNameForFireOrder,
-  findFiringSheetForFiringPoint,
+  findFiringSheetForFiringContext,
   formatUnitFiringPointLabel,
   getFireOrderFiringPointId,
+  getFireOrderFiringUnitId,
+  resolveMissionFiringContext,
 } from '../../utils/fireOrderContext';
 import Modal from '../common/Modal';
 import FireOrderPanel from '../FireOrder/FireOrderPanel';
 import { buildLazyZDiagramSvg } from './LazyZDiagram';
 import { CORRECTION_MODE_MET_TO_TARGET, CORRECTION_MODE_MET_VE } from '../../hooks/useMissionComputation';
+import { resolveRoundFiringGunCount } from '../../utils/repeatFireAmmo';
+import {
+  reusePreviousFireComputation,
+  withoutRepeatFireCorrections,
+} from '../../utils/repeatFireEvidence';
+import { resolvePrecisionRegistrationRecord } from '../../utils/precisionRegistration';
+import { buildRecordEvidenceEomWorksheetCells } from '../../utils/endOfMission';
+import { calculateObserverTargetDirection, formatGridWithObserverDirection } from '../../utils/observerTargetDirection';
+import {
+  formatWorksheetCorrectionDisplay,
+  formatWorksheetRecordCommand,
+} from '../../utils/worksheetRecordDisplay';
+import { computeBatteryMvv } from '../../utils/firingUnitGuns';
+import {
+  formatWorksheetBatteryLabel,
+  formatWorksheetUnitToFireLabel,
+  resolveWorksheetFiringUnit,
+} from '../../utils/worksheetUnitContext';
+import { normalizeWorksheetMilsCellValues } from '../../utils/worksheetMils';
+import { loadFiringTableCatalog, loadFiringTableDetail } from '../../utils/firingTableRepository';
+import {
+  buildMassFireComputedValues,
+  buildMassFireDisplayRows,
+  isMassFireMemberOrder,
+} from '../../utils/massFireWorksheet';
 
 const ADJUST_FIRE_METHOD_M17 = 'm17-adjust-fire';
 const ADJUST_FIRE_RECORD_KIND_OBSERVATION = 'observation';
 const ADJUST_FIRE_RECORD_KIND_CORRECTION = 'correction';
 const ADJUST_FIRE_RECORD_KIND_COMBINED = 'combined';
-const NO_DEFLECTION_CORRECTION = 'ไม่แก้';
-const DEFLECTION_NO_CORRECTION_VALUE = '0';
 
 function normalizeMils(value) {
   if (!Number.isFinite(Number(value))) return null;
@@ -194,9 +219,9 @@ function registrationDtgNow() {
 
 function formatCorrectionRange(side, value) {
   if (!side) return '-';
-  if (value == null || value === '') return '-';
-  if (String(value).trim() === DEFLECTION_NO_CORRECTION_VALUE) return '-';
-  return `${side} ${value}`;
+  const displayValue = formatWorksheetCorrectionDisplay(value);
+  if (displayValue === '-') return '-';
+  return `${side} ${displayValue}`;
 }
 
 function getFiringSheetRoundRecordKind(round = {}) {
@@ -215,10 +240,39 @@ function isFiringSheetCorrectionRound(round = {}) {
   return getFiringSheetRoundRecordKind(round) !== ADJUST_FIRE_RECORD_KIND_OBSERVATION;
 }
 
+function getFiringSheetRecordEvidenceResult(round = {}) {
+  const corrections = round?.corrections || {};
+  if (corrections.fireType !== 'จบภารกิจ') return null;
+  const result = corrections.recordEvidenceResult;
+  return result && typeof result === 'object' ? result : null;
+}
+
+function getFiringSheetEffectiveCorrections(round = {}) {
+  const corrections = round?.corrections || {};
+  const recordEvidenceResult = getFiringSheetRecordEvidenceResult(round);
+  if (!recordEvidenceResult) return withoutRepeatFireCorrections(corrections);
+  return {
+    ...corrections,
+    ...recordEvidenceResult,
+    fireType: corrections.fireType,
+    evidenceFireType: corrections.evidenceFireType || 'บันทึกหลักฐานกะกำหนด จภ.',
+  };
+}
+
+function getFiringSheetEffectiveAmmo(round = {}) {
+  const ammo = round?.ammo || {};
+  const recordEvidenceResult = getFiringSheetRecordEvidenceResult(round);
+  if (!recordEvidenceResult) return ammo;
+  return {
+    ...ammo,
+    count: 0,
+    shell: recordEvidenceResult.shell || ammo.shell || null,
+    fuze: recordEvidenceResult.fuze || ammo.fuze || null,
+  };
+}
+
 function formatWorksheetCorrectionValue(value) {
-  const text = String(value ?? '').trim();
-  if (!text || text === '—' || text === NO_DEFLECTION_CORRECTION || text === DEFLECTION_NO_CORRECTION_VALUE) return '-';
-  return text;
+  return formatWorksheetCorrectionDisplay(value);
 }
 
 function worksheetText(value) {
@@ -295,7 +349,7 @@ function normalizeLegacyWorksheetCellValues(cellValues = {}) {
     ? shiftWorksheetCellValues(cellValues, WORKSHEET_LEGACY_SHIFT_START_CELL)
     : cellValues;
   normalized = normalizeFooterUnitMergeWorksheetCellValues(normalized);
-  return repairShiftedWorksheetBodyValues(normalized);
+  return normalizeWorksheetMilsCellValues(repairShiftedWorksheetBodyValues(normalized));
 }
 
 function formatWorksheetLotShort(value) {
@@ -495,9 +549,8 @@ function numberWorksheetCells(cells, startNumber = 1) {
   return { numberedCells, nextNumber };
 }
 
-function formatWorksheetGrid(easting, northing) {
-  if (easting == null || northing == null) return '';
-  return `${easting} ${northing}`;
+function formatWorksheetGrid(easting, northing, direction = null) {
+  return formatGridWithObserverDirection(easting, northing, direction);
 }
 
 function isAdjustFireWarningOrder(value) {
@@ -549,10 +602,6 @@ function getBatteryGunCount(cff = {}, firingUnit = null) {
   return Number.isFinite(count) && count > 0 ? count : null;
 }
 
-function formatWorksheetUnitToFireLabel(value) {
-  return formatUnitToFireLabel(value);
-}
-
 function getWorksheetUnitGunCount(unitToFire, cff = {}, firingUnit = null) {
   return getUnitToFireGunCount(unitToFire, {
     batteryGunCount: getBatteryGunCount(cff, firingUnit),
@@ -565,18 +614,13 @@ function getWorksheetPerGunCount(value, fallback = 1) {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
-function getWorksheetRecordActualAmmoCount(corrections = {}, ammo = {}, fireOrder = {}, cff = {}, firingUnit = null) {
+function getWorksheetRecordActualAmmoCount(corrections = {}, ammo = {}, firingGunCount = 1) {
+  if (corrections.noFire === true || Number(ammo.count) === 0) return 0;
   const perGunCount = getWorksheetPerGunCount(ammo.count, 1);
-  if (corrections.fireType === 'ยิงซ้ำ') {
-    return perGunCount * getWorksheetUnitGunCount(fireOrder.unitToFire, cff, firingUnit);
+  if (corrections.fireType === 'ยิงหาผล' || corrections.fireType === 'ยิงซ้ำ') {
+    return perGunCount * Math.max(1, Number(firingGunCount) || 1);
   }
   return perGunCount || 1;
-}
-
-function formatWorksheetRepeatFireLabel(fireOrder = {}, ammo = {}) {
-  const unitLabel = formatWorksheetUnitToFireLabel(fireOrder.unitToFire);
-  const perGunCount = getWorksheetPerGunCount(ammo.count, 1);
-  return [unitLabel || 'ยซ.', formatCircledNumber(perGunCount)].filter(Boolean).join(' ');
 }
 
 function getWorksheetCell67RoundsPerGun(fireOrder = {}, adjustingElementApplies = false) {
@@ -590,16 +634,16 @@ function getWorksheetInitialFireOrderAmmoCount(cff = {}, fireOrder = {}, firingU
   return roundsPerGun * getWorksheetUnitGunCount(fireOrder.unitToFire, cff, firingUnit);
 }
 
-function formatWorksheetAdjustCommandLabel(fireOrder = {}, currentProjectile = '', currentFuze = '') {
-  const unitLabel = formatWorksheetUnitToFireLabel(fireOrder.unitToFire);
+function formatWorksheetAdjustCommandLabel(fireOrder = {}, currentProjectile = '', currentFuze = '', firingUnit = null) {
+  const unitLabel = formatWorksheetUnitToFireLabel(fireOrder.unitToFire, fireOrder, firingUnit);
   const roundsLabel = formatCircledNumber(parseRoundCount(fireOrder.adjustRounds, 1));
   const projectile = formatProjectileLabel(firstPresent(fireOrder.projectileAdj, currentProjectile));
   const fuze = formatFuzeLabel(firstPresent(fireOrder.fuzeAdj, currentFuze));
   return [unitLabel, fireOrder.adjustingElement, roundsLabel, projectile, fuze].filter(Boolean).join(' ');
 }
 
-function formatWorksheetEffectCommandLabel(fireOrder = {}, currentProjectile = '', currentFuze = '') {
-  const unitLabel = formatWorksheetUnitToFireLabel(fireOrder.unitToFire);
+function formatWorksheetEffectCommandLabel(fireOrder = {}, currentProjectile = '', currentFuze = '', firingUnit = null) {
+  const unitLabel = formatWorksheetUnitToFireLabel(fireOrder.unitToFire, fireOrder, firingUnit);
   const roundsLabel = formatCircledNumber(getWorksheetCell67RoundsPerGun(fireOrder, false));
   const projectile = formatProjectileLabel(firstPresent(fireOrder.projectileEffect, fireOrder.shellFFE, currentProjectile));
   const lotCharge = firstPresent(
@@ -611,6 +655,7 @@ function formatWorksheetEffectCommandLabel(fireOrder = {}, currentProjectile = '
 }
 
 function fireTypeSummary(corrections, ammo, fallbackProjectile, fallbackFuze) {
+  if (corrections.evidenceFireType) return corrections.evidenceFireType;
   const typeMap = { 'ปรับการยิง': 'ปย.', 'ยิงหาผล': 'ยผ.', 'ยิงซ้ำ': 'ยซ.', 'จบภารกิจ': 'จบ' };
   const typeLabel = typeMap[corrections.fireType] || corrections.fireType || 'ปย.';
   const shell = translateAmmoLabel(ammo.shell || fallbackProjectile || '');
@@ -618,14 +663,17 @@ function fireTypeSummary(corrections, ammo, fallbackProjectile, fallbackFuze) {
   const ammoLabel = [shell, fuze].filter(Boolean).join('/');
   const count = Number(ammo.count) || 1;
   const countLabel = count > 1 ? ` ${formatCircledNumber(count)}` : '';
-  return [typeLabel, ammoLabel].filter(Boolean).join(' ') + countLabel;
+  const noFireLabel = corrections.noFire === true ? ' · ไม่ยิง' : '';
+  return [typeLabel, ammoLabel].filter(Boolean).join(' ') + countLabel + noFireLabel;
 }
 
 function getWorksheetAmmoType(entry, fallbackProjectile = '', fallbackFuze = '') {
-  const ammo = entry?.round?.ammo || {};
+  const ammo = getFiringSheetEffectiveAmmo(entry?.round || {});
   const shell = translateAmmoLabel(worksheetText(ammo.shell || fallbackProjectile));
   const fuze = translateAmmoLabel(worksheetText(ammo.fuze || fallbackFuze));
   return {
+    shell,
+    fuze,
     label: [shell, fuze].filter(Boolean).join('/'),
     signature: `${shell}::${fuze}`,
   };
@@ -953,7 +1001,19 @@ function ReadingLine({ title, items }) {
   );
 }
 
-function PrecisionCell({ index, label, value, unit }) {
+function SourceCellBadge({ cell }) {
+  if (cell == null) return null;
+  return (
+    <span
+      className="shrink-0 rounded-sm border border-fdc-grid/80 bg-fdc-black/70 px-1 py-0.5 font-numeric text-[10px] font-bold leading-none tracking-normal text-fdc-muted"
+      title={`อ้างอิง Firing Sheet Cell ${cell}`}
+    >
+      CELL {cell}
+    </span>
+  );
+}
+
+function PrecisionCell({ index, label, value, unit, sourceCell = null }) {
   return (
     <div className="flex h-[56px] items-center justify-between gap-2 border-b border-fdc-grid/80 px-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
@@ -961,6 +1021,7 @@ function PrecisionCell({ index, label, value, unit }) {
         <span className="min-w-0 truncate whitespace-nowrap text-input font-semibold leading-none text-fdc-muted">{label}</span>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
+        <SourceCellBadge cell={sourceCell} />
         <span className="whitespace-nowrap font-numeric text-h2 font-bold leading-none text-fdc-text">{value ?? '—'}</span>
         <span className="whitespace-nowrap text-input leading-none text-gray-500">{unit}</span>
       </div>
@@ -1064,6 +1125,7 @@ export default function ComputationPanel({
   autoSyncWorksheet = false,
   worksheetSyncRevision = 0,
   sheetCellValues = null,
+  firingSheetId = null,
   preserveSavedWorksheetCells = false,
   showWorksheetCellNumbers = true,
   worksheetFontSizeDelta = 0,
@@ -1075,6 +1137,8 @@ export default function ComputationPanel({
   readOnly = false,
   previewSnapshot = null,
   missionOverride = null,
+  currentFiringUnitId = '',
+  currentFiringPointId = '',
   initialFocus = null,
   onRegistrationCorrectionSaved = null,
 }) {
@@ -1113,6 +1177,10 @@ export default function ComputationPanel({
   const [worksheetCorrectionSourceCell, setWorksheetCorrectionSourceCell] = useState('57');
   const [worksheetTooltip, setWorksheetTooltip] = useState(null);
   const [firingSheet, setFiringSheet] = useState(null);
+  const [gunEvidenceDispatchRows, setGunEvidenceDispatchRows] = useState({});
+  const [gunEvidenceLoadState, setGunEvidenceLoadState] = useState('idle');
+  const [gunEvidenceLoadError, setGunEvidenceLoadError] = useState('');
+  const [dispatchingEvidenceRoundId, setDispatchingEvidenceRoundId] = useState('');
   const normalizedM17WorksheetEvidenceRows = useMemo(
     () => normalizeM17WorksheetEvidenceRows(m17WorksheetEvidenceRows),
     [m17WorksheetEvidenceRows],
@@ -1122,17 +1190,90 @@ export default function ComputationPanel({
     [normalizedM17WorksheetEvidenceRows],
   );
   const worksheetSyncSignatureRef = useRef('');
+  const massFireComputationSyncRef = useRef(new Set());
   const initialFocusKeyRef = useRef('');
+  const normalizedUserRole = String(user?.role || '').toUpperCase();
+  const canViewGunEvidence = ['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(normalizedUserRole);
+  const canDispatchGunEvidence = !readOnly && ['ADMIN', 'FDO', 'COMPUTER'].includes(normalizedUserRole);
+  const gunEvidenceRefreshSignature = useMemo(() => JSON.stringify({
+    firingSheetId,
+    sheetCellValues,
+    rounds: (activeMission?.rounds || []).map((round) => ({
+      id: round.id,
+      corrections: round.corrections,
+      ammo: round.ammo,
+    })),
+  }), [activeMission?.rounds, firingSheetId, sheetCellValues]);
+
+  async function loadGunEvidenceDispatches() {
+    if (!worksheetOnly || !activeMission?.id || !firingSheetId || !canViewGunEvidence) {
+      setGunEvidenceDispatchRows({});
+      setGunEvidenceLoadState('idle');
+      setGunEvidenceLoadError('');
+      return;
+    }
+    setGunEvidenceLoadState('loading');
+    setGunEvidenceLoadError('');
+    try {
+      const { data } = await api.get(`/missions/${activeMission.id}/firing-sheets/${firingSheetId}/gun-dispatches`);
+      setGunEvidenceDispatchRows(Object.fromEntries(
+        (data?.rows || []).map((row) => [String(row.roundId), row]),
+      ));
+      setGunEvidenceLoadState('ready');
+    } catch (error) {
+      setGunEvidenceLoadState('error');
+      setGunEvidenceLoadError(error?.response?.data?.error || 'โหลดสถานะการส่งหลักฐานไม่ได้');
+      /* Preserve rows already shown while making the stale/error state explicit. */
+    }
+  }
+
+  useEffect(() => {
+    loadGunEvidenceDispatches();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worksheetOnly, activeMission?.id, firingSheetId, canViewGunEvidence, gunEvidenceRefreshSignature]);
+
+  async function handleDispatchGunEvidence(roundId) {
+    if (readOnly || !activeMission?.id || !firingSheetId || !roundId || dispatchingEvidenceRoundId) return;
+    setDispatchingEvidenceRoundId(String(roundId));
+    try {
+      const { data } = await api.post(
+        `/missions/${activeMission.id}/firing-sheets/${firingSheetId}/rounds/${roundId}/gun-dispatch`,
+      );
+      setGunEvidenceDispatchRows((current) => {
+        const key = String(roundId);
+        const previous = current[key] || {};
+        return {
+          ...current,
+          [key]: {
+            ...previous,
+            eligible: true,
+            shotNumber: data?.shotNumber ?? previous.shotNumber,
+            currentSignature: data?.dispatch?.sourceSignature ?? previous.currentSignature,
+            stale: false,
+            fired: false,
+            requiresRecheck: false,
+            latest: data?.dispatch || previous.latest,
+          },
+        };
+      });
+      await loadGunEvidenceDispatches();
+      toast.success(`${data?.recheck ? 'ตรวจใหม่และ' : ''}ส่งหลักฐานนัดที่ ${data?.shotNumber || '—'} ไป G${(data?.recipientGunNumbers || []).join(', G')} แล้ว`);
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'ส่งหลักฐานไป Gun ไม่สำเร็จ');
+    } finally {
+      setDispatchingEvidenceRoundId('');
+    }
+  }
 
   useEffect(() => {
     let ignore = false;
 
     async function loadTableChoices() {
       try {
-        const response = await api.get('/firing-tables');
+        const catalog = await loadFiringTableCatalog();
         if (ignore) return;
 
-        const grouped = buildFiringTableChargeGroups(response.data, { primaryOnly: true });
+        const grouped = buildFiringTableChargeGroups(catalog, { primaryOnly: true });
 
         setTableChoices(grouped);
         setSelectedTableKey((current) => (current && grouped.some((item) => item.key === current) ? current : ''));
@@ -1161,29 +1302,19 @@ export default function ComputationPanel({
 
       setLoadingTables(true);
       try {
-        const listResponse = await api.get('/firing-tables', {
-          params: {
-            charge: selectedTable.charge,
-            weaponType: selectedTable.weaponType,
-          },
-        });
-
-        const fMeta = (listResponse.data || []).find((item) => item.tableType === 'F');
-        const gMeta = (listResponse.data || []).find((item) => item.tableType === 'G');
-
-        const [fResponse, gResponse] = await Promise.all([
-          fMeta ? api.get(`/firing-tables/${fMeta.id}`) : Promise.resolve({ data: null }),
-          gMeta ? api.get(`/firing-tables/${gMeta.id}`) : Promise.resolve({ data: null }),
+        const [tableF, tableG] = await Promise.all([
+          loadFiringTableDetail(selectedTable.tableIds?.F),
+          loadFiringTableDetail(selectedTable.tableIds?.G),
         ]);
 
         if (ignore) return;
 
         setSelectedTables({
-          F: fResponse.data,
-          G: gResponse.data,
+          F: tableF,
+          G: tableG,
         });
 
-        const curves = Array.from(new Set((fResponse.data?.data || []).map((row) => String(row.curve ?? 0)))).sort();
+        const curves = Array.from(new Set((tableF?.data || []).map((row) => String(row.curve ?? 0)))).sort();
         setSelectedCurve((current) => (curves.includes(current) ? current : (curves[0] || '0')));
       } catch {
         if (ignore) return;
@@ -1283,25 +1414,13 @@ export default function ComputationPanel({
     setCorrectionLineOverride(['totals', 'factors'].includes(nextLineOverride) ? nextLineOverride : null);
   }, [activeMission?.id, activeMission?.fireOrder?.computationSetup, activeMission?.computedData, previewSnapshot, tableChoices]);
 
-  const firingUnit = useMemo(() => {
-    if (!activeMission?.cff) return null;
-    const unit = (scenario?.firingUnits || []).find((item) => item.id === activeMission.cff?.firingUnit?.id) || activeMission.cff?.firingUnit || null;
-    const activePoint = unit?.activeFiringPoint
-      || (Array.isArray(unit?.firingPoints)
-        ? unit.firingPoints.find((point) => String(point.id || '') === String(unit?.activeFiringPointId || ''))
-        : null);
-    if (!unit || !activePoint) return unit;
-    return {
-      ...unit,
-      easting: activePoint.easting ?? unit.easting,
-      northing: activePoint.northing ?? unit.northing,
-      altitude: activePoint.altitude ?? unit.altitude,
-      azimuthOfLay: activePoint.azimuthOfLay ?? unit.azimuthOfLay,
-      deflection: activePoint.deflection ?? unit.deflection,
-      activeFiringPointId: activePoint.id ?? unit.activeFiringPointId,
-      activeFiringPoint: activePoint,
-    };
-  }, [activeMission?.id, activeMission?.cff, scenario?.firingUnits]);
+  const firingContext = useMemo(() => resolveMissionFiringContext({
+    scenario,
+    mission: activeMission,
+    currentFiringUnitId,
+    currentFiringPointId,
+  }), [activeMission, currentFiringPointId, currentFiringUnitId, scenario]);
+  const firingUnit = firingContext.firingUnit;
   const warningOrderLabel = String(activeMission?.cff?.warningOrder || '').trim().toUpperCase();
   const isAdjustFireMission = warningOrderLabel === 'AF' || warningOrderLabel.includes('ADJUST') || warningOrderLabel.includes('ปรับ');
   const precisionRegistrationEnabled = isAdjustFireMission && isPrecisionRegistration;
@@ -1382,13 +1501,10 @@ export default function ComputationPanel({
   const tableGRow = useMemo(() => interpolateRows(filteredGRows, chartRange), [filteredGRows, chartRange]);
 
   // ─── Battery MVV ───────────────────────────────────────────────────────────
-  const batteryMvv = useMemo(() => {
-    const mvvs = firingUnit?.gunMvvs;
-    if (!Array.isArray(mvvs) || mvvs.length === 0) return null;
-    const valid = mvvs.map((g) => g.mvv).filter((v) => v != null && Number.isFinite(Number(v)));
-    if (valid.length === 0) return null;
-    return valid.reduce((sum, v) => sum + Number(v), 0) / valid.length;
-  }, [firingUnit?.gunMvvs]);
+  const batteryMvv = useMemo(
+    () => computeBatteryMvv(firingUnit?.gunMvvs, firingUnit?.gunCount),
+    [firingUnit?.gunCount, firingUnit?.gunMvvs],
+  );
 
   // MVV range correction using col10/col11 at CHT RG
   const mvvRangeCorr = useMemo(() => {
@@ -1454,7 +1570,7 @@ export default function ComputationPanel({
   const selectedTable = tableChoices.find((item) => item.key === selectedTableKey) || null;
   const matchingRegistrationCorrections = useMemo(() => {
     const corrections = scenario?.registrationCorrections || [];
-    const firingUnitId = activeMission?.cff?.firingUnit?.id || firingUnit?.id || null;
+    const firingUnitId = firingUnit?.id || activeMission?.cff?.firingUnit?.id || null;
     return corrections.filter((item) => (
       (!item.firingUnitId || item.firingUnitId === firingUnitId)
       && (!item.weaponType || item.weaponType === selectedTable?.weaponType)
@@ -1638,7 +1754,7 @@ export default function ComputationPanel({
         : correctionMode === CORRECTION_MODE_MET_VE
           ? 'Met + VE'
       : 'ไม่ใช้';
-  const canDeleteRegistrationCorrection = ['ADMIN', 'FDO'].includes(user?.role);
+  const canDeleteRegistrationCorrection = ['ADMIN', 'FDO', 'COMPUTER'].includes(user?.role);
   const registrationRangeK = selectedRegistrationCorrection
     ? parseFactor(selectedRegistrationCorrection?.data?.factors?.rk)
     : selectedMetCorrection && activeCorrectionPolicy.selectedLine === 'factors'
@@ -2045,7 +2161,20 @@ export default function ComputationPanel({
     if (!activeMission) return;
     const sheetFireOrder = issuedFireOrder || activeMission.fireOrder || {};
     const sheetFiringPointId = getFireOrderFiringPointId(sheetFireOrder);
-    const existingSheet = findFiringSheetForFiringPoint(firingSheets, sheetFiringPointId);
+    const sheetFiringUnitId = getFireOrderFiringUnitId({
+      computationSnapshot: sheetFireOrder?.computationSnapshot || null,
+      setupDefaults: sheetFireOrder?.computationSetup || sheetFireOrder?.controls || null,
+      mission: null,
+    });
+    if (!sheetFiringUnitId || !sheetFiringPointId) {
+      toast.error('ไม่พบ Unit + FP ของ Fire Order จึงไม่สามารถสร้าง Firing Sheet ได้');
+      return;
+    }
+    const existingSheet = findFiringSheetForFiringContext(
+      firingSheets,
+      sheetFiringUnitId,
+      sheetFiringPointId,
+    );
     const name = existingSheet?.name || buildFiringSheetNameForFireOrder(sheetFireOrder, 'Worksheet');
     const dtg = formatFdcDtg();
     setSavingFiringSheet(true);
@@ -2100,7 +2229,15 @@ export default function ComputationPanel({
       targetNumber: activeMissionLabel,
       missionType: activeMission?.cff?.warningOrder || '',
       targetGrid: activeMission?.cff?.targetEasting != null && activeMission?.cff?.targetNorthing != null
-        ? `${activeMission.cff.targetEasting} ${activeMission.cff.targetNorthing}`
+        ? formatWorksheetGrid(
+          activeMission.cff.targetEasting,
+          activeMission.cff.targetNorthing,
+          activeMission.cff.observerTargetDirection
+            ?? calculateObserverTargetDirection(activeMission.cff.observer, {
+              easting: activeMission.cff.targetEasting,
+              northing: activeMission.cff.targetNorthing,
+            }),
+        )
         : '',
       initialRange: chartRange == null ? '' : expressRange10m(chartRange),
       initialTkh: deflectionToFire ?? '',
@@ -2129,10 +2266,15 @@ export default function ComputationPanel({
     });
   }
 
-  const firingSheetCorrectionRounds = useMemo(
-    () => (activeMission?.rounds || []).filter(isFiringSheetCorrectionRound),
-    [activeMission?.rounds],
-  );
+  const massFireMemberWorksheet = worksheetOnly && isMassFireMemberOrder(activeMission?.fireOrder);
+  const firingSheetCorrectionRounds = useMemo(() => {
+    const correctionRounds = (activeMission?.rounds || []).filter(isFiringSheetCorrectionRound);
+    if (!massFireMemberWorksheet) return correctionRounds;
+    return correctionRounds.filter((round) => (
+      String(round?.firingUnitId || '') === String(firingContext.firingUnitId || '')
+      && String(round?.firingPointId || '') === String(firingContext.firingPointId || '')
+    ));
+  }, [activeMission?.rounds, firingContext.firingPointId, firingContext.firingUnitId, massFireMemberWorksheet]);
 
   const otlTrack = useMemo(() => {
     const rounds = firingSheetCorrectionRounds;
@@ -2149,7 +2291,7 @@ export default function ComputationPanel({
     return rounds.map((round = {}) => {
       const firedE = curE;
       const firedN = curN;
-      const corrections = round.corrections || {};
+      const corrections = getFiringSheetEffectiveCorrections(round);
 
       const otlDir = corrections.observerDirection != null
         ? Number(corrections.observerDirection)
@@ -2186,6 +2328,7 @@ export default function ComputationPanel({
 
       return {
         round,
+        effectiveCorrections: corrections,
         firedE, firedN,
         newE: hasMoved ? newE : null,
         newN: hasMoved ? newN : null,
@@ -2197,7 +2340,9 @@ export default function ComputationPanel({
   }, [firingSheetCorrectionRounds, activeMission?.cff?.targetEasting, activeMission?.cff?.targetNorthing, observer?.easting, observer?.northing]);
 
   // SI ตัวแรกคงที่ตลอดห้วงการปรับ — ดึงจาก savedData ถ้ามี ไม่งั้นใช้ current
-  const initialSite = activeMission?.computedData?.siteData?.site ?? site;
+  const initialSite = activeMission?.fireOrder?.computationSnapshot?.values?.site
+    ?? activeMission?.computedData?.siteData?.site
+    ?? site;
   const recordOfFireFallbackFuze = selectedFuze
     || activeMission?.cff?.fuze
     || activeMission?.fireOrder?.fuzeAdj
@@ -2219,6 +2364,21 @@ export default function ComputationPanel({
 
     for (const entry of otlTrack) {
       const { newE, newN, firedE, firedN } = entry;
+      const effectiveCorrections = entry?.effectiveCorrections
+        || getFiringSheetEffectiveCorrections(entry?.round || {});
+      const recordEvidenceResult = getFiringSheetRecordEvidenceResult(entry?.round || {});
+      if (effectiveCorrections.fireType === 'จบภารกิจ' && !recordEvidenceResult) {
+        results.push(empty(entry));
+        continue;
+      }
+      if (effectiveCorrections.fireType === 'ยิงซ้ำ' && results.length) {
+        const repeated = reusePreviousFireComputation(entry, results[results.length - 1]);
+        if (repeated) {
+          if (repeated.newFsToFire != null) prevFs = repeated.newFsToFire;
+          results.push(repeated);
+          continue;
+        }
+      }
 
       if (firingUnit?.easting == null || firingUnit?.northing == null) {
         results.push(empty(entry));
@@ -2246,8 +2406,8 @@ export default function ComputationPanel({
       const newRg = newGunPolar.distanceMeters;
       const newDir = newGunPolar.directionMils;
       const newChtDf = normalizeMils(baseDeflection + (azimuthOfLay - newDir));
-      const ammo = entry.round?.ammo || {};
-      const isEOMRecord = entry.round?.corrections?.fireType === 'จบภารกิจ';
+      const ammo = getFiringSheetEffectiveAmmo(entry.round || {});
+      const isEOMRecord = effectiveCorrections.fireType === 'จบภารกิจ';
       const isTimeRound = isTimeFuzeType(ammo.fuze);
       const rowUsesTimeFuze = isTimeRound || (isEOMRecord && missionUsesTimeFuze);
 
@@ -2291,17 +2451,17 @@ export default function ComputationPanel({
         : normalizeMils(newChtDf + (metTotalDfCorr ?? (roundDrift + (registrationDkMils ?? 0))));
 
       // USDA rule: FS Corr = (HOB Corr ÷ 10) × ΔFS (signed per wiki ch09 Section VI)
-      const { hobSign, hobM } = parseBurstCorrection(entry.round?.corrections?.correctionBurst);
+      const { hobSign, hobM } = parseBurstCorrection(effectiveCorrections.correctionBurst);
       const deltaFs = fRow?.delta_fs_per_10m_hob ?? null;
       let newFsCorr = null;
       let newFsToFire = null;
       if (rowUsesTimeFuze) {
         const startingFs = prevFs ?? tableTiBase;
         newFsToFire = startingFs;
-        if (!isEOMRecord) {
+        if (!isEOMRecord || recordEvidenceResult) {
           newFsCorr = 0;
         }
-        if (!isEOMRecord && hobM > 0 && hobSign !== 0 && deltaFs != null && startingFs != null) {
+        if ((!isEOMRecord || recordEvidenceResult) && hobM > 0 && hobSign !== 0 && deltaFs != null && startingFs != null) {
           newFsCorr = roundTo((hobM / 10) * deltaFs * hobSign, 0.1);
           newFsToFire = roundTo(startingFs + newFsCorr, 0.1);
         }
@@ -2320,19 +2480,119 @@ export default function ComputationPanel({
     return results;
   }, [otlTrack, filteredFRows, firingUnit, baseDeflection, azimuthOfLay, initialSite, useUserMvvCorr, mvvRangeCorr, weightRangeCorr, drift, observer?.easting, observer?.northing, activeMission?.computedData?.tableReadings?.fuzeSetting, recordOfFireUsesChartRangeOnly, registrationRangeK, registrationTimeK, registrationDkMils, metTotalRangeCorr, metTotalFuzeCorr, metTotalDfCorr, missionUsesTimeFuze, hobCorrBase, selectedMetCorrection]);
 
+  const massFireComputationStatusSignature = useMemo(() => JSON.stringify(
+    Object.values(gunEvidenceDispatchRows || {}).map((state) => ({
+      roundId: state?.roundId,
+      eligible: state?.eligible,
+      reason: state?.reason,
+      computationSourceSignature: state?.computationSourceSignature,
+    })),
+  ), [gunEvidenceDispatchRows]);
+
+  useEffect(() => {
+    if (!massFireMemberWorksheet
+      || readOnly
+      || !canDispatchGunEvidence
+      || !activeMission?.id
+      || !firingSheetId) return undefined;
+
+    const pending = roundComputations.flatMap((entry = {}) => {
+      const round = entry?.round || {};
+      const roundId = String(round?.id || '');
+      const state = roundId ? gunEvidenceDispatchRows[roundId] : null;
+      const fireType = String(entry?.effectiveCorrections?.fireType || round?.corrections?.fireType || '').trim();
+      if (!roundId
+        || !state?.computationSourceSignature
+        || state.eligible
+        || !String(state.reason || '').includes('DF/QE')
+        || fireType === 'ยิงซ้ำ'
+        || fireType === 'จบภารกิจ'
+        || round?.corrections?.noFire === true) return [];
+      const values = buildMassFireComputedValues(entry);
+      if (!values) return [];
+      const syncKey = `${roundId}:${state.computationSourceSignature}`;
+      if (massFireComputationSyncRef.current.has(syncKey)) return [];
+      return [{ roundId, sourceSignature: state.computationSourceSignature, values, syncKey }];
+    });
+    if (!pending.length) return undefined;
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const results = await Promise.allSettled(pending.map(async (item) => {
+          massFireComputationSyncRef.current.add(item.syncKey);
+          await api.put(
+            `/missions/${activeMission.id}/firing-sheets/${firingSheetId}/rounds/${item.roundId}/computed`,
+            {
+              sourceSignature: item.sourceSignature,
+              computed: { values: item.values },
+            },
+            { headers: { 'X-FDC-Background-Sync': 'mass-fire-round-computation' } },
+          );
+        }));
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          massFireComputationSyncRef.current.delete(pending[index].syncKey);
+        }
+      });
+      if (!cancelled && results.some((result) => result.status === 'fulfilled')) {
+        await loadGunEvidenceDispatches();
+        await onSheetCreated?.();
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // loadGunEvidenceDispatches is stable for the mounted worksheet context.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeMission?.id,
+    canDispatchGunEvidence,
+    firingSheetId,
+    massFireComputationStatusSignature,
+    massFireMemberWorksheet,
+    onSheetCreated,
+    readOnly,
+    roundComputations,
+  ]);
+
+  const precisionFireOrder = activeMission?.fireOrder || {};
+  const precisionFiringPointId = getFireOrderFiringPointId(precisionFireOrder);
+  const precisionFiringUnitId = getFireOrderFiringUnitId({
+    computationSnapshot: precisionFireOrder?.computationSnapshot || null,
+    setupDefaults: precisionFireOrder?.computationSetup || precisionFireOrder?.controls || null,
+    mission: null,
+  });
+  const precisionFiringSheet = useMemo(
+    () => findFiringSheetForFiringContext(
+      firingSheets,
+      precisionFiringUnitId,
+      precisionFiringPointId,
+    ),
+    [firingSheets, precisionFiringPointId, precisionFiringUnitId],
+  );
+  const precisionSourceRecord = useMemo(() => {
+    const cellValues = normalizeLegacyWorksheetCellValues(precisionFiringSheet?.cellValues || {});
+    return resolvePrecisionRegistrationRecord(cellValues);
+  }, [precisionFiringSheet?.cellValues]);
+
   const precisionReferenceRound = useMemo(() => {
     if (!roundComputations.length) return null;
-    return roundComputations[roundComputations.length - 1] || null;
+    return [...roundComputations].reverse().find((entry) => {
+      if (entry?.round?.corrections?.fireType === 'จบภารกิจ') return false;
+      return [entry?.newDf, entry?.newEl, entry?.newQe].some((value) => value != null);
+    }) || null;
   }, [roundComputations]);
 
   const precisionRegistrationData = useMemo(() => {
     if (!precisionReferenceRound) return null;
 
-    const adjElevation = precisionReferenceRound.newEl;
-    const adjQe = precisionReferenceRound.adjQe ?? precisionReferenceRound.newQe;
+    const adjElevation = precisionSourceRecord?.dhdElevation ?? precisionReferenceRound.newEl;
+    const adjQe = precisionSourceRecord?.adjustedQe ?? precisionReferenceRound.adjQe ?? precisionReferenceRound.newQe;
     const adjSite = precisionReferenceRound.adjSite ?? initialSite;
-    const adjDf = precisionReferenceRound.newDf;
-    const adjFs = precisionReferenceRound.newFsToFire;
+    const adjDf = precisionSourceRecord?.dhdDf ?? precisionReferenceRound.newDf;
+    const adjFs = precisionSourceRecord?.tiAtElevation ?? precisionReferenceRound.newFsToFire;
     const computedData = activeMission?.computedData || {};
     const computedChartData = computedData.chartData || {};
     const computedResult = computedData.result || {};
@@ -2350,8 +2610,10 @@ export default function ComputationPanel({
     const standardAtAdjEl = adjElevation == null
       ? null
       : interpolateRowsByField(filteredFRows, 'elevation_mils', adjElevation);
-    const rgAtAdjEl = standardAtAdjEl?.range == null ? null : expressRange10m(standardAtAdjEl.range);
-    const tiAtAdjEl = standardAtAdjEl?.fuze_setting_graze == null ? null : roundTo(standardAtAdjEl.fuze_setting_graze, 0.1);
+    const rgAtAdjEl = precisionSourceRecord?.rangeAtElevation
+      ?? (standardAtAdjEl?.range == null ? null : expressRange10m(standardAtAdjEl.range));
+    const tiAtAdjEl = precisionSourceRecord?.tiAtElevation
+      ?? (standardAtAdjEl?.fuze_setting_graze == null ? null : roundTo(standardAtAdjEl.fuze_setting_graze, 0.1));
     const driftAtAdjEl = standardAtAdjEl?.drift_mils == null ? null : roundTo(standardAtAdjEl.drift_mils, 1);
 
     const shdChartRangeRaw = firstPresent(computedChartData.chartRange, chartRange);
@@ -2411,6 +2673,7 @@ export default function ComputationPanel({
         adjSite,
         hobCorr: precisionReferenceRound.hobCorr,
       },
+      sourceCells: precisionSourceRecord?.sourceCells || null,
       lazyZ: {
         rangeAtAdjEl: rgAtAdjEl,
         tiAtAdjEl,
@@ -2432,6 +2695,7 @@ export default function ComputationPanel({
     filteredFRows,
     initialSite,
     precisionReferenceRound,
+    precisionSourceRecord,
     precisionSiteData,
     qe,
     site,
@@ -2487,16 +2751,16 @@ export default function ComputationPanel({
   }, [precisionDeflectionSide, precisionObservedDeflectionValue, precisionWorksheetRange3]);
 
   const precisionWorksheet9 = useMemo(() => {
-    const baseDf = precisionReferenceRound?.newDf;
+    const baseDf = precisionRegistrationData?.dhd?.df;
     const sixMatch = String(precisionWorksheet6 || '').match(/^(ซ้าย|ขวา)\s+(\d+(?:\.\d+)?)$/);
-    if (!Number.isFinite(Number(baseDf))) return '—';
+    if (baseDf == null || !Number.isFinite(Number(baseDf))) return '—';
     if (!sixMatch) return Number(baseDf);
     const correction = Number(sixMatch[2]);
     const nextDf = sixMatch[1] === 'ซ้าย'
       ? Number(baseDf) + correction
       : Number(baseDf) - correction;
     return normalizeMils(nextDf);
-  }, [precisionReferenceRound?.newDf, precisionWorksheet6]);
+  }, [precisionRegistrationData?.dhd?.df, precisionWorksheet6]);
 
   const precisionDiagramData = useMemo(() => {
     if (!precisionRegistrationData) return null;
@@ -2581,7 +2845,7 @@ export default function ComputationPanel({
         registration: {
           sequence: registrationSequence,
           dtg: registrationDtg,
-          adjQe: precisionReferenceRound?.adjQe ?? null,
+          adjQe: precisionRegistrationData?.dhd?.adjQe ?? null,
         },
         source: {
           missionId: activeMission.id,
@@ -2597,15 +2861,15 @@ export default function ComputationPanel({
         },
         siteData: carriedSiteData,
         inputs: [
-          ['CHT RG', precisionRegistrationData?.shd?.range],
-          ['CHT DF', precisionRegistrationData?.shd?.df],
-          ['DHD DF', precisionReferenceRound?.newDf ?? '—'],
-          ['DHD ELEV', precisionReferenceRound?.newEl ?? '—'],
-          ['ADJ QE', precisionReferenceRound?.adjQe ?? '—'],
+          ['CHT RG', precisionRegistrationData?.shd?.range, 87],
+          ['CHT DF', precisionRegistrationData?.shd?.df, 89],
+          ['DHD DF', precisionRegistrationData?.dhd?.df ?? '—', precisionSourceRecord?.sourceCells?.dhdDf],
+          ['DHD ELEV', precisionRegistrationData?.dhd?.el ?? '—', precisionSourceRecord?.sourceCells?.dhdElevation],
+          ['ADJ QE', precisionRegistrationData?.dhd?.adjQe ?? '—', precisionSourceRecord?.sourceCells?.adjustedQe],
           ['CAS', carriedCasDisplay],
-          ['RG @ ELEV', precisionDiagramData?.lazyZ?.rangeAtAdjEl != null ? expressRange10m(precisionDiagramData.lazyZ.rangeAtAdjEl) : '—'],
-          ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—'],
-          ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—'],
+          ['RG @ ELEV', precisionDiagramData?.lazyZ?.rangeAtAdjEl != null ? expressRange10m(precisionDiagramData.lazyZ.rangeAtAdjEl) : '—', precisionSourceRecord?.sourceCells?.rangeAtElevation],
+          ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
+          ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
         ],
         worksheetRows: [
           { index: 1, label: 'ระยะแผ่นเรขา', value: precisionRegistrationData?.shd?.range, unit: '(10 ม.)' },
@@ -2614,7 +2878,7 @@ export default function ComputationPanel({
           { index: 4, label: 'ป.อยู่ ซ้าย/ขวา ศก.ร้อย', value: [precisionDeflectionSide, precisionDeflectionValue || '—'].join(' '), unit: '(5 ม.)' },
           { index: 5, label: 'ระยะที่ยิงได้ (3)', value: precisionWorksheetRange3, unit: '(10 ม.)' },
           { index: 6, label: 'ตัวแก้มุมทิศปืนคลาดศูนย์ (4) ÷ (5) × 1.0186', value: precisionWorksheet6, unit: '(1 มิล)' },
-          { index: 7, label: 'มุมทิศถูกต้องจาก ยฐ.', value: precisionReferenceRound?.newDf ?? '—', unit: '(1 มิล)' },
+          { index: 7, label: 'มุมทิศถูกต้องจาก ยฐ.', value: precisionRegistrationData?.dhd?.df ?? '—', unit: '(1 มิล)', sourceCell: precisionSourceRecord?.sourceCells?.dhdDf },
           { index: 8, label: 'ตัวแก้มุมทิศปืนคลาดศูนย์ (6)', value: precisionWorksheet6, unit: '(1 มิล)' },
           { index: 9, label: 'มุมทิศกำหนด (7) ± (8)', value: precisionWorksheet9, unit: '(1 มิล)' },
           { index: 10, label: 'มุมทิศแผ่นเรขา', value: precisionRegistrationData?.shd?.df, unit: '(1 มิล)' },
@@ -2624,6 +2888,11 @@ export default function ComputationPanel({
         ],
         diagramData: cloneSnapshot(precisionDiagramData),
         diagramSvg: buildLazyZDiagramSvg(precisionDiagramData),
+        sourceCells: {
+          firingSheetId: precisionFiringSheet?.id || null,
+          recordBaseCell: precisionSourceRecord?.baseCell ?? null,
+          ...(precisionSourceRecord?.sourceCells || {}),
+        },
         factors: {
           rk: precisionDiagramData.lazyZ.rangeKLabel,
           tk: precisionDiagramData.lazyZ.timeKLabel,
@@ -2652,7 +2921,7 @@ export default function ComputationPanel({
       const correctionIdentity = buildCorrectionIdentity({
         sourceType: 'registration',
         firingUnit: {
-          id: activeMission.cff?.firingUnit?.id || firingUnit?.id || null,
+          id: firingUnit?.id || activeMission.cff?.firingUnit?.id || null,
           unitName: _regUnitName,
           shortName: firingUnit?.shortName || activeMission.cff?.firingUnit?.shortName || null,
           callSign: formatFiringUnitName(firingUnit) || formatFiringUnitName(activeMission.cff?.firingUnit) || null,
@@ -2672,7 +2941,7 @@ export default function ComputationPanel({
 
       const { data: correction } = await api.post(`/scenarios/${scenario.id}/registration-corrections`, {
         sourceMissionId: activeMission.id,
-        firingUnitId: activeMission.cff?.firingUnit?.id || firingUnit?.id || null,
+        firingUnitId: firingUnit?.id || activeMission.cff?.firingUnit?.id || null,
         weaponType: selectedTable?.weaponType || null,
         charge: selectedTable?.charge || null,
         curve: selectedCurve,
@@ -2684,7 +2953,7 @@ export default function ComputationPanel({
           registration: {
             sequence: registrationSequence,
             dtg: registrationDtg,
-            adjQe: precisionReferenceRound?.adjQe ?? null,
+            adjQe: precisionRegistrationData?.dhd?.adjQe ?? null,
             gftLabel,
           },
           source: {
@@ -2696,7 +2965,7 @@ export default function ComputationPanel({
             directionGunToTarget: chartDirection,
           },
           firingConditions: {
-            firingUnitId: activeMission.cff?.firingUnit?.id || firingUnit?.id || null,
+            firingUnitId: firingUnit?.id || activeMission.cff?.firingUnit?.id || null,
             firingUnitCallSign: formatFiringUnitName(firingUnit) || formatFiringUnitName(activeMission.cff?.firingUnit) || null,
             weaponType: selectedTable?.weaponType || null,
             charge: selectedTable?.charge || null,
@@ -2719,6 +2988,11 @@ export default function ComputationPanel({
           shd: precisionDiagramData.shd,
           dhd: precisionDiagramData.dhd,
           lazyZ: precisionDiagramData.lazyZ,
+          sourceCells: {
+            firingSheetId: precisionFiringSheet?.id || null,
+            recordBaseCell: precisionSourceRecord?.baseCell ?? null,
+            ...(precisionSourceRecord?.sourceCells || {}),
+          },
           worksheet: {
             rangeSide: precisionRangeSide,
             rangeValue: precisionRangeValue === '' ? null : Number(precisionRangeValue),
@@ -2962,21 +3236,28 @@ export default function ComputationPanel({
     let currentSignature = initialSignature;
     let currentCount = 1;
 
-    return roundComputations.slice(0, 13).map((entry = {}, rowIndex) => {
+    const rows = roundComputations.slice(0, 13);
+    return rows.map((entry = {}, rowIndex) => {
       const current = getWorksheetAmmoType(entry, fallbackProjectile, fallbackFuze);
+      const isNoFire = entry?.round?.corrections?.noFire === true;
+      const excludesAmmo = isNoFire || Number(getFiringSheetEffectiveAmmo(entry?.round || {}).count || 0) === 0;
       const previousSignature = rowIndex === 0 ? initialSignature : currentSignature;
-      currentCount = current.signature && current.signature === previousSignature ? currentCount + 1 : 1;
-      currentSignature = current.signature;
+      if (!excludesAmmo) {
+        currentCount = current.signature && current.signature === previousSignature ? currentCount + 1 : 1;
+        currentSignature = current.signature;
+      }
 
-      const nextEntry = roundComputations[rowIndex + 1];
+      const nextEntry = rows.slice(rowIndex + 1).find((candidate) => (
+        candidate?.round?.corrections?.noFire !== true
+      )) || null;
       const next = nextEntry ? getWorksheetAmmoType(nextEntry, fallbackProjectile, fallbackFuze) : null;
       const isEOM = (entry?.round?.corrections?.fireType) === 'จบภารกิจ';
       const nextIsEOM = (nextEntry?.round?.corrections?.fireType) === 'จบภารกิจ';
-      const nextChangesAmmoType = Boolean(nextEntry && next?.signature && next.signature !== current.signature);
+      const nextChangesAmmoType = Boolean(nextEntry && next?.signature && next.signature !== currentSignature);
 
       return {
         count: currentCount,
-        isLastOfType: !isEOM && Boolean(current.signature) && Boolean(nextEntry) && (nextIsEOM || nextChangesAmmoType),
+        isLastOfType: !excludesAmmo && !isEOM && Boolean(current.signature) && Boolean(nextEntry) && (nextIsEOM || nextChangesAmmoType),
         label: current.label,
       };
     });
@@ -2989,7 +3270,9 @@ export default function ComputationPanel({
     ));
     if (firstEomIndex < 0) return false;
     return !worksheetRows.slice(0, firstEomIndex).some((entry) => (
-      entry?.round && entry?.round?.corrections?.fireType !== 'จบภารกิจ'
+      entry?.round
+      && entry?.round?.corrections?.fireType !== 'จบภารกิจ'
+      && entry?.round?.corrections?.noFire !== true
     ));
   }, [roundComputations]);
 
@@ -3076,8 +3359,19 @@ export default function ComputationPanel({
     const specialCorrectionFireData = getSpecialCorrectionFireDataSnapshot(fireOrder);
     const specialCorrectionReservedRecordRows = getSpecialCorrectionReservedWorksheetRows(specialCorrectionFireData);
     const lotCharge = applicableLotChgAdj || fireOrder.lotChgEffect || '';
-    const adjustCommandSummary = formatWorksheetAdjustCommandLabel(fireOrder, currentProjectile, currentFuze);
-    const effectCommandSummary = formatWorksheetEffectCommandLabel(fireOrder, currentProjectile, currentFuze);
+    const worksheetFiringUnit = resolveWorksheetFiringUnit(fireOrder, firingUnit);
+    const adjustCommandSummary = formatWorksheetAdjustCommandLabel(
+      fireOrder,
+      currentProjectile,
+      currentFuze,
+      worksheetFiringUnit,
+    );
+    const effectCommandSummary = formatWorksheetEffectCommandLabel(
+      fireOrder,
+      currentProjectile,
+      currentFuze,
+      worksheetFiringUnit,
+    );
     const fireCommandSummary = adjustingElementApplies ? adjustCommandSummary : effectCommandSummary;
     const fireOrderSummary = adjustingElementApplies
       ? adjustCommandSummary
@@ -3093,7 +3387,15 @@ export default function ComputationPanel({
     ) || cff.methodOfControl || cff.remarks || '';
     const messageToObserver = '';
     const transmission3Line = formatTransmission3Line(cff);
-    const targetGrid = formatWorksheetGrid(cff.targetEasting, cff.targetNorthing);
+    const fallbackObserverTargetDirection = calculateObserverTargetDirection(cff.observer, {
+      easting: cff.targetEasting,
+      northing: cff.targetNorthing,
+    });
+    const targetGrid = issuedWorksheet.targetGrid || formatWorksheetGrid(
+      cff.targetEasting,
+      cff.targetNorthing,
+      cff.observerTargetDirection ?? fallbackObserverTargetDirection,
+    );
     const firingUnitName = issuedControls.firingUnitName || formatFiringUnitName(firingUnit);
     const unitFiringPointLabel = issuedControls.unitFiringPointLabel
       || formatUnitFiringPointLabel(firingUnitName, issuedControls.firingPointName)
@@ -3103,6 +3405,9 @@ export default function ComputationPanel({
       issuedControls.firingPointNorthing ?? firingUnit?.northing,
     );
     const initialFireOrderAmmoCount = getWorksheetInitialFireOrderAmmoCount(cff, fireOrder, firingUnit, adjustingElementApplies);
+    const initialFiringGunCount = adjustingElementApplies
+      ? 1
+      : getWorksheetUnitGunCount(fireOrder.unitToFire, cff, firingUnit);
     const sourceFactorMap = {
       25: hundredOverRange,
       41: fortyOverRange,
@@ -3166,7 +3471,7 @@ export default function ComputationPanel({
     setNumber(115, peR, 1);
     setNumber(117, tableFTof, 1);
     if (adjustingElementApplies) {
-      setValue(118, 'ร้อย.472 ①');
+      setValue(118, `${formatWorksheetBatteryLabel(fireOrder, worksheetFiringUnit)} ①`);
       setValue(119, 'ใน ยผ.');
     }
     if (worksheetImmediateEomBoundary) {
@@ -3177,31 +3482,56 @@ export default function ComputationPanel({
     }
 
     const recordStart = WORKSHEET_RECORD_START_CELL;
-    const initialAmmoSig = getWorksheetAmmoType(null, currentProjectile, currentFuze).signature;
-    let prevAmmoSig = initialAmmoSig;
+    let previousAmmoType = getWorksheetAmmoType(null, currentProjectile, currentFuze);
+    let prevAmmoSig = previousAmmoType.signature;
     let runningCount = initialFireOrderAmmoCount ?? 1;
     const roundRowLimit = Math.max(0, 13 - specialCorrectionReservedRecordRows);
     roundComputations.slice(0, roundRowLimit).forEach((entry = {}, rowIndex) => {
       const base = recordStart + ((rowIndex + specialCorrectionReservedRecordRows) * 16);
       const round = entry.round || {};
-      const corrections = round.corrections || {};
-      const ammo = round.ammo || {};
-      const thisSig = getWorksheetAmmoType(entry, currentProjectile, currentFuze).signature;
-      const ammoChanged = thisSig !== prevAmmoSig;
-      prevAmmoSig = thisSig;
+      const corrections = getFiringSheetEffectiveCorrections(round);
+      const ammo = getFiringSheetEffectiveAmmo(round);
+      const recordEvidenceResult = getFiringSheetRecordEvidenceResult(round);
+      const isNoFireRecord = corrections.noFire === true || Number(ammo.count) === 0;
+      const currentAmmoType = getWorksheetAmmoType(entry, currentProjectile, currentFuze);
+      const thisSig = currentAmmoType.signature;
+      const ammoChanged = !isNoFireRecord && thisSig !== prevAmmoSig;
+      const recordCommandLabel = isNoFireRecord ? '' : formatWorksheetRecordCommand({
+        fireType: corrections.fireType,
+        perGunCount: getWorksheetPerGunCount(ammo.count, 1),
+        previousFuze: previousAmmoType.fuze,
+        currentFuze: currentAmmoType.fuze,
+      });
+      if (!isNoFireRecord) {
+        prevAmmoSig = thisSig;
+        previousAmmoType = currentAmmoType;
+      }
       const isEOMRecord = corrections.fireType === 'จบภารกิจ';
-      if (isEOMRecord) {
+      if (isEOMRecord && !recordEvidenceResult) {
         setValue(base, 'จภ.');
         setValue(base + 4, 'จภ.');
         return;
       }
       const repeatContinuesInitialCount = initialFireOrderAmmoCount != null && corrections.fireType === 'ยิงซ้ำ';
       if (ammoChanged && !repeatContinuesInitialCount) runningCount = 0;
-      runningCount += getWorksheetRecordActualAmmoCount(corrections, ammo, fireOrder, cff, firingUnit);
+      const firingGunCount = resolveRoundFiringGunCount(
+        roundComputations,
+        rowIndex,
+        getBatteryGunCount(cff, firingUnit) || 4,
+        initialFiringGunCount,
+      );
+      runningCount += getWorksheetRecordActualAmmoCount(corrections, ammo, firingGunCount);
       const rowUsesTimeFuze = entry.isTimeRound || isTimeFuzeType(ammo.fuze || currentFuze);
-      setValue(base, fireTypeSummary(corrections, ammo, currentProjectile, currentFuze));
-      if (corrections.fireType === 'ยิงซ้ำ') {
-        setValue(base + 4, formatWorksheetRepeatFireLabel(fireOrder, ammo));
+      const recordEvidenceEomCells = recordEvidenceResult
+        ? buildRecordEvidenceEomWorksheetCells(base)
+        : null;
+      setValue(base, recordEvidenceEomCells?.[base]
+        || fireTypeSummary(corrections, ammo, currentProjectile, currentFuze));
+      if (recordEvidenceResult) {
+        setValue(base + 4, recordEvidenceEomCells[base + 4]);
+      }
+      if (!recordEvidenceResult && recordCommandLabel) {
+        setValue(base + 4, recordCommandLabel);
       }
       setValue(base + 1, formatWorksheetCorrectionValue(corrections.correctionDeflection));
       setValue(base + 2, formatCorrectionRange(corrections.correctionRangeSide, corrections.correctionRange));
@@ -3221,8 +3551,10 @@ export default function ComputationPanel({
       setValue(base + 11, values[73]);
       setNumber(base + 12, entry.newEl, 0);
       setNumber(base + 13, entry.newQe, 0);
-      setValue(base + 14, formatCircledNumber(runningCount));
-      setValue(base + 15, worksheetAmmoRowMeta[rowIndex]?.label || [translateAmmoLabel(ammo.shell || currentProjectile), translateAmmoLabel(ammo.fuze || currentFuze)].filter(Boolean).join('/'));
+      if (!recordEvidenceResult) {
+        setValue(base + 14, formatCircledNumber(runningCount));
+        setValue(base + 15, worksheetAmmoRowMeta[rowIndex]?.label || [translateAmmoLabel(ammo.shell || currentProjectile), translateAmmoLabel(ammo.fuze || currentFuze)].filter(Boolean).join('/'));
+      }
     });
 
     overlaySpecialCorrectionWorksheetFireDataRows(values, specialCorrectionFireData, {
@@ -3238,7 +3570,7 @@ export default function ComputationPanel({
     setNumber(WORKSHEET_FOOTER_ALTITUDE_CELL, issuedValues.gunAltitude ?? issuedControls.firingPointAltitude ?? firingUnit?.altitude ?? gunAltitude, 0);
     setValue(WORKSHEET_FOOTER_TARGET_NUMBER_CELL, activeMissionTargetNumber);
 
-    return values;
+    return normalizeWorksheetMilsCellValues(values);
   };
 
   const worksheetValueByCellNumber = useMemo(() => buildWorksheetValueByCellNumber(), [
@@ -3288,11 +3620,11 @@ export default function ComputationPanel({
       currentProjectile: selectedShell || activeMission?.cff?.projectile || '',
       currentFuze: selectedFuze || activeMission?.cff?.fuze || '',
     });
-    return overlayM17WorksheetEvidenceRows(baseValues, normalizedM17WorksheetEvidenceRows, {
+    return normalizeWorksheetMilsCellValues(overlayM17WorksheetEvidenceRows(baseValues, normalizedM17WorksheetEvidenceRows, {
       fireOrder: activeMission?.fireOrder || {},
       cff: activeMission?.cff || {},
       firingUnit,
-    });
+    }));
   }, [
     sheetCellValues,
     preserveSavedWorksheetCells,
@@ -3308,9 +3640,23 @@ export default function ComputationPanel({
 
   useEffect(() => {
     if (!autoSyncWorksheet || !activeMission?.id || !activeMission?.fireOrder) return;
+    // Mass Fire sheets are created atomically as one Higher summary and two
+    // frozen member views; a normal auto-sync would erase their group rows.
+    if (activeMission.fireOrder?.massFire?.groupId) return;
     const fireOrder = { ...(activeMission.fireOrder || {}), autoWorksheet: true };
     const fireOrderFiringPointId = getFireOrderFiringPointId(fireOrder);
-    const autoSheet = findFiringSheetForFiringPoint(firingSheets, fireOrderFiringPointId);
+    const fireOrderFiringUnitId = getFireOrderFiringUnitId({
+      computationSnapshot: fireOrder?.computationSnapshot || null,
+      setupDefaults: fireOrder?.computationSetup || fireOrder?.controls || null,
+      mission: null,
+    });
+    // Never create or overwrite a worksheet from an ambiguous FP-only context.
+    if (!fireOrderFiringUnitId || !fireOrderFiringPointId) return;
+    const autoSheet = findFiringSheetForFiringContext(
+      firingSheets,
+      fireOrderFiringUnitId,
+      fireOrderFiringPointId,
+    );
     const autoSheetCellValues = normalizeLegacyWorksheetCellValues(autoSheet?.cellValues || {});
     const dtg = autoSheet?.dtg || autoSheetCellValues[WORKSHEET_FOOTER_DTG_CELL] || formatFdcDtg();
     const cellValues = { ...worksheetValueByCellNumber, [WORKSHEET_FOOTER_DTG_CELL]: dtg };
@@ -3333,14 +3679,14 @@ export default function ComputationPanel({
             cellValues,
             fireOrder,
             dtg,
-          });
+          }, { headers: { 'X-FDC-Background-Sync': 'worksheet' } });
         } else {
           const { data } = await api.post(`/missions/${activeMission.id}/firing-sheets`, {
             name: buildFiringSheetNameForFireOrder(fireOrder, 'Auto Worksheet'),
             cellValues,
             fireOrder,
             dtg,
-          });
+          }, { headers: { 'X-FDC-Background-Sync': 'worksheet' } });
           if (!cancelled) onOpenFiringSheet?.(data.id);
         }
         if (!cancelled) await onSheetCreated?.();
@@ -3389,20 +3735,31 @@ export default function ComputationPanel({
   const worksheetAdjustingElementApplies = activeMission?.fireOrder?.adjustingElementApplicable !== false
     && isAdjustFireWarningOrder(activeMission?.cff?.warningOrder);
 
-  const worksheetGridCell = ({ keyName, row, col, label = '', className = '', cellNumber = null }) => {
-    if (isWorksheetHiddenCell(className) || cellNumber == null) {
+  const worksheetGridCell = ({
+    keyName,
+    row,
+    col,
+    label = '',
+    className = '',
+    cellNumber = null,
+    valueOverride,
+    badgeOverride = null,
+    virtualCell = false,
+  }) => {
+    if (isWorksheetHiddenCell(className) || (!virtualCell && cellNumber == null)) {
       return null;
     }
-    const value = activeSheetValues[cellNumber];
-    const isSourceSelector = [25, 41, 57].includes(cellNumber);
-    const sourceComment = worksheetCellSourceMap[cellNumber] || worksheetCellDetailMap[cellNumber];
+    const value = valueOverride !== undefined ? valueOverride : activeSheetValues[cellNumber];
+    const isSourceSelector = !virtualCell && [25, 41, 57].includes(cellNumber);
+    const sourceComment = virtualCell ? null : worksheetCellSourceMap[cellNumber] || worksheetCellDetailMap[cellNumber];
     const hasComment = Boolean(sourceComment) && Boolean(value || worksheetCellDetailMap[cellNumber]);
-    const stateClassName = cellNumber === WORKSHEET_INITIAL_AMMO_CELL && worksheetImmediateEomBoundary ? 'worksheet-ammo-type-end' : '';
+    const stateClassName = !virtualCell && cellNumber === WORKSHEET_INITIAL_AMMO_CELL && worksheetImmediateEomBoundary ? 'worksheet-ammo-type-end' : '';
+    const badge = badgeOverride ?? cellNumber;
 
     return (
       <div
-        key={keyName || `worksheet-${cellNumber}-${row}-${col}-${label}`}
-        className={`worksheet-cell worksheet-cell-${cellNumber} ${className} ${stateClassName} ${isActiveWorksheetLocCell(cellNumber) ? 'worksheet-loc-active' : ''} ${isActiveWorksheetLocFrameStart(cellNumber) ? 'worksheet-loc-frame-start' : ''} ${isActiveWorksheetLocFrameEnd(cellNumber) ? 'worksheet-loc-frame-end' : ''}`.trim()}
+        key={keyName || `worksheet-${badge}-${row}-${col}-${label}`}
+        className={`worksheet-cell ${virtualCell ? 'worksheet-cell-virtual' : `worksheet-cell-${cellNumber}`} ${className} ${stateClassName} ${!virtualCell && isActiveWorksheetLocCell(cellNumber) ? 'worksheet-loc-active' : ''} ${!virtualCell && isActiveWorksheetLocFrameStart(cellNumber) ? 'worksheet-loc-frame-start' : ''} ${!virtualCell && isActiveWorksheetLocFrameEnd(cellNumber) ? 'worksheet-loc-frame-end' : ''}`.trim()}
         style={{ gridColumn: col, gridRow: row }}
         title={sourceComment || undefined}
         onMouseEnter={hasComment ? (e) => setWorksheetTooltip({ text: sourceComment, x: e.clientX, y: e.clientY }) : undefined}
@@ -3410,7 +3767,7 @@ export default function ComputationPanel({
         onMouseLeave={hasComment ? () => setWorksheetTooltip(null) : undefined}
       >
         {hasComment && <span className="worksheet-comment-marker" />}
-        <span className="worksheet-badge">{cellNumber}</span>
+        <span className="worksheet-badge">{badge}</span>
         {isSourceSelector ? (
           <label className="worksheet-source-toggle" aria-label={`Use worksheet source cell ${cellNumber}`}>
             <input
@@ -3426,7 +3783,7 @@ export default function ComputationPanel({
           </span>
         ) : null}
         {value ? (
-          <span className={`worksheet-value-text worksheet-value-cell-${cellNumber} ${label ? 'worksheet-value-with-label' : ''}`}>
+          <span className={`worksheet-value-text ${virtualCell ? '' : `worksheet-value-cell-${cellNumber}`} ${label ? 'worksheet-value-with-label' : ''}`}>
             {value}
           </span>
         ) : null}
@@ -3625,28 +3982,212 @@ export default function ComputationPanel({
     })
   ));
 
+  const massFireRecordProjection = activeSheetValues?.__massFireRecordRows;
+  const massFireRecordRows = Array.isArray(massFireRecordProjection?.rows)
+    ? massFireRecordProjection.rows
+    : null;
+  const massFireDisplayRows = massFireRecordRows
+    ? buildMassFireDisplayRows(massFireRecordRows, 13)
+    : null;
+
+  const worksheetEvidenceRows = massFireRecordRows || roundComputations.slice(0, 13);
+  const worksheetDispatchActions = firingSheetId
+    ? worksheetEvidenceRows.flatMap((entry = {}, rowIndex) => {
+      const roundId = massFireRecordRows ? entry?.roundId : entry?.round?.id;
+      // The initial Fire Order row is embedded in the sheet; it is not a
+      // correction evidence dispatch and intentionally has no action.
+      if (!roundId) return [];
+      const loadedState = gunEvidenceDispatchRows[String(roundId)] || null;
+      const unavailableReason = !canViewGunEvidence
+        ? 'สิทธิ์นี้ดูสถานะหลักฐานไม่ได้'
+        : readOnly
+          ? 'แผ่นนี้เป็นโหมดดูอย่างเดียว จึงส่งหลักฐานไม่ได้'
+          : !canDispatchGunEvidence
+            ? 'สิทธิ์นี้ดูสถานะได้ แต่ส่งหลักฐานไม่ได้'
+          : gunEvidenceLoadState === 'error'
+            ? `${gunEvidenceLoadError || 'โหลดสถานะหลักฐานไม่ได้'} · กดลองใหม่`
+            : gunEvidenceLoadState === 'loading'
+              ? 'กำลังตรวจสอบสถานะหลักฐาน'
+              : 'ยังไม่พบสถานะหลักฐานของนัดนี้';
+      const state = loadedState || {
+        roundId,
+        eligible: false,
+        reason: unavailableReason,
+        shotNumber: null,
+      };
+      const busy = String(dispatchingEvidenceRoundId) === String(roundId);
+      const eligible = Boolean(state.eligible) && canDispatchGunEvidence;
+      const sent = Boolean(state.latest);
+      const stale = Boolean(state.stale);
+      const fired = Boolean(state.fired);
+      const requiresRecheck = Boolean(state.requiresRecheck);
+      const retry = gunEvidenceLoadState === 'error' && canViewGunEvidence;
+      const label = readOnly
+        ? 'แผ่นนี้เป็นโหมดดูอย่างเดียว จึงส่งหลักฐานไม่ได้'
+        : !canViewGunEvidence
+          ? 'สิทธิ์นี้ดูสถานะหลักฐานไม่ได้'
+          : !canDispatchGunEvidence
+            ? 'สิทธิ์นี้ดูสถานะได้ แต่ส่งหลักฐานไม่ได้'
+          : retry
+            ? `${gunEvidenceLoadError || 'โหลดสถานะหลักฐานไม่ได้'} · กดลองใหม่`
+            : !eligible
+        ? state.reason || unavailableReason
+        : fired
+        ? `นัดที่ ${state.shotNumber} ยิงแล้ว`
+        : requiresRecheck
+          ? `ตรวจใหม่และส่งหลักฐานนัดที่ ${state.shotNumber}`
+          : sent && stale
+            ? `ส่งหลักฐานนัดที่ ${state.shotNumber} ใหม่`
+            : sent
+              ? `ส่งหลักฐานนัดที่ ${state.shotNumber} แล้ว`
+              : `ส่งหลักฐานนัดที่ ${state.shotNumber}`;
+      const Icon = retry ? RefreshCw : !eligible || fired ? LockKeyhole : requiresRecheck || (sent && stale) ? RefreshCw : sent ? Check : Send;
+      const compactLabel = retry
+        ? 'ลองใหม่'
+        : busy
+          ? 'กำลังส่ง'
+          : !eligible
+            ? (readOnly ? 'ดูอย่างเดียว' : state.reason || 'ยังส่งไม่ได้')
+            : fired
+              ? `ยิงแล้ว ${state.shotNumber || ''}`.trim()
+              : requiresRecheck || (sent && stale)
+                ? `ตรวจ/ส่ง ${state.shotNumber || ''}`.trim()
+                : sent
+                  ? `ส่งแล้ว ${state.shotNumber || ''}`.trim()
+                  : `ส่ง นัด ${state.shotNumber || '—'}`;
+      return [{ roundId, rowIndex, state, busy, eligible, sent, stale, fired, requiresRecheck, retry, label, compactLabel, Icon }];
+    })
+    : [];
+  const showWorksheetDispatchSurface = worksheetDispatchActions.length > 0;
+
+  const renderWorksheetDispatchButton = (action, mobile = false) => {
+    const { roundId, busy, eligible, sent, stale, fired, requiresRecheck, retry, label, compactLabel, Icon } = action;
+    const disabled = retry
+      ? busy
+      : !eligible || busy || fired || (sent && !stale && !requiresRecheck);
+    return (
+      <button
+        key={`${mobile ? 'mobile-' : ''}gun-evidence-${roundId}`}
+        type="button"
+        className={`worksheet-dispatch-btn ${mobile ? 'is-mobile' : ''} ${!eligible ? 'is-unavailable' : ''} ${sent ? 'is-sent' : ''} ${stale || requiresRecheck ? 'is-stale' : ''} ${fired ? 'is-fired' : ''}`}
+        onClick={() => retry ? loadGunEvidenceDispatches() : handleDispatchGunEvidence(roundId)}
+        disabled={disabled}
+        title={label}
+        aria-label={label}
+      >
+        <Icon aria-hidden="true" />
+        <span className={mobile ? '' : 'worksheet-dispatch-label'}>{mobile ? label : compactLabel}</span>
+      </button>
+    );
+  };
+
   const sortedWorksheetCells = sortWorksheetCellsByGrid(worksheetCells);
   const sortedWorksheetFooterCells = sortWorksheetCellsByGrid(worksheetFooterCells);
   const { numberedCells: numberedWorksheetCells, nextNumber: worksheetRecordStartNumber } = numberWorksheetCells(sortedWorksheetCells, 1);
   const worksheetRecordRowWidth = firingSheetRowColumns.filter((_, colIndex) => colIndex !== 5).length;
   const worksheetFooterStartNumber = worksheetRecordStartNumber + (13 * worksheetRecordRowWidth);
   const { numberedCells: numberedWorksheetFooterCells } = numberWorksheetCells(sortedWorksheetFooterCells, worksheetFooterStartNumber);
+  const worksheetDispatchActionByRow = new Map(
+    worksheetDispatchActions.map((action) => [action.rowIndex + 14, action]),
+  );
+
+  const worksheetDispatchActionByRecordIndex = new Map(
+    worksheetDispatchActions.map((action) => [action.rowIndex, action]),
+  );
+
+  const renderMassFireRecordRows = () => (
+    <div
+      className={`mass-fire-record-scroll ${showWorksheetDispatchSurface ? 'has-dispatch-column' : ''}`}
+      style={{ gridRow: '14 / 27' }}
+      role="region"
+      aria-label="Mass Fire record rows starting at Cell 144"
+      tabIndex={0}
+    >
+      <div className={`mass-fire-record-grid ${showWorksheetDispatchSurface ? 'has-dispatch-column' : ''}`}>
+        {massFireDisplayRows.flatMap((record, rowIndex) => {
+          if (record?.separator) {
+            return [(
+              <div
+                key={record.key || `mass-separator-${rowIndex}`}
+                className={`mass-fire-record-separator ${showWorksheetDispatchSurface ? 'has-dispatch-column' : ''}`}
+                style={{ gridRow: rowIndex + 1 }}
+                aria-hidden="true"
+              />
+            )];
+          }
+          const rowCells = firingSheetRowColumns.map((col, colIndex) => {
+            const hidden = colIndex === 5;
+            const visibleIndex = colIndex > 5 ? colIndex - 1 : colIndex;
+            if (hidden) return null;
+            const physicalCell = rowIndex < 13
+              ? worksheetRecordStartNumber + (rowIndex * worksheetRecordRowWidth) + visibleIndex
+              : null;
+            const badge = physicalCell || `R${rowIndex + 1}.${visibleIndex + 1}`;
+            return worksheetGridCell({
+              keyName: `mass-record-${record.key || rowIndex}-${visibleIndex}`,
+              row: rowIndex + 1,
+              col: colIndex === 4 ? 'F / H' : col,
+              cellNumber: physicalCell,
+              valueOverride: record?.cells?.[visibleIndex] ?? '',
+              badgeOverride: badge,
+              virtualCell: physicalCell == null,
+              className: `worksheet-empty worksheet-record-cell ${record?.ammoBoundary && colIndex >= 15 ? 'worksheet-ammo-type-end' : ''}`,
+            });
+          }).filter(Boolean);
+          const action = worksheetDispatchActionByRecordIndex.get(rowIndex);
+          if (showWorksheetDispatchSurface) {
+            rowCells.push(
+              <div
+                key={`mass-dispatch-${record.key || rowIndex}`}
+                className={`worksheet-dispatch-cell ${action ? 'has-action' : ''}`}
+                style={{ gridColumn: 'U / ACTION_END', gridRow: rowIndex + 1 }}
+                aria-hidden={action ? undefined : 'true'}
+              >
+                {action ? renderWorksheetDispatchButton(action) : null}
+              </div>,
+            );
+          }
+          return rowCells;
+        })}
+      </div>
+    </div>
+  );
 
   if (worksheetOnly) {
     return (
-      <div className="worksheet-screen h-full overflow-hidden">
+      <div className={`worksheet-screen h-full overflow-hidden ${worksheetDispatchActions.length ? 'has-dispatch-actions' : ''}`}>
         <div
-          className={`worksheet-grid ${showWorksheetCellNumbers ? '' : 'worksheet-cell-numbers-hidden'}`.trim()}
+          className={`worksheet-grid ${showWorksheetDispatchSurface ? 'has-dispatch-column' : ''} ${showWorksheetCellNumbers ? '' : 'worksheet-cell-numbers-hidden'}`.trim()}
           aria-label="Blank firing worksheet layout"
         >
           {numberedWorksheetCells.map(({ row, col, label, className, cellNumber }) => (
             worksheetGridCell({ row, col, label, className, cellNumber })
           ))}
-          {renderWorksheetRecordRows()}
+          {massFireRecordRows ? renderMassFireRecordRows() : renderWorksheetRecordRows()}
           {numberedWorksheetFooterCells.map(({ row, col, label, className, cellNumber }) => (
             worksheetGridCell({ row, col, label, className, cellNumber })
           ))}
+          {showWorksheetDispatchSurface ? Array.from({ length: 27 }, (_, rowIndex) => {
+            const row = rowIndex + 1;
+            if (massFireRecordRows && row >= 14 && row <= 26) return null;
+            const action = worksheetDispatchActionByRow.get(row);
+            return (
+              <div
+                key={`worksheet-dispatch-cell-${row}`}
+                className={`worksheet-dispatch-cell ${action ? 'has-action' : ''}`}
+                style={{ gridColumn: 'U / ACTION_END', gridRow: row }}
+                aria-hidden={action ? undefined : 'true'}
+              >
+                {action ? renderWorksheetDispatchButton(action) : null}
+              </div>
+            );
+          }) : null}
         </div>
+        {worksheetDispatchActions.length ? (
+          <div className="worksheet-dispatch-mobile-dock" aria-label="ส่งหลักฐานไป Gun">
+            {worksheetDispatchActions.map((action) => renderWorksheetDispatchButton(action, true))}
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -3759,23 +4300,27 @@ export default function ComputationPanel({
                   <tbody>
                     {roundComputations.map((entry = {}, index) => {
                       const { round, newChartRange, newAdjRange, newChtDf, newDrift, newEl, newQe, newDf, newFsCorr, newFsToFire, hobCorr, isTimeRound } = entry;
-                      const corrections = round?.corrections || {};
-                      const ammo = round?.ammo || {};
-                      const roundLabel = ammo.roundLabel || corrections.roundLabel || round?.roundSeq;
+                      const corrections = getFiringSheetEffectiveCorrections(round || {});
+                      const ammo = getFiringSheetEffectiveAmmo(round || {});
+                      const recordEvidenceResult = getFiringSheetRecordEvidenceResult(round || {});
+                      const isEOMRecord = corrections.fireType === 'จบภารกิจ';
+                      const roundLabel = isEOMRecord ? 'EOM' : ammo.roundLabel || corrections.roundLabel || round?.roundSeq;
                       const rowUsesTimeFuze = isTimeRound || isTimeFuzeType(ammo.fuze || recordOfFireFallbackFuze);
                       const dfBreakdown = newChtDf != null && newDrift != null
                         ? `${newChtDf}+${roundTo(newDrift, 1)}`
                         : null;
 
                       return (
-                        <tr key={round?.id || `round-computation-inline-${index}`} className="border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02]">
+                        <tr key={round?.id || `round-computation-inline-${index}`} className={`border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02] ${isEOMRecord ? 'bg-red-950/20' : ''}`}>
                           <td className="px-2 py-3">
                             <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-text">
                               {roundLabel}
                             </span>
                           </td>
                           <td className="px-2 py-3 text-left">
-                            <div className="text-sm font-semibold text-fdc-text">{corrections.fireType || '—'}</div>
+                            <div className="text-sm font-semibold text-fdc-text">
+                              {recordEvidenceResult ? 'บันทึกหลักฐานกะกำหนด จภ.' : corrections.fireType || '—'}
+                            </div>
                             <div className="text-xs font-numeric text-fdc-muted">{ammo.shell || '—'}/{ammo.fuze || '—'}</div>
                           </td>
                           <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-text">
@@ -3866,19 +4411,20 @@ export default function ComputationPanel({
             </div>
             <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-4 xl:grid-cols-9">
               {[
-                ['CHT RG', precisionRegistrationData?.shd?.range],
-                ['CHT DF', precisionRegistrationData?.shd?.df],
-                ['DHD DF', precisionReferenceRound?.newDf ?? '—'],
-                ['DHD ELEV', precisionReferenceRound?.newEl ?? '—'],
-                ['ADJ QE', precisionReferenceRound?.adjQe ?? '—'],
+                ['CHT RG', precisionRegistrationData?.shd?.range, 87],
+                ['CHT DF', precisionRegistrationData?.shd?.df, 89],
+                ['DHD DF', precisionRegistrationData?.dhd?.df ?? '—', precisionSourceRecord?.sourceCells?.dhdDf],
+                ['DHD ELEV', precisionRegistrationData?.dhd?.el ?? '—', precisionSourceRecord?.sourceCells?.dhdElevation],
+                ['ADJ QE', precisionRegistrationData?.dhd?.adjQe ?? '—', precisionSourceRecord?.sourceCells?.adjustedQe],
                 ['CAS', precisionSiteData.cas == null ? '—' : formatFixed(precisionSiteData.cas, 1)],
-                ['RG @ ELEV', precisionDiagramData?.lazyZ?.rangeAtAdjEl != null ? expressRange10m(precisionDiagramData.lazyZ.rangeAtAdjEl) : '—'],
-                ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—'],
-                ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—'],
-              ].map(([label, value]) => (
+                ['RG @ ELEV', precisionDiagramData?.lazyZ?.rangeAtAdjEl != null ? expressRange10m(precisionDiagramData.lazyZ.rangeAtAdjEl) : '—', precisionSourceRecord?.sourceCells?.rangeAtElevation],
+                ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
+                ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
+              ].map(([label, value, sourceCell]) => (
                 <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                   <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
                   <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-text">{value ?? '—'}</div>
+                  <div className="mt-1 h-4"><SourceCellBadge cell={sourceCell} /></div>
                 </div>
               ))}
             </div>
@@ -3972,7 +4518,7 @@ export default function ComputationPanel({
                   <div className="flex h-[46px] items-center justify-center border-b border-gray-800/80 px-3 text-center text-h2 font-bold uppercase tracking-widest text-fdc-lime">
                     ตัวแก้มุมทิศ
                   </div>
-                  <PrecisionCell index="7" label="มุมทิศถูกต้องจาก ยฐ." value={precisionReferenceRound?.newDf ?? '—'} unit="(1 มิล)" />
+                  <PrecisionCell index="7" label="มุมทิศถูกต้องจาก ยฐ." value={precisionRegistrationData?.dhd?.df ?? '—'} unit="(1 มิล)" sourceCell={precisionSourceRecord?.sourceCells?.dhdDf} />
                   <PrecisionCell
                     index="8"
                     label="ตัวแก้มุมทิศปืนคลาดศูนย์ (6)"
@@ -4508,6 +5054,7 @@ export default function ComputationPanel({
         panelStyle={{ maxHeight: '88vh' }}
       >
         <FireOrderPanel
+          firingUnitOverride={firingUnit}
           setupDefaults={{
             shell: selectedShell,
             fuze: selectedFuze,
@@ -4698,9 +5245,18 @@ export default function ComputationPanel({
                 <tbody>
                   {roundComputations.map((entry = {}, index) => {
                     const { round, newChartRange, newAdjRange, newChtDf, newDrift, newEl, newQe, newDf, newFsCorr, newFsToFire, hobCorr, isTimeRound } = entry;
-                    const corrections = round?.corrections || {};
-                    const ammo = round?.ammo || {};
-                    const roundLabel = ammo.roundLabel || corrections.roundLabel || round?.roundSeq;
+                    const storedCorrections = round?.corrections || {};
+                    const corrections = getFiringSheetEffectiveCorrections(round || {});
+                    const isEOMRecord = corrections.fireType === 'จบภารกิจ';
+                    const isNoFireRecord = corrections.noFire === true;
+                    const recordEvidenceResult = getFiringSheetRecordEvidenceResult(round || {});
+                    const displayCorrections = corrections;
+                    const ammo = getFiringSheetEffectiveAmmo(round || {});
+                    const roundLabel = isEOMRecord
+                      ? 'EOM'
+                      : isNoFireRecord
+                        ? corrections.sourceShotNumber || '—'
+                        : ammo.roundLabel || corrections.roundLabel || round?.roundSeq;
                     const rowUsesTimeFuze = isTimeRound || isTimeFuzeType(ammo.fuze || recordOfFireFallbackFuze);
 
                     const dfBreakdown = newChtDf != null && newDrift != null
@@ -4710,7 +5266,7 @@ export default function ComputationPanel({
                     return (
                       <tr
                         key={round?.id || `round-computation-${index}`}
-                        className="border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02]"
+                        className={`border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02] ${isEOMRecord ? 'bg-red-950/20' : isNoFireRecord ? 'bg-amber-950/15' : ''}`}
                       >
                         <td className="px-2 py-3">
                           <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-text">
@@ -4718,17 +5274,29 @@ export default function ComputationPanel({
                           </span>
                         </td>
                         <td className="px-2 py-3 text-left">
-                          <div className="text-sm font-semibold text-fdc-text">{corrections.fireType || '—'}</div>
-                          <div className="text-xs font-numeric text-fdc-muted">{ammo.shell || '—'}/{ammo.fuze || '—'}</div>
+                          <div className="text-sm font-semibold text-fdc-text">
+                            {recordEvidenceResult ? 'บันทึกหลักฐานกะกำหนด จภ.' : corrections.fireType || '—'}
+                          </div>
+                          {recordEvidenceResult ? (
+                            <div className="text-xs font-bold text-red-200">
+                              หลักฐานนัด {recordEvidenceResult.sourceShotNumber || storedCorrections.sourceShotNumber || '—'} · ไม่นับนัด · {ammo.shell || '—'}/{ammo.fuze || '—'}
+                            </div>
+                          ) : isNoFireRecord ? (
+                            <div className="text-xs font-bold text-fdc-amber">
+                              ไม่ยิง · ไม่จำหน่ายกระสุน · {ammo.shell || '—'}/{ammo.fuze || '—'}
+                            </div>
+                          ) : (
+                            <div className="text-xs font-numeric text-fdc-muted">{ammo.shell || '—'}/{ammo.fuze || '—'}</div>
+                          )}
                         </td>
                         <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-text">
-                          {formatWorksheetCorrectionValue(corrections.correctionDeflection)}
+                          {formatWorksheetCorrectionValue(displayCorrections.correctionDeflection)}
                         </td>
                         <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-text">
-                          {formatCorrectionRange(corrections.correctionRangeSide, corrections.correctionRange)}
+                          {formatCorrectionRange(displayCorrections.correctionRangeSide, displayCorrections.correctionRange)}
                         </td>
                         <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-text">
-                          {formatWorksheetCorrectionValue(corrections.correctionBurst)}
+                          {formatWorksheetCorrectionValue(displayCorrections.correctionBurst)}
                         </td>
                         <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base text-blue-300/80">
                           {newChartRange != null ? `${expressRange10m(newChartRange)} m` : '—'}
@@ -4798,19 +5366,20 @@ export default function ComputationPanel({
             </div>
             <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-4 xl:grid-cols-9">
               {[
-                ['CHT RG', precisionRegistrationData?.shd?.range],
-                ['CHT DF', precisionRegistrationData?.shd?.df],
-                ['DHD DF', precisionReferenceRound?.newDf ?? '—'],
-                ['DHD ELEV', precisionReferenceRound?.newEl ?? '—'],
-                ['ADJ QE', precisionReferenceRound?.adjQe ?? '—'],
+                ['CHT RG', precisionRegistrationData?.shd?.range, 87],
+                ['CHT DF', precisionRegistrationData?.shd?.df, 89],
+                ['DHD DF', precisionRegistrationData?.dhd?.df ?? '—', precisionSourceRecord?.sourceCells?.dhdDf],
+                ['DHD ELEV', precisionRegistrationData?.dhd?.el ?? '—', precisionSourceRecord?.sourceCells?.dhdElevation],
+                ['ADJ QE', precisionRegistrationData?.dhd?.adjQe ?? '—', precisionSourceRecord?.sourceCells?.adjustedQe],
                 ['CAS', precisionSiteData.cas == null ? '—' : formatFixed(precisionSiteData.cas, 1)],
-                ['RG @ ELEV', precisionDiagramData?.lazyZ?.rangeAtAdjEl != null ? expressRange10m(precisionDiagramData.lazyZ.rangeAtAdjEl) : '—'],
-                ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—'],
-                ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—'],
-              ].map(([label, value]) => (
+                ['RG @ ELEV', precisionDiagramData?.lazyZ?.rangeAtAdjEl != null ? expressRange10m(precisionDiagramData.lazyZ.rangeAtAdjEl) : '—', precisionSourceRecord?.sourceCells?.rangeAtElevation],
+                ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
+                ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
+              ].map(([label, value, sourceCell]) => (
                 <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                   <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
                   <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-text">{value ?? '—'}</div>
+                  <div className="mt-1 h-4"><SourceCellBadge cell={sourceCell} /></div>
                 </div>
               ))}
             </div>
@@ -4910,7 +5479,7 @@ export default function ComputationPanel({
                   <div className="flex h-[46px] items-center justify-center border-b border-gray-800/80 px-3 text-center text-h2 font-bold uppercase tracking-widest text-fdc-lime">
                     ตัวแก้มุมทิศ
                   </div>
-                  <PrecisionCell index="7" label="มุมทิศถูกต้องจาก ยฐ." value={precisionReferenceRound?.newDf ?? '—'} unit="(1 มิล)" />
+                  <PrecisionCell index="7" label="มุมทิศถูกต้องจาก ยฐ." value={precisionRegistrationData?.dhd?.df ?? '—'} unit="(1 มิล)" sourceCell={precisionSourceRecord?.sourceCells?.dhdDf} />
                   <PrecisionCell
                     index="8"
                     label="ตัวแก้มุมทิศปืนคลาดศูนย์ (6)"

@@ -1,0 +1,133 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  buildObserverMissionAlertPayload,
+  canUserReceiveObserverMissionAlert,
+  describeObserverMissionEvent,
+  listPendingObserverMissionAlerts,
+  listPendingObserverMissionAlertsForScenario,
+  shotDetail,
+} = require('../src/services/observerMissionAlerts');
+
+const alert = {
+  id: 'alert-1',
+  scenarioId: 'scenario-1',
+  missionId: 'mission-1',
+  fireStationId: 'fdc-1',
+  eventType: 'CORRECTION_SAVED',
+  occurredAt: new Date('2026-11-18T09:00:00.000Z'),
+  fireStation: {
+    id: 'fdc-1',
+    scenarioId: 'scenario-1',
+    matchedUserId: 'fdo-1',
+    callSign: 'FDC-1',
+    unitName: 'ศปย.1',
+  },
+  mission: { cff: { observer: { callSign: 'EAGLE', name: 'ชุดตรวจการณ์ 1' } } },
+  payload: {
+    title: 'ผู้ตรวจการณ์ส่งผลการแก้',
+    targetLabel: 'AA1031',
+    observerLabel: 'EAGLE',
+    destinationLabel: 'FDC-1',
+  },
+};
+
+function hierarchyPrisma(alerts = [alert]) {
+  const ownerships = [
+    { fireStationId: 'fdc-1', userId: 'fdo-1' },
+    { fireStationId: 'fdc-2', userId: 'computer-1' },
+  ];
+  return {
+    observerMissionAlert: { findMany: async () => alerts },
+    observerMissionAlertAcknowledgement: { findUnique: async () => null },
+    fdcHierarchyEdge: {
+      findMany: async () => [{
+        parentFireStationId: 'fdc-1',
+        childFireStationId: 'fdc-2',
+      }],
+    },
+    fireStationOwner: {
+      findMany: async ({ where }) => ownerships
+        .filter((item) => (
+          (!where.fireStationId?.in || where.fireStationId.in.includes(item.fireStationId))
+          && (!where.userId || where.userId === item.userId)
+        )),
+      findFirst: async ({ where }) => {
+        const found = ownerships.find((item) => item.userId === where.userId);
+        return found ? { fireStationId: found.fireStationId } : null;
+      },
+    },
+    fireStation: { findFirst: async () => null, findMany: async () => [] },
+    fdcAlertStationAcknowledgement: { findMany: async () => [] },
+    user: { findMany: async ({ where }) => (where.id.in || []).map((id) => ({ id })) },
+  };
+}
+
+test('Observer alerts are routed by the captured Fire Station hierarchy', async () => {
+  const prisma = hierarchyPrisma();
+  assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'fdo-1', role: 'FDO' }, alert), true);
+  assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'computer-1', role: 'COMPUTER' }, alert), true);
+  assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'fdo-2', role: 'FDO' }, alert), false);
+  assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'admin', role: 'ADMIN' }, { ...alert, fireStationId: null }), true);
+  assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'commander', role: 'COMMANDER' }, { ...alert, fireStationId: null }), true);
+  assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'fdo-1', role: 'FDO' }, { ...alert, fireStation: null }), false);
+  assert.equal(await canUserReceiveObserverMissionAlert(
+    prisma,
+    { id: 'fdo-1', role: 'FDO' },
+    { ...alert, eventType: 'OBSERVATION_SAVED' },
+  ), false);
+});
+
+test('Observer event copy identifies actions and compacts shot numbers', () => {
+  assert.equal(shotDetail([4, 2, 4]), 'นัด 2, 4');
+  assert.deepEqual(describeObserverMissionEvent('REPEAT_FIRE', { shotNumbers: [3] }), {
+    kicker: 'OBSERVER ACTION',
+    title: 'ผู้ตรวจการณ์ขอยิงซ้ำ',
+    detail: 'นัด 3',
+    shotNumber: 3,
+  });
+});
+
+test('pending query keeps multiple events for one mission and exposes opaque alert ids', async () => {
+  const prisma = hierarchyPrisma([alert, { ...alert, id: 'alert-2', eventType: 'REPEAT_FIRE' }]);
+  const result = await listPendingObserverMissionAlerts(prisma, { id: 'fdo-1', role: 'FDO' });
+  assert.deepEqual(result.map((item) => item.alertId), ['alert-1', 'alert-2']);
+  assert.equal(result[0].source, 'OBSERVER_EVENT');
+  assert.equal(result[0].destinationFireStationId, 'fdc-1');
+  assert.deepEqual(result[0].recipient, { callSign: 'FDC-1', unitName: 'ศปย.1' });
+  assert.deepEqual(result[0].sender, { callSign: 'EAGLE', unitName: 'ชุดตรวจการณ์ 1' });
+  assert.equal(buildObserverMissionAlertPayload(alert).targetLabel, 'AA1031');
+});
+
+test('DUAL pending Observer events expose only eligible station perspectives', async () => {
+  let receivedWhere;
+  const prisma = hierarchyPrisma();
+  prisma.observerMissionAlert.findMany = async ({ where }) => {
+    receivedWhere = where;
+    return [alert];
+  };
+  const result = await listPendingObserverMissionAlertsForScenario(
+    prisma,
+    { id: 'fdo-1', role: 'FDO' },
+    'scenario-1',
+    ['fdc-2', 'fdc-outside']
+  );
+  assert.equal(result.length, 2);
+  assert.equal(result[0].destinationFireStationId, 'fdc-1');
+  assert.deepEqual(result.map((item) => item.deliveryFireStationId), ['fdc-1', 'fdc-2']);
+  assert.equal(receivedWhere.scenarioId, 'scenario-1');
+  assert.equal(receivedWhere.fireStation, undefined);
+});
+
+test('ADMIN and COMMANDER DUAL queues include only selected FDC observer events', async () => {
+  const otherAlert = { ...alert, id: 'alert-outside', fireStationId: 'fdc-outside' };
+  for (const role of ['ADMIN', 'COMMANDER']) {
+    const result = await listPendingObserverMissionAlertsForScenario(
+      hierarchyPrisma([alert, otherAlert]),
+      { id: role.toLowerCase(), role },
+      'scenario-1',
+      ['fdc-1', 'fdc-2'],
+    );
+    assert.deepEqual(result.map((item) => item.alertId), ['alert-1']);
+  }
+});

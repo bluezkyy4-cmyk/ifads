@@ -4,6 +4,7 @@ import { formatDtgStamp } from '../../utils/dtg';
 import { normalizeMetTemperature } from '../../utils/metTemperature';
 import { expandScenarioGridCoord, formatFiringUnitName, missionDisplayName, pol } from '../../utils/military';
 import { buildMetGroups, parseMetGroups } from './metMessageGroups';
+import { computeBatteryMvv } from '../../utils/firingUnitGuns';
 
 export const DEFAULT_MET_LINE = '03';
 
@@ -565,13 +566,7 @@ export function getRegistrationAol(rc, meta = null, sourceMission = null) {
 }
 
 export function getAvgMvv(unit) {
-  const mvvs = Array.isArray(unit?.gunMvvs) ? unit.gunMvvs : [];
-  const valid = mvvs
-    .map(item => (item && typeof item === 'object' ? item.mvv : item))
-    .filter(value => value !== '' && value != null && Number.isFinite(Number(value)))
-    .map(Number);
-  if (valid.length === 0) return null;
-  return valid.reduce((s, v) => s + Number(v), 0) / valid.length;
+  return computeBatteryMvv(unit?.gunMvvs, unit?.gunCount);
 }
 
 export async function computeMetCorrection({

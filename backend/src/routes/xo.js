@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const prisma = require('../db/prisma');
+const { FIRING_POINT_ORDER_BY } = require('../services/firingPointOrder');
 const { authenticate, requireRole } = require('../middleware/auth');
 const {
   mergeGunlinePresentationData,
@@ -116,7 +117,7 @@ async function getActiveMappingForUser(userId) {
               azimuthOfLay: true,
               deflection: true,
             },
-            orderBy: { createdAt: 'asc' },
+            orderBy: FIRING_POINT_ORDER_BY,
           },
         },
       },

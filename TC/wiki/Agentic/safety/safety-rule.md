@@ -35,6 +35,7 @@ Root rule record สำหรับ Safety UI, Safety corridor geometry, แล�
 - thresholds: depth ≥12% GTL span, width ≥12% max corridor width, shared edge overlap ≥25% ของ box แคบกว่า
 - `BOX N` เรียงตาม range near→far
 - เลือก Safety firing point + 4 corners → persist AOL และ corridor geometry จาก Rounded GTL Ray; ไม่ derive จาก traverse limits
+- Manual Safety corner coordinates ใช้ shared military-grid input: รับเฉพาะตัวเลขสูงสุด 4 ตัว และเติมศูนย์ด้านขวาบน blur/Enter (`7 → 7000`, `73 → 7300`, `735 → 7350`); ค่าเต็ม 4 ตัวเช่น `0073` ต้องคงรูปเดิม
 - ไม่ persist whole-zone `traverseLimits`
 
 ## Safety Diagram (range labels)
@@ -99,19 +100,24 @@ Root rule record สำหรับ Safety UI, Safety corridor geometry, แล�
 - Each DUAL side owns an auto-execute controller outside the Detail modal. When its selected Unit, shared FP, Primary CHG, RK/signature, corners, and diagram are ready, that side refreshes its missing/stale Safety snapshot after the standard debounce without waiting for Detail or Chart focus.
 - LEFT and RIGHT auto-execute independently and may show their box-only SAFE/UNSAFE pulse at the same time. `focusedSide` controls Chart input only; it must not suspend the opposite side's Safety-T calculation or verdict.
 - A DUAL side resolves the explicitly selected shared FP by ID and combines its coordinates with that side's selected Unit; legacy `point.firingUnitId` ownership must not replace the explicit pairing.
+- Normal HUB Safety likewise resolves the explicit HUB Firing Unit DDL with that Unit's active shared FP; legacy FP ownership must not change the HUB Unit context, and stale executions from another Unit must not be treated as current.
 - DUAL keeps the just-computed execution as a side-local override keyed by Unit + FP + CHG + current signature so both previews update immediately. The override must never match another Unit, FP, CHG, or stale signature.
 - DUAL auto-execute persists the execution snapshot but does not rewrite shared `formationCharge` Safety config. HUB and Classic retain their existing persistence behavior.
-- Each DUAL side starts with an unframed Firing Unit DDL, followed by `FIRING POINT → CFF/TGT LIST → PRIMARY COMPUTATION → SAFETY-T`; the DDL shows the selected unit without a duplicate title/summary. Keep `+FP` and `Hip Shoot` in the Firing Point header.
+- Each DUAL side uses `CONTEXT → FIRING POINT/OBSERVER POST → CFF/TGT LIST → PRIMARY COMPUTATION → GUNLINE STATUS → LOG/SAFETY-T`. At the wide DUAL reference surface, allocate the side height as `10% / 15% / 15% / 25% / 15% / 20%`; narrower breakpoints may use content-driven rows. Keep `+FP` and `Hip Shoot` in the Firing Point header.
 - The last DUAL side the user focuses/interacts with becomes the Chart input side and the context for Conduct Safety Area; default to LEFT. Remove the LEFT/RIGHT focus toggle and show a non-interactive `INPUT · LEFT/RIGHT` status instead.
 - DUAL Safety-T shows point name, grid, altitude, CHG, and AOL on one header line; keep its diagram, verdict, and `LEFT LIMIT / RIGHT LIMIT` footer visible.
 - DUAL Safety-T header สูงเท่าการ์ด DUAL อื่น (desktop 31px, mobile 44px); metadata อยู่บรรทัดเดียวเลื่อนแนวนอนภายใน header ได้ ฟอนต์ไม่น้อยกว่า 11px โดย title/Detail อยู่กับที่ และ placeholder ใช้เต็ม card body
+- การ์ดสุดท้ายของ DUAL เป็น display toggle แยกฝั่ง `LOG`/`SAFETY-T`, เริ่มที่ `LOG` ทุกครั้งที่ mount และไม่ persist mode; LEFT/RIGHT สลับได้อิสระ.
+- DUAL Log ต้อง scope ด้วย Firing Unit ที่เลือกในฝั่งนั้นเสมอ แม้เป็น ADMIN/COMMANDER และห้ามมี all-unit/system selector. การ์ดปกติแสดง Timestamp, Target, Observer, Action; เมื่อขยาย component instance เดิมจึงแสดงครบ 7 fields.
+- การซ่อน Safety-T ขณะดู Log เป็น display-only; side-local auto-execute, signature/snapshot refresh, verdict context และ canonical persistence ต้องทำงานต่อเหมือนเดิม.
 - DUAL Safety-T ใช้ FP ที่ ACTIVE เฉพาะฝั่งจาก shared FP records; ห้ามอนุมานจาก `firingUnit.activeFiringPointId` ของ HUB ปกติ
 - Chart ร่วมของ DUAL แสดง FP ทุกจุด แต่ซ่อน FU entity/details ของ HUB ปกติ และเน้น FP จาก LEFT/RIGHT selection เท่านั้น; ก่อนเลือกหน่วย FP card แสดง records ส่วนกลางทั้งหมดได้
 - Keep DUAL Safety-T header metadata at 11px or larger on one line; when too wide, scroll only the metadata region horizontally without clipping values or moving title/Detail.
 - Safety-T block widths derive from the displayed values, not a fixed cell width; never ellipsize values. Preserve center-to-center DF coverage and scale the complete diagram to fit its region when needed, keeping the footer visible.
 - Use the approved 11px `micro` token as the base size for Safety-T block values/row labels; the whole compact diagram may scale uniformly to fit its available region.
-- DUAL Primary Computation hides redundant visible labels above selectors and shows the selected option text in each control. Reduce the controls row's vertical allocation while preserving readable controls and touch targets; stack at narrow breakpoints without clipping or internal scrolling.
-- Keep `Initial Data` and `Firing Sheet` actions accessible from the DUAL Primary Computation footer; compact layout must not hide workflow actions.
+- DUAL Primary Computation uses the same compact geometry in CONTROL and MIRROR: five single-line control blocks, full-width correction plus RK/TK/DK, one eight-value output row (`CHT RANGE → ENTRY RG → TI → เวลาแล่น → CHT DF → DFT → DEFL ที่ใช้ยิง → QE`) and a compact footer. CONTROL retains editable controls; MIRROR renders the same geometry read-only.
+- Keep `Initial Data` and the neon-green `ดูแผ่นบันทึกการยิง` action accessible from the DUAL Primary Computation footer; compact layout must not hide workflow actions.
+- DUAL `GUNLINE STATUS` uses the exact side Unit + FP + Mission. CONTROL retains ADMIN/FDO operations; MIRROR displays the mirrored status read-only without changing Gunline state.
 - Chart coordinate labels use at least the 11px `micro` token. When grid spacing is too tight, reduce label frequency evenly while retaining coordinate labels on both sides of each axis.
 - Shared-chart color overrides apply only to the selected LEFT/RIGHT firing-point markers (green/cyan); all targets share one color and unselected firing points keep normal unit colors.
 - Hide the `ONLINE / MET / NO MET` footer only in DUAL; preserve it in HUB and CLASSIC.
@@ -126,6 +132,11 @@ Root rule record สำหรับ Safety UI, Safety corridor geometry, แล�
 
 ดูขั้นตอนเต็ม (DF-first base row → assign MAX QE/MIN QE/MIN TI ทีละ adjacent DF segment ตาม center-to-center coverage; ห้ามเติม gap จาก block ข้างเคียงที่ไม่ครอบ segment จริง) ใน `SafetyRule.md` section "How To Draw Safety-T"
 
+## HUB/DUAL Safety Panel Expansion
+
+- Safety-T panel ใน normal HUB และ DUAL ใช้ปุ่มขยายขวาสุดเช่นเดียวกับ operational panel อื่น และต้องขยาย component instance เดิมโดยไม่ execute, poll, subscribe หรือ persist ซ้ำ.
+- การขยายเป็น display-only dialog เท่านั้น; Safety calculation, corridor geometry, execution signature, canonical `scenario.safetyConfig`, Safety snapshot และ side context ของ DUAL ต้องคงเดิม.
+
 ## Doctrine References
 
 - [[../../TC-3-09.81/ch14-safety|Ch.14 Safety Procedures & Firing Restrictions]]
@@ -138,3 +149,9 @@ Root rule record สำหรับ Safety UI, Safety corridor geometry, แล�
 - [[../00-overview|Agentic — Standing Rules Overview]]
 - [[../rounding-rule|Rounding Rule (RG ENTRY Banker's Rounding)]]
 - [[../fire-mission-processing|Fire Mission Processing Rule]]
+
+## DUAL Mass Fire Safety Gate
+
+- ต้องยืนยัน Common Survey / Common Azimuth และตรวจ grid, altitude, AOL ของ FP ทั้งสองก่อน atomic issue.
+- Gate นี้ไม่แทน Safety-T, danger-close หรือ ammo compatibility; แต่ละ Lower Unit ยังคง snapshot และ safety evidence ของตน.
+- Cancel ต้องทำทั้ง group และ block หลังมี Record of Fire.

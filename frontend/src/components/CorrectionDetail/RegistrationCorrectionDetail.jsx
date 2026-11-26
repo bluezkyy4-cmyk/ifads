@@ -1,13 +1,28 @@
 import React, { useMemo } from 'react';
 import LazyZDiagram from '../ComputationPanel/LazyZDiagram';
 
-function PrecisionCell({ index, label, value, unit }) {
+function SourceCellBadge({ cell }) {
+  if (cell == null) return null;
+  return (
+    <span
+      className="inline-flex rounded-sm border border-fdc-grid/80 bg-fdc-black/70 px-1 py-0.5 font-numeric text-[10px] font-bold leading-none text-fdc-muted"
+      title={`อ้างอิง Firing Sheet Cell ${cell}`}
+    >
+      CELL {cell}
+    </span>
+  );
+}
+
+function PrecisionCell({ index, label, value, unit, sourceCell = null }) {
   return (
     <div className="grid grid-cols-[34px_minmax(0,1fr)_88px] items-center border-b border-fdc-grid/60 px-3 py-2">
       <div className="font-numeric text-xs font-black text-fdc-lime">{index}</div>
       <div className="min-w-0">
         <div className="truncate text-detail font-bold text-fdc-text">{label}</div>
-        <div className="mt-0.5 font-numeric text-base font-black text-fdc-amber">{value ?? '—'}</div>
+        <div className="mt-0.5 flex items-center gap-2">
+          <div className="font-numeric text-base font-black text-fdc-amber">{value ?? '—'}</div>
+          <SourceCellBadge cell={sourceCell} />
+        </div>
       </div>
       <div className="text-right text-label text-fdc-muted">{unit}</div>
     </div>
@@ -21,13 +36,14 @@ function buildSnapshot(correction) {
     registration: data.registration,
     source: data.source,
     inputs: [
-      ['CHT RG', data.shd?.range],
-      ['CHT DF', data.shd?.df],
-      ['DHD DF', data.dhd?.df],
-      ['DHD ELEV', data.dhd?.el],
-      ['RG @ ELEV', data.lazyZ?.rangeAtAdjEl],
-      ['DHD TI', data.dhd?.ti],
-      ['TI @ ELEV', data.lazyZ?.tiAtAdjEl],
+      ['CHT RG', data.shd?.range, 87],
+      ['CHT DF', data.shd?.df, 89],
+      ['DHD DF', data.dhd?.df, data.sourceCells?.dhdDf],
+      ['DHD ELEV', data.dhd?.el, data.sourceCells?.dhdElevation],
+      ['ADJ QE', data.dhd?.adjQe, data.sourceCells?.adjustedQe],
+      ['RG @ ELEV', data.lazyZ?.rangeAtAdjEl, data.sourceCells?.rangeAtElevation],
+      ['DHD TI', data.dhd?.ti, data.sourceCells?.tiAtElevation],
+      ['TI @ ELEV', data.lazyZ?.tiAtAdjEl, data.sourceCells?.tiAtElevation],
     ],
     worksheetRows: [
       { index: 1, label: 'ระยะแผ่นเรขา', value: data.shd?.range, unit: '(10 ม.)' },
@@ -58,10 +74,11 @@ export default function RegistrationCorrectionDetail({ correction }) {
       <section className="border-b border-gray-800/80 pb-3">
         <div className="text-xs font-bold uppercase tracking-widest text-fdc-lime">Saved Precision Registration Inputs</div>
         <div className="mt-3 grid grid-cols-7 gap-x-3">
-          {(snapshot.inputs || []).map(([label, value]) => (
+          {(snapshot.inputs || []).map(([label, value, sourceCell]) => (
             <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
               <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
               <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-text">{value ?? '—'}</div>
+              <div className="mt-1 h-4"><SourceCellBadge cell={sourceCell} /></div>
             </div>
           ))}
         </div>

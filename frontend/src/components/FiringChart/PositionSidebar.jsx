@@ -8,7 +8,7 @@ import { formatFiringUnitName, formatScenarioGridCoord } from '../../utils/milit
 export default function PositionSidebar({ onClearEditRequest }) {
   const { user } = useAuth();
   const { scenario, loadScenario } = useScenario();
-  const canEdit = ['ADMIN', 'FDO', 'HCO'].includes(user.role);
+  const canEdit = ['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(user.role);
   const units = Array.isArray(scenario?.firingUnits) ? scenario.firingUnits : [];
   const points = Array.isArray(scenario?.firingPoints) ? scenario.firingPoints : [];
 

@@ -1,3 +1,5 @@
+const { parseManualGridCoordinate } = require('../utils/gridCoordinates');
+
 const MILS_PER_CIRCLE = 6400;
 const GRID_COORDINATE_METERS = 10;
 
@@ -20,13 +22,7 @@ function toNumber(value) {
 }
 
 function expandScenarioGridCoord(value) {
-  if (value == null || value === '') return null;
-  const cleaned = String(value).replace(/\s/g, '');
-  if (!/^\d+$/.test(cleaned)) return toNumber(value);
-  if (cleaned.length === 1) return Number(cleaned) * 1000;
-  if (cleaned.length === 2) return Number(cleaned) * 100;
-  if (cleaned.length === 3) return Number(cleaned) * 10;
-  return Number(cleaned);
+  return parseManualGridCoordinate(value);
 }
 
 function formatScenarioGridCoord(value) {

@@ -1,11 +1,36 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ScenarioProvider, useScenario } from '../context/ScenarioContext';
 import { useTheme } from '../hooks/useTheme';
+import useFdoWorkspaceMirror from '../hooks/useFdoWorkspaceMirror';
 import api from '../utils/api';
 import { buildFiringTableChargeGroups } from '../utils/firingTableChoices';
-import { findFiringSheetForFiringPoint } from '../utils/fireOrderContext';
+import { loadFiringTableCatalog } from '../utils/firingTableRepository';
+import {
+  findFiringSheetForRequest,
+  findFiringSheetForFiringContext,
+  getMassFireFiringSheetTabs,
+  getFireOrderFiringPointId,
+  getFireOrderFiringUnitId,
+  isMassFireFiringSheetReadOnly,
+} from '../utils/fireOrderContext';
+import {
+  chartEntityKey,
+  chartPreferenceFromEntity,
+  hiddenChartEntityIds,
+  normalizeChartVisibility,
+  updateChartVisibility,
+} from '../utils/chartVisibility';
+import {
+  applyDerivedObservationFallback,
+  deriveObservationFromCorrection,
+} from '../utils/adjustFireObservation';
+import { normalizeRecordEvidenceDeflectionObservation } from '../utils/recordEvidenceRounds';
+import {
+  computeRecordEvidenceDeflection as computeRecordEvidenceDeflectionShared,
+  getRecordEvidenceConsiderationCount as getRecordEvidenceConsiderationCountShared,
+} from '../utils/recordEvidenceCalculation';
 import toast from 'react-hot-toast';
 import MissionList from '../components/MissionList';
 import CFFForm from '../components/CFF/CFFForm';
@@ -15,6 +40,9 @@ import HipShootFiringPointManager from '../components/CFF/HipShootFiringPointMan
 import TargetListModal from '../components/CFF/TargetListModal';
 import TargetReadOnlyReport from '../components/CFF/TargetReadOnlyReport';
 import UnitDetailManager from '../components/CFF/UnitDetailManager';
+import EntityRelationshipViewer from '../components/Entity/EntityRelationshipViewer';
+import UnitActivityLogViewer from '../components/Log/UnitActivityLogViewer';
+import AdminMemberModal from '../components/admin/AdminMemberModal';
 import FireCommandOrderPanel from '../components/FireOrder/FireCommandOrderPanel';
 import FireSopDetail from '../components/FireOrder/FireSopDetail';
 import FireOrderPanel from '../components/FireOrder/FireOrderPanel';
@@ -28,6 +56,8 @@ import FiringTableSidebar from '../components/FiringTable/FiringTableSidebar';
 import FiringTablePanel from '../components/FiringTable/FiringTablePanel';
 import Modal from '../components/common/Modal';
 import DtgText from '../components/common/DtgText';
+import GridCoordinateInput from '../components/common/GridCoordinateInput';
+import FireAlertOverlay from '../components/common/FireAlertOverlay';
 import MissionContextPanel from '../components/MissionContextPanel';
 import MetCorrectionPanel from '../components/MetCorrection/MetCorrectionPanel';
 import MetSidebar from '../components/MetCorrection/MetSidebar';
@@ -46,11 +76,18 @@ import {
   formatWarningOrderAbbr,
   getUnitToFireGunCount,
   missionDisplayName,
+  normalizeScenarioGridInput,
   pol,
   PROJECTILES,
   rec,
 } from '../utils/military';
 import { formatDtgStamp } from '../utils/dtg';
+import {
+  firingUnitsForStationScope,
+  hubFiringUnitScope,
+  includesFiringUnit,
+  missionFiringUnitScope,
+} from '../utils/fdcFiringUnitScope';
 import {
   ADJUST_FIRE_METHOD_M17,
   ADJUST_FIRE_METHOD_TPQ36,
@@ -62,9 +99,21 @@ import StatusBar from '../components/layout/StatusBar';
 import HubSurface from '../components/dashboard/HubSurface';
 import M17AdjustFireRecordModal from '../components/M17/M17AdjustFireRecordModal';
 import TPQ36AdjustFireRecordModal from '../components/TPQ36/TPQ36AdjustFireRecordModal';
+import SharedRecordEvidenceModalContent, {
+  buildManualObservationEvidenceData,
+} from '../components/AdjustFire/RecordEvidence';
 import SafetyPanel from '../components/Safety/SafetyPanel';
 import { resolveSafetyPointAol } from '../components/Safety/safetyMath';
-import { Link2 } from 'lucide-react';
+import { Eye, EyeOff, Link2 } from 'lucide-react';
+import { matchesAnyFireContext } from '../utils/fireAlert';
+import {
+  hasMissionRoundContext,
+  normalizeMissionRoundContext,
+  scopeMissionRounds,
+  withScopedMissionRounds,
+} from '../utils/missionRoundContext';
+import { endOfMissionActionKey } from '../utils/endOfMission';
+import { normalizeDisplayModeForRole } from '../utils/roleCapabilities';
 const TABS = [
   { id: 'chart',       label: 'Chart',       icon: '⊕', roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
   { id: 'cff',         label: 'Call For Fire', icon: '📡', roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
@@ -72,15 +121,22 @@ const TABS = [
   { id: 'special-correction', label: 'Special Correction', icon: '✦', roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
   { id: 'registration', label: 'Registration', icon: '⌖', roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
   { id: 'met',         label: 'Met Correction', icon: '☁', roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
-  { id: 'fireorder',   label: 'Fire Command & Order', icon: '⚡', roles: ['ADMIN', 'FDO'] },
+  { id: 'fireorder',   label: 'Fire Command & Order', icon: '⚡', roles: ['ADMIN', 'FDO', 'COMPUTER'] },
   { id: 'sheet',       label: 'Firing Sheet',icon: '📋', roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
   { id: 'unit-detail', label: 'Unit Detail', icon: '🗂', roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
+  { id: 'entity',      label: 'Entity',      icon: null, roles: ['ADMIN', 'FDO', 'COMPUTER'] },
   { id: 'firing-table', label: 'Firing Table', icon: '📚', roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
+  { id: 'log',          label: 'Log',          icon: '≡',  roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
   { id: 'safety',       label: 'Safety',       icon: '⚠',  roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
 ];
 
 const ROLE_COLOR  = { ADMIN: 'text-fdc-amber', FDO: 'text-blue-400', COMPUTER: 'text-fdc-lime', HCO: 'text-purple-400', GUN: 'text-orange-300', OBSERVER: 'text-cyan-300' };
 const ROLE_BG     = { ADMIN: 'bg-fdc-yellow/10 border-fdc-yellow/40', FDO: 'bg-blue-900/20 border-blue-700/40', COMPUTER: 'bg-fdc-olive/20 border-fdc-olive/50', HCO: 'bg-purple-900/20 border-purple-700/40', GUN: 'bg-orange-900/20 border-orange-700/40', OBSERVER: 'bg-cyan-900/20 border-cyan-700/40' };
+function recordContextDisplay(context = {}) {
+  const unit = context?.firingUnitLabel || context?.firingUnitId || '—';
+  const point = context?.firingPointLabel || context?.firingPointId || '—';
+  return `${unit} · ${point}`;
+}
 const OBSERVED_RANGE_OPTIONS = [
   { value: 'หน้า', label: 'หน้า' },
   { value: 'หลัง', label: 'หลัง' },
@@ -147,8 +203,6 @@ const ADJUST_FIRE_TYPE_OPTIONS = [
 const CROSSHAIR_MIL_LIMIT = 40;
 const CROSSHAIR_MINOR_STEP = 5;
 const CROSSHAIR_MAJOR_STEP = 10;
-const DISPLAY_MODES = ['hub', 'dual', 'classic'];
-const normalizeDisplayMode = (mode) => (DISPLAY_MODES.includes(mode) ? mode : 'hub');
 const DEFAULT_CFF_WARNING_ORDER = WARNING_ORDERS[0] || 'ADJUST FIRE';
 const CFF_WARNING_META = {
   'ADJUST FIRE': { abbr: 'AF', label: 'ปรับการยิง', tone: 'adjust' },
@@ -268,7 +322,8 @@ function ObservationCrosshairPanel({
   const plotMarkers = useMemo(() => plotPoints.map((point, index) => {
     const lateralMil = Number(point.lateralMil) || 0;
     const rangeVisual = Number(point.rangeVisual) || 0;
-    const stagger = ((index % 5) - 2) * 0.72;
+    const isCenterPoint = lateralMil === 0 && rangeVisual === 0;
+    const stagger = isCenterPoint ? 0 : ((index % 5) - 2) * 0.72;
     const x = Math.max(4, Math.min(96, 50 + (lateralMil / lateralLimit) * 50 + stagger));
     const y = Math.max(4, Math.min(96, 50 - rangeVisual - stagger));
     return { ...point, x, y };
@@ -277,7 +332,8 @@ function ObservationCrosshairPanel({
   const explosionMarkers = useMemo(() => explosionPoints.map((point, index) => {
     const lateralMil = Number(point.lateralMil) || 0;
     const rangeMil = Number(point.rangeMil) || 0;
-    const stagger = ((index % 4) - 1.5) * 0.58;
+    const isCenterPoint = lateralMil === 0 && rangeMil === 0;
+    const stagger = isCenterPoint ? 0 : ((index % 4) - 1.5) * 0.58;
     const x = Math.max(4, Math.min(96, 50 + (lateralMil / lateralLimit) * 50 + stagger));
     const y = Math.max(4, Math.min(96, 50 - (rangeMil / CROSSHAIR_MIL_LIMIT) * 50 - stagger));
     return {
@@ -333,90 +389,92 @@ function ObservationCrosshairPanel({
 
   return (
     <aside className="adjust-crosshair-panel">
-      <div
-        className="adjust-crosshair-stage"
-        onPointerMove={updateCursor}
-        onPointerLeave={() => setCursorMil(null)}
-        onClick={handleStageClick}
-        onContextMenu={handleStageContextMenu}
-      >
-        <svg className="adjust-crosshair-svg" viewBox="0 0 100 100" role="img" aria-label="Observation cross hair mil scale">
-          <rect x="0" y="0" width="100" height="100" rx="2" />
-          {verticalTicks.map((tick) => {
-            const isMajor = tick % CROSSHAIR_MAJOR_STEP === 0;
-            const axis = tick === 0;
-            const yPos = 50 - (tick / CROSSHAIR_MIL_LIMIT) * 50;
-            return (
-              <line
-                key={`range-tick-${tick}`}
-                className={axis ? 'axis' : isMajor ? 'major' : 'minor'}
-                x1={axis ? 0 : 50 - (isMajor ? 5 : 3)}
-                x2={axis ? 100 : 50 + (isMajor ? 5 : 3)}
-                y1={yPos}
-                y2={yPos}
-              />
-            );
-          })}
-          {horizontalTicks.map((tick) => {
-            const pos = 50 + (tick / lateralLimit) * 50;
-            const isMajor = tick % CROSSHAIR_MAJOR_STEP === 0;
-            const axis = tick === 0;
-            return (
-              <g key={`deflection-tick-${tick}`}>
+      <div className="adjust-crosshair-viewport">
+        <div
+          className="adjust-crosshair-stage"
+          onPointerMove={updateCursor}
+          onPointerLeave={() => setCursorMil(null)}
+          onClick={handleStageClick}
+          onContextMenu={handleStageContextMenu}
+        >
+          <svg className="adjust-crosshair-svg" viewBox="0 0 100 100" role="img" aria-label="Observation cross hair mil scale">
+            <rect x="0" y="0" width="100" height="100" rx="2" />
+            {verticalTicks.map((tick) => {
+              const isMajor = tick % CROSSHAIR_MAJOR_STEP === 0;
+              const axis = tick === 0;
+              const yPos = 50 - (tick / CROSSHAIR_MIL_LIMIT) * 50;
+              return (
                 <line
+                  key={`range-tick-${tick}`}
                   className={axis ? 'axis' : isMajor ? 'major' : 'minor'}
-                  x1={pos}
-                  x2={pos}
-                  y1={axis ? 0 : 50 - (isMajor ? 5 : 3)}
-                  y2={axis ? 100 : 50 + (isMajor ? 5 : 3)}
+                  x1={axis ? 0 : 50 - (isMajor ? 5 : 3)}
+                  x2={axis ? 100 : 50 + (isMajor ? 5 : 3)}
+                  y1={yPos}
+                  y2={yPos}
                 />
-                {tick !== 0 && (
-                  <text x={pos} y="47">
-                    {Math.abs(tick)}
-                  </text>
-                )}
+              );
+            })}
+            {horizontalTicks.map((tick) => {
+              const pos = 50 + (tick / lateralLimit) * 50;
+              const isMajor = tick % CROSSHAIR_MAJOR_STEP === 0;
+              const axis = tick === 0;
+              return (
+                <g key={`deflection-tick-${tick}`}>
+                  <line
+                    className={axis ? 'axis' : isMajor ? 'major' : 'minor'}
+                    x1={pos}
+                    x2={pos}
+                    y1={axis ? 0 : 50 - (isMajor ? 5 : 3)}
+                    y2={axis ? 100 : 50 + (isMajor ? 5 : 3)}
+                  />
+                  {tick !== 0 && (
+                    <text x={pos} y="47">
+                      {Math.abs(tick)}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+            {plotMarkers.length > 0 && (
+              <g className="round-plots">
+                {plotMarkers.map((point) => (
+                  <g
+                    key={point.key}
+                    className={`round-plot ${point.kind === 'draft' ? 'round-plot-draft' : 'round-plot-saved'}`}
+                    transform={`translate(${point.x} ${point.y})`}
+                  >
+                    <title>{point.title}</title>
+                    <circle r="2.75" />
+                    <text x="0" y="0.22">{point.label}</text>
+                  </g>
+                ))}
               </g>
-            );
-          })}
-          {plotMarkers.length > 0 && (
-            <g className="round-plots">
-              {plotMarkers.map((point) => (
-                <g
-                  key={point.key}
-                  className={`round-plot ${point.kind === 'draft' ? 'round-plot-draft' : 'round-plot-saved'}`}
-                  transform={`translate(${point.x} ${point.y})`}
-                >
-                  <title>{point.title}</title>
-                  <circle r="2.75" />
-                  <text x="0" y="0.22">{point.label}</text>
-                </g>
-              ))}
-            </g>
-          )}
-          {explosionMarkers.length > 0 && (
-            <g className="explosion-plots">
-              {explosionMarkers.map((point) => (
-                <g
-                  key={point.id}
-                  className="explosion-plot"
-                  transform={`translate(${point.x} ${point.y})`}
-                >
-                  <title>{point.title}</title>
-                  <path d="M0 -3.2 L0 3.2 M-3.2 0 L3.2 0 M-2.25 -2.25 L2.25 2.25 M-2.25 2.25 L2.25 -2.25" />
-                  <circle r="1.35" />
-                  <text x="0" y="-5">{point.label}</text>
-                </g>
-              ))}
-            </g>
-          )}
-          {cursorMil && (
-            <g className="cursor">
-              <line x1={50 + (cursorMil.lateral / lateralLimit) * 50} x2={50 + (cursorMil.lateral / lateralLimit) * 50} y1="0" y2="100" />
-              <line x1="0" x2="100" y1={50 - (cursorMil.range / CROSSHAIR_MIL_LIMIT) * 50} y2={50 - (cursorMil.range / CROSSHAIR_MIL_LIMIT) * 50} />
-              <circle cx={50 + (cursorMil.lateral / lateralLimit) * 50} cy={50 - (cursorMil.range / CROSSHAIR_MIL_LIMIT) * 50} r="1.8" />
-            </g>
-          )}
-        </svg>
+            )}
+            {explosionMarkers.length > 0 && (
+              <g className="explosion-plots">
+                {explosionMarkers.map((point) => (
+                  <g
+                    key={point.id}
+                    className="explosion-plot"
+                    transform={`translate(${point.x} ${point.y})`}
+                  >
+                    <title>{point.title}</title>
+                    <path d="M0 -3.2 L0 3.2 M-3.2 0 L3.2 0 M-2.25 -2.25 L2.25 2.25 M-2.25 2.25 L2.25 -2.25" />
+                    <circle r="1.35" />
+                    <text x="0" y="-5">{point.label}</text>
+                  </g>
+                ))}
+              </g>
+            )}
+            {cursorMil && (
+              <g className="cursor">
+                <line x1={50 + (cursorMil.lateral / lateralLimit) * 50} x2={50 + (cursorMil.lateral / lateralLimit) * 50} y1="0" y2="100" />
+                <line x1="0" x2="100" y1={50 - (cursorMil.range / CROSSHAIR_MIL_LIMIT) * 50} y2={50 - (cursorMil.range / CROSSHAIR_MIL_LIMIT) * 50} />
+                <circle cx={50 + (cursorMil.lateral / lateralLimit) * 50} cy={50 - (cursorMil.range / CROSSHAIR_MIL_LIMIT) * 50} r="1.8" />
+              </g>
+            )}
+          </svg>
+        </div>
       </div>
       <div className="adjust-crosshair-readout">
         <div className="adjust-crosshair-readout-cell adjust-fire-pair-range">
@@ -468,7 +526,7 @@ function EditableSummaryField({ label, value, onChange, editable = false, mono =
 
 function CompactReadOnlyField({ label, value }) {
   return (
-    <div className="min-w-0 px-1 py-1.5">
+    <div className="cff-detail-field-cell min-w-0 px-1 py-1.5">
       <div
         className="cff-detail-label truncate text-value font-bold uppercase tracking-widest text-fdc-muted"
         style={{ fontFamily: 'var(--font-family-heading)' }}
@@ -482,30 +540,38 @@ function CompactReadOnlyField({ label, value }) {
   );
 }
 
-function CompactEditField({ label, value, onChange, type = 'text' }) {
+function CompactEditField({ label, value, onChange, type = 'text', grid = false }) {
   const isNumeric = type === 'number';
   return (
-    <div className="min-w-0 px-1 py-1.5">
+    <div className="cff-detail-field-cell min-w-0 px-1 py-1.5">
       <div
         className="cff-detail-label truncate text-value font-bold uppercase tracking-widest text-fdc-muted"
         style={{ fontFamily: 'var(--font-family-heading)' }}
       >
         {label}
       </div>
-      <input
-        className="mt-0.5 h-7 w-full min-w-0 border border-lime-300/50 bg-lime-300/5 px-1 font-numeric text-xs text-fdc-text shadow-[0_0_10px_rgba(190,242,100,0.14)] outline-none transition-colors focus:border-lime-200/80 focus:bg-lime-300/10 focus:shadow-[0_0_14px_rgba(190,242,100,0.22)]"
-        type={isNumeric ? 'text' : type}
-        inputMode={isNumeric ? 'numeric' : undefined}
-        value={value ?? ''}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      {grid ? (
+        <GridCoordinateInput
+          className="mt-0.5 h-7 w-full min-w-0 border border-lime-300/50 bg-lime-300/5 px-1 font-numeric text-xs text-fdc-text shadow-[0_0_10px_rgba(190,242,100,0.14)] outline-none transition-colors focus:border-lime-200/80 focus:bg-lime-300/10 focus:shadow-[0_0_14px_rgba(190,242,100,0.22)]"
+          value={value}
+          onValueChange={onChange}
+        />
+      ) : (
+        <input
+          className="mt-0.5 h-7 w-full min-w-0 border border-lime-300/50 bg-lime-300/5 px-1 font-numeric text-xs text-fdc-text shadow-[0_0_10px_rgba(190,242,100,0.14)] outline-none transition-colors focus:border-lime-200/80 focus:bg-lime-300/10 focus:shadow-[0_0_14px_rgba(190,242,100,0.22)]"
+          type={isNumeric ? 'text' : type}
+          inputMode={isNumeric ? 'numeric' : undefined}
+          value={value ?? ''}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
     </div>
   );
 }
 
 function CompactEditSelect({ label, value, onChange, options }) {
   return (
-    <div className="min-w-0 px-1 py-1.5">
+    <div className="cff-detail-field-cell min-w-0 px-1 py-1.5">
       <div
         className="cff-detail-label truncate text-value font-bold uppercase tracking-widest text-fdc-muted"
         style={{ fontFamily: 'var(--font-family-heading)' }}
@@ -527,7 +593,7 @@ function CompactEditSelect({ label, value, onChange, options }) {
 
 function CompactEditCombo({ label, selectValue, onSelectChange, options, inputValue, onInputChange, inputType = 'number' }) {
   return (
-    <div className="min-w-0 px-1 py-1.5">
+    <div className="cff-detail-field-cell min-w-0 px-1 py-1.5">
       <div
         className="cff-detail-label truncate text-value font-bold uppercase tracking-widest text-fdc-muted"
         style={{ fontFamily: 'var(--font-family-heading)' }}
@@ -558,7 +624,7 @@ function CompactEditCombo({ label, selectValue, onSelectChange, options, inputVa
 
 function CompactEditToggle({ label, checked, onChange }) {
   return (
-    <div className="min-w-0 px-1 py-1.5">
+    <div className="cff-detail-field-cell min-w-0 px-1 py-1.5">
       <div
         className="cff-detail-label truncate text-value font-bold uppercase tracking-widest text-fdc-muted"
         style={{ fontFamily: 'var(--font-family-heading)' }}
@@ -709,10 +775,10 @@ function CffDetailPanel({
 
   return (
     <div
-      className="flex-shrink-0 w-60 border-l border-fdc-border bg-fdc-dark no-print flex flex-col overflow-hidden"
+      className="cff-detail-surface flex-shrink-0 w-60 border-l border-fdc-border bg-fdc-dark no-print flex flex-col overflow-hidden"
       style={{ boxShadow: '-2px 0 8px rgba(0,0,0,0.3)' }}
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-fdc-border px-3 py-2">
+      <div className="cff-detail-surface-header flex shrink-0 items-center justify-between border-b border-fdc-border px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-value font-bold uppercase tracking-widest text-fdc-yellow" style={{ fontFamily: 'var(--font-family-heading)' }}>
             Call For Fire
@@ -728,26 +794,26 @@ function CffDetailPanel({
           เลือก CFF จาก sidebar เพื่อแสดงรายละเอียด
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 text-sm">
-          <div className="grid grid-cols-2 gap-1.5">
+        <div className="cff-detail-surface-body flex min-h-0 flex-1 flex-col overflow-y-auto text-sm">
+          <div className="cff-detail-field-grid">
             <CompactReadOnlyField label="ปลายทาง" value={cff.destination?.callSign} />
             <CompactReadOnlyField label="ต้นทาง" value={cff.observer?.callSign} />
             <CompactReadOnlyField label="Warning" value={cff.warningOrder} />
             <CompactReadOnlyField label="หน่วยยิง" value={formatFiringUnitName(cff.firingUnit || firingUnit)} />
           </div>
 
-          <div className="mt-2 border-t border-fdc-grid/60 pt-2">
-            <div className="mb-2 text-value font-bold uppercase tracking-widest text-fdc-lime" style={{ fontFamily: 'var(--font-family-heading)' }}>
+          <div className="cff-detail-section">
+            <div className="cff-detail-section-title text-value font-bold uppercase tracking-widest text-fdc-lime" style={{ fontFamily: 'var(--font-family-heading)' }}>
               Location
             </div>
             {editing ? (
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="cff-detail-field-grid">
                 <CompactReadOnlyField label="Method" value={editForm.locMethod === 'polar' ? 'Polar' : editForm.locMethod === 'shift' ? 'Shift' : 'Grid'} />
                 {editForm.locMethod === 'grid' && (
                   <>
                     <CompactEditField label="Alt" value={editForm.targetAltitude} onChange={updateEdit('targetAltitude')} type="number" mono />
-                    <CompactEditField label="Grid E" value={editForm.gridEasting} onChange={updateEdit('gridEasting')} type="number" mono />
-                    <CompactEditField label="Grid N" value={editForm.gridNorthing} onChange={updateEdit('gridNorthing')} type="number" mono />
+                    <CompactEditField label="Grid E" value={editForm.gridEasting} onChange={updateEdit('gridEasting')} grid />
+                    <CompactEditField label="Grid N" value={editForm.gridNorthing} onChange={updateEdit('gridNorthing')} grid />
                   </>
                 )}
                 {editForm.locMethod === 'polar' && (
@@ -800,21 +866,21 @@ function CffDetailPanel({
                 )}
               </div>
             ) : cff.locMethod === 'grid' ? (
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="cff-detail-field-grid">
                 <CompactReadOnlyField label="Method" value="Grid" />
                 <CompactReadOnlyField label="Alt" value={cff.targetAltitude} mono />
                 <CompactReadOnlyField label="E" value={cff.targetEasting} mono />
                 <CompactReadOnlyField label="N" value={cff.targetNorthing} mono />
               </div>
             ) : cff.locMethod === 'polar' ? (
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="cff-detail-field-grid">
                 <CompactReadOnlyField label="Method" value="Polar" />
                 <CompactReadOnlyField label="Direction" value={cff.polarDir} mono />
                 <CompactReadOnlyField label="Range" value={expressRange10m(cff.polarDist)} mono />
                 <CompactReadOnlyField label="Vertical Shift" value={cff.polarUDVal ? `${cff.polarUD || 'U'} ${cff.polarUDVal}` : ''} mono />
               </div>
             ) : cff.locMethod === 'shift' ? (
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="cff-detail-field-grid">
                 <CompactReadOnlyField label="Method" value="Shift" />
                 <CompactReadOnlyField label="KNPT" value={cff.shiftKP} />
                 <CompactReadOnlyField label="Observer Dir" value={cff.shiftObserverDir ?? cff.shiftDir} mono />
@@ -825,11 +891,11 @@ function CffDetailPanel({
             ) : null}
           </div>
 
-          <div className="mt-2 border-t border-fdc-grid/60 pt-2">
-            <div className="mb-2 text-value font-bold uppercase tracking-widest text-fdc-lime" style={{ fontFamily: 'var(--font-family-heading)' }}>
+          <div className="cff-detail-section">
+            <div className="cff-detail-section-title text-value font-bold uppercase tracking-widest text-fdc-lime" style={{ fontFamily: 'var(--font-family-heading)' }}>
               Target / Method
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="cff-detail-field-grid">
               <CompactReadOnlyField label="ลักษณะเป้า" value={cff.targetDescription} />
               <CompactReadOnlyField label="Size" value={cff.size} />
               <CompactReadOnlyField label="Projectile" value={formatProjectileLabel(cff.projectile, { field: 'thai', includeEnglish: true })} />
@@ -837,22 +903,22 @@ function CffDetailPanel({
               <CompactReadOnlyField label="Control" value={cff.methodOfControl} />
             </div>
             {cff.dangerClose && (
-              <div className="mt-1.5 px-1 py-1 text-sm font-bold text-red-300">
+              <div className="cff-detail-wide-row is-danger px-2 py-2 text-sm font-bold text-red-300">
                 DANGER CLOSE
               </div>
             )}
             {cff.remarks && (
-              <div className="mt-1.5 truncate px-1 py-1 text-xs text-fdc-muted">
+              <div className="cff-detail-wide-row truncate px-2 py-2 text-xs text-fdc-muted" title={cff.remarks}>
                 {cff.remarks}
               </div>
             )}
           </div>
 
-          <div className="mt-2 border-t border-fdc-grid/60 pt-2">
-            <div className="mb-2 text-value font-bold uppercase tracking-widest text-fdc-lime" style={{ fontFamily: 'var(--font-family-heading)' }}>
+          <div className="cff-detail-section">
+            <div className="cff-detail-section-title text-value font-bold uppercase tracking-widest text-fdc-lime" style={{ fontFamily: 'var(--font-family-heading)' }}>
               Target
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="cff-detail-field-grid">
               <CompactReadOnlyField label="E" value={formatRoundedGridCoord(currentTarget.easting)} mono />
               <CompactReadOnlyField label="N" value={formatRoundedGridCoord(currentTarget.northing)} mono />
               <CompactReadOnlyField label="ความสูง" value={currentTarget.altitude} mono />
@@ -863,7 +929,7 @@ function CffDetailPanel({
       )}
 
       {mission && (
-        <div className="flex shrink-0 flex-col gap-1.5 border-t border-fdc-border bg-fdc-dark/95 p-3">
+        <div className="cff-detail-surface-footer flex shrink-0 flex-col gap-1.5 border-t border-fdc-border bg-fdc-dark/95 p-3">
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
@@ -996,7 +1062,7 @@ function SelectField({ label, value, onChange, options = [], mono = false }) {
   );
 }
 
-function EditableLabelCell({ value, onChange, circle = false, mono = false, editable = true }) {
+function EditableLabelCell({ value, onChange, circle = false, mono = false, editable = true, ariaLabel }) {
   if (!editable) {
     return (
       <div className={`flex h-8 w-full max-w-[42px] items-center justify-center rounded px-1 text-center align-middle text-xs leading-8 text-fdc-text ${circle ? 'mx-auto w-8 max-w-[32px] rounded-full border border-fdc-olive px-0 font-bold' : ''} ${mono ? 'font-numeric' : ''}`}>
@@ -1008,6 +1074,8 @@ function EditableLabelCell({ value, onChange, circle = false, mono = false, edit
     <div
       contentEditable
       suppressContentEditableWarning
+      role="textbox"
+      aria-label={ariaLabel}
       className={`flex h-8 w-full max-w-[42px] items-center justify-center rounded px-1 text-center align-middle text-xs leading-8 text-fdc-text outline-none transition-colors hover:bg-white/5 focus:bg-white/5 focus:ring-1 focus:ring-fdc-olive/50 ${circle ? 'mx-auto w-8 max-w-[32px] rounded-full border border-fdc-olive px-0 font-bold' : ''} ${mono ? 'font-numeric' : ''}`}
       onBlur={(e) => onChange(e.currentTarget.textContent || '')}
       onKeyDown={(e) => {
@@ -1041,7 +1109,7 @@ function RoundStepperCell({ value, onStep, disabled = false }) {
   );
 }
 
-function CycleLabelCell({ value, onChange, options = [], mono = false, editable = true, className = '' }) {
+function CycleLabelCell({ value, onChange, options = [], mono = false, editable = true, className = '', ariaLabel }) {
   const currentIndex = Math.max(0, options.findIndex((option) => option.value === value));
   const current = options[currentIndex] || options[0];
   if (!editable) {
@@ -1055,6 +1123,7 @@ function CycleLabelCell({ value, onChange, options = [], mono = false, editable 
     <button
       type="button"
       className={`adjust-toggle-equal flex h-8 w-full items-center justify-center rounded px-2 text-center text-xs text-fdc-text transition-colors hover:bg-white/5 focus:outline-none focus:ring-1 focus:ring-fdc-olive/50 ${mono ? 'font-numeric' : ''} ${className}`}
+      aria-label={ariaLabel}
       onClick={() => {
         const next = options[(currentIndex + 1) % options.length];
         onChange(next.value);
@@ -1094,7 +1163,7 @@ function ToggleEditableLabelCell({ toggleValue, onToggleChange, toggleOptions = 
       >
         {activeOption?.label || '—'}
       </button>
-      <EditableLabelCell value={value} onChange={onValueChange} mono={mono} />
+      <EditableLabelCell value={value} onChange={onValueChange} mono={mono} ariaLabel="ผลการตรวจทางทิศ" />
     </div>
   );
 }
@@ -1108,9 +1177,54 @@ function ObservedDeflectionCell({
   canCalculate = false,
   onCalculate,
   calculating = false,
+  autoDerivedSourceRoundLabel = null,
 }) {
+  const autoDerivedDescription = autoDerivedSourceRoundLabel == null
+    ? undefined
+    : `คำนวณย้อนจากผลแก้นัด ${autoDerivedSourceRoundLabel}`;
+  const calculateButton = (
+    <button
+      type="button"
+      className="adjust-observed-calc-btn"
+      onClick={onCalculate}
+      disabled={!canCalculate || calculating}
+      title={canCalculate ? 'โยงผลตรวจไปผลแก้ทางทิศนัดถัดไป' : 'ต้องมี Record ผลการแก้นัดถัดไปก่อน'}
+      aria-label="โยงผลตรวจไปผลแก้ทางทิศนัดถัดไป"
+    >
+      <Link2 size={13} strokeWidth={2.4} aria-hidden="true" />
+    </button>
+  );
+
+  if (!side && value !== '' && value != null && Number(value) === 0) {
+    return (
+      <div
+        className="adjust-observed-deflection-cell"
+        title={autoDerivedDescription}
+        aria-label={autoDerivedDescription ? `ผลตรวจทางทิศ 0 ${autoDerivedDescription}` : 'ผลตรวจทางทิศ 0'}
+      >
+        <button
+          type="button"
+          className="flex h-8 min-w-0 flex-1 items-center justify-center rounded font-numeric text-value font-bold text-fdc-text transition-colors hover:bg-white/5 focus:outline-none focus:ring-1 focus:ring-fdc-olive/50"
+          disabled={!editable}
+          onClick={() => {
+            onSideChange('ซ้าย');
+            onValueChange('');
+          }}
+          aria-label="ผลตรวจทางทิศ 0 กดเพื่อแก้ไข"
+        >
+          0
+        </button>
+        {calculateButton}
+      </div>
+    );
+  }
+
   return (
-    <div className="adjust-observed-deflection-cell">
+    <div
+      className="adjust-observed-deflection-cell"
+      title={autoDerivedDescription}
+      aria-label={autoDerivedDescription}
+    >
       <ToggleEditableLabelCell
         toggleValue={side || 'ซ้าย'}
         onToggleChange={onSideChange}
@@ -1122,16 +1236,7 @@ function ObservedDeflectionCell({
         onValueChange={onValueChange}
         editable={editable}
       />
-      <button
-        type="button"
-        className="adjust-observed-calc-btn"
-        onClick={onCalculate}
-        disabled={!canCalculate || calculating}
-        title={canCalculate ? 'โยงผลตรวจไปผลแก้ทางทิศนัดถัดไป' : 'ต้องมี Record ผลการแก้นัดถัดไปก่อน'}
-        aria-label="โยงผลตรวจไปผลแก้ทางทิศนัดถัดไป"
-      >
-        <Link2 size={13} strokeWidth={2.4} aria-hidden="true" />
-      </button>
+      {calculateButton}
     </div>
   );
 }
@@ -1232,9 +1337,9 @@ function DirectDeflectionCorrectionCell({ value, onChange, editable = true, disa
     <div className="adjust-direct-correction-cell">
       <button
         type="button"
-        className={`adjust-direct-deflection-mode ${modeClass}`}
+        className={`adjust-direct-deflection-mode adjust-correction-choice ${modeClass}`}
         disabled={disabled}
-        aria-label="สลับแก้ทางทิศ ซ้าย ขวา ไม่แก้"
+        aria-label={`แก้ทางทิศ ${mode} กดสลับ ซ้าย ขวา ไม่แก้`}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -1253,6 +1358,7 @@ function DirectDeflectionCorrectionCell({ value, onChange, editable = true, disa
       ) : (
         <EditableLabelCell
           value={parsed.value}
+          ariaLabel="ค่าผลการแก้ทางทิศ"
           onChange={(nextValue) => onChange(buildDirectionalCorrection(mode, nextValue))}
           editable={!disabled}
         />
@@ -1273,6 +1379,8 @@ function DirectRangeCorrectionCell({ side, value, onSideChange, onValueChange, e
     <div className="adjust-direct-range-cell">
       <CycleLabelCell
         value={side || 'เพิ่ม'}
+        className={`adjust-correction-choice ${side === 'ลด' ? 'is-negative' : 'is-positive'}`}
+        ariaLabel={`แก้ทางระยะ ${side || 'เพิ่ม'} กดสลับ เพิ่ม ลด`}
         onChange={onSideChange}
         options={[
           { value: 'เพิ่ม', label: 'เพิ่ม' },
@@ -1282,6 +1390,7 @@ function DirectRangeCorrectionCell({ side, value, onSideChange, onValueChange, e
       />
       <EditableLabelCell
         value={value}
+        ariaLabel="ค่าผลการแก้ทางระยะ"
         onChange={(nextValue) => {
           if (!side) onSideChange('เพิ่ม');
           onValueChange(nextValue);
@@ -1320,6 +1429,8 @@ function DirectBurstCorrectionCell({ value, onChange, editable = true }) {
     <div className="adjust-direct-burst-cell">
       <CycleLabelCell
         value={parsed.direction || 'สูงขึ้น'}
+        className={`adjust-correction-choice ${parsed.direction === 'ต่ำลง' ? 'is-negative' : 'is-positive'}`}
+        ariaLabel={`แก้ตำบลกระสุน ${parsed.direction || 'สูงขึ้น'} กดสลับ สูงขึ้น ต่ำลง`}
         onChange={(direction) => onChange(buildBurstCorrection(direction, parsed.value))}
         options={[
           { value: 'สูงขึ้น', label: 'สูงขึ้น' },
@@ -1329,6 +1440,7 @@ function DirectBurstCorrectionCell({ value, onChange, editable = true }) {
       />
       <EditableLabelCell
         value={parsed.value}
+        ariaLabel="ค่าผลการแก้ตำบลกระสุน"
         onChange={(nextValue) => onChange(buildBurstCorrection(parsed.direction || 'สูงขึ้น', nextValue))}
         editable
       />
@@ -1364,7 +1476,7 @@ function ObservedBurstHeightCell({
         className="adjust-observed-burst-toggle"
       />
       {type === 'อ' ? (
-        <EditableLabelCell value={value} onChange={onValueChange} editable={editable} mono />
+        <EditableLabelCell value={value} onChange={onValueChange} editable={editable} mono ariaLabel="สูงกระสุนแตก" />
       ) : null}
     </div>
   );
@@ -1723,9 +1835,15 @@ function RecordEvidenceModalContent({
             </div>
             <div className="record-evidence-formula-block">
               <div className="record-evidence-equation adjust-fire-pair-deflection">
-                <RecordEvidenceFraction numerator={deflectionResult.terms?.length ? deflectionResult.terms.join(' + ') : '—'} />
+                <RecordEvidenceFraction
+                  numerator={deflectionResult.terms?.length ? deflectionResult.terms.join(' + ') : '—'}
+                  denominator={deflectionResult.denominator || '—'}
+                />
                 <span className="record-evidence-equals">=</span>
-                <RecordEvidenceFraction numerator={deflectionResult.sumDisplay} />
+                <RecordEvidenceFraction
+                  numerator={deflectionResult.sumDisplay}
+                  denominator={deflectionResult.denominator || '—'}
+                />
                 <span className="record-evidence-equals">=</span>
                 <span className="record-evidence-inline-product">
                   {deflectionResult.quotientDisplay} × {deflectionResult.otFactorDisplay}
@@ -1936,6 +2054,12 @@ function getRoundStoredLabel(round) {
   return parseRoundLabel(round?.ammo?.roundLabel || round?.corrections?.roundLabel || round?.roundSeq);
 }
 
+function getObservationRoundShotNumber(round) {
+  const explicitShot = Number(round?.corrections?.observedShotNumber);
+  if (Number.isInteger(explicitShot) && explicitShot > 0) return explicitShot;
+  return getRoundStoredLabel(round);
+}
+
 function getDraftRoundLabel(row) {
   return parseRoundLabel(row?.roundsToFire || row?.roundLabel);
 }
@@ -2023,7 +2147,6 @@ function buildObservationRequirements(savedCorrectionRows = [], draftCorrectionR
 
   correctionLikeRows.forEach((row, index) => {
     if ((row?.fireType || 'ปรับการยิง') === 'จบภารกิจ') return;
-    if ((row?.fireType || 'ปรับการยิง') === 'ยิงซ้ำ') return;
     const startLabel = getDraftRoundLabel(row);
     const shotCount = normalizeShotCount(row?.shotsCount, 0);
     if (startLabel == null || shotCount <= 0) return;
@@ -2036,7 +2159,78 @@ function buildObservationRequirements(savedCorrectionRows = [], draftCorrectionR
   return requirements;
 }
 
-function syncObservationDraftRows(prevRows, requirements, savedObservationLabels, suppressedObservationLabels = new Set()) {
+function buildFiredObservationRequirements(mission = {}, context = null) {
+  const data = buildManualObservationEvidenceData(mission, { context });
+  const records = [...data.deflectionRecords, ...data.timeRecords];
+  return new Map(records.map((record) => [Number(record.shotNumber), {
+    roundLabel: Number(record.shotNumber),
+    displayLabel: Number(record.shotNumber),
+    ammoType: record.shell || 'รบ.',
+    fuzeType: record.fuze || 'Q',
+  }]));
+}
+
+function applyAutoDerivedObservation(row, derived) {
+  if (!derived) return row;
+  return {
+    ...row,
+    observedRangeSide: derived.hasObservedRangeSide ? derived.observedRangeSide : 'หน้า',
+    observedRangeTouched: derived.observedRangeTouched,
+    hasObservedRangeSide: derived.hasObservedRangeSide,
+    observedDeflection: derived.observedDeflection,
+    observedDeflectionSide: derived.observedDeflectionSide,
+    autoDerived: true,
+    autoDerivedSourceId: derived.autoDerivedSourceId,
+    autoDerivedSourceRoundLabel: derived.autoDerivedSourceRoundLabel,
+    autoDerivedSignature: derived.autoDerivedSignature,
+  };
+}
+
+function buildDerivedObservationMap(savedRounds = [], otFactor = null) {
+  return new Map();
+}
+
+function clearAutoDerivedObservation(row) {
+  if (!row?.autoDerived) return row;
+  return {
+    ...row,
+    observedRangeSide: 'หน้า',
+    observedRangeTouched: false,
+    hasObservedRangeSide: false,
+    observedDeflection: '',
+    observedDeflectionSide: 'ซ้าย',
+    autoDerived: false,
+    autoDerivedSourceId: null,
+    autoDerivedSourceRoundLabel: null,
+    autoDerivedSignature: null,
+  };
+}
+
+function observationDraftSyncKey(row) {
+  return JSON.stringify({
+    id: row?.id,
+    roundsToFire: row?.roundsToFire,
+    displayLabel: row?.displayLabel,
+    ammoType: row?.ammoType,
+    fuzeType: row?.fuzeType,
+    autoGenerated: Boolean(row?.autoGenerated),
+    autoDerived: Boolean(row?.autoDerived),
+    autoDerivedSignature: row?.autoDerivedSignature || '',
+    observedRangeSide: row?.observedRangeSide || '',
+    observedRangeTouched: Boolean(row?.observedRangeTouched),
+    hasObservedRangeSide: Boolean(row?.hasObservedRangeSide),
+    observedDeflectionSide: row?.observedDeflectionSide || '',
+    observedDeflection: row?.observedDeflection ?? '',
+  });
+}
+
+function syncObservationDraftRows(
+  prevRows,
+  requirements,
+  savedObservationLabels,
+  suppressedObservationLabels = new Set(),
+  derivedObservations = new Map(),
+) {
   const requiredLabels = new Set([...requirements.keys()].filter((label) => (
     !savedObservationLabels.has(label) && !suppressedObservationLabels.has(label)
   )));
@@ -2046,35 +2240,43 @@ function syncObservationDraftRows(prevRows, requirements, savedObservationLabels
   prevRows.forEach((row) => {
     const label = getDraftRoundLabel(row);
     if (label == null || savedObservationLabels.has(label) || suppressedObservationLabels.has(label)) return;
-    const keep = requiredLabels.has(label) || hasObservationContent(row) || !row.autoGenerated;
+    const derived = derivedObservations.get(label) || null;
+    const nextRow = row.autoGenerated
+      ? derived
+        ? applyAutoDerivedObservation(row, derived)
+        : clearAutoDerivedObservation(row)
+      : row;
+    const keep = requiredLabels.has(label) || hasObservationContent(nextRow) || !nextRow.autoGenerated;
     if (!keep) return;
     const requirement = requirements.get(label);
-    if (requiredLabels.has(label) && row.autoGenerated && !hasObservationContent(row) && requirement) {
-      nextRows.push({
-        ...row,
+    if (requiredLabels.has(label) && nextRow.autoGenerated && requirement) {
+      const normalizedRow = {
+        ...nextRow,
         displayLabel: requirement.displayLabel,
-        ammoType: requirement.ammoType || row.ammoType,
-        fuzeType: requirement.fuzeType || row.fuzeType,
-      });
+        ammoType: requirement.ammoType || nextRow.ammoType,
+        fuzeType: requirement.fuzeType || nextRow.fuzeType,
+      };
+      nextRows.push(derived ? applyAutoDerivedObservation(normalizedRow, derived) : normalizedRow);
     } else {
-      nextRows.push(row);
+      nextRows.push(nextRow);
     }
     nextLabels.add(label);
   });
 
   [...requirements.keys()].sort((a, b) => a - b).forEach((label) => {
     if (savedObservationLabels.has(label) || nextLabels.has(label)) return;
-    nextRows.push({
+    const row = {
       ...createObservationRow(label, requirements.get(label)),
       displayLabel: requirements.get(label)?.displayLabel ?? label,
-    });
+    };
+    nextRows.push(applyAutoDerivedObservation(row, derivedObservations.get(label)));
     nextLabels.add(label);
   });
 
   nextRows.sort((a, b) => (getDraftRoundLabel(a) ?? 0) - (getDraftRoundLabel(b) ?? 0));
 
-  const previousKey = prevRows.map((row) => `${row.id}:${row.roundsToFire}:${row.ammoType}:${row.fuzeType}:${row.autoGenerated ? 'a' : 'm'}`).join('|');
-  const nextKey = nextRows.map((row) => `${row.id}:${row.roundsToFire}:${row.ammoType}:${row.fuzeType}:${row.autoGenerated ? 'a' : 'm'}`).join('|');
+  const previousKey = prevRows.map(observationDraftSyncKey).join('|');
+  const nextKey = nextRows.map(observationDraftSyncKey).join('|');
   return previousKey === nextKey ? prevRows : nextRows;
 }
 
@@ -2125,6 +2327,10 @@ function buildBurstHeightDisplay(type, value) {
 function createSavedRoundDraft(round) {
   const corrections = round?.corrections || {};
   const ammo = round?.ammo || {};
+  const observedDeflection = corrections.observedDeflection == null ? '' : String(corrections.observedDeflection);
+  const observedDeflectionSide = corrections.observedDeflectionSide
+    || (Number(observedDeflection) === 0 && observedDeflection !== '' ? '' : 'ซ้าย');
+  const observedRange = corrections.observedRange == null ? '' : String(corrections.observedRange);
   return {
     recordKind: getRoundRecordKind(round),
     fireType: corrections.fireType || 'ปรับการยิง',
@@ -2132,9 +2338,10 @@ function createSavedRoundDraft(round) {
     burstHeightValue: corrections.burstHeightValue == null ? '' : String(corrections.burstHeightValue),
     observedRangeSide: corrections.observedRangeSide || 'หน้า',
     hasObservedRangeSide: corrections.observedRangeSide != null && corrections.observedRangeSide !== '',
-    observedRange: '',
-    observedDeflectionSide: corrections.observedDeflectionSide || 'ซ้าย',
-    observedDeflection: corrections.observedDeflection == null ? '' : String(corrections.observedDeflection),
+    observedRange,
+    observedRangeTouched: corrections.observedRange != null,
+    observedDeflectionSide,
+    observedDeflection,
     correctionDeflection: corrections.correctionDeflection || '',
     correctionRangeSide: corrections.correctionRangeSide || '',
     correctionRangeValue: corrections.correctionRange == null ? '' : String(corrections.correctionRange),
@@ -2460,16 +2667,28 @@ function formatOtFactor(distanceMeters) {
 }
 
 function signedDeflectionValue(side, value) {
-  const numericValue = Number(value);
-  if (!Number.isFinite(numericValue) || numericValue === 0) return null;
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (raw === '-' || raw === '—') return 0;
+  const numericValue = Number(raw);
+  if (!Number.isFinite(numericValue)) return null;
+  if (numericValue === 0) return 0;
   if (side === 'ซ้าย') return -Math.abs(numericValue);
   if (side === 'ขวา') return Math.abs(numericValue);
   return null;
 }
 
+function parseExplicitRecordEvidenceDeflection(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  const numericValue = Number(raw);
+  return Number.isFinite(numericValue) ? numericValue : null;
+}
+
 function signedRecordEvidenceDeflectionValue(side, value) {
-  const numericValue = Number(value);
-  if (!Number.isFinite(numericValue) || numericValue === 0) return null;
+  const numericValue = parseExplicitRecordEvidenceDeflection(value);
+  if (numericValue == null) return null;
+  if (numericValue === 0) return 0;
   if (side === 'ซ้าย') return Math.abs(numericValue);
   if (side === 'ขวา') return -Math.abs(numericValue);
   return null;
@@ -2532,10 +2751,8 @@ function buildCrosshairPlotPoint(row, { key, kind, label, referencePhase, rangeS
   const deflectionText = lateralMil == null || lateralMil === 0
     ? 'ทางทิศ ตรงแนว'
     : `ทางทิศ ${lateralMil < 0 ? 'ซ้าย' : 'ขวา'} ${Math.abs(lateralMil)} mil`;
-  const rangeText = rangeVisual == null
-    ? 'ทางระยะ -'
-    : rangeVisual === 0
-      ? 'ทางระยะ เป้าหมาย'
+  const rangeText = rangeVisual == null || rangeVisual === 0
+    ? 'ทางระยะ เป้าหมาย'
     : `ทางระยะ ${rangeVisual > 0 ? 'หลัง' : 'หน้า'}`;
 
   return {
@@ -2576,14 +2793,18 @@ function formatExplosionPlotTitle(point, index) {
 }
 
 function formatSignedDeflection(side, value) {
-  const numericValue = Number(value);
-  if (!Number.isFinite(numericValue) || numericValue === 0 || !side) return '—';
+  const numericValue = parseExplicitRecordEvidenceDeflection(value);
+  if (numericValue == null) return '—';
+  if (numericValue === 0) return '0';
+  if (!side) return '—';
   return `${side} ${Math.abs(numericValue)}`;
 }
 
 function formatShortSignedDeflection(side, value) {
-  const numericValue = Number(value);
-  if (!Number.isFinite(numericValue) || numericValue === 0 || !side) return '—';
+  const numericValue = parseExplicitRecordEvidenceDeflection(value);
+  if (numericValue == null) return '—';
+  if (numericValue === 0) return '0';
+  if (!side) return '—';
   return `${side === 'ซ้าย' ? 'ซ' : 'ข'} ${Math.abs(numericValue)}`;
 }
 
@@ -2608,55 +2829,11 @@ function getRecordEvidenceRangeCorrection(sign, amount) {
 }
 
 function getRecordEvidenceConsiderationCount(record) {
-  const shotCount = Number(record?.shotCount);
-  if (Number.isFinite(shotCount) && shotCount > 0) return shotCount;
-  return 0;
+  return getRecordEvidenceConsiderationCountShared(record);
 }
 
 function computeRecordEvidenceDeflection(records, selectedKeys, otFactor) {
-  const numericFactor = Number(otFactor);
-  const selectedRecords = records.filter((record) => selectedKeys.includes(record.key));
-  const expanded = selectedRecords.flatMap((record) => (
-    Array.from({ length: getRecordEvidenceConsiderationCount(record) }, () => ({
-      side: record.side,
-      value: Math.abs(Number(record.value)),
-      signed: record.signed,
-      label: formatShortSignedDeflection(record.side, record.value),
-    }))
-  )).filter((item) => Number.isFinite(item.signed));
-  const terms = expanded.map((item) => item.label);
-  const total = expanded.reduce((sum, item) => sum + item.signed, 0);
-  const quotient = expanded.length ? total / RECORD_EVIDENCE_DENOMINATOR : null;
-  const otFactorValue = Number.isFinite(numericFactor) ? numericFactor : null;
-  const raw = quotient != null && otFactorValue != null ? quotient * otFactorValue : null;
-  const rounded = raw == null ? null : roundHalfToEven(raw, 1);
-  const baseResult = {
-    terms,
-    signedSum: expanded.length ? total : null,
-    quotient,
-    otFactorValue,
-    product: raw,
-    roundedProduct: rounded,
-    sumDisplay: expanded.length ? formatRecordEvidenceNumber(total) : '—',
-    quotientDisplay: quotient == null ? '—' : formatRecordEvidenceNumber(quotient),
-    otFactorDisplay: otFactorValue == null ? '—' : String(otFactorValue),
-    productDisplay: raw == null ? '—' : formatRecordEvidenceNumber(raw),
-    roundedProductDisplay: rounded == null ? '—' : formatRecordEvidenceNumber(rounded),
-    shotCount: expanded.length,
-  };
-
-  if (!Number.isFinite(numericFactor) || numericFactor === 0 || !expanded.length || quotient == null) {
-    return { ...baseResult, raw: null, rounded: null, label: '—' };
-  }
-  if (!Number.isFinite(rounded) || rounded === 0) {
-    return { ...baseResult, raw, rounded, label: '—' };
-  }
-  return {
-    ...baseResult,
-    raw,
-    rounded,
-    label: `${rounded < 0 ? 'ขวา' : 'ซ้าย'} ${Math.abs(rounded)}`,
-  };
+  return computeRecordEvidenceDeflectionShared(records, selectedKeys, otFactor);
 }
 
 function formatRecordEvidencePlainNumber(value) {
@@ -2937,9 +3114,26 @@ function buildCffEditForm(mission) {
 
 export function ScenarioLayout({ observerMode = false, observerMapping = null }) {
   const { user, logout } = useAuth();
-  const { scenario, missions, activeMission, setActiveMissionId, onlineUsers, loadScenario, loadError, socket, connectionState } = useScenario();
+  const canDeleteAdjustFireRecord = ['ADMIN', 'FDO', 'COMPUTER'].includes(user?.role);
+  const {
+    scenario,
+    missions,
+    activeMission,
+    setActiveMissionId,
+    onlineUsers,
+    loadScenario,
+    loadError,
+    socket,
+    connectionState,
+    lastServerEvent,
+    registerRefreshSource,
+  } = useScenario();
   const { theme, toggle } = useTheme();
-  const navigate = useNavigate();
+  const {
+    workspacesByUserId,
+    loading: fdoWorkspacesLoading,
+    publishWorkspace: publishFdoWorkspace,
+  } = useFdoWorkspaceMirror({ scenarioId: scenario?.id, user, socket });
   const [tab, setTab] = useState('chart');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [openModal, setOpenModal] = useState(null);
@@ -2949,15 +3143,80 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const [pendingComputeInitialFocus, setPendingComputeInitialFocus] = useState(null);
   const [pendingRegistrationCorrectionSaved, setPendingRegistrationCorrectionSaved] = useState(null);
   const [pendingFiringPointEditId, setPendingFiringPointEditId] = useState(null);
+  const [pendingObserverEditId, setPendingObserverEditId] = useState(null);
+  const [clearingObserverCoordinateId, setClearingObserverCoordinateId] = useState('');
   const [pendingDualCreationContext, setPendingDualCreationContext] = useState(null);
-  const [displayMode, setDisplayMode] = useState(() => normalizeDisplayMode(localStorage.getItem('fdc-display-mode')));
+  const [chartVisibility, setChartVisibility] = useState(() => normalizeChartVisibility());
+  const [chartVisibilityBusyKey, setChartVisibilityBusyKey] = useState('');
+  const [displayMode, setDisplayMode] = useState(() => (
+    normalizeDisplayModeForRole(localStorage.getItem('fdc-display-mode'), user?.role)
+  ));
+  const [adminPendingCount, setAdminPendingCount] = useState(0);
+  const [adminUsersRevision, setAdminUsersRevision] = useState(0);
   const effectiveDisplayMode = observerMode ? 'hub' : displayMode;
+  useEffect(() => {
+    if (observerMode) return;
+    const allowedMode = normalizeDisplayModeForRole(displayMode, user?.role);
+    if (allowedMode !== displayMode) setDisplayMode(allowedMode);
+  }, [displayMode, observerMode, user?.role]);
+  const refreshAdminPendingCount = useCallback(async () => {
+    if (user?.role !== 'ADMIN') return;
+    try {
+      const { data } = await api.get('/auth/admin/users', { params: { status: 'PENDING' } });
+      setAdminPendingCount(Array.isArray(data?.users) ? data.users.length : 0);
+    } catch {
+      // The badge is advisory; retain the last confirmed count on transient failures.
+    }
+  }, [user?.role]);
+
+  useEffect(() => {
+    if (user?.role !== 'ADMIN') {
+      setAdminPendingCount(0);
+      return undefined;
+    }
+    const handleAdminUsersChanged = (event = {}) => {
+      if (Number.isFinite(event.pendingCount)) {
+        setAdminPendingCount(Math.max(0, event.pendingCount));
+      } else {
+        refreshAdminPendingCount();
+      }
+      setAdminUsersRevision((value) => value + 1);
+    };
+    const handleSocketConnect = () => refreshAdminPendingCount();
+    refreshAdminPendingCount();
+    socket?.on('admin:users-changed', handleAdminUsersChanged);
+    socket?.on('connect', handleSocketConnect);
+    return () => {
+      socket?.off('admin:users-changed', handleAdminUsersChanged);
+      socket?.off('connect', handleSocketConnect);
+    };
+  }, [refreshAdminPendingCount, socket, user?.role]);
+
+  const entityActivatorRef = useRef(null);
+  const entityActivationTargets = useMemo(() => (
+    effectiveDisplayMode === 'dual'
+      ? [
+        { id: 'dual-left', label: 'ACTIVATE LEFT PANEL' },
+        { id: 'dual-right', label: 'ACTIVATE RIGHT PANEL' },
+      ]
+      : [{ id: 'hub', label: 'ACTIVATE IN HUB' }]
+  ), [effectiveDisplayMode]);
+  const handleEntityActivatorChange = useCallback((activator) => {
+    entityActivatorRef.current = typeof activator === 'function' ? activator : null;
+  }, []);
+  const handleEntityContextActivation = useCallback(async (request) => {
+    if (!entityActivatorRef.current) throw new Error('HUB context ยังไม่พร้อมใช้งาน');
+    const result = await entityActivatorRef.current(request);
+    setOpenModal((current) => current === 'hub-entity' ? null : current);
+    return result;
+  }, []);
   const [positionEditRequest, setPositionEditRequest] = useState(null);
   const [selectedCffMission, setSelectedCffMission] = useState(null);
   const [hubSummaryOpen, setHubSummaryOpen] = useState(false);
   const [cffComposerResetKey, setCffComposerResetKey] = useState(0);
   const [pendingCffWarningOrder, setPendingCffWarningOrder] = useState(DEFAULT_CFF_WARNING_ORDER);
   const [registrationMission, setRegistrationMission] = useState(null);
+  const [registrationRoundContext, setRegistrationRoundContext] = useState(null);
   const [adjustmentReturnMode, setAdjustmentReturnMode] = useState(null);
   const [registrationMode, setRegistrationMode] = useState('adjust');
   const [adjustmentRows, setAdjustmentRows] = useState([]);
@@ -2975,8 +3234,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const [adjustmentOtFactorOverride, setAdjustmentOtFactorOverride] = useState('');
   const [adjustmentOtFactorManualLocked, setAdjustmentOtFactorManualLocked] = useState(false);
   const [showAdjustFireCellNumbers, setShowAdjustFireCellNumbers] = useState(false);
+  const [showAdjustFireObservationPanel, setShowAdjustFireObservationPanel] = useState(false);
+  const [burstModalOpen, setBurstModalOpen] = useState(false);
   const [savedRoundDrafts, setSavedRoundDrafts] = useState({});
   const [m17RecordMission, setM17RecordMission] = useState(null);
+  const [m17RoundContext, setM17RoundContext] = useState(null);
   const [m17RecordRows, setM17RecordRows] = useState([]);
   const [m17SavedRoundDrafts, setM17SavedRoundDrafts] = useState({});
   const [editingM17SavedRoundId, setEditingM17SavedRoundId] = useState(null);
@@ -2985,6 +3247,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const [m17RecordProjectionLoading, setM17RecordProjectionLoading] = useState(false);
   const [m17RecordProjectionError, setM17RecordProjectionError] = useState('');
   const [tpq36RecordMission, setTpq36RecordMission] = useState(null);
+  const [tpq36RoundContext, setTpq36RoundContext] = useState(null);
   const [tpq36RecordRows, setTpq36RecordRows] = useState([]);
   const [tpq36SavedRoundDrafts, setTpq36SavedRoundDrafts] = useState({});
   const [editingTpq36SavedRoundId, setEditingTpq36SavedRoundId] = useState(null);
@@ -2997,6 +3260,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const [recordEvidenceRangeSign, setRecordEvidenceRangeSign] = useState('+');
   const [recordEvidenceRangeAmount, setRecordEvidenceRangeAmount] = useState(0);
   const [recordEvidenceSelectedDeflections, setRecordEvidenceSelectedDeflections] = useState([]);
+  const [recordEvidenceObservationDrafts, setRecordEvidenceObservationDrafts] = useState({});
   const [recordEvidenceSelectedTimeShots, setRecordEvidenceSelectedTimeShots] = useState([]);
   const [recordEvidenceTimeShotDrafts, setRecordEvidenceTimeShotDrafts] = useState({});
   const [recordEvidenceTimeCondition, setRecordEvidenceTimeCondition] = useState('');
@@ -3020,6 +3284,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const [correctionDetail, setCorrectionDetail] = useState(null);
   const [correctionDetailMetTab, setCorrectionDetailMetTab] = useState('subsequent');
   const [deletingFireOrder, setDeletingFireOrder] = useState(false);
+  const [cancellingEndOfMissionKey, setCancellingEndOfMissionKey] = useState('');
   const [metRecords, setMetRecords] = useState([]);
   const [activeMetRecordId, setActiveMetRecordId] = useState(null);
   const [metWorkspaceMode, setMetWorkspaceMode] = useState('concurrent');
@@ -3065,6 +3330,10 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   }, []);
 
   useEffect(() => {
+    setBurstModalOpen(false);
+  }, [registrationMission?.id, registrationMode]);
+
+  useEffect(() => {
     if (localStorage.getItem('fdc-display-mode') !== displayMode) {
       localStorage.setItem('fdc-display-mode', displayMode);
     }
@@ -3075,6 +3344,97 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       setChartModalContext(null);
     }
   }, [chartModalContext, openModal]);
+
+  const loadChartVisibility = useCallback(async () => {
+    if (!scenario?.id || !user?.id || observerMode) {
+      setChartVisibility(normalizeChartVisibility());
+      return;
+    }
+    try {
+      const { data } = await api.get(`/scenarios/${scenario.id}/chart-visibility`);
+      setChartVisibility(normalizeChartVisibility(data));
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'โหลดการซ่อน Firing Chart ไม่สำเร็จ');
+    }
+  }, [observerMode, scenario?.id, user?.id]);
+
+  useEffect(() => {
+    loadChartVisibility();
+  }, [loadChartVisibility]);
+
+  useEffect(() => {
+    if (!socket || observerMode) return undefined;
+    const handleVisibilityUpdate = (payload = {}) => {
+      if (String(payload.scenarioId || '') !== String(scenario?.id || '')) return;
+      setChartVisibility((current) => updateChartVisibility(
+        current,
+        String(payload.entityType || '').toUpperCase(),
+        payload.entityId,
+        payload.hidden === true,
+      ));
+    };
+    socket.on('chart-visibility:updated', handleVisibilityUpdate);
+    return () => socket.off('chart-visibility:updated', handleVisibilityUpdate);
+  }, [observerMode, scenario?.id, socket]);
+
+  const hiddenHubChartEntityIds = useMemo(
+    () => hiddenChartEntityIds(chartVisibility),
+    [chartVisibility]
+  );
+
+  const handleSetChartEntityHidden = useCallback(async (entityType, entityId, hidden = true) => {
+    if (!scenario?.id || observerMode) return false;
+    const normalizedType = String(entityType || '').toUpperCase();
+    const normalizedId = String(entityId || '');
+    const busyKey = chartEntityKey(normalizedType, normalizedId);
+    if (!busyKey || chartVisibilityBusyKey) return false;
+    setChartVisibilityBusyKey(busyKey);
+    setChartVisibility((current) => updateChartVisibility(current, normalizedType, normalizedId, hidden));
+    try {
+      await api.put(`/scenarios/${scenario.id}/chart-visibility`, {
+        entityType: normalizedType,
+        entityId: normalizedId,
+        hidden: Boolean(hidden),
+      }, { skipSilentRefresh: true });
+      return true;
+    } catch (error) {
+      setChartVisibility((current) => updateChartVisibility(current, normalizedType, normalizedId, !hidden));
+      toast.error(error.response?.data?.error || 'บันทึกการซ่อน Firing Chart ไม่สำเร็จ');
+      return false;
+    } finally {
+      setChartVisibilityBusyKey('');
+    }
+  }, [chartVisibilityBusyKey, observerMode, scenario?.id]);
+
+  const handleHideChartEntity = useCallback(async (entity) => {
+    const preference = chartPreferenceFromEntity(entity);
+    if (!preference) return false;
+    return handleSetChartEntityHidden(preference.entityType, preference.entityId, true);
+  }, [handleSetChartEntityHidden]);
+
+  const openObserverEditor = useCallback((observerId) => {
+    if (!observerId) return;
+    setPendingObserverEditId(String(observerId));
+    setChartModalContext(null);
+    setOpenModal('hub-unit-detail');
+  }, []);
+
+  const handleClearObserverCoordinate = useCallback(async (observer) => {
+    const observerId = String(observer?.id || '');
+    if (!observerId || clearingObserverCoordinateId) return;
+    const observerLabel = observer?.callSign || observer?.shortName || observer?.name || 'Observer';
+    if (!window.confirm(`เคลียร์พิกัด ACTIVE ของ ${observerLabel} หรือไม่?\n\nรายการพิกัดเดิมจะยังถูกเก็บไว้ แต่ CFF ใหม่จะไม่มีพิกัดจนกว่าจะเลือก ACTIVE อีกครั้ง`)) return;
+    setClearingObserverCoordinateId(observerId);
+    try {
+      await api.delete(`/observers/${observerId}/active-position`);
+      toast.success(`เคลียร์พิกัด ACTIVE ของ ${observerLabel} แล้ว`);
+      await loadScenario({ source: 'observer-active-position-cleared', entityType: 'OBSERVER', entityId: observerId }, { immediate: true });
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'เคลียร์พิกัด Observer ไม่สำเร็จ');
+    } finally {
+      setClearingObserverCoordinateId('');
+    }
+  }, [clearingObserverCoordinateId, loadScenario]);
 
   const resetCffModalState = useCallback(() => {
     setHubSummaryOpen(false);
@@ -3192,8 +3552,25 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     }
   }, [scenario?.id]);
 
-  const resetRegistrationState = useCallback((nextMission = null) => {
+  const resolveRecordRoundContext = useCallback((mission, context = {}) => {
+    const normalized = normalizeMissionRoundContext({
+      firingUnitId: context?.firingUnitId || getFireOrderFiringUnitId(mission?.fireOrder || {}),
+      firingPointId: context?.firingPointId || getFireOrderFiringPointId(mission?.fireOrder || {}),
+      firingUnitLabel: context?.firingUnitLabel,
+      firingPointLabel: context?.firingPointLabel,
+    });
+    const unit = (scenario?.firingUnits || []).find((item) => String(item.id) === normalized.firingUnitId);
+    const point = (scenario?.firingPoints || []).find((item) => String(item.id) === normalized.firingPointId);
+    return {
+      ...normalized,
+      firingUnitLabel: normalized.firingUnitLabel || formatFiringUnitName(unit) || normalized.firingUnitId,
+      firingPointLabel: normalized.firingPointLabel || point?.name || normalized.firingPointId,
+    };
+  }, [scenario?.firingPoints, scenario?.firingUnits]);
+
+  const resetRegistrationState = useCallback((nextMission = null, nextContext = null) => {
     setRegistrationMission(nextMission);
+    setRegistrationRoundContext(nextMission ? nextContext : null);
     setRegistrationMode('adjust');
     setAdjustmentRows([]);
     setObservationRows([]);
@@ -3207,6 +3584,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setAdjustmentOtFactorOverride('');
     setAdjustmentOtFactorManualLocked(false);
     setShowAdjustFireCellNumbers(false);
+    setShowAdjustFireObservationPanel(false);
+    setBurstModalOpen(false);
     setSavedRoundDrafts({});
     setRecordEvidenceSource(null);
     setRecordEvidenceFuze('Q');
@@ -3220,8 +3599,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setRegistrationForm(getDefaultRegistrationForm());
   }, []);
 
-  const resetM17RecordState = useCallback((nextMission = null) => {
+  const resetM17RecordState = useCallback((nextMission = null, nextContext = null) => {
     setM17RecordMission(nextMission);
+    setM17RoundContext(nextMission ? nextContext : null);
     setM17RecordRows([]);
     setM17SavedRoundDrafts({});
     setEditingM17SavedRoundId(null);
@@ -3231,8 +3611,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setM17RecordProjectionLoading(false);
   }, []);
 
-  const resetTpq36RecordState = useCallback((nextMission = null) => {
+  const resetTpq36RecordState = useCallback((nextMission = null, nextContext = null) => {
     setTpq36RecordMission(nextMission);
+    setTpq36RoundContext(nextMission ? nextContext : null);
     setTpq36RecordRows([]);
     setTpq36SavedRoundDrafts({});
     setEditingTpq36SavedRoundId(null);
@@ -3253,48 +3634,63 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setCffComposerResetKey((value) => value + 1);
   }
 
-  function handleStartAdjustment(mission) {
+  function handleStartAdjustment(mission, context = {}) {
     if (!observerCanModifyMission(mission)) {
       toast.error('Observer แก้ไขได้เฉพาะ CFF ที่ตัวเองสร้าง');
       return;
     }
+    const roundContext = resolveRecordRoundContext(mission, context);
+    if (!hasMissionRoundContext(roundContext)) {
+      toast.error('กรุณาเลือก Unit และ FP ก่อนเปิดบันทึกผลการยิง');
+      return;
+    }
     resetCffModalState();
-    resetRegistrationState(mission);
+    resetRegistrationState(mission, roundContext);
     setOpenModal(null);
   }
 
-  function handleStartM17Adjustment(mission) {
+  function handleStartM17Adjustment(mission, context = {}) {
     if (!observerCanModifyMission(mission)) {
       toast.error('Observer แก้ไขได้เฉพาะ CFF ที่ตัวเองสร้าง');
       return;
     }
+    const roundContext = resolveRecordRoundContext(mission, context);
+    if (!hasMissionRoundContext(roundContext)) {
+      toast.error('กรุณาเลือก Unit และ FP ก่อนเปิดบันทึกผลการยิง');
+      return;
+    }
     resetCffModalState();
-    resetM17RecordState(mission);
+    resetM17RecordState(mission, roundContext);
     setOpenModal(null);
   }
 
-  function handleStartTpq36Adjustment(mission) {
+  function handleStartTpq36Adjustment(mission, context = {}) {
     if (!observerCanModifyMission(mission)) {
       toast.error('Observer แก้ไขได้เฉพาะ CFF ที่ตัวเองสร้าง');
       return;
     }
+    const roundContext = resolveRecordRoundContext(mission, context);
+    if (!hasMissionRoundContext(roundContext)) {
+      toast.error('กรุณาเลือก Unit และ FP ก่อนเปิดบันทึกผลการยิง');
+      return;
+    }
     resetCffModalState();
-    resetTpq36RecordState(mission);
+    resetTpq36RecordState(mission, roundContext);
     setTpq36RecordRows([createTpq36AdjustmentRow(2)]);
     setOpenModal(null);
   }
 
-  function handleStartAdjustmentByMethod(mission) {
+  function handleStartAdjustmentByMethod(mission, context = {}) {
     const method = resolveMissionAdjustFireMethod(mission);
     if (method === ADJUST_FIRE_METHOD_M17) {
-      handleStartM17Adjustment(mission);
+      handleStartM17Adjustment(mission, context);
       return;
     }
     if (method === ADJUST_FIRE_METHOD_TPQ36) {
-      handleStartTpq36Adjustment(mission);
+      handleStartTpq36Adjustment(mission, context);
       return;
     }
-    handleStartAdjustment(mission);
+    handleStartAdjustment(mission, context);
   }
 
   function closeAdjustmentModal() {
@@ -3372,6 +3768,10 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   }
 
   function openRecordEvidenceModal(source) {
+    if (source?.kind === 'saved') {
+      toast.error('คำนวณหลักฐานกะกำหนดใช้กับ Record ใหม่เท่านั้น');
+      return;
+    }
     const sourceDraft = getRecordEvidenceSourceDraft(source);
     const savedSnapshot = getRecordEvidenceSavedSnapshot(sourceDraft);
     const fuzeMode = normalizeFuzePhase(sourceDraft?.fuzeType) === 'time' ? 'TIME' : 'Q';
@@ -3382,7 +3782,18 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setRecordEvidenceRangeAmount(Number.isFinite(rangeValue) && rangeValue > 0 ? rangeValue : 0);
     setRecordEvidenceSelectedDeflections([]);
     setRecordEvidenceSelectedTimeShots([]);
-    setRecordEvidenceTimeShotDrafts({});
+    setRecordEvidenceObservationDrafts(Object.fromEntries(
+      recordEvidenceDeflectionRecords.map((record) => [record.key, {
+        side: record.side || '',
+        value: record.value ?? '',
+      }]),
+    ));
+    setRecordEvidenceTimeShotDrafts(Object.fromEntries(
+      recordEvidenceTimeRecords.map((record) => [record.key, {
+        type: record.defaultType || '',
+        value: record.defaultValue ?? '',
+      }]),
+    ));
     setRecordEvidenceTimeCondition(fuzeMode === 'TIME' ? inferRecordEvidenceTimeCondition(sourceDraft) : '');
   }
 
@@ -3390,11 +3801,12 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setRecordEvidenceSource(null);
   }
 
-  function findRegistrationRoundByLabel(roundLabel) {
+  function findObservationRoundByLabel(roundLabel) {
     const targetLabel = parseRoundLabel(roundLabel);
     if (targetLabel == null) return null;
     return (currentRegistrationMission?.rounds || []).find((round) => (
-      getRoundStoredLabel(round) === targetLabel
+      getRoundRecordKind(round) === ADJUST_FIRE_RECORD_KIND_OBSERVATION
+      && getObservationRoundShotNumber(round) === targetLabel
     )) || null;
   }
 
@@ -3409,6 +3821,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       corrections: {
         ...(existingRound?.corrections || {}),
         recordKind: nextRecordKind,
+        observedShotNumber: Number(row.roundsToFire) || null,
         fireType: row.fireType || existingRound?.corrections?.fireType || 'ปรับการยิง',
         burstHeightType: row.burstHeightType || null,
         burstHeightValue: row.burstHeightType === 'อ' && row.burstHeightValue !== '' ? row.burstHeightValue : null,
@@ -3422,7 +3835,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       computed: existingRound?.computed ?? null,
       ammo: {
         ...(existingRound?.ammo || {}),
-        count: existingRound?.ammo?.count ?? 0,
+        count: 0,
         shell: row.ammoType || existingRound?.ammo?.shell || null,
         fuze: row.fuzeType || existingRound?.ammo?.fuze || null,
         roundLabel: row.roundsToFire || existingRound?.ammo?.roundLabel || existingRound?.corrections?.roundLabel || null,
@@ -3441,14 +3854,18 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       return;
     }
 
-    const existingRound = findRegistrationRoundByLabel(roundLabel);
+    const existingRound = findObservationRoundByLabel(roundLabel);
     const payload = buildObservationRoundPayload({ ...row, roundsToFire: String(roundLabel) }, existingRound);
     setSavingObservationRowId(row.id);
     try {
       if (existingRound) {
         await api.put(`/missions/rounds/${existingRound.id}`, payload);
       } else {
-        await api.post(`/missions/${currentRegistrationMission.id}/rounds`, payload);
+        await api.post(`/missions/${currentRegistrationMission.id}/rounds`, {
+          ...payload,
+          firingPointId: registrationRoundContext?.firingPointId,
+          firingUnitId: registrationRoundContext?.firingUnitId,
+        });
       }
       setObservationRows((prev) => prev.filter((item) => item.id !== row.id));
       setSuppressedObservationLabels((prev) => {
@@ -3484,6 +3901,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   }
 
   async function handleDeleteObservationRow(item) {
+    if (!canDeleteAdjustFireRecord) return;
     const roundLabel = item?.label ?? item?.roundLabel ?? getDraftRoundLabel(item?.draft);
     const confirmed = window.confirm(`ลบผลการตรวจนัด ${roundLabel || '—'} ?`);
     if (!confirmed) return;
@@ -3500,21 +3918,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 
     const round = item.round;
     if (!round?.id) return;
-    const recordKind = getRoundRecordKind(round);
 
     setSavingObservationRowId(item.id);
     try {
-      let worksheetSyncRequired = false;
-      if (recordKind === ADJUST_FIRE_RECORD_KIND_COMBINED) {
-        const draft = createSavedRoundDraft(round);
-        await api.put(`/missions/rounds/${round.id}`, buildSavedRoundUpdatePayload(round, {
-          ...draft,
-          recordKind: ADJUST_FIRE_RECORD_KIND_CORRECTION,
-        }));
-      } else {
-        const { data } = await api.delete(`/missions/rounds/${round.id}`);
-        worksheetSyncRequired = Boolean(data?.worksheetSyncRequired);
-      }
+      const { data } = await api.delete(`/missions/rounds/${round.id}?mode=observation`);
+      const worksheetSyncRequired = Boolean(data?.worksheetSyncRequired);
       await loadScenario();
       if (worksheetSyncRequired) {
         await loadFiringSheets();
@@ -3592,9 +4000,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   }
 
   function canCalculateObservationDeflection(row) {
-    const value = Number(row?.observedDeflection);
-    return Number.isFinite(value)
-      && Boolean(findNextCorrectionTargetForObservation(row));
+    return false;
   }
 
   function handleCalculateObservationDeflection(row) {
@@ -3634,69 +4040,98 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   }
 
   async function handleSaveRecordEvidence() {
-    if (!recordEvidenceSource) return;
+    if (!recordEvidenceSource || !currentRegistrationMission?.id) return;
+    if (recordEvidenceSource.kind !== 'draft') {
+      toast.error('คำนวณหลักฐานกะกำหนดใช้กับ Record ใหม่เท่านั้น');
+      return;
+    }
+    setSavingRecordEvidence(true);
     if (recordEvidenceFuze === 'TIME') {
+      const selectedSet = new Set(recordEvidenceSelectedTimeShots);
+      const selectedRecords = recordEvidenceTimeRecords.filter((record) => selectedSet.has(record.key));
+      const selectedValues = selectedRecords.map((record) => ({
+        record,
+        shot: {
+          type: recordEvidenceTimeShotDrafts[record.key]?.type ?? record.defaultType ?? '',
+          value: recordEvidenceTimeShotDrafts[record.key]?.value ?? record.defaultValue ?? '',
+        },
+      }));
+      const ready = selectedValues.length === 4 && selectedValues.every(({ shot }) => (
+        shot.type === 'ท' || (shot.type === 'อ' && Number.isFinite(Number(shot.value)))
+      ));
+      if (!ready) {
+        setSavingRecordEvidence(false);
+        toast.error('เลือกนัด ช.เวลา 4 นัดและกรอกผลการตรวจให้ครบ');
+        return;
+      }
+      const airCount = selectedValues.filter(({ shot }) => shot.type === 'อ').length;
+      const inferredCondition = ({ 4: 'air4', 3: 'air3-impact1', 2: 'air2-impact2', 1: 'air1-impact3' })[airCount] || '';
       const timeResult = computeRecordEvidenceTimeBurst(
         recordEvidenceTimeRecords,
         recordEvidenceSelectedTimeShots,
         recordEvidenceTimeShotDrafts,
-        recordEvidenceTimeCondition,
+        inferredCondition,
         registrationOtFactor,
       );
       if (!timeResult.valid) {
+        setSavingRecordEvidence(false);
         toast.error('เลือกข้อมูล ช.เวลา ให้ครบตามเงื่อนไข');
         return;
       }
-      const nextDraftPatch = {
-        correctionBurst: timeResult.correctionBurst || '—',
-        correctionBurstDirection: timeResult.correctionBurstDirection || '',
-      };
-
-      if (recordEvidenceSource.kind === 'draft') {
+      try {
+        await api.put(`/missions/${currentRegistrationMission.id}/observations`, {
+          firingPointId: registrationRoundContext?.firingPointId,
+          firingUnitId: registrationRoundContext?.firingUnitId,
+          observations: selectedValues.map(({ record, shot }) => ({
+            shotNumber: record.shotNumber,
+            mode: 'TIME',
+            shell: record.shell,
+            fuze: 'TIME',
+            burstHeightType: shot.type,
+            burstHeightValue: shot.type === 'อ' ? shot.value : null,
+          })),
+        });
         setAdjustmentRows((prev) => prev.map((row) => (
-          row.id === recordEvidenceSource.id ? { ...row, ...nextDraftPatch } : row
+          row.id === recordEvidenceSource.id ? {
+            ...row,
+            correctionBurst: timeResult.correctionBurst || '—',
+            correctionBurstDirection: timeResult.correctionBurstDirection || '',
+          } : row
         )));
+        await loadScenario();
         toast.success('บันทึกหลักฐานกะกำหนดลง draft แล้ว');
         closeRecordEvidenceModal();
-        return;
-      }
-
-      const round = (currentRegistrationMission?.rounds || []).find((item) => item.id === recordEvidenceSource.id);
-      if (!round) {
-        toast.error('ไม่พบ record สำหรับบันทึกหลักฐานกะกำหนด');
-        return;
-      }
-      const draft = savedRoundDrafts[round.id] || createSavedRoundDraft(round);
-      const nextDraft = { ...draft, ...nextDraftPatch };
-
-      setSavingRecordEvidence(true);
-      setSavedRoundDrafts((prev) => ({
-        ...prev,
-        [round.id]: nextDraft,
-      }));
-      try {
-        await api.put(`/missions/rounds/${round.id}`, {
-          corrections: {
-            ...(round.corrections || {}),
-            fireType: nextDraft.fireType || RECORD_EVIDENCE_FIRE_TYPE,
-            correctionBurst: timeResult.correctionBurst || '—',
-            correctionBurstDirection: timeResult.correctionBurstDirection || null,
-          },
-        });
-        await loadScenario();
-        toast.success('บันทึกหลักฐานกะกำหนดแล้ว');
-        closeRecordEvidenceModal();
       } catch (error) {
-        toast.error(error.response?.data?.error || 'บันทึกหลักฐานกะกำหนดไม่ได้');
+        toast.error(error.response?.data?.error || 'บันทึกผลการตรวจไม่ได้');
       } finally {
         setSavingRecordEvidence(false);
       }
       return;
     }
 
+    const selectedSet = new Set(recordEvidenceSelectedDeflections);
+    const selectedRecords = recordEvidenceDeflectionRecords
+      .filter((record) => selectedSet.has(record.key))
+      .map((record) => {
+        const draft = recordEvidenceObservationDrafts[record.key] || {};
+        const side = draft.side ?? record.side ?? '';
+        const value = draft.value ?? record.value ?? '';
+        return {
+          ...record,
+          side,
+          value,
+          signed: signedRecordEvidenceDeflectionValue(side, value),
+          display: formatSignedDeflection(side, value),
+        };
+      });
+    if (!selectedRecords.length || selectedRecords.some((record) => !Number.isFinite(record.signed))) {
+      setSavingRecordEvidence(false);
+      toast.error('เลือกนัดและกรอกผลการตรวจทางทิศให้ครบ');
+      return;
+    }
     const rangeCorrection = getRecordEvidenceRangeCorrection(recordEvidenceRangeSign, recordEvidenceRangeAmount);
     const deflectionResult = computeRecordEvidenceDeflection(
-      recordEvidenceDeflectionRecords,
+      selectedRecords,
       recordEvidenceSelectedDeflections,
       registrationOtFactor,
     );
@@ -3707,43 +4142,27 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       correctionRangeValue: rangeCorrection.value == null ? '' : String(rangeCorrection.value),
     };
 
-    if (recordEvidenceSource.kind === 'draft') {
+    try {
+      await api.put(`/missions/${currentRegistrationMission.id}/observations`, {
+        firingPointId: registrationRoundContext?.firingPointId,
+        firingUnitId: registrationRoundContext?.firingUnitId,
+        observations: selectedRecords.map((record) => ({
+          shotNumber: record.shotNumber,
+          mode: 'Q',
+          shell: record.shell,
+          fuze: record.fuze,
+          observedDeflectionSide: Number(record.value) === 0 ? null : record.side,
+          observedDeflection: Number(record.value),
+        })),
+      });
       setAdjustmentRows((prev) => prev.map((row) => (
         row.id === recordEvidenceSource.id ? { ...row, ...nextDraftPatch } : row
       )));
+      await loadScenario();
       toast.success('บันทึกหลักฐานกะกำหนดลง draft แล้ว');
       closeRecordEvidenceModal();
-      return;
-    }
-
-    const round = (currentRegistrationMission?.rounds || []).find((item) => item.id === recordEvidenceSource.id);
-    if (!round) {
-      toast.error('ไม่พบ record สำหรับบันทึกหลักฐานกะกำหนด');
-      return;
-    }
-    const draft = savedRoundDrafts[round.id] || createSavedRoundDraft(round);
-    const nextDraft = { ...draft, ...nextDraftPatch };
-
-    setSavingRecordEvidence(true);
-    setSavedRoundDrafts((prev) => ({
-      ...prev,
-      [round.id]: nextDraft,
-    }));
-    try {
-      await api.put(`/missions/rounds/${round.id}`, {
-        corrections: {
-          ...(round.corrections || {}),
-          fireType: nextDraft.fireType || RECORD_EVIDENCE_FIRE_TYPE,
-          correctionDeflection,
-          correctionRangeSide: rangeCorrection.side,
-          correctionRange: rangeCorrection.value,
-        },
-      });
-      await loadScenario();
-      toast.success('บันทึกหลักฐานกะกำหนดแล้ว');
-      closeRecordEvidenceModal();
     } catch (error) {
-      toast.error(error.response?.data?.error || 'บันทึกหลักฐานกะกำหนดไม่ได้');
+      toast.error(error.response?.data?.error || 'บันทึกผลการตรวจไม่ได้');
     } finally {
       setSavingRecordEvidence(false);
     }
@@ -3764,25 +4183,16 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 
     setSavingAdjustmentRowId(row.id);
     try {
-      const existingRound = isEndOfMissionRow ? null : findRegistrationRoundByLabel(row.roundsToFire);
-      if (existingRound && getRoundRecordKind(existingRound) === ADJUST_FIRE_RECORD_KIND_OBSERVATION) {
-        const existingDraft = createSavedRoundDraft(existingRound);
-        await api.put(`/missions/rounds/${existingRound.id}`, buildSavedRoundUpdatePayload(existingRound, {
-          ...existingDraft,
-          recordKind: ADJUST_FIRE_RECORD_KIND_COMBINED,
-          fireType: rowFireType,
-          correctionDeflection: row.correctionDeflection,
-          correctionRangeSide: row.correctionRangeSide,
-          correctionRangeValue: row.correctionRangeValue,
-          correctionBurst: row.correctionBurst,
-          correctionBurstDirection: row.correctionBurstDirection,
-          ammoType: row.ammoType,
-          fuzeType: row.fuzeType,
-          shotsCount: row.shotsCount,
-          roundsToFire: row.roundsToFire,
-        }));
+      if (isEndOfMissionRow) {
+        await api.put(`/missions/${currentRegistrationMission.id}/status`, {
+          status: 'END_OF_MISSION',
+          firingPointId: registrationRoundContext?.firingPointId,
+          firingUnitId: registrationRoundContext?.firingUnitId,
+        });
       } else {
         await api.post(`/missions/${currentRegistrationMission.id}/rounds`, {
+          firingPointId: registrationRoundContext?.firingPointId,
+          firingUnitId: registrationRoundContext?.firingUnitId,
           corrections: {
             recordKind: row.recordKind || ADJUST_FIRE_RECORD_KIND_CORRECTION,
             fireType: rowFireType,
@@ -3815,10 +4225,6 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
         });
       }
       await loadScenario();
-      if (isEndOfMissionRow) {
-        await api.put(`/missions/${currentRegistrationMission.id}/status`, { status: 'END_OF_MISSION' });
-        await loadScenario();
-      }
       setAdjustmentRows((prev) => prev.filter((item) => item.id !== row.id));
       setRegistrationForm((prev) => ({
         ...prev,
@@ -3946,7 +4352,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       )));
 
       if (draftEntries.some(({ draft }) => (draft.fireType || registrationForm.fireType) === 'จบภารกิจ')) {
-        await api.put(`/missions/${currentRegistrationMission.id}/status`, { status: 'END_OF_MISSION' });
+        await api.put(`/missions/${currentRegistrationMission.id}/status`, {
+          status: 'END_OF_MISSION',
+          firingPointId: registrationRoundContext?.firingPointId,
+          firingUnitId: registrationRoundContext?.firingUnitId,
+        });
       }
 
       await loadScenario();
@@ -3990,7 +4400,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       await api.put(`/missions/rounds/${round.id}`, buildSavedRoundUpdatePayload(round, draft));
       await loadScenario();
       if ((draft.fireType || registrationForm.fireType) === 'จบภารกิจ') {
-        await api.put(`/missions/${currentRegistrationMission.id}/status`, { status: 'END_OF_MISSION' });
+        await api.put(`/missions/${currentRegistrationMission.id}/status`, {
+          status: 'END_OF_MISSION',
+          firingPointId: registrationRoundContext?.firingPointId,
+          firingUnitId: registrationRoundContext?.firingUnitId,
+        });
         await loadScenario();
       }
       setEditingSavedRoundId(null);
@@ -4008,24 +4422,33 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   }
 
   async function handleDeleteSavedRound(round) {
-    const confirmed = window.confirm(`ลบ record นัดที่ ${round.ammo?.roundLabel || round.roundSeq} ?`);
+    if (!canDeleteAdjustFireRecord) return;
+    const roundLabel = round.ammo?.roundLabel || round.corrections?.roundLabel || round.roundSeq;
+    const confirmed = window.confirm(
+      `ลบ record นัดที่ ${roundLabel} และย้อนผลการตรวจ/FIRE/หลักฐาน Gun ตั้งแต่นัดนี้เป็นต้นไป ?`,
+    );
     if (!confirmed) return;
 
     setSavingSavedRoundId(round.id);
     try {
       const { data } = await api.delete(`/missions/rounds/${round.id}`);
+      const deletedRoundIds = Array.isArray(data?.deletedRoundIds)
+        ? data.deletedRoundIds.map(String)
+        : [String(round.id)];
+      const deletedRoundIdSet = new Set(deletedRoundIds);
       await loadScenario();
       await loadFiringSheets();
       if (data?.worksheetSyncRequired) requestWorksheetSync();
-      if (editingSavedRoundId === round.id) {
-        setEditingSavedRoundId(null);
-        setSavedRoundDrafts((prev) => {
-          const next = { ...prev };
-          delete next[round.id];
-          return next;
-        });
-      }
-      toast.success('ลบ record แล้ว');
+      setEditingSavedRoundId((current) => (deletedRoundIdSet.has(String(current)) ? null : current));
+      setEditingObservationRoundId((current) => (deletedRoundIdSet.has(String(current)) ? null : current));
+      setSavedRoundDrafts((prev) => {
+        const next = { ...prev };
+        deletedRoundIds.forEach((id) => delete next[id]);
+        return next;
+      });
+      toast.success(data?.rewoundFromShot
+        ? `ลบและ sync ใหม่ตั้งแต่นัดที่ ${data.rewoundFromShot} แล้ว`
+        : 'ลบ record แล้ว');
     } catch (error) {
       toast.error(error.response?.data?.error || 'ลบ record ไม่ได้');
     } finally {
@@ -4125,7 +4548,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     }
     setSavingM17RowId(row.id);
     try {
-      await api.post(`/missions/${currentM17RecordMission.id}/rounds`, buildM17RoundPayload(row));
+      await api.post(`/missions/${currentM17RecordMission.id}/rounds`, {
+        ...buildM17RoundPayload(row),
+        firingPointId: m17RoundContext?.firingPointId,
+        firingUnitId: m17RoundContext?.firingUnitId,
+      });
       await loadScenario();
       setM17RecordRows((prev) => prev.filter((item) => item.id !== row.id));
       toast.success(`บันทึก M17 นัดที่ ${row.roundsToFire || '—'} แล้ว`);
@@ -4146,21 +4573,13 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       return;
     }
 
-    const eomRow = {
-      ...createM17AdjustmentRow('eom'),
-      id: M17_END_OF_MISSION_SAVE_ID,
-      fireType: 'จบภารกิจ',
-      correctionDeflection: '',
-      correctionRangeSide: '',
-      correctionRangeValue: '',
-      shotsCount: 0,
-      roundsToFire: '',
-    };
-
     setSavingM17RowId(M17_END_OF_MISSION_SAVE_ID);
     try {
-      await api.post(`/missions/${currentM17RecordMission.id}/rounds`, buildM17RoundPayload(eomRow));
-      await api.put(`/missions/${currentM17RecordMission.id}/status`, { status: 'END_OF_MISSION' });
+      await api.put(`/missions/${currentM17RecordMission.id}/status`, {
+        status: 'END_OF_MISSION',
+        firingPointId: m17RoundContext?.firingPointId,
+        firingUnitId: m17RoundContext?.firingUnitId,
+      });
       await loadScenario();
       toast.success('จบภารกิจ M17 แล้ว');
     } catch (error) {
@@ -4289,9 +4708,17 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     }
     setSavingTpq36RowId(row.id);
     try {
-      await api.post(`/missions/${currentTpq36RecordMission.id}/rounds`, projected.savePayload);
+      await api.post(`/missions/${currentTpq36RecordMission.id}/rounds`, {
+        ...projected.savePayload,
+        firingPointId: tpq36RoundContext?.firingPointId,
+        firingUnitId: tpq36RoundContext?.firingUnitId,
+      });
       if ((row.fireType || projected.fireType) === 'จบภารกิจ') {
-        await api.put(`/missions/${currentTpq36RecordMission.id}/status`, { status: 'END_OF_MISSION' });
+        await api.put(`/missions/${currentTpq36RecordMission.id}/status`, {
+          status: 'END_OF_MISSION',
+          firingPointId: tpq36RoundContext?.firingPointId,
+          firingUnitId: tpq36RoundContext?.firingUnitId,
+        });
       }
       await loadScenario();
       setTpq36RecordRows((prev) => prev.filter((item) => item.id !== row.id));
@@ -4320,7 +4747,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     try {
       await api.put(`/missions/rounds/${roundId}`, projected.savePayload);
       if ((draft.fireType || projected.fireType) === 'จบภารกิจ') {
-        await api.put(`/missions/${currentTpq36RecordMission.id}/status`, { status: 'END_OF_MISSION' });
+        await api.put(`/missions/${currentTpq36RecordMission.id}/status`, {
+          status: 'END_OF_MISSION',
+          firingPointId: tpq36RoundContext?.firingPointId,
+          firingUnitId: tpq36RoundContext?.firingUnitId,
+        });
       }
       await loadScenario();
       setEditingTpq36SavedRoundId(null);
@@ -4348,21 +4779,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     }
     setSavingTpq36RowId(TPQ36_END_OF_MISSION_SAVE_ID);
     try {
-      await api.post(`/missions/${currentTpq36RecordMission.id}/rounds`, {
-        corrections: {
-          adjustSource: 'AN_TPQ_36',
-          fireType: 'จบภารกิจ',
-          roundLabel: null,
-        },
-        computed: null,
-        ammo: {
-          count: 0,
-          shell: null,
-          fuze: null,
-          roundLabel: null,
-        },
+      await api.put(`/missions/${currentTpq36RecordMission.id}/status`, {
+        status: 'END_OF_MISSION',
+        firingPointId: tpq36RoundContext?.firingPointId,
+        firingUnitId: tpq36RoundContext?.firingUnitId,
       });
-      await api.put(`/missions/${currentTpq36RecordMission.id}/status`, { status: 'END_OF_MISSION' });
       await loadScenario();
       toast.success('จบภารกิจ AN/TPQ-36 แล้ว');
     } catch (error) {
@@ -4398,8 +4819,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   }
 
   useEffect(() => {
-    api.get('/firing-tables').then((response) => {
-      const grouped = buildFiringTableChargeGroups(response.data);
+    loadFiringTableCatalog().then((catalog) => {
+      const grouped = buildFiringTableChargeGroups(catalog);
       setFiringTableCharges(grouped);
       setSelectedFiringTableCharge((current) => {
         if (current && grouped.some((item) => item.key === current.key)) return current;
@@ -4419,70 +4840,211 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     } catch { /* silent */ }
   }, [scenario?.id]);
 
-  useEffect(() => { loadMetRecords(); }, [loadMetRecords]);
+  useEffect(() => {
+    const source = registerRefreshSource(
+      'scenario-met-records',
+      loadMetRecords,
+      (meta) => ['met-record', 'met'].includes(meta?.entityType),
+    );
+    source.request({ source: 'initial' }, { immediate: true }).catch(() => {});
+    return source.dispose;
+  }, [loadMetRecords, registerRefreshSource]);
 
   const loadFiringSheets = useCallback(async () => {
     if (!activeMission?.id) { setFiringSheets([]); setSelectedFiringSheetId(null); return; }
     try {
       const { data } = await api.get(`/missions/${activeMission.id}/firing-sheets`);
-      setFiringSheets(data);
-      setSelectedFiringSheetId(data[0]?.id || null);
-    } catch { setFiringSheets([]); }
+      const sheets = Array.isArray(data) ? data : [];
+      setFiringSheets(sheets);
+      setSelectedFiringSheetId((currentId) => (
+        sheets.some((sheet) => String(sheet.id) === String(currentId || ''))
+          ? currentId
+          : sheets[0]?.id || null
+      ));
+    } catch { /* Keep the open sheet visible when a background refresh fails. */ }
   }, [activeMission?.id]);
 
-  useEffect(() => { loadFiringSheets(); }, [loadFiringSheets]);
+  useEffect(() => {
+    const source = registerRefreshSource(
+      'active-firing-sheets',
+      loadFiringSheets,
+      (meta) => meta?.entityType === 'firing-sheet',
+    );
+    source.request({ source: 'initial' }, { immediate: true }).catch(() => {});
+    return source.dispose;
+  }, [loadFiringSheets, registerRefreshSource]);
+
+  useEffect(() => {
+    if (!lastServerEvent?.worksheetSyncRequired) return;
+    if (lastServerEvent?.missionId
+      && String(lastServerEvent.missionId) !== String(activeMission?.id || '')) return;
+    loadFiringSheets()
+      .then(() => requestWorksheetSync())
+      .catch(() => {});
+  }, [activeMission?.id, lastServerEvent, loadFiringSheets, requestWorksheetSync]);
+
+  const loadDualFiringSheets = useCallback(async (isCancelled = () => false) => {
+    if (!dualWorksheet?.missionId) return;
+    try {
+      const { data } = await api.get(`/missions/${dualWorksheet.missionId}/firing-sheets`);
+      if (isCancelled()) return;
+      const sheets = Array.isArray(data) ? data : [];
+      const match = findFiringSheetForRequest(sheets, {
+        sheetId: dualWorksheet.sheetId,
+        firingUnitId: dualWorksheet.firingUnitId,
+        firingPointId: dualWorksheet.firingPointId,
+        massFireGroupId: dualWorksheet.massFireGroupId,
+        massFireRole: dualWorksheet.massFireRole,
+      });
+      const error = !match && dualWorksheet.massFireGroupId
+        ? 'ไม่พบ Firing Sheet ภาพรวมของ Mass Fire กลุ่มนี้'
+        : '';
+      setDualWorksheet((current) => {
+        if (current?.requestKey !== dualWorksheet.requestKey) return current;
+        const selectedId = sheets.some((sheet) => String(sheet.id) === String(current.selectedId || ''))
+          ? current.selectedId
+          : match?.id || null;
+        return { ...current, sheets, selectedId, loading: false, error };
+      });
+    } catch {
+      if (isCancelled()) return;
+      setDualWorksheet((current) => current?.requestKey === dualWorksheet.requestKey
+        ? { ...current, loading: false, error: 'โหลด Firing Sheet ของ DUAL ไม่ได้' }
+        : current);
+      toast.error('โหลด Firing Sheet ของ DUAL ไม่ได้');
+    }
+  }, [
+    dualWorksheet?.firingPointId,
+    dualWorksheet?.firingUnitId,
+    dualWorksheet?.massFireGroupId,
+    dualWorksheet?.massFireRole,
+    dualWorksheet?.missionId,
+    dualWorksheet?.requestKey,
+    dualWorksheet?.sheetId,
+  ]);
 
   useEffect(() => {
     if (!dualWorksheet?.missionId) return undefined;
     let cancelled = false;
-    api.get(`/missions/${dualWorksheet.missionId}/firing-sheets`).then(({ data }) => {
-      if (cancelled) return;
-      const sheets = Array.isArray(data) ? data : [];
-      const match = findFiringSheetForFiringPoint(sheets, dualWorksheet.firingPointId);
-      setDualWorksheet((current) => current?.missionId === dualWorksheet.missionId
-        && current?.firingPointId === dualWorksheet.firingPointId
-        ? { ...current, sheets, selectedId: match?.id || null, loading: false }
-        : current);
-    }).catch(() => {
-      if (cancelled) return;
-      setDualWorksheet((current) => current?.missionId === dualWorksheet.missionId
-        && current?.firingPointId === dualWorksheet.firingPointId
-        ? { ...current, sheets: [], selectedId: null, loading: false }
-        : current);
-      toast.error('โหลด Firing Sheet ของ DUAL ไม่ได้');
-    });
-    return () => { cancelled = true; };
-  }, [dualWorksheet?.missionId, dualWorksheet?.firingPointId]);
+    const source = registerRefreshSource(
+      `dual-firing-sheets:${dualWorksheet.requestKey || dualWorksheet.missionId}`,
+      () => loadDualFiringSheets(() => cancelled),
+      (meta) => meta?.entityType === 'firing-sheet',
+    );
+    source.request({ source: 'initial' }, { immediate: true }).catch(() => {});
+    return () => {
+      cancelled = true;
+      source.dispose();
+    };
+  }, [dualWorksheet?.missionId, dualWorksheet?.requestKey, loadDualFiringSheets, registerRefreshSource]);
 
   const openMissionWorksheet = useCallback((firingPointId = '') => {
     if (firingPointId && typeof firingPointId === 'object') {
+      const explicitSheetId = String(firingPointId.sheetId || '');
       const missionId = String(firingPointId.missionId || '');
+      const firingUnitId = String(firingPointId.firingUnitId || '');
       const pointId = String(firingPointId.firingPointId || '');
-      if (!missionId || !pointId) return;
-      setDualWorksheet({ missionId, firingPointId: pointId, sheets: [], selectedId: null, loading: true });
-      setOpenModal('sheet');
+      const fireStationId = String(firingPointId.fireStationId || '');
+      const massFireGroupId = String(firingPointId.massFireGroupId || '');
+      const massFireRole = String(firingPointId.massFireRole || '').toUpperCase();
+      if (missionId && (explicitSheetId || pointId || massFireGroupId)) {
+        const requestKey = [missionId, explicitSheetId, firingUnitId, pointId, fireStationId, massFireGroupId, massFireRole].join(':');
+        setDualWorksheet({
+          missionId,
+          firingUnitId,
+          firingPointId: pointId,
+          fireStationId,
+          sheetId: explicitSheetId,
+          massFireGroupId,
+          massFireRole,
+          requestKey,
+          readOnly: firingPointId.readOnly === true,
+          allowMassFireMemberDispatch: Object.prototype.hasOwnProperty.call(firingPointId, 'allowMassFireMemberDispatch')
+            ? firingPointId.allowMassFireMemberDispatch === true
+            : null,
+          sheets: [],
+          selectedId: null,
+          loading: true,
+          error: '',
+        });
+        setOpenModal('sheet');
+        return;
+      }
+      if (explicitSheetId) {
+        setDualWorksheet(null);
+        setSelectedFiringSheetId(explicitSheetId);
+        setOpenModal('sheet');
+        return;
+      }
       return;
     }
     setDualWorksheet(null);
-    const sheet = findFiringSheetForFiringPoint(firingSheets, firingPointId) || firingSheets[0] || null;
+    const fireOrder = activeMission?.fireOrder || {};
+    const pointId = String(firingPointId || getFireOrderFiringPointId(fireOrder) || '');
+    const firingUnitId = getFireOrderFiringUnitId({
+      computationSnapshot: fireOrder?.computationSnapshot || null,
+      setupDefaults: fireOrder?.computationSetup || fireOrder?.controls || null,
+      mission: null,
+    });
+    if (!firingUnitId || !pointId) {
+      toast.error('ไม่พบ Unit + FP ของ Fire Order จึงไม่สามารถเปิด Firing Sheet ได้');
+      return;
+    }
+    const sheet = findFiringSheetForFiringContext(firingSheets, firingUnitId, pointId);
     if (sheet?.id) setSelectedFiringSheetId(sheet.id);
     setOpenModal('sheet');
-  }, [firingSheets]);
+  }, [activeMission?.fireOrder, firingSheets]);
 
-  const activeFiringSheet = useMemo(
-    () => firingSheets.find((sheet) => String(sheet.id) === String(selectedFiringSheetId || '')) || firingSheets[0] || null,
-    [firingSheets, selectedFiringSheetId]
-  );
+  const activeFiringSheet = useMemo(() => {
+    if (selectedFiringSheetId) {
+      return firingSheets.find((sheet) => (
+        String(sheet.id) === String(selectedFiringSheetId)
+      )) || null;
+    }
+    const fireOrder = activeMission?.fireOrder || {};
+    const firingPointId = getFireOrderFiringPointId(fireOrder);
+    const firingUnitId = getFireOrderFiringUnitId({
+      computationSnapshot: fireOrder?.computationSnapshot || null,
+      setupDefaults: fireOrder?.computationSetup || fireOrder?.controls || null,
+      mission: null,
+    });
+    return findFiringSheetForFiringContext(firingSheets, firingUnitId, firingPointId);
+  }, [activeMission?.fireOrder, firingSheets, selectedFiringSheetId]);
   const modalFiringSheets = dualWorksheet ? dualWorksheet.sheets : firingSheets;
   const modalActiveFiringSheet = dualWorksheet
     ? dualWorksheet.sheets.find((sheet) => String(sheet.id) === String(dualWorksheet.selectedId || '')) || null
     : activeFiringSheet;
+  const dualMassFireSheetTabs = dualWorksheet?.massFireGroupId
+    ? getMassFireFiringSheetTabs(dualWorksheet.sheets, dualWorksheet.massFireGroupId)
+    : [];
+  const modalFiringSheetReadOnly = dualWorksheet
+    ? isMassFireFiringSheetReadOnly({
+        sheet: modalActiveFiringSheet,
+        requestReadOnly: dualWorksheet.readOnly,
+        allowMemberDispatch: dualWorksheet.allowMassFireMemberDispatch,
+      })
+    : false;
+  const modalFiringSheetMission = useMemo(() => {
+    const sourceMission = dualWorksheet
+      ? missions.find((item) => String(item.id) === String(dualWorksheet.missionId)) || null
+      : activeMission || null;
+    if (!sourceMission || !modalActiveFiringSheet?.fireOrder) return sourceMission;
+    return {
+      ...sourceMission,
+      fireOrder: modalActiveFiringSheet.fireOrder,
+    };
+  }, [activeMission, dualWorksheet, missions, modalActiveFiringSheet?.fireOrder]);
 
   const openFireOrderIssue = useCallback((request = null) => {
     const isScopedRequest = request?.missionId && Object.prototype.hasOwnProperty.call(request, 'computationSnapshot');
-    setPendingFireOrderComputation(isScopedRequest ? request.computationSnapshot : request);
+    const computationSnapshot = isScopedRequest ? request.computationSnapshot : request;
+    const selectedUnitId = request?.firingUnitId
+      || computationSnapshot?.controls?.selectedFiringUnitId
+      || computationSnapshot?.controls?.firingUnitId
+      || '';
+    setPendingFireOrderComputation(computationSnapshot);
     setPendingFireOrderMissionId(isScopedRequest ? String(request.missionId) : '');
-    setPendingFireOrderFiringUnitId(isScopedRequest ? String(request.firingUnitId || '') : '');
+    setPendingFireOrderFiringUnitId(String(selectedUnitId));
     setOpenModal('fireorder');
   }, []);
 
@@ -4508,25 +5070,28 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setOpenModal('correction-detail');
   }, [metRecords]);
 
-  const handleDeleteFireOrder = useCallback(async ({ firingPointId, missionId } = {}) => {
+  const handleDeleteFireOrder = useCallback(async ({ firingPointId, missionId, confirmationMessage } = {}) => {
     const targetMissionId = missionId || activeMission?.id;
     if (!targetMissionId) return { ok: false };
-    const ok = window.confirm('ลบคำสั่งยิงและ Worksheet ของ CFF นี้?');
+    const ok = window.confirm(confirmationMessage || 'ลบคำสั่งยิงและ Worksheet ของ CFF นี้?');
     if (!ok) return { ok: false, cancelled: true };
     setDeletingFireOrder(true);
     try {
       const { data } = await api.delete(`/missions/${targetMissionId}/fire-order`, {
         params: firingPointId ? { firingPointId } : {},
       });
-      setSelectedFiringSheetId(null);
-      setFiringSheets([]);
+      const deletingActiveMission = String(targetMissionId) === String(activeMission?.id || '');
+      if (deletingActiveMission) {
+        setSelectedFiringSheetId(null);
+        setFiringSheets([]);
+      }
       await loadScenario();
-      await loadFiringSheets();
+      if (deletingActiveMission) await loadFiringSheets();
       await loadMetRecords();
       const deletedRoundIds = Array.isArray(data?.deletedRoundIds)
         ? data.deletedRoundIds.map((id) => String(id))
         : [];
-      if (deletedRoundIds.length > 0) {
+      if (deletedRoundIds.length > 0 && deletingActiveMission) {
         const deletedRoundIdSet = new Set(deletedRoundIds);
         setEditingSavedRoundId((current) => (deletedRoundIdSet.has(String(current)) ? null : current));
         setEditingObservationRoundId((current) => (deletedRoundIdSet.has(String(current)) ? null : current));
@@ -4558,19 +5123,88 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           return next;
         });
       }
-      if (data?.worksheetSyncRequired) requestWorksheetSync();
+      if (data?.worksheetSyncRequired && deletingActiveMission) requestWorksheetSync();
       toast.success(`ลบคำสั่งยิงแล้ว${formatDeletedCounts(data?.deletedCounts)}`);
       if (Array.isArray(data?.warnings) && data.warnings.length > 0) {
         toast.error(`มีรายการที่ไม่ถูกลบ: ${data.warnings.slice(0, 2).join(' | ')}${data.warnings.length > 2 ? ' ...' : ''}`);
       }
       return { ok: true, data };
     } catch (error) {
+      const responseData = error.response?.data || {};
+      if (responseData.code === 'MASS_FIRE_GROUP_CANCEL_REQUIRED' && responseData.groupId) {
+        const cancelGroup = window.confirm(`คำสั่งนี้เป็น Mass Fire ${responseData.unitToFireName || ''}\nยกเลิก Fire Order และ Firing Sheet ของทั้ง 2 หน่วยพร้อมกันหรือไม่?`);
+        if (!cancelGroup) return { ok: false, cancelled: true };
+        try {
+          const { data } = await api.delete(`/missions/${targetMissionId}/mass-fire-orders/${responseData.groupId}`);
+          const deletingActiveMission = String(targetMissionId) === String(activeMission?.id || '');
+          if (deletingActiveMission) {
+            setSelectedFiringSheetId(null);
+            setFiringSheets([]);
+          }
+          await loadScenario();
+          if (deletingActiveMission) await loadFiringSheets();
+          toast.success('ยกเลิก Mass Fire ทั้ง 2 หน่วยแล้ว');
+          return { ok: true, data };
+        } catch (groupError) {
+          toast.error(groupError.response?.data?.error || 'ยกเลิก Mass Fire ไม่ได้');
+          return { ok: false, error: groupError };
+        }
+      }
       toast.error(error.response?.data?.error || 'ลบคำสั่งยิงไม่ได้');
       return { ok: false, error };
     } finally {
       setDeletingFireOrder(false);
     }
   }, [activeMission, loadFiringSheets, loadMetRecords, loadScenario, requestWorksheetSync]);
+
+  const handleCancelEndOfMission = useCallback(async ({
+    missionId,
+    firingPointId,
+    firingUnitId,
+    firingPointLabel,
+    firingUnitLabel,
+    eomScope,
+    massFireGroupId,
+  } = {}) => {
+    const actionKey = endOfMissionActionKey({ missionId, firingPointId, firingUnitId, massFireGroupId });
+    if (!actionKey) return { ok: false };
+    const isGroup = eomScope === 'GROUP' || Boolean(massFireGroupId);
+    const confirmed = window.confirm(isGroup ? [
+      'ยกเลิก EOM ทั้งกลุ่ม Mass Fire?',
+      '',
+      'ระบบจะลบสถานะจบภารกิจของทั้ง 2 หน่วยพร้อมกัน โดยคง Fire Order ผลการยิง และหลักฐานอื่นทั้งหมดไว้',
+    ].join('\n') : [
+      `ยกเลิก EOM ของ ${firingUnitLabel || firingUnitId} · ${firingPointLabel || firingPointId}?`,
+      '',
+      'ระบบจะลบเฉพาะสถานะจบภารกิจของคู่นี้ Fire Order ผลการยิง และหลักฐานอื่นจะยังคงอยู่',
+    ].join('\n'));
+    if (!confirmed) return { ok: false, cancelled: true };
+
+    setCancellingEndOfMissionKey(actionKey);
+    try {
+      const { data } = await api.delete(`/missions/${missionId}/end-of-mission`, {
+        params: { firingPointId, firingUnitId },
+      });
+      await loadScenario();
+      if (String(missionId) === String(activeMission?.id || '')) await loadFiringSheets();
+      if (data?.worksheetSyncRequired) requestWorksheetSync();
+      const remaining = Number(data?.remainingEomContextCount || 0);
+      if (data?.eomScope === 'GROUP') {
+        toast.success(`ยกเลิก EOM ทั้งกลุ่มแล้ว · คืนสถานะเป็น ${data?.status || 'PENDING'}`);
+      } else if (remaining > 0) {
+        toast.success(`ยกเลิก EOM ของคู่นี้แล้ว · ยังมี EOM อีก ${remaining} คู่`);
+      } else {
+        toast.success(`ยกเลิก EOM แล้ว · คืนสถานะเป็น ${data?.status || 'PENDING'}`);
+      }
+      return { ok: true, data };
+    } catch (error) {
+      if (error?.response?.status === 409) await loadScenario();
+      toast.error(error?.response?.data?.error || 'ยกเลิก EOM ไม่สำเร็จ');
+      return { ok: false, error };
+    } finally {
+      setCancellingEndOfMissionKey((current) => (current === actionKey ? '' : current));
+    }
+  }, [activeMission?.id, loadFiringSheets, loadScenario, requestWorksheetSync]);
 
   useEffect(() => {
     if (!socket) return;
@@ -4606,27 +5240,34 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       resetCffModalState();
       return;
     }
+    const selectedMissionChanged = JSON.stringify(nextMission) !== JSON.stringify(selectedCffMission);
+    if (selectedMissionChanged && editingCff) {
+      setCffEditForm(buildCffEditForm(nextMission));
+    }
     if (nextMission !== selectedCffMission) {
       setSelectedCffMission(nextMission);
     }
-  }, [missions, selectedCffMission, resetCffModalState, hubSummaryOpen]);
+  }, [editingCff, missions, selectedCffMission, resetCffModalState, hubSummaryOpen]);
 
   const currentRegistrationMission = useMemo(() => {
     if (!registrationMission?.id) {
       return tab === 'registration' ? activeMission : null;
     }
-    return missions.find((item) => item.id === registrationMission.id) || registrationMission;
-  }, [activeMission, missions, registrationMission, tab]);
+    const mission = missions.find((item) => item.id === registrationMission.id) || registrationMission;
+    return withScopedMissionRounds(mission, registrationRoundContext);
+  }, [activeMission, missions, registrationMission, registrationRoundContext, tab]);
 
   const currentM17RecordMission = useMemo(() => {
     if (!m17RecordMission?.id) return null;
-    return missions.find((item) => item.id === m17RecordMission.id) || m17RecordMission;
-  }, [m17RecordMission, missions]);
+    const mission = missions.find((item) => item.id === m17RecordMission.id) || m17RecordMission;
+    return withScopedMissionRounds(mission, m17RoundContext);
+  }, [m17RecordMission, m17RoundContext, missions]);
 
   const currentTpq36RecordMission = useMemo(() => {
     if (!tpq36RecordMission?.id) return null;
-    return missions.find((item) => item.id === tpq36RecordMission.id) || tpq36RecordMission;
-  }, [missions, tpq36RecordMission]);
+    const mission = missions.find((item) => item.id === tpq36RecordMission.id) || tpq36RecordMission;
+    return withScopedMissionRounds(mission, tpq36RoundContext);
+  }, [missions, tpq36RecordMission, tpq36RoundContext]);
 
   const activeM17WorksheetEvidenceRows = useMemo(() => {
     if (!m17WorksheetEvidence || !activeMission?.id) return [];
@@ -4860,8 +5501,17 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       setM17RecordProjectionError('');
       try {
         const response = m17RecordPreviewRows.length > 0
-          ? await api.post(`/missions/${currentM17RecordMission.id}/m17-adjust-firing/preview`, { draftRows: m17RecordPreviewRows })
-          : await api.get(`/missions/${currentM17RecordMission.id}/m17-adjust-firing`);
+          ? await api.post(`/missions/${currentM17RecordMission.id}/m17-adjust-firing/preview`, {
+              draftRows: m17RecordPreviewRows,
+              firingPointId: m17RoundContext?.firingPointId,
+              firingUnitId: m17RoundContext?.firingUnitId,
+            })
+          : await api.get(`/missions/${currentM17RecordMission.id}/m17-adjust-firing`, {
+              params: {
+                firingPointId: m17RoundContext?.firingPointId,
+                firingUnitId: m17RoundContext?.firingUnitId,
+              },
+            });
         if (!cancelled) setM17RecordProjection(response.data || null);
       } catch (error) {
         if (!cancelled) {
@@ -4882,6 +5532,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     m17RecordDraftSignature,
     m17RecordPreviewRows,
     m17RecordSavedRoundSignature,
+    m17RoundContext?.firingPointId,
+    m17RoundContext?.firingUnitId,
   ]);
 
   useEffect(() => {
@@ -4898,8 +5550,17 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       setTpq36RecordProjectionError('');
       try {
         const response = tpq36RecordPreviewRows.length > 0
-          ? await api.post(`/missions/${currentTpq36RecordMission.id}/tpq36-adjust-firing/preview`, { draftRows: tpq36RecordPreviewRows })
-          : await api.get(`/missions/${currentTpq36RecordMission.id}/tpq36-adjust-firing`);
+          ? await api.post(`/missions/${currentTpq36RecordMission.id}/tpq36-adjust-firing/preview`, {
+              draftRows: tpq36RecordPreviewRows,
+              firingPointId: tpq36RoundContext?.firingPointId,
+              firingUnitId: tpq36RoundContext?.firingUnitId,
+            })
+          : await api.get(`/missions/${currentTpq36RecordMission.id}/tpq36-adjust-firing`, {
+              params: {
+                firingPointId: tpq36RoundContext?.firingPointId,
+                firingUnitId: tpq36RoundContext?.firingUnitId,
+              },
+            });
         if (!cancelled) setTpq36RecordProjection(response.data || null);
       } catch (error) {
         if (!cancelled) {
@@ -4920,6 +5581,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     tpq36RecordDraftSignature,
     tpq36RecordPreviewRows,
     tpq36RecordSavedRoundSignature,
+    tpq36RoundContext?.firingPointId,
+    tpq36RoundContext?.firingUnitId,
   ]);
 
   const persistCffExplosionPlots = useCallback(async (nextPlots) => {
@@ -5006,37 +5669,6 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   }, [currentRegistrationMission?.id, currentRegistrationMission?.rounds?.length]);
 
   useEffect(() => {
-    if (!currentRegistrationMission?.id || registrationMode !== 'adjust') {
-      setObservationRows([]);
-      return;
-    }
-    const savedRounds = currentRegistrationMission.rounds || [];
-    const savedCorrectionRows = savedRounds
-      .filter(isCorrectionRoundRecord)
-      .map((round) => savedRoundDrafts[round.id] || createSavedRoundDraft(round));
-    const savedObservationLabels = new Set(
-      savedRounds
-        .filter(isObservationRoundRecord)
-        .map(getRoundStoredLabel)
-        .filter((label) => label != null),
-    );
-    const requirements = buildObservationRequirements(savedCorrectionRows, adjustmentRows);
-    setObservationRows((prev) => syncObservationDraftRows(
-      prev,
-      requirements,
-      savedObservationLabels,
-      suppressedObservationLabels,
-    ));
-  }, [
-    adjustmentRows,
-    currentRegistrationMission?.id,
-    currentRegistrationMission?.rounds,
-    registrationMode,
-    savedRoundDrafts,
-    suppressedObservationLabels,
-  ]);
-
-  useEffect(() => {
     if (!registrationMission?.id) return;
     const nextMission = missions.find((item) => item.id === registrationMission.id);
     if (!nextMission) {
@@ -5044,7 +5676,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       return;
     }
 
-    const validRoundIds = new Set((nextMission.rounds || []).map((round) => round.id));
+    const validRoundIds = new Set(scopeMissionRounds(nextMission.rounds || [], registrationRoundContext).map((round) => round.id));
 
     setRegistrationMission(nextMission);
     setEditingSavedRoundId((prev) => (prev && !validRoundIds.has(prev) ? null : prev));
@@ -5052,7 +5684,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setSavedRoundDrafts((prev) => Object.fromEntries(
       Object.entries(prev).filter(([roundId]) => validRoundIds.has(roundId)),
     ));
-  }, [missions, registrationMission, resetRegistrationState]);
+  }, [missions, registrationMission, registrationRoundContext, resetRegistrationState]);
 
   useEffect(() => {
     if (!m17RecordMission?.id) return;
@@ -5062,14 +5694,14 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       return;
     }
 
-    const validRoundIds = new Set((nextMission.rounds || []).map((round) => round.id));
+    const validRoundIds = new Set(scopeMissionRounds(nextMission.rounds || [], m17RoundContext).map((round) => round.id));
     setM17RecordMission(nextMission);
     setEditingM17SavedRoundId((prev) => (prev && !validRoundIds.has(prev) ? null : prev));
     setSavingM17RowId((prev) => (prev && !validRoundIds.has(prev) ? null : prev));
     setM17SavedRoundDrafts((prev) => Object.fromEntries(
       Object.entries(prev).filter(([roundId]) => validRoundIds.has(roundId)),
     ));
-  }, [missions, m17RecordMission, resetM17RecordState]);
+  }, [m17RecordMission, m17RoundContext, missions, resetM17RecordState]);
 
   useEffect(() => {
     if (!tpq36RecordMission?.id) return;
@@ -5079,14 +5711,14 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       return;
     }
 
-    const validRoundIds = new Set((nextMission.rounds || []).map((round) => round.id));
+    const validRoundIds = new Set(scopeMissionRounds(nextMission.rounds || [], tpq36RoundContext).map((round) => round.id));
     setTpq36RecordMission(nextMission);
     setEditingTpq36SavedRoundId((prev) => (prev && !validRoundIds.has(prev) ? null : prev));
     setSavingTpq36RowId((prev) => (prev && !validRoundIds.has(prev) ? null : prev));
     setTpq36SavedRoundDrafts((prev) => Object.fromEntries(
       Object.entries(prev).filter(([roundId]) => validRoundIds.has(roundId)),
     ));
-  }, [missions, resetTpq36RecordState, tpq36RecordMission]);
+  }, [missions, resetTpq36RecordState, tpq36RecordMission, tpq36RoundContext]);
 
   const nextAdjustmentRound = useMemo(() => {
     const coveredSavedRounds = (currentRegistrationMission?.rounds || []).flatMap((round) => {
@@ -5109,9 +5741,25 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     return maxRound + 1;
   }, [currentRegistrationMission?.rounds, adjustmentRows]);
 
+  const operationalFiringUnits = useMemo(
+    () => missionFiringUnitScope(scenario, activeMission, user),
+    [activeMission, scenario, user]
+  );
+  const creationFiringUnits = useMemo(() => (
+    pendingDualCreationContext?.fireStationId
+      ? firingUnitsForStationScope(scenario, pendingDualCreationContext.fireStationId)
+      : hubFiringUnitScope(scenario, user)
+  ), [pendingDualCreationContext?.fireStationId, scenario, user]);
+
+  useEffect(() => {
+    if (observerMode || !selectedFiringUnitId) return;
+    if (includesFiringUnit(operationalFiringUnits, selectedFiringUnitId)) return;
+    setSelectedFiringUnitId(null);
+  }, [observerMode, operationalFiringUnits, selectedFiringUnitId]);
+
   useEffect(() => {
     if (!scenario || safetySidebarFiringPointId) return;
-    const units = scenario.firingUnits || [];
+    const units = operationalFiringUnits;
     const points = scenario.firingPoints || [];
     const activeUnit = units.find((unit) => unit.activeFiringPointId) || units[0];
     if (!activeUnit) return;
@@ -5120,7 +5768,95 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     if (!activePoint) return;
     setSafetySidebarGunId(String(activeUnit.id));
     setSafetySidebarFiringPointId(String(activePoint.id));
-  }, [scenario, safetySidebarFiringPointId]);
+  }, [operationalFiringUnits, safetySidebarFiringPointId, scenario]);
+
+  const registrationObserverTargetPolar = currentRegistrationMission
+    ? pol(
+        currentRegistrationMission.cff?.observer?.easting,
+        currentRegistrationMission.cff?.observer?.northing,
+        currentRegistrationMission.cff?.targetEasting,
+        currentRegistrationMission.cff?.targetNorthing,
+      )
+    : null;
+  const savedRegistrationOtFactor = [...(currentRegistrationMission?.rounds || [])]
+    .reverse()
+    .map((round) => round?.corrections?.otFactor)
+    .find((value) => value !== '' && value != null && Number.isFinite(Number(value)));
+  const derivedRegistrationOtFactor = registrationObserverTargetPolar?.distanceMeters == null
+    ? ''
+    : formatOtFactor(registrationObserverTargetPolar.distanceMeters);
+  const adjustmentHeaderEditActive = adjustmentBulkEditEnabled || Boolean(editingSavedRoundId);
+  const baseRegistrationOtFactor = savedRegistrationOtFactor != null
+      ? String(savedRegistrationOtFactor)
+      : derivedRegistrationOtFactor;
+  const registrationOtFactor = adjustmentOtFactorManualLocked
+    ? adjustmentOtFactorOverride
+    : baseRegistrationOtFactor;
+
+  useEffect(() => {
+    if (!currentRegistrationMission?.id || registrationMode !== 'adjust') {
+      setObservationRows([]);
+      return;
+    }
+    const savedRounds = currentRegistrationMission.rounds || [];
+    const savedObservationLabels = new Set(
+      savedRounds
+        .filter(isObservationRoundRecord)
+        .map(getRoundStoredLabel)
+        .filter((label) => label != null),
+    );
+    const derivedObservations = new Map();
+    const requirements = buildFiredObservationRequirements(currentRegistrationMission, registrationRoundContext);
+    setObservationRows((prev) => syncObservationDraftRows(
+      prev,
+      requirements,
+      savedObservationLabels,
+      suppressedObservationLabels,
+      derivedObservations,
+    ));
+  }, [
+    adjustmentRows,
+    currentRegistrationMission?.id,
+    currentRegistrationMission?.rounds,
+    currentRegistrationMission?.fireEvents,
+    registrationMode,
+    registrationRoundContext?.firingPointId,
+    registrationRoundContext?.firingUnitId,
+    savedRoundDrafts,
+    suppressedObservationLabels,
+  ]);
+
+  const currentComputationFiringUnit = operationalFiringUnits.find((unit) => (
+    String(unit?.id || '') === String(selectedFiringUnitId || '')
+  )) || null;
+  const currentComputationFiringPointId = currentComputationFiringUnit?.activeFiringPointId
+    && (scenario?.firingPoints || []).some((point) => (
+      String(point?.id || '') === String(currentComputationFiringUnit.activeFiringPointId)
+    ))
+    ? String(currentComputationFiringUnit.activeFiringPointId)
+    : '';
+
+  useEffect(() => {
+    if (observerMode || effectiveDisplayMode !== 'classic' || !['FDO', 'COMPUTER'].includes(user?.role)) return;
+    publishFdoWorkspace({
+      sourceMode: 'CLASSIC',
+      state: {
+        unitId: selectedFiringUnitId || null,
+        firingPointId: currentComputationFiringPointId || null,
+        missionId: activeMission?.id || null,
+        targetPositionId: null,
+        listMode: 'cff',
+      },
+    });
+  }, [
+    activeMission?.id,
+    currentComputationFiringPointId,
+    effectiveDisplayMode,
+    observerMode,
+    publishFdoWorkspace,
+    selectedFiringUnitId,
+    user?.role,
+  ]);
 
   if (loadError) {
     return (
@@ -5218,28 +5954,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     selectedCffMission?.cff?.targetEasting,
     selectedCffMission?.cff?.targetNorthing,
   );
-  const registrationObserverTargetPolar = currentRegistrationMission
-    ? pol(
-        currentRegistrationMission.cff?.observer?.easting,
-        currentRegistrationMission.cff?.observer?.northing,
-        currentRegistrationMission.cff?.targetEasting,
-        currentRegistrationMission.cff?.targetNorthing,
-      )
-    : null;
-  const savedRegistrationOtFactor = [...(currentRegistrationMission?.rounds || [])]
-    .reverse()
-    .map((round) => round?.corrections?.otFactor)
-    .find((value) => value !== '' && value != null && Number.isFinite(Number(value)));
-  const derivedRegistrationOtFactor = registrationObserverTargetPolar?.distanceMeters == null
-    ? ''
-    : formatOtFactor(registrationObserverTargetPolar.distanceMeters);
-  const adjustmentHeaderEditActive = adjustmentBulkEditEnabled || Boolean(editingSavedRoundId);
-  const baseRegistrationOtFactor = savedRegistrationOtFactor != null
-      ? String(savedRegistrationOtFactor)
-      : derivedRegistrationOtFactor;
-  const registrationOtFactor = adjustmentOtFactorManualLocked
-    ? adjustmentOtFactorOverride
-    : baseRegistrationOtFactor;
+
   const registrationFireForEffectGunCount = getFireForEffectGunCount(currentRegistrationMission, scenario);
   const registrationRoundsUsedDisplay = getFireForEffectRoundDisplay(
     registrationForm.roundsUsed,
@@ -5397,8 +6112,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
         dangerClose: cffEditForm.dangerClose,
         remarks: cffEditForm.remarks,
         ...(cffEditForm.locMethod === 'grid' ? {
-          gridEasting: Number(cffEditForm.gridEasting),
-          gridNorthing: Number(cffEditForm.gridNorthing),
+          gridEasting: normalizeScenarioGridInput(cffEditForm.gridEasting),
+          gridNorthing: normalizeScenarioGridInput(cffEditForm.gridNorthing),
           gridAltitude: cffEditForm.targetAltitude === '' ? null : Number(cffEditForm.targetAltitude),
         } : cffEditForm.locMethod === 'polar' ? {
           polarDir: Number(cffEditForm.polarDir),
@@ -5435,12 +6150,14 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const _cffSavedRounds = _cffAllSavedRounds.filter(isCorrectionRoundRecord);
   const _cffObservationSavedRounds = _cffAllSavedRounds.filter(isObservationRoundRecord);
   const _cffObservationSavedLabels = new Set(
-    _cffObservationSavedRounds.map(getRoundStoredLabel).filter((label) => label != null),
+    _cffObservationSavedRounds.map(getObservationRoundShotNumber).filter((label) => label != null),
   );
-  const _cffObservationRequirements = buildObservationRequirements(
-    _cffSavedRounds.map((round) => savedRoundDrafts[round.id] || createSavedRoundDraft(round)),
-    adjustmentRows,
+  const _cffObservationRequirements = buildFiredObservationRequirements(
+    currentRegistrationMission || {},
+    registrationRoundContext,
   );
+  const _cffFiredObservationLabels = new Set(_cffObservationRequirements.keys());
+  const _cffDerivedObservations = new Map();
   const _cffShotCounts = [
     ..._cffSavedRounds.map((r) => {
       const d = savedRoundDrafts[r.id] || createSavedRoundDraft(r);
@@ -5480,9 +6197,17 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     ...adjustmentRows,
   ].some((row) => (row?.fireType || '') === 'จบภารกิจ');
   const adjustFireObservationRows = [
-    ..._cffObservationSavedRounds.map((round) => {
-      const draft = savedRoundDrafts[round.id] || createSavedRoundDraft(round);
-      const roundLabel = getRoundStoredLabel(round) ?? round.roundSeq;
+    ..._cffObservationSavedRounds.filter((round) => (
+      _cffFiredObservationLabels.has(getObservationRoundShotNumber(round))
+    )).map((round) => {
+      const roundLabel = getObservationRoundShotNumber(round) ?? round.roundSeq;
+      const savedDraft = savedRoundDrafts[round.id] || createSavedRoundDraft(round);
+      const draft = editingObservationRoundId === round.id
+        ? savedDraft
+        : applyDerivedObservationFallback(
+            savedDraft,
+            _cffDerivedObservations.get(roundLabel),
+          );
       return {
         key: `saved-observation-${round.id}`,
         kind: 'saved',
@@ -5517,68 +6242,12 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
         };
       }),
   ].sort((a, b) => (a.roundLabel ?? 0) - (b.roundLabel ?? 0));
-  const recordEvidenceDeflectionRecords = (() => {
-    const observationRecords = adjustFireObservationRows.map((item) => {
-      const draft = item.draft;
-      return {
-        key: item.key,
-        label: `นัด ${item.label}`,
-        fireType: draft.fireType || 'ปรับการยิง',
-        shotCount: 1,
-        side: draft.observedDeflectionSide,
-        value: draft.observedDeflection,
-      };
-    });
-
-    return observationRecords.map((record) => ({
-      ...record,
-      signed: signedRecordEvidenceDeflectionValue(record.side, record.value),
-      display: formatSignedDeflection(record.side, record.value),
-    })).filter((record) => (
-      record.fireType !== 'ยิงซ้ำ'
-      && record.fireType !== 'จบภารกิจ'
-      && getRecordEvidenceConsiderationCount(record) > 0
-      && Number.isFinite(record.signed)
-    ));
-  })();
-  const recordEvidenceTimeRecords = (() => {
-    const makeShotRows = (row, meta, fallbackIndex, keyPrefix) => {
-      if (normalizeFuzePhase(row?.fuzeType) !== 'time') return [];
-      if ((row?.fireType || 'ปรับการยิง') === 'จบภารกิจ') return [];
-      const normalizedShotCount = normalizeShotCount(row?.shotsCount, 0);
-      if (normalizedShotCount <= 0) return [];
-      const shotCount = normalizedShotCount;
-      const baseRound = Number(meta?.displayRound ?? fallbackIndex);
-      return Array.from({ length: shotCount }, (_, shotIndex) => {
-        const shotRound = Number.isFinite(baseRound)
-          ? baseRound + shotIndex
-          : `${fallbackIndex}.${shotIndex + 1}`;
-        const defaultType = shotIndex === 0 ? (row?.burstHeightType || '') : '';
-        const defaultValue = shotIndex === 0 && row?.burstHeightType === 'อ'
-          ? (row?.burstHeightValue ?? '')
-          : '';
-        return {
-          key: `${keyPrefix}-shot-${shotIndex}`,
-          label: `นัด ${shotRound}`,
-          defaultType,
-          defaultValue,
-        };
-      });
-    };
-    const saved = _cffSavedRounds.flatMap((round, index) => {
-      const draft = savedRoundDrafts[round.id] || createSavedRoundDraft(round);
-      return makeShotRows(draft, _cffPhaseRoundMeta[index], index + 1, `saved-${round.id}`);
-    });
-    const drafts = adjustmentRows.flatMap((row, index) => {
-      const metaIndex = _cffSavedRounds.length + index;
-      const rowForRecord = { ...row, fireType: row.fireType || registrationForm.fireType };
-      return makeShotRows(rowForRecord, _cffPhaseRoundMeta[metaIndex], _cffSavedRounds.length + index + 1, `draft-${row.id}`);
-    });
-    return [...saved, ...drafts].map((record, index) => ({
-      ...record,
-      label: `นัด ${index + 1}`,
-    }));
-  })();
+  const recordEvidenceManualData = buildManualObservationEvidenceData(
+    currentRegistrationMission || {},
+    { context: registrationRoundContext },
+  );
+  const recordEvidenceDeflectionRecords = recordEvidenceManualData.deflectionRecords;
+  const recordEvidenceTimeRecords = recordEvidenceManualData.timeRecords;
   const crosshairPlotPoints = (() => {
     const correctionRowsByLabel = new Map();
     _cffSavedRounds.forEach((round) => {
@@ -5616,7 +6285,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     <Modal
       open={Boolean(currentM17RecordMission)}
       onClose={closeM17RecordModal}
-      title="M17 ADJUST FIRING — บันทึกผลการยิง"
+      title={`M17 ADJUST FIRING — บันทึกผลการยิง · ${recordContextDisplay(m17RoundContext)}`}
       panelClassName="m17-record-modal-panel w-[96vw] max-w-none h-[86vh] max-h-[86vh] overflow-hidden"
     >
       {currentM17RecordMission && (
@@ -5651,7 +6320,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     <Modal
       open={Boolean(currentTpq36RecordMission)}
       onClose={closeTpq36RecordModal}
-      title="AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง"
+      title={`AN/TPQ-36 ADJUST FIRE — บันทึกผลการยิง · ${recordContextDisplay(tpq36RoundContext)}`}
       panelClassName="m17-record-modal-panel w-[96vw] max-w-none h-[82vh] max-h-[82vh] overflow-hidden"
     >
       {currentTpq36RecordMission && (
@@ -5691,10 +6360,35 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       <Modal
         open={Boolean(registrationMission)}
         onClose={closeAdjustmentModal}
+        accessible={registrationMode === 'adjust'}
         title="บันทึกผลการยิง"
-        panelClassName="adjust-fire-readable adjust-fire-single-surface w-[96vw] max-w-none h-[86vh] max-h-[86vh] overflow-hidden"
+        panelClassName={`adjust-fire-readable adjust-fire-single-surface ${registrationMode === 'adjust' ? 'adjust-fire-legacy' : ''} w-[96vw] max-w-none h-[86vh] max-h-[86vh] overflow-hidden`}
+        headerContent={registrationMode === 'adjust' ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="adjust-fire-modal-title">บันทึกผลการยิง</span>
+            <span className="text-detail font-bold text-fdc-muted">{recordContextDisplay(registrationRoundContext)}</span>
+          </div>
+        ) : undefined}
 	        headerActions={currentRegistrationMission ? (
 	          <div className="adjust-fire-header-actions">
+	            {registrationMode === 'adjust' && (
+	              <button
+	                type="button"
+	                className={`adjust-fire-header-burst-toggle adjust-fire-header-observation-toggle ${showAdjustFireObservationPanel ? 'active' : ''}`}
+	                onClick={() => setShowAdjustFireObservationPanel((value) => !value)}
+	                aria-controls="adjust-fire-observation-panel"
+	                aria-expanded={showAdjustFireObservationPanel}
+	                aria-pressed={showAdjustFireObservationPanel}
+	                title={showAdjustFireObservationPanel ? 'ซ่อนผลการตรวจ' : 'แสดงผลการตรวจ'}
+	              >
+	                {showAdjustFireObservationPanel ? (
+	                  <EyeOff size={15} strokeWidth={2} aria-hidden="true" />
+	                ) : (
+	                  <Eye size={15} strokeWidth={2} aria-hidden="true" />
+	                )}
+	                <span>{showAdjustFireObservationPanel ? 'ซ่อนผลการตรวจ' : 'แสดงผลการตรวจ'}</span>
+	              </button>
+	            )}
 	            <button
 	              type="button"
 	              className={`adjust-fire-header-cell-toggle ${showAdjustFireCellNumbers ? 'active' : ''}`}
@@ -5713,6 +6407,18 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 	            >
 	              {savingAdjustmentBulkEdit ? 'กำลังบันทึก…' : adjustmentHeaderEditActive ? 'บันทึกทับ' : 'เปิดแก้ไข'}
 	            </button>
+	            {registrationMode === 'adjust' && (
+	              <button
+	                type="button"
+	                className="adjust-fire-header-burst-toggle"
+	                onClick={() => setBurstModalOpen(true)}
+	                aria-haspopup="dialog"
+	                aria-expanded={burstModalOpen}
+	              >
+	                <Eye size={15} strokeWidth={2} aria-hidden="true" />
+	                <span>แสดงตำบลกลุ่มระเบิด</span>
+	              </button>
+	            )}
 	          </div>
 	        ) : null}
       >
@@ -5737,11 +6443,16 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             </div>
 
             {registrationMode === 'adjust' ? (
-              <div className="adjust-fire-workspace min-h-0 flex-1 overflow-hidden">
-                <div className="adjust-fire-observation-pane min-h-0">
-                  <div className="adjust-fire-panel-title adjust-fire-panel-title-observed">ผลการตรวจ</div>
-	                  <div className="adjust-fire-table-frame min-h-0 flex-1 overflow-auto">
-	                    <table className={`adjust-fire-numbered-table ${showAdjustFireCellNumbers ? 'show-cell-numbers' : ''} adjust-fire-observation-table w-full table-fixed border-collapse text-xs`}>
+              <div className={`adjust-fire-workspace min-h-0 flex-1 overflow-hidden ${showAdjustFireObservationPanel ? '' : 'is-observation-hidden'}`}>
+                <div
+                  id="adjust-fire-observation-panel"
+                  className="adjust-fire-observation-pane min-h-0"
+                  hidden={!showAdjustFireObservationPanel}
+                  aria-hidden={!showAdjustFireObservationPanel}
+                >
+                  <h3 className="adjust-fire-panel-title adjust-fire-panel-title-observed">ผลการตรวจ</h3>
+	                  <div className="adjust-fire-table-frame min-h-0 flex-1 overflow-auto" tabIndex={0} role="region" aria-label="ตารางผลการตรวจ เลื่อนเพื่อดูข้อมูลเพิ่มเติม">
+	                    <table aria-label="ผลการตรวจ" className={`adjust-fire-numbered-table ${showAdjustFireCellNumbers ? 'show-cell-numbers' : ''} adjust-fire-observation-table w-full table-fixed border-collapse text-xs`}>
 	                      <colgroup>
 	                        <col className="w-[10%]" />
 	                        <col className="w-[26%]" />
@@ -5776,22 +6487,33 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                             recordKind: item.kind === 'saved' ? getRoundRecordKind(item.round) : ADJUST_FIRE_RECORD_KIND_OBSERVATION,
                           };
                           const updateDraft = (patch) => {
+                            const manualPatch = {
+                              ...patch,
+                              autoGenerated: false,
+                              autoDerived: false,
+                              autoDerivedSourceId: null,
+                              autoDerivedSourceRoundLabel: null,
+                              autoDerivedSignature: null,
+                            };
                             if (item.kind === 'saved') {
                               setSavedRoundDrafts((prev) => ({
                                 ...prev,
                                 [item.id]: {
                                   ...draft,
-                                  ...patch,
+                                  ...manualPatch,
                                 },
                               }));
                               return;
                             }
                             setObservationRows((prev) => prev.map((row) => (
                               row.id === item.id
-                                ? { ...row, ...patch, autoGenerated: false }
+                                ? { ...row, ...manualPatch }
                                 : row
                             )));
                           };
+                          const autoDerivedDescription = draft.autoDerivedSourceRoundLabel == null
+                            ? undefined
+                            : `คำนวณย้อนจากผลแก้นัด ${draft.autoDerivedSourceRoundLabel}`;
 	                          return (
 	                            <tr key={item.key} className={isEOMRow ? 'adjust-fire-eom-record-row' : ''}>
 	                              <td className={`adjust-fuze-round-cell ${item.toneClass} px-1 py-1 text-center font-bold ${ADJUSTMENT_ZONE_CELL.ammo}`}>
@@ -5819,12 +6541,14 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                                 {isEOMRow || isRepeatRow ? (
                                   <div className="flex h-8 w-full items-center justify-center text-xs">—</div>
                                 ) : (
-                                  <CycleLabelCell
-                                    value={draft.observedRangeSide || 'หน้า'}
-                                    onChange={(value) => updateDraft({ observedRangeSide: value, observedRangeTouched: true })}
-                                    options={OBSERVED_RANGE_OPTIONS}
-                                    editable={rowEditable}
-                                  />
+                                  <div title={autoDerivedDescription} aria-label={autoDerivedDescription}>
+                                    <CycleLabelCell
+                                      value={draft.observedRangeSide || 'หน้า'}
+                                      onChange={(value) => updateDraft({ observedRangeSide: value, observedRangeTouched: true })}
+                                      options={OBSERVED_RANGE_OPTIONS}
+                                      editable={rowEditable}
+                                    />
+                                  </div>
                                 )}
                               </td>
                               <td className={`px-1 py-1 ${ADJUSTMENT_ZONE_CELL.observed} ${ADJUSTMENT_PAIR.deflection}`}>
@@ -5840,6 +6564,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                                     canCalculate={canCalculateObservationDeflection(savePayload)}
                                     calculating={rowSaving}
                                     onCalculate={() => handleCalculateObservationDeflection(savePayload)}
+                                    autoDerivedSourceRoundLabel={draft.autoDerivedSourceRoundLabel}
                                   />
                                 )}
                               </td>
@@ -5861,18 +6586,22 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                                     }}
                                     disabled={rowSaving}
                                     title={isSavedObservationRow ? (isSavedObservationEditing ? 'บันทึกผลการตรวจ' : 'แก้ไขผลการตรวจ') : 'บันทึกผลการตรวจ'}
+                                    aria-label={`${isSavedObservationRow && !isSavedObservationEditing ? 'แก้ไข' : 'บันทึก'}ผลการตรวจ นัด ${displayRoundLabel}`}
                                   >
                                     {rowSaving ? '…' : isSavedObservationRow && !isSavedObservationEditing ? '✎' : '✓'}
                                   </button>
-                                  <button
-                                    type="button"
-                                    className="adjust-fire-action-btn adjust-fire-action-delete"
-                                    onClick={() => handleDeleteObservationRow(item)}
-                                    disabled={rowSaving}
-                                    title="ลบผลการตรวจ"
-                                  >
-                                    ✕
-                                  </button>
+                                  {canDeleteAdjustFireRecord ? (
+                                    <button
+                                      type="button"
+                                      className="adjust-fire-action-btn adjust-fire-action-delete"
+                                      onClick={() => handleDeleteObservationRow(item)}
+                                      disabled={rowSaving}
+                                      title="ลบผลการตรวจ"
+                                      aria-label={`ลบผลการตรวจ นัด ${displayRoundLabel}`}
+                                    >
+                                      ✕
+                                    </button>
+                                  ) : null}
                                 </div>
                               </td>
                             </tr>
@@ -5884,9 +6613,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 	                </div>
 
                 <div className="adjust-fire-record-pane min-h-0">
-                  <div className="adjust-fire-panel-title adjust-fire-panel-title-correction">ผลการแก้</div>
-                  <div className="adjust-fire-table-frame min-h-0 flex-1 overflow-auto">
-	                    <table className={`adjust-fire-numbered-table ${showAdjustFireCellNumbers ? 'show-cell-numbers' : ''} adjust-fire-correction-table w-full table-fixed border-collapse text-xs`}>
+                  <h3 className="adjust-fire-panel-title adjust-fire-panel-title-correction">ผลการแก้</h3>
+                  <div className="adjust-fire-table-frame min-h-0 flex-1 overflow-auto" tabIndex={0} role="region" aria-label="ตารางผลการแก้ เลื่อนเพื่อดูข้อมูลเพิ่มเติม">
+	                    <table aria-label="ผลการแก้" className={`adjust-fire-numbered-table ${showAdjustFireCellNumbers ? 'show-cell-numbers' : ''} adjust-fire-correction-table w-full table-fixed border-collapse text-xs`}>
                     <colgroup>
                       <col className="w-[6%]" />
                       <col className="w-[20%]" />
@@ -5927,7 +6656,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                         const referenceRound = phaseEndRound ?? getRoundReferenceLabel(draft, _cffPhaseRoundMeta[_savedIdx], _cffStartRounds[_savedIdx] ?? _savedIdx + 1);
                         const fuzePairToneClass = _cffPhaseRoundMeta[_savedIdx]?.toneClass ?? getFuzePairToneClass(draft.fuzeType);
                         return (
-                        <tr key={round.id} className={`${isEOM ? 'adjust-fire-eom-record-row' : ''} ${editable || isEOM ? '' : 'opacity-70'}`}>
+                        <tr key={round.id} className={isEOM ? 'adjust-fire-eom-record-row' : ''}>
                           <td className={`adjust-fuze-round-cell ${fuzePairToneClass} px-1 py-1 text-center text-value font-bold ${ADJUSTMENT_ZONE_CELL.ammo}`}>
                             {isEOM ? <EomRecordBlankCell /> : phaseEndRound}
                           </td>
@@ -5942,6 +6671,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                               />
                               <RecordEvidenceButton
                                 active={draft.fireType === RECORD_EVIDENCE_FIRE_TYPE}
+                                disabled
                                 onClick={() => openRecordEvidenceModal({
                                   kind: 'saved',
                                   id: round.id,
@@ -5949,6 +6679,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                                 })}
                               />
                             </div>
+                            {round?.corrections?.postFireAmendment ? (
+                              <div className="mt-1 text-label font-bold text-fdc-amber" title="แก้ไขหลัง FIRE โดยคงหลักฐาน Gun เดิม">
+                                แก้ไขหลัง FIRE
+                              </div>
+                            ) : null}
                           </td>
                           <td className={`px-1 py-1 text-center text-value text-fdc-text ${ADJUSTMENT_ZONE_CELL.fireType}`}>
                             {isEOM ? (
@@ -6045,18 +6780,22 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                                 onClick={() => (editable ? handleSaveSavedRound(round) : handleEditSavedRound(round))}
                                 disabled={rowSaving}
                                 title={editable ? 'บันทึก' : 'แก้ไข'}
+                                aria-label={`${editable ? 'บันทึก' : 'แก้ไข'}ผลการแก้ นัด ${referenceRound}`}
                               >
                                 {rowSaving ? '…' : editable ? '✓' : '✎'}
                               </button>
-                              <button
-                                type="button"
-                                className="adjust-fire-action-btn adjust-fire-action-delete"
-                                onClick={() => handleDeleteSavedRound(round)}
-                                disabled={rowSaving}
-                                title="ลบ"
-                              >
-                                ✕
-                              </button>
+                              {canDeleteAdjustFireRecord ? (
+                                <button
+                                  type="button"
+                                  className="adjust-fire-action-btn adjust-fire-action-delete"
+                                  onClick={() => handleDeleteSavedRound(round)}
+                                  disabled={rowSaving}
+                                  title="ลบ"
+                                  aria-label={`ลบผลการแก้ นัด ${referenceRound}`}
+                                >
+                                  ✕
+                                </button>
+                              ) : null}
                             </div>
                           </td>
                         </tr>
@@ -6184,22 +6923,26 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                                 onClick={() => handleSaveAdjustmentRow(row)}
                                 disabled={savingAdjustmentRowId === row.id}
                                 title="บันทึก"
+                                aria-label={`บันทึกผลการแก้ นัด ${adjReferenceRound}`}
                               >
                                 {savingAdjustmentRowId === row.id ? '…' : '✓'}
                               </button>
-                              <button
-                                type="button"
-                                className="adjust-fire-action-btn adjust-fire-action-delete"
-                                onClick={() => {
-                                  setAdjustmentRows((prev) => {
-                                    if (prev.length <= 1) return prev;
-                                    return prev.filter((item) => item.id !== row.id);
-                                  });
-                                }}
-                                title="ลบ"
-                              >
-                                ✕
-                              </button>
+                              {canDeleteAdjustFireRecord ? (
+                                <button
+                                  type="button"
+                                  className="adjust-fire-action-btn adjust-fire-action-delete"
+                                  onClick={() => {
+                                    setAdjustmentRows((prev) => {
+                                      if (prev.length <= 1) return prev;
+                                      return prev.filter((item) => item.id !== row.id);
+                                    });
+                                  }}
+                                  title="ลบ"
+                                  aria-label={`ลบผลการแก้ นัด ${adjReferenceRound}`}
+                                >
+                                  ✕
+                                </button>
+                              ) : null}
                             </div>
                           </td>
                         </tr>
@@ -6253,13 +6996,6 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   </footer>
                 </div>
 
-                <ObservationCrosshairPanel
-                  plotPoints={crosshairPlotPoints}
-                  explosionPoints={currentExplosionPlots}
-                  onAddExplosionPoint={handleAddExplosionPoint}
-                  onRemoveNearestExplosionPoint={handleRemoveNearestExplosionPoint}
-                  savingExplosionPlots={savingExplosionPlots}
-                />
               </div>
             ) : (
               <div className="flex-1 space-y-4">
@@ -6306,12 +7042,36 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       </Modal>
 
       <Modal
+        open={Boolean(burstModalOpen && currentRegistrationMission && registrationMode === 'adjust')}
+        onClose={() => setBurstModalOpen(false)}
+        accessible
+        title="ตำบลกลุ่มระเบิด"
+        ariaLabel={`ตำบลกลุ่มระเบิด ${currentRegistrationMission ? missionDisplayName(currentRegistrationMission) : ''}`.trim()}
+        panelClassName="adjust-fire-burst-modal"
+        bodyClassName="adjust-fire-burst-body"
+        headerContent={(
+          <div className="adjust-fire-burst-heading">
+            <span className="adjust-fire-modal-title">ตำบลกลุ่มระเบิด</span>
+            <span className="adjust-fire-burst-mission">{currentRegistrationMission ? missionDisplayName(currentRegistrationMission) : ''}</span>
+          </div>
+        )}
+      >
+        <ObservationCrosshairPanel
+          plotPoints={crosshairPlotPoints}
+          explosionPoints={currentExplosionPlots}
+          onAddExplosionPoint={handleAddExplosionPoint}
+          onRemoveNearestExplosionPoint={handleRemoveNearestExplosionPoint}
+          savingExplosionPlots={savingExplosionPlots}
+        />
+      </Modal>
+
+      <Modal
         open={Boolean(recordEvidenceSource)}
         onClose={closeRecordEvidenceModal}
         title="บันทึกหลักฐานกะกำหนด"
         panelClassName="record-evidence-modal w-[78vw] max-w-[980px] h-[72vh] max-h-[72vh] overflow-hidden"
       >
-        <RecordEvidenceModalContent
+        <SharedRecordEvidenceModalContent
           fuzeMode={recordEvidenceFuze}
           setFuzeMode={setRecordEvidenceFuze}
           rangeSign={recordEvidenceRangeSign}
@@ -6321,6 +7081,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           deflectionRecords={recordEvidenceDeflectionRecords}
           selectedDeflectionKeys={recordEvidenceSelectedDeflections}
           setSelectedDeflectionKeys={setRecordEvidenceSelectedDeflections}
+          observationDrafts={recordEvidenceObservationDrafts}
+          setObservationDrafts={setRecordEvidenceObservationDrafts}
           timeRecords={recordEvidenceTimeRecords}
           selectedTimeShotKeys={recordEvidenceSelectedTimeShots}
           setSelectedTimeShotKeys={setRecordEvidenceSelectedTimeShots}
@@ -6484,12 +7246,13 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     </Modal>
   );
 
+  const activeMetRecord = metRecords.find(r => r.id === activeMetRecordId) || null;
   if (effectiveDisplayMode !== 'classic') {
-    const activeMetRecord = metRecords.find(r => r.id === activeMetRecordId) || null;
     const isHubPreviewChartModal = chartModalContext?.chartMode === 'hub-preview';
     const hubPreviewChartProps = isHubPreviewChartModal ? {
       safetyMode: true,
       safetyPreviewMode: true,
+      singleActiveFiringPointMode: true,
       safetyPreviewOverlayOpacity: 1,
       safetyPreviewShowCorridor: false,
       safetyPreviewAreaVariant: 'light-green',
@@ -6497,9 +7260,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       safetyPreviewViewportKey: chartModalContext.safetyPreviewViewportKey || '',
       safetyPreviewInteractiveTools: true,
       safetyPreviewLabelScale: 0.7,
+      safetyPreviewEntityTypes: chartModalContext.entityTypes || null,
       safetyCorners: chartModalContext.safetyCorners || [],
       safetyDiagram: chartModalContext.safetyDiagram || null,
       safetyPreviewFpIndexById: chartModalContext.fpIndexById || null,
+      firingPointUnitLabelById: chartModalContext.firingPointUnitLabelById || null,
       safetyPreviewCffIndexByMissionId: chartModalContext.cffIndexByMissionId || null,
       activeFiringPointId: chartModalContext.selectedFiringPointId || '',
       safetyPreviewStaticHighlightedMissionId: chartModalContext.activeMissionId ? [chartModalContext.activeMissionId] : [],
@@ -6509,6 +7274,10 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
       onSelectedPreviewEntityHandled: () => setChartModalContext((prev) => (
         prev ? { ...prev, selectedPreviewEntityRequest: null } : prev
       )),
+      visibilityPolicy: 'user',
+      hiddenEntityIds: hiddenHubChartEntityIds,
+      onHideEntity: handleHideChartEntity,
+      onEditObserver: openObserverEditor,
       onDeleteMission: observerMode ? undefined : handleDeleteCffMission,
       onEditMission: observerMode ? undefined : (mission) => {
         handleEditCffMission(mission);
@@ -6523,7 +7292,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     const isMetToTargetDetail = correctionDetail?.type === 'met'
       && correctionDetailMode === 'subsequent';
     const setDisplayModePersisted = (mode) => {
-      const nextMode = normalizeDisplayMode(mode);
+      const nextMode = normalizeDisplayModeForRole(mode, user?.role);
       setHubSummaryOpen(false);
       setOpenModal(null);
       setDisplayMode(nextMode);
@@ -6535,7 +7304,6 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           header={
             <AppHeader
               scenarioName={scenario.name}
-              onlineUsers={onlineUsers}
               userRole={user.role}
               theme={theme}
               onThemeToggle={toggle}
@@ -6543,10 +7311,13 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               displayMode={effectiveDisplayMode}
               onDisplayModeChange={observerMode ? null : setDisplayModePersisted}
               onOpenUnitDetail={observerMode ? null : () => setOpenModal('hub-unit-detail')}
-              onOpenAdmin={!observerMode && user.role === 'ADMIN' ? () => navigate('/admin') : null}
+              onOpenEntity={!observerMode && ['ADMIN', 'FDO', 'COMPUTER'].includes(user.role) ? () => setOpenModal('hub-entity') : null}
+              onOpenAdmin={!observerMode && user.role === 'ADMIN' ? () => setOpenModal('admin-members') : null}
+              adminPendingCount={adminPendingCount}
               onOpenTargetList={() => setOpenModal('hub-target-list')}
               onOpenMetCorrection={observerMode ? null : openMetWorkspace}
               onOpenFiringTable={observerMode ? null : () => setOpenModal('table')}
+              onOpenLog={!observerMode && effectiveDisplayMode === 'hub' ? () => setOpenModal('unit-log') : null}
             />
           }
           nav={null}
@@ -6623,8 +7394,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 	                    }
 	                    setPendingFiringPointEditId(modal === 'hub-firing-point' ? extra?.pointId || null : null);
 	                    setPendingDualCreationContext(
-	                      ['hub-firing-point', 'hub-hip-shoot'].includes(modal) && extra?.firingUnitId
-	                        ? { firingUnitId: String(extra.firingUnitId), primaryCharge: extra.primaryCharge || '', dualMode: Boolean(extra.dualMode), dualSide: extra.dualSide || '' }
+	                      ['hub-firing-point', 'hub-hip-shoot'].includes(modal) && extra
+	                        ? { firingUnitId: String(extra.firingUnitId || ''), fireStationId: String(extra.fireStationId || ''), primaryCharge: extra.primaryCharge || '', dualMode: Boolean(extra.dualMode), dualSide: extra.dualSide || '' }
 	                        : null
 	                    );
 	                    setOpenModal(modal);
@@ -6634,6 +7405,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   onOpenFireSopDetail={openFireSopDetail}
                   onOpenCorrectionDetail={openCorrectionDetail}
                   onDeleteFireOrder={handleDeleteFireOrder}
+                  onCancelEndOfMission={handleCancelEndOfMission}
+                  cancellingEndOfMissionKey={cancellingEndOfMissionKey}
                   onDeleteMission={handleDeleteCffMission}
                   deletingFireOrder={deletingFireOrder}
                   firingSheets={firingSheets}
@@ -6653,11 +7426,24 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   observerMapping={observerMapping}
                   canEditActiveCff={!observerMode || String(activeMission?.createdById || '') === String(user?.id || '')}
                   canRecordActiveCff={!observerMode || String(activeMission?.createdById || '') === String(user?.id || '')}
+                  hiddenChartEntityIds={hiddenHubChartEntityIds}
+                  chartVisibilityBusyKey={chartVisibilityBusyKey}
+                  onSetChartEntityHidden={handleSetChartEntityHidden}
+                  onHideChartEntity={handleHideChartEntity}
+                  onEditObserver={openObserverEditor}
+                  observerCoordinateBusyId={clearingObserverCoordinateId}
+                  onClearObserverCoordinate={handleClearObserverCoordinate}
+                  onEntityActivatorChange={handleEntityActivatorChange}
+                  fdoWorkspaces={workspacesByUserId}
+                  fdoWorkspacesLoading={fdoWorkspacesLoading}
+                  onPublishFdoWorkspace={publishFdoWorkspace}
               />
-              {!observerMode && (
+              {!observerMode && effectiveDisplayMode !== 'dual' && (
                 <ComputationPanel
                   worksheetSyncOnly
                   autoSyncWorksheet
+                  currentFiringUnitId={selectedFiringUnitId || ''}
+                  currentFiringPointId={currentComputationFiringPointId}
                   worksheetSyncRevision={worksheetSyncRevision}
                   firingSheets={firingSheets}
                   m17WorksheetEvidenceRows={activeM17WorksheetEvidenceRows}
@@ -6674,6 +7460,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               metRecord={activeMetRecord}
               wsConnected={!!socket?.connected}
               connectionState={connectionState}
+              onlineUsers={onlineUsers}
             />
           )}
         />
@@ -6768,6 +7555,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 	          <div className="overflow-auto">
 	            <ComputationPanel
 	              readOnly
+	              currentFiringUnitId={selectedFiringUnitId || ''}
+	              currentFiringPointId={currentComputationFiringPointId}
 	              previewSnapshot={pendingComputeSnapshot}
 	              missionOverride={pendingComputeMissionId ? missions.find((mission) => String(mission.id) === String(pendingComputeMissionId)) || null : null}
 	              initialFocus={pendingComputeInitialFocus}
@@ -6787,6 +7576,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             <ComputationPanel
               recordOfFireOnly
               autoSyncWorksheet
+              currentFiringUnitId={selectedFiringUnitId || ''}
+              currentFiringPointId={currentComputationFiringPointId}
               worksheetSyncRevision={worksheetSyncRevision}
               firingSheets={firingSheets}
               m17WorksheetEvidenceRows={activeM17WorksheetEvidenceRows}
@@ -6848,7 +7639,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             <FiringPointManager
               scenarioId={scenario?.id}
               scenario={scenario}
-              units={scenario?.firingUnits || []}
+              units={creationFiringUnits}
               points={scenario?.firingPoints || []}
               primaryCharge={pendingDualCreationContext?.primaryCharge || selectedFiringTableCharge?.charge || ''}
               initialEditPointId={pendingFiringPointEditId}
@@ -6871,7 +7662,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             <HipShootFiringPointManager
               scenarioId={scenario?.id}
               scenario={scenario}
-              units={scenario?.firingUnits || []}
+              units={creationFiringUnits}
               primaryCharge={pendingDualCreationContext?.primaryCharge || selectedFiringTableCharge?.charge || ''}
               initialFiringUnitId={pendingDualCreationContext?.firingUnitId}
               onUpdate={async () => { await loadScenario(); }}
@@ -6883,17 +7674,48 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
         <Modal
           open={openModal === 'hub-unit-detail' || openModal === 'hub-firing-unit'}
           variant="hud-center"
-          panelClassName="w-[92vw] max-w-6xl max-h-[86vh]"
-          onClose={() => setOpenModal(null)}
+          panelClassName="unit-detail-modal-panel w-[90vw] max-w-none h-[90dvh] max-h-[90dvh] overflow-hidden"
+          bodyClassName="unit-detail-modal-body"
+          onClose={() => { setOpenModal(null); setPendingObserverEditId(null); }}
           title="UNIT DETAIL"
         >
-          <div className="max-h-[calc(86vh-44px)] overflow-auto p-4">
+          <div className="unit-detail-modal-content">
             <UnitDetailManager
+              initialTab={pendingObserverEditId ? 'observer' : 'firing-unit'}
+              initialObserverId={pendingObserverEditId}
               showTitle={false}
               className="unit-detail-modal-surface"
             />
           </div>
         </Modal>
+
+        <Modal
+          open={openModal === 'hub-entity'}
+          variant="hud-center"
+          panelClassName="entity-modal-panel"
+          bodyClassName="overflow-hidden"
+          accessible
+          onClose={() => setOpenModal(null)}
+          title="FIRE MISSION ENTITY RELATIONSHIPS"
+        >
+          <EntityRelationshipViewer
+            scenario={scenario}
+            missions={missions}
+            controlsPlacement="modal-header"
+            canEdit={['ADMIN', 'FDO', 'COMPUTER'].includes(user.role)}
+            lastServerEvent={lastServerEvent}
+            onRefresh={() => loadScenario({ source: 'entity-inline-edit' }, { immediate: true })}
+            activationTargets={entityActivationTargets}
+            onActivateContext={handleEntityContextActivation}
+          />
+        </Modal>
+
+        <AdminMemberModal
+          open={openModal === 'admin-members'}
+          onClose={() => setOpenModal(null)}
+          refreshRevision={adminUsersRevision}
+          onPendingCountChange={setAdminPendingCount}
+        />
 
         <Modal
           open={openModal === 'hub-target-list'}
@@ -6984,7 +7806,6 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               missionOverride={pendingFireOrderMissionId ? missions.find((mission) => String(mission.id) === String(pendingFireOrderMissionId)) || null : null}
               firingUnitOverride={pendingFireOrderFiringUnitId ? scenario?.firingUnits?.find((unit) => String(unit.id) === String(pendingFireOrderFiringUnitId)) || null : null}
               onSuccess={() => {
-                loadScenario();
                 setPendingFireOrderComputation(null);
                 setPendingFireOrderMissionId('');
                 setPendingFireOrderFiringUnitId('');
@@ -7017,35 +7838,64 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           onClose={closeMissionWorksheetModal}
           title="FIRING SHEET"
           headerActions={
-            <button
-              type="button"
-              className={`firing-sheet-cell-number-toggle ${showFiringSheetCellNumbers ? 'is-on' : 'is-off'}`}
-              onClick={() => setShowFiringSheetCellNumbers((value) => !value)}
-              aria-pressed={showFiringSheetCellNumbers}
-              title={showFiringSheetCellNumbers ? 'ซ่อนตัวเลขประจำ Cell' : 'แสดงตัวเลขประจำ Cell'}
-            >
-              <span>CELL NO</span>
-              <b>{showFiringSheetCellNumbers ? 'ON' : 'OFF'}</b>
-            </button>
+            <div className="firing-sheet-header-actions">
+              {dualMassFireSheetTabs.length > 0 && (
+                <div className="firing-sheet-mass-tabs" role="tablist" aria-label="เลือก Firing Sheet ของ Mass Fire">
+                  {dualMassFireSheetTabs.map((tab) => {
+                    const active = String(tab.id) === String(dualWorksheet?.selectedId || '');
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        className={`firing-sheet-mass-tab ${active ? 'is-active' : ''}`}
+                        onClick={() => setDualWorksheet((current) => current ? { ...current, selectedId: tab.id } : current)}
+                        title={tab.label}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <button
+                type="button"
+                className={`firing-sheet-cell-number-toggle ${showFiringSheetCellNumbers ? 'is-on' : 'is-off'}`}
+                onClick={() => setShowFiringSheetCellNumbers((value) => !value)}
+                aria-pressed={showFiringSheetCellNumbers}
+                title={showFiringSheetCellNumbers ? 'ซ่อนตัวเลขประจำ Cell' : 'แสดงตัวเลขประจำ Cell'}
+              >
+                <span>CELL NO</span>
+                <b>{showFiringSheetCellNumbers ? 'ON' : 'OFF'}</b>
+              </button>
+            </div>
           }
         >
           <div className="flex h-full min-h-0 items-center justify-center overflow-hidden p-3" style={{ background: '#020603' }}>
             {dualWorksheet?.loading ? (
               <div className="text-center text-fdc-muted">กำลังโหลด Firing Sheet</div>
             ) : !modalActiveFiringSheet || (dualWorksheet && !modalActiveFiringSheet.cellValues) ? (
-              <div className="text-center text-fdc-muted">
-                <div className="text-detail font-bold tracking-widest uppercase">ยังไม่มี Worksheet</div>
-                <div className="mt-1 text-label">ออกคำสั่งการยิงเริ่มแรกก่อน</div>
+              <div className={`text-center ${dualWorksheet?.error ? 'text-red-300' : 'text-fdc-muted'}`}>
+                <div className="text-detail font-bold tracking-widest uppercase">
+                  {dualWorksheet?.error || 'ยังไม่มี Worksheet'}
+                </div>
+                <div className="mt-1 text-label">
+                  {dualWorksheet?.error ? 'ระบบจะไม่เปิด Firing Sheet ของหน่วยอื่นแทน' : 'ออกคำสั่งการยิงเริ่มแรกก่อน'}
+                </div>
               </div>
             ) : (
               <div className="firing-sheet-modal-sheet relative overflow-hidden" style={{ aspectRatio: '297 / 210', width: '100%', maxHeight: '100%' }}>
                 <div className="absolute inset-0">
                   <ComputationPanel
                     worksheetOnly
+                    readOnly={modalFiringSheetReadOnly}
                     worksheetFontSizeDelta={4}
+                    firingSheetId={modalActiveFiringSheet?.id || null}
                     sheetCellValues={modalActiveFiringSheet?.cellValues ?? null}
-                    preserveSavedWorksheetCells={Boolean(dualWorksheet)}
-                    missionOverride={dualWorksheet ? missions.find((item) => String(item.id) === String(dualWorksheet.missionId)) || null : null}
+                    preserveSavedWorksheetCells={Boolean(dualWorksheet || modalActiveFiringSheet?.fireOrder?.massFire?.groupId)}
+                    missionOverride={modalFiringSheetMission}
+                    previewSnapshot={modalActiveFiringSheet?.fireOrder?.computationSnapshot || null}
                     showWorksheetCellNumbers={showFiringSheetCellNumbers}
                     onSheetCreated={dualWorksheet ? undefined : loadFiringSheets}
                     firingSheets={modalFiringSheets}
@@ -7078,12 +7928,45 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           </div>
         </Modal>
 
+        <Modal
+          open={openModal === 'unit-log'}
+          variant="hud-center"
+          panelClassName="unit-log-modal-panel"
+          bodyClassName="unit-log-modal-body"
+          accessible
+          onClose={() => setOpenModal(null)}
+          title="UNIT ACTIVITY LOG"
+        >
+          <UnitActivityLogViewer
+            scenario={scenario}
+            socket={socket}
+            selectedUnitId={selectedFiringUnitId}
+            allowAllUnits={user.role === 'ADMIN'}
+          />
+        </Modal>
+
       </>
     );
   }
 
+  const classicFireOrder = activeMission?.fireOrder || {};
+  const classicFireAlertContext = {
+    scenarioId: scenario?.id,
+    missionId: activeMission?.id,
+    firingUnitId: getFireOrderFiringUnitId({
+      computationSnapshot: classicFireOrder.computationSnapshot,
+      setupDefaults: classicFireOrder.computationSetup || classicFireOrder.controls,
+      mission: activeMission,
+    }) || classicFireOrder.firingUnitId || selectedFiringUnitId,
+    firingPointId: getFireOrderFiringPointId(classicFireOrder) || safetySidebarFiringPointId,
+  };
+
   return (
     <div className="h-screen flex flex-col bg-fdc-black overflow-hidden">
+      <FireAlertOverlay
+        socket={socket}
+        shouldDisplay={(alert) => matchesAnyFireContext(alert, [classicFireAlertContext])}
+      />
 
       {/* ── Single Header Row ── */}
       <div className="bg-fdc-dark border-b-2 border-fdc-olive/50 px-3 no-print flex items-stretch gap-2 flex-shrink-0"
@@ -7108,24 +7991,13 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               className={tab === t.id ? 'tab-active' : 'tab-inactive'}
               onClick={() => setTab(t.id)}
             >
-              <span className="mr-1">{t.icon}</span>{t.label}
+              {t.icon ? <span className="mr-1">{t.icon}</span> : null}{t.label}
             </button>
           ))}
         </div>
 
-        {/* Right: online users + role + theme + logout */}
+        {/* Right: role + theme + logout */}
         <div className="flex items-center gap-1.5 pl-2 border-l border-fdc-border flex-shrink-0 py-1.5">
-          {onlineUsers.length > 0 && (
-            <div className="hidden lg:flex items-center gap-1">
-              {onlineUsers.map(u => (
-                <span key={`${u.username}:${u.sessionId || ''}`} className={`text-xs px-1.5 py-0.5 rounded-sm border ${ROLE_BG[u.role]} ${ROLE_COLOR[u.role]}`}
-                  style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-value)' }}
-                >
-                  {u.role}
-                </span>
-              ))}
-            </div>
-          )}
           <div className={`px-2 py-0.5 rounded-sm border text-xs font-bold tracking-widest ${ROLE_BG[user.role]} ${ROLE_COLOR[user.role]}`}
             style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-value)' }}
           >
@@ -7153,6 +8025,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
         <ComputationPanel
           worksheetSyncOnly
           autoSyncWorksheet
+          currentFiringUnitId={selectedFiringUnitId || ''}
+          currentFiringPointId={currentComputationFiringPointId}
           worksheetSyncRevision={worksheetSyncRevision}
           firingSheets={firingSheets}
           m17WorksheetEvidenceRows={activeM17WorksheetEvidenceRows}
@@ -7168,7 +8042,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
         {/* Mission Sidebar */}
         <div
           className={`flex-shrink-0 bg-fdc-dark border-r border-fdc-border flex flex-col no-print transition-all duration-200 ${
-            sidebarOpen ? 'w-60' : 'w-10'
+            tab === 'entity' ? 'w-0 overflow-hidden border-r-0' : sidebarOpen ? 'w-60' : 'w-10'
           }`}
           style={{ boxShadow: '2px 0 8px rgba(0,0,0,0.3)' }}
         >
@@ -7229,6 +8103,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   onDelete={handleDeleteCffMission}
                   canDelete={['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(user.role)}
                   safetyConfig={scenario?.safetyConfig}
+                  attentionUser={user}
+                  attentionFireStations={scenario?.fireStations || []}
+                  attentionHierarchyEdges={scenario?.fdcHierarchyEdges || []}
                 />
               ) : tab === 'compute' || tab === 'special-correction' || tab === 'registration' || tab === 'sheet' ? (
                 <CFFSidebar
@@ -7241,6 +8118,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   onDelete={handleDeleteCffMission}
                   canDelete={['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(user.role)}
                   safetyConfig={scenario?.safetyConfig}
+                  attentionUser={user}
+                  attentionFireStations={scenario?.fireStations || []}
+                  attentionHierarchyEdges={scenario?.fdcHierarchyEdges || []}
                 />
               ) : tab === 'firing-table' ? (
                 <FiringTableSidebar
@@ -7259,12 +8139,12 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   <div className="px-3 py-2 text-micro font-bold tracking-widest uppercase text-fdc-muted border-b border-fdc-border">
                     Firing Point
                   </div>
-                  {(scenario?.firingUnits || []).length === 0 ? (
+                  {operationalFiringUnits.length === 0 ? (
                     <div className="px-3 py-4 text-center font-numeric text-fdc-muted/60" style={{ fontSize: 'var(--font-size-label)' }}>
                       ยังไม่มี Firing Unit
                     </div>
                   ) : (
-                    (scenario?.firingUnits || []).map(unit => {
+                    operationalFiringUnits.map(unit => {
                       const unitPoints = (scenario?.firingPoints || []).filter(point => point.firingUnitId === unit.id);
                       const name = formatFiringUnitName(unit, `Unit ${unit.id}`);
                       return (
@@ -7315,15 +8195,15 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                     })
                   )}
                 </div>
-              ) : tab === 'fireorder' ? (
+              ) : tab === 'fireorder' || tab === 'log' ? (
                 <div className="flex flex-col gap-0">
                   <div className="px-3 py-2 text-micro font-bold tracking-widest uppercase text-fdc-muted border-b border-fdc-border">
-                    Firing Unit — SOP
+                    {tab === 'log' ? 'Firing Unit — Log' : 'Firing Unit — SOP'}
                   </div>
-                  {(scenario?.firingUnits || []).length === 0 ? (
+                  {operationalFiringUnits.length === 0 ? (
                     <div className="px-3 py-4 text-label text-fdc-muted text-center">ไม่มีหน่วยยิง</div>
                   ) : (
-                    (scenario?.firingUnits || []).map(unit => (
+                    operationalFiringUnits.map(unit => (
                       <button
                         key={unit.id}
                         onClick={() => setSelectedFiringUnitId(unit.id)}
@@ -7354,13 +8234,15 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 
         {/* Main content */}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-          <div className={`flex-1 min-h-0 ${tab === 'sheet' ? 'overflow-hidden p-0' : tab === 'cff' || tab === 'compute' || tab === 'special-correction' || tab === 'registration' || tab === 'chart' || tab === 'met' || tab === 'fireorder' || tab === 'safety' ? 'overflow-hidden p-2' : 'overflow-auto p-4'}`}>
+          <div className={`flex-1 min-h-0 ${tab === 'sheet' || tab === 'log' ? 'overflow-hidden p-0' : tab === 'cff' || tab === 'compute' || tab === 'special-correction' || tab === 'registration' || tab === 'chart' || tab === 'met' || tab === 'fireorder' || tab === 'safety' || tab === 'entity' ? 'overflow-hidden p-2' : 'overflow-auto p-4'}`}>
             {tab === 'chart'       && <FiringChart positionEditRequest={positionEditRequest} onPositionEditHandled={() => setPositionEditRequest(null)} />}
             {tab === 'cff'         && <CFFForm key={cffComposerResetKey} />}
             {tab === 'fireorder'   && <FireCommandOrderPanel selectedUnitId={selectedFiringUnitId} />}
             {tab === 'compute'     && (
               <ComputationPanel
                 autoSyncWorksheet
+                currentFiringUnitId={selectedFiringUnitId || ''}
+                currentFiringPointId={currentComputationFiringPointId}
                 worksheetSyncRevision={worksheetSyncRevision}
                 firingSheets={firingSheets}
                 m17WorksheetEvidenceRows={activeM17WorksheetEvidenceRows}
@@ -7387,6 +8269,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               <ComputationPanel
                 recordOfFireOnly
                 autoSyncWorksheet
+                currentFiringUnitId={selectedFiringUnitId || ''}
+                currentFiringPointId={currentComputationFiringPointId}
                 worksheetSyncRevision={worksheetSyncRevision}
                 firingSheets={firingSheets}
                 m17WorksheetEvidenceRows={activeM17WorksheetEvidenceRows}
@@ -7411,6 +8295,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                     <div className="absolute inset-0">
                       <ComputationPanel
                         worksheetOnly
+                        currentFiringUnitId={selectedFiringUnitId || ''}
+                        currentFiringPointId={currentComputationFiringPointId}
+                        firingSheetId={activeFiringSheet?.id || null}
                         sheetCellValues={activeFiringSheet?.cellValues ?? null}
                         onSheetCreated={loadFiringSheets}
                         firingSheets={firingSheets}
@@ -7424,7 +8311,25 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               </div>
             )}
             {tab === 'unit-detail' && <ControlSidebar />}
+            {tab === 'entity' && (
+              <EntityRelationshipViewer
+                scenario={scenario}
+                missions={missions}
+                initialView="graph"
+                canEdit={['ADMIN', 'FDO', 'COMPUTER'].includes(user.role)}
+                lastServerEvent={lastServerEvent}
+                onRefresh={() => loadScenario({ source: 'entity-inline-edit' }, { immediate: true })}
+              />
+            )}
             {tab === 'firing-table' && <FiringTablePanel selectedCharge={selectedFiringTableCharge} />}
+            {tab === 'log' && (
+              <UnitActivityLogViewer
+                scenario={scenario}
+                socket={socket}
+                selectedUnitId={selectedFiringUnitId}
+                allowAllUnits={user.role === 'ADMIN'}
+              />
+            )}
             {tab === 'safety' && <SafetyPanel selectedGunId={safetySidebarGunId} selectedFiringPointId={safetySidebarFiringPointId} />}
           </div>
         </div>
@@ -7452,6 +8357,13 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           <MissionContextPanel activeMission={activeMission} onStartAdjustment={handleStartAdjustmentByMethod} />
         )}
       </div>
+
+      <StatusBar
+        metRecord={activeMetRecord}
+        wsConnected={!!socket?.connected}
+        connectionState={connectionState}
+        onlineUsers={onlineUsers}
+      />
 
       <Modal
         open={false}
@@ -7539,11 +8451,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="field-label">Grid E</label>
-                          <input className="input-field text-xs font-numeric" type="number" value={cffEditForm.gridEasting} onChange={(e) => setCffEditForm((prev) => ({ ...prev, gridEasting: e.target.value }))} />
+                          <GridCoordinateInput className="input-field text-xs font-numeric" value={cffEditForm.gridEasting} onValueChange={(value) => setCffEditForm((prev) => ({ ...prev, gridEasting: value }))} />
                         </div>
                         <div>
                           <label className="field-label">Grid N</label>
-                          <input className="input-field text-xs font-numeric" type="number" value={cffEditForm.gridNorthing} onChange={(e) => setCffEditForm((prev) => ({ ...prev, gridNorthing: e.target.value }))} />
+                          <GridCoordinateInput className="input-field text-xs font-numeric" value={cffEditForm.gridNorthing} onValueChange={(value) => setCffEditForm((prev) => ({ ...prev, gridNorthing: value }))} />
                         </div>
                       </div>
                       <div className="grid grid-cols-3 gap-3">

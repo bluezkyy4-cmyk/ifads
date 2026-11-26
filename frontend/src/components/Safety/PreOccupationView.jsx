@@ -5,24 +5,34 @@ import {
   rangesToCorners,
 } from './safetyMath';
 import { formatFiringUnitName } from '../../utils/military';
+import GridCoordinateInput from '../common/GridCoordinateInput';
 
 const LABEL_CLS   = 'text-detail font-bold tracking-widest uppercase text-fdc-muted';
 const INPUT_CLS   = 'h-7 w-full border border-lime-300/30 bg-lime-300/5 px-2 font-numeric text-xs text-fdc-text outline-none focus:border-lime-300/70 focus:bg-lime-300/8';
 const SELECT_CLS  = 'h-7 w-full border border-lime-300/30 bg-[#0a100a] px-2 font-numeric text-xs text-fdc-text outline-none focus:border-lime-300/70';
 const SECTION_HDR = 'text-label font-bold tracking-widest uppercase text-fdc-lime/60 border-b border-fdc-lime/20 pb-1 mb-2';
 
-function NumInput({ label, value, onChange, placeholder }) {
+function NumInput({ label, value, onChange, placeholder, grid = false }) {
   return (
     <div>
       <div className={LABEL_CLS}>{label}</div>
-      <input
-        className={INPUT_CLS}
-        type="text"
-        inputMode="numeric"
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        placeholder={placeholder}
-      />
+      {grid ? (
+        <GridCoordinateInput
+          className={INPUT_CLS}
+          value={value}
+          onValueChange={onChange}
+          placeholder={placeholder}
+        />
+      ) : (
+        <input
+          className={INPUT_CLS}
+          type="text"
+          inputMode="numeric"
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder={placeholder}
+        />
+      )}
     </div>
   );
 }
@@ -225,15 +235,15 @@ export default function PreOccupationView({ firingUnits, savedConfig, onConfigCh
 
         {inputMode === 'A1' ? (
           <div className="grid grid-cols-2 gap-3">
-            <NumInput label="NW Easting"  value={nwE} onChange={setNwE} placeholder="e.g. 3400" />
-            <NumInput label="NW Northing" value={nwN} onChange={setNwN} placeholder="e.g. 5200" />
-            <NumInput label="SE Easting"  value={seE} onChange={setSeE} placeholder="e.g. 3500" />
-            <NumInput label="SE Northing" value={seN} onChange={setSeN} placeholder="e.g. 5100" />
+            <NumInput label="NW Easting"  value={nwE} onChange={setNwE} placeholder="e.g. 3400" grid />
+            <NumInput label="NW Northing" value={nwN} onChange={setNwN} placeholder="e.g. 5200" grid />
+            <NumInput label="SE Easting"  value={seE} onChange={setSeE} placeholder="e.g. 3500" grid />
+            <NumInput label="SE Northing" value={seN} onChange={setSeN} placeholder="e.g. 5100" grid />
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
-            <NumInput label="Center Easting"  value={ctrE}   onChange={setCtrE}   placeholder="e.g. 3450" />
-            <NumInput label="Center Northing" value={ctrN}   onChange={setCtrN}   placeholder="e.g. 5150" />
+            <NumInput label="Center Easting"  value={ctrE}   onChange={setCtrE}   placeholder="e.g. 3450" grid />
+            <NumInput label="Center Northing" value={ctrN}   onChange={setCtrN}   placeholder="e.g. 5150" grid />
             <NumInput label="Width (m)"        value={widthM} onChange={setWidthM} placeholder="e.g. 1000" />
             <NumInput label="Depth (m)"        value={depthM} onChange={setDepthM} placeholder="e.g. 500" />
             <div className="col-span-2">

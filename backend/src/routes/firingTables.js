@@ -3,6 +3,7 @@ const multer = require('multer');
 const { parse } = require('csv-parse/sync');
 const prisma = require('../db/prisma');
 const { authenticate, requireRole } = require('../middleware/auth');
+const { buildFiringTableRangeMeta } = require('../services/firingTableCatalog');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -66,6 +67,9 @@ router.get('/', async (req, res) => {
     charge: table.charge,
     tableType: table.tableType,
     rowCount: Array.isArray(table.data) ? table.data.length : 0,
+    rangeMeta: String(table.tableType || '').toUpperCase() === 'F'
+      ? buildFiringTableRangeMeta(table.data)
+      : null,
   })));
 });
 

@@ -9,6 +9,6 @@
 - [v3](I-FADs_Proposal_v3.docx)
 - [v4 — ปรับทั้งฉบับตามหลักการและเหตุผลล่าสุด](I-FADs_Proposal_v4.docx)
 
-[กฎประจำโฟลเดอร์](FOLDER.md) · [หลักฐานและไฟล์ประกอบเดิม (ZIP)](../TC/wiki/qa/I-FADs_proposal_archive_2026-11-03.zip)
+[หลักฐานและไฟล์ประกอบเดิม (ZIP)](../TC/wiki/qa/I-FADs_proposal_archive_2026-11-03.zip)
 
 ZIP เก็บสคริปต์ QA PDF และประวัติตามโครงสร้างก่อนจัดใหม่ ใช้ตรวจย้อนหลัง ไม่ใช่ตำแหน่งทำงานปัจจุบัน

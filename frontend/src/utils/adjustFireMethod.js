@@ -10,6 +10,14 @@ export const ADJUST_FIRE_METHOD_VALUES = [
   ADJUST_FIRE_METHOD_NONE,
 ];
 
+export const OBSERVER_ADJUST_FIRE_METHOD_OPTIONS = [
+  { value: '', label: 'เลือกวิธีปรับการยิง', disabled: true },
+  { value: ADJUST_FIRE_METHOD_NONE, label: 'ปรับการยิงปกติ' },
+  { value: ADJUST_FIRE_METHOD_PRECISION, label: 'ยิงหาหลักฐานประณีต' },
+  { value: ADJUST_FIRE_METHOD_M17, label: 'ปรับการยิง M17' },
+  { value: ADJUST_FIRE_METHOD_TPQ36, label: 'ปรับการยิงด้วย AN/TPQ - 36' },
+];
+
 function compactMethodText(value) {
   return String(value || '').trim().toLowerCase().replace(/[\s_/]+/g, '-').replace(/-+/g, '-');
 }
@@ -44,6 +52,12 @@ export function normalizeAdjustFireMethod(value, isPrecision = false) {
     return ADJUST_FIRE_METHOD_NONE;
   }
   return '';
+}
+
+export function formatObserverAdjustFireMethod(value) {
+  const normalized = normalizeAdjustFireMethod(value);
+  if (!normalized) return 'เลือกวิธีปรับการยิง';
+  return OBSERVER_ADJUST_FIRE_METHOD_OPTIONS.find((option) => option.value === normalized)?.label || 'เลือกวิธีปรับการยิง';
 }
 
 function firstResolvedMethod(values = []) {

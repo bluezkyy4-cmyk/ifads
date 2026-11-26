@@ -6,6 +6,7 @@ import { useScenario } from '../../context/ScenarioContext';
 import { activateFiringPointWithSafety } from '../../utils/firingPointActivation';
 import { getBackDirection, normalizeMils, solveHipShootIntersection } from '../../utils/hipShoot';
 import FiringChart from '../FiringChart/FiringChart';
+import GridCoordinateInput from '../common/GridCoordinateInput';
 
 const EMPTY_FORM = {
   firingUnitId: '',
@@ -335,11 +336,11 @@ export default function HipShootFiringPointManager({
                   <>
                     <label className={`hip-shoot-field ${eastingMissing ? 'is-missing' : ''}`}>
                       <span>Easting</span>
-                      <input className={`input-field text-xs ${eastingMissing ? 'is-missing' : ''}`} value={ref.easting} onChange={(event) => patchRef(index, { easting: event.target.value })} placeholder="3920" />
+                      <GridCoordinateInput className={`input-field text-xs ${eastingMissing ? 'is-missing' : ''}`} value={ref.easting} onValueChange={(value) => patchRef(index, { easting: value })} placeholder="3920" />
                     </label>
                     <label className={`hip-shoot-field ${northingMissing ? 'is-missing' : ''}`}>
                       <span>Northing</span>
-                      <input className={`input-field text-xs ${northingMissing ? 'is-missing' : ''}`} value={ref.northing} onChange={(event) => patchRef(index, { northing: event.target.value })} placeholder="6750" />
+                      <GridCoordinateInput className={`input-field text-xs ${northingMissing ? 'is-missing' : ''}`} value={ref.northing} onValueChange={(value) => patchRef(index, { northing: value })} placeholder="6750" />
                     </label>
                   </>
                 )}

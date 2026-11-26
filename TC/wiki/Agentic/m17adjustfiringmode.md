@@ -33,7 +33,8 @@ source: M17 Plotting Board
 - Active-frame emphasis ใน M17 record modal ต้องอยู่ระดับ panel และรวม Header Strip ของ panel นั้นด้วย: โหมด `OTL` ให้ Panel 1 และ Panel 2 เรืองแสงเขียวชัดขึ้น; โหมด `GTL` ให้ Panel 2 และ Panel 3 เรืองแสงแดงชัดขึ้น; glow/background emphasis ต้องไม่ทำเป็น card ซ้อน
 - Header Table Cell และเส้นตารางของ Panel 1 และ Panel 3 ต้องเปลี่ยนตามสี active-frame glow เพื่อให้ตัดกับ behavior ที่เลือกอยู่
 - OT Factor และ correction ที่เป็น FDC rounding ใช้ [[rounding-rule|Round Half to Even]]
-- saved rounds + draft rows ใช้ preview ได้ แต่ persistence ต้องผ่าน `MissionRound`; v1 ห้ามเพิ่ม migration/table ใหม่
+- saved rounds + draft rows ใช้ preview ได้ แต่ persistence ต้องผ่าน `MissionRound`; ห้ามเพิ่ม table เฉพาะ M17 และใช้ shared owner `firingPointId + firingUnitId`
+- M17 projection/save ต้องส่งคู่ `firingPointId + firingUnitId` ที่เลือก และใช้เฉพาะ `MissionRound` ของ exact pair สำหรับ board, เลข record และ FIRE gate; คู่ใหม่เริ่ม record 1 ส่วนกลับคู่เดิม restore แถวเดิม
 - `ยิงซ้ำ` และ `จบภารกิจ` เป็น lifecycle rows ไม่ใช่ impact points; ห้าม plot ลง M17
 - M17 OTL plot offsets ต้องตาม correction command ตรง ๆ ในฐานะ row delta: `ซ้าย` plot ซ้ายของ OTL, `ขวา` plot ขวาของ OTL, `เพิ่ม` plot ไปข้างหน้าตาม OTL, และ `ลด` plot ย้อนแนว OTL
 - M17 adjustment points เป็น center-based: plottable row ทุกแถว plot correction จาก target center โดยตรง; row ถัดไปไม่รับหรือสะสม offset จาก previous plotted point; `ยิงซ้ำ`, `จบภารกิจ`, และ non-plottable rows ไม่สร้าง point
@@ -94,6 +95,7 @@ source: M17 Plotting Board
 - Panel 3 ใน M17 record modal เปิดปุ่มลอย `แผ่นบันทึกการยิง` แบบเต็มความกว้าง panel ได้; ห้ามใส่ไว้ใน footer frame/grid ที่มีเส้นล้อมรอบ โดยปุ่มนี้ export `DF` และ vertical evidence ที่เลือกด้วย toggle (`ELEV` หรือ `QE`) ของทุก row ที่เห็นใน Panel 3 ไปลง record rows ของ Firing Sheet เดิม แล้วเปิด Firing Sheet modal เดิมซ้อนบน M17 record modal ที่ยัง mounted อยู่; เมื่อปิด Firing Sheet ต้องกลับมา M17 record modal state เดิม; ห้าม recompute M17 projection, mutate adjustment rows, save draft rows เป็น `MissionRound`, หรือสร้าง M17 sheet แยก
 - Payload ของ M17 Panel 3 Firing Sheet export ต้องมี `fireType`, `ammo.count`, `shell`, `fuze`, และ `roundLabel` ต่อ row; เฉพาะ M17 overlay เท่านั้นที่ row `fireType = "ยิงหาผล"` นับ `ammo.count * unitToFireGunCount` ลง worksheet `จำหน่ายกระสุน`; row M17 อื่นใช้ `ammo.count` ตาม row และห้ามเปลี่ยน legacy CFF normal worksheet count behavior
 - Saved CFF Summary rows เป็น linked canonical M17 rows; manual M17 rows เป็น draft จนกว่าจะ save ผ่าน `MissionRound`
+- M17 correction ที่บันทึกด้วย `ammo.count=N` คงเป็นหนึ่ง `MissionRound`/Firing Sheet row พร้อม `shotSpan` เดียว; Gun READY/FIRE แยกทุก actual shot และผลการตรวจแยก observation-only ราย actual shot
 
 ## Doctrine References
 

@@ -79,6 +79,7 @@
 - [[Agentic/firetableimport|Fire Table Import Rule]]
 - [[Agentic/fontset|FDC Font Set — Typography, contrast, and label/value rules]]
 - [[Agentic/responsive-web|Responsive Web Rule — Display Surface Lock]]
+- [[Agentic/alert|Alert and Notification Rule — persistence, acknowledgement, queue, and realtime delivery]]
 - [[Agentic/rounding-rule|Rounding Rule (Round Half to Even)]]
 - [[Agentic/dtg|DTG Rule (DDTTTTMMYY Date Time Group)]]
 - [[Agentic/safety/safety-rule|Safety Rule]] · [[Agentic/safety/changelog|Safety Change Log]]
@@ -101,17 +102,6 @@
 - [[synthesis/innovation-pitch-5min|Innovation Pitch — บทพูดและข้อความ 5 สไลด์ จัดสรรเวลา 4:30 นาที]]
 - [[log|Change Log]]
 
-## Folder governance and Proposal archive
+## Proposal archive
 
-- [กฎเริ่มต้นที่ root](../../FOLDER.md)
 - [Proposal ทุกเวอร์ชัน](../../proposals/README.md)
-- [กฎและประวัติของ wiki](FOLDER.md)
-
-## ทีม Agent สำหรับซอฟต์แวร์ทั่วไปและ Proposal
-
-- [ทีม 9 บทบาทและวิธีใช้](../../agents/README.md)
-- [กฎประสานงานและส่งต่อ](../../agents/WORKFLOW.md)
-- [ทะเบียนงาน](../../agents/tasks.json)
-- [ผลตรวจติดตั้ง AGT-20261103-001](../../agents/AGT-20261103-001-report.md)
-
-- [ผลตรวจซอฟต์แวร์ทั่วไปและเอกสาร AGT-20261103-002](../../agents/AGT-20261103-002-report.md)

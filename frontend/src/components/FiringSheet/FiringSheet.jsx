@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { useScenario } from '../../context/ScenarioContext';
-import { MISSION_STATUS, formatCircledNumber, formatFuzeLabel, formatProjectileLabel, formatRoundsLabel, formatSheafLabel, formatSpecialInstructions, formatUnitToFireLabel, missionDisplayName } from '../../utils/military';
+import { MISSION_STATUS, formatCircledNumber, formatFuzeLabel, formatProjectileLabel, formatRoundsLabel, formatSheafLabel, formatSpecialInstructions, missionDisplayName } from '../../utils/military';
 import DtgText from '../common/DtgText';
+import { formatWorksheetUnitToFireLabel } from '../../utils/worksheetUnitContext';
 
 function AmmoSummary({ missions }) {
   const totals = useMemo(() => {
@@ -77,7 +78,7 @@ function MissionRecord({ mission }) {
           <div className="text-xs font-bold text-fdc-lime tracking-wider mb-1">FIRE ORDER</div>
           {fo ? (
             <div className="space-y-0.5 text-xs">
-              <div className="data-row"><span className="data-key">Unit to Fire</span><span className="data-value">{formatUnitToFireLabel(fo.unitToFire)}</span></div>
+              <div className="data-row"><span className="data-key">Unit to Fire</span><span className="data-value">{formatWorksheetUnitToFireLabel(fo.unitToFire, fo)}</span></div>
               <div className="data-row"><span className="data-key">Adjusting</span><span className="data-value">{formatAdjustingElementForFireOrder(fo, cff)}</span></div>
               <div className="data-row"><span className="data-key">Distribution</span><span className="data-value">{formatSheafLabel(fo.distribution)}</span></div>
               <div className="data-row"><span className="data-key">Special Instr</span><span className="data-value">{formatSpecialInstructions(fo.specialInstructions, { details: fo.specialInstructionDetails })}</span></div>

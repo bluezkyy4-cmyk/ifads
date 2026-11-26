@@ -1,0 +1,120 @@
+# Alert and Notification Rule
+
+## Trigger
+
+- สร้างหรือแก้ alert, notification, toast, badge, glow, popup หรือ realtime acknowledgement
+- เปลี่ยน socket event, recipient routing, pending queue, deduplication หรือ reconnect behavior
+- เปลี่ยน FIRE, CFF, Observer, Gun, XO, FDO หรือ Commander alert surface
+
+## Alert Classes
+
+### Persistent acknowledgement alert
+
+- ใช้กับข้อมูลที่ผู้รับต้องรับทราบและห้ามหายเพราะ timeout, refresh, reconnect หรือเปลี่ยนอุปกรณ์
+- ต้อง persist alert และ acknowledgement ต่อบัญชีบน server, เรียงคิวเก่าไปใหม่ และ deduplicate ด้วย stable alert ID
+- กด panel/backdrop ที่ใดก็ได้ หรือใช้ Enter/Space/Escape เพื่อรับทราบรายการปัจจุบัน; interaction แรกต้องไม่ทะลุไป control ด้านหลัง
+- การปิดใช้ optimistic acknowledgement: เริ่ม request ทันที, fade และถอด card จาก UI ภายใน 150 ms; ถ้า request ล้มเหลวต้องคืน alert เดิมเข้าคิว แสดง error และให้ลองใหม่ได้
+- ห้าม auto-dismiss และห้ามแสดงข้อความชี้นำให้คลิก หาก interaction ชัดเจนจาก surface เดิม
+
+Persistent alerts ปัจจุบัน:
+
+- CFF ใหม่และ mission-operation event จาก Observer ไปยัง FDO/ADMIN/COMMANDER
+- FIRE-confirmed alert จาก Gun หรือ FDO/ADMIN ไปยัง Observer เจ้าของ CFF
+- HUB Command Alert Deck สำหรับ CFF/Observer/Fire Order/หลักฐาน/READY/HOLD/FIRE, DUAL side-contained Command Alert Deck สำหรับ event ชุดเดียวกัน และ Gun stack สำหรับ Fire Order/หลักฐาน/EOM/ยกเลิก EOM/Active FP
+
+### Ephemeral operational flash
+
+- ใช้กับ signal ที่มี canonical state อื่นรองรับอยู่แล้วและไม่ต้องบังคับ acknowledgement
+- หายเองได้, ไม่ persist และต้องไม่ block control
+- Classic/XO/Commander FIRE flash ที่ไม่ได้อยู่ใน Command Alert Deck ยังอยู่ในกลุ่มนี้. HUB/DUAL ห้าม render FIRE flash ซ้ำกับ persistent FIRE card. Gun คง flash หลักฐานสีเขียว 10 ครั้งสำหรับ target ปัจจุบันและสีเหลือง 1 ครั้งสำหรับ target อื่นควบคู่ global Command Alert; flash ไม่แทน acknowledgement.
+
+## Observer FIRE-confirmed Alert
+
+- สร้างหนึ่ง alert ต่อ canonical `MissionFireEvent`; ห้ามสร้างต่อการกด FIRE รายกระบอก
+- Gun หลายกระบอกต้องครบ eligible gun group ก่อน ส่วน FDO/ADMIN group FIRE สร้างหลัง transaction สำเร็จ
+- Recipient ต้อง match active `Scenario + Observer` mapping ของ CFF เท่านั้น; Observer อื่นและ Scenario อื่นห้ามรับ
+- ข้อความหลักใช้ `นัดที่ XX ยิงไปแล้ว` และแสดง Target/CFF เป็นข้อมูลรอง
+- คิวต้องกลับมาหลัง refresh/reconnect/visibility restore จนกว่าบัญชีนั้นจะรับทราบ
+- รับทราบจาก tab/device หนึ่งต้องปิดรายการเดียวกันใน tab/device อื่นผ่าน user-room event
+- `mission:fire-confirmed` ยังคงใช้ refresh canonical mission state แต่ห้ามสร้าง toast หรือ alert ซ้ำ
+- ไม่ backfill FIRE event เก่าก่อน migration เพื่อไม่ให้เกิด historical alert flood
+
+## UI and Accessibility
+
+- ใช้ Chakra Petch และ semantic typography/color tokens ตาม `fontset.md`
+- เนื้อหาหลักของ operational alert ทุก surface ต้องมีเพียง 4 บรรทัดตามลำดับ: `ชื่อเหตุการณ์และเลขนัด`, `หมายเลขเป้าหมาย`, `ถึง Call sign - นามหน่วย`, `จาก Call sign - นามหน่วย`. English kicker และลำดับคิว `1 / N` คงไว้เป็น header metadata ได้; error จากการรับทราบล้มเหลวแสดงเพิ่มชั่วคราวได้.
+- หัว card ของ alert ที่ส่งผ่าน FDC Chain of Command ต้องมี badge สถานะพร้อม icon โดยใช้คำว่า `ปฏิบัติ` สำหรับสถานีปลายทางและขอบทึบ หรือ `เฝ้าฟัง` สำหรับสถานีที่รับทราบตามสายการบังคับบัญชาและขอบเส้นประ. Badge เป็น header metadata และห้ามเพิ่มเป็นบรรทัดที่ห้าของเนื้อหา.
+- ห้าม render detail เดิม, Scenario/FDC context, technical ID, username, display name หรือ gun-status block ในเนื้อหา alert. ถ้าข้อมูล Call sign/นามหน่วยขาด ให้ใช้ `ไม่ระบุ` เฉพาะ field นั้นและห้าม fallback ไป identity ชนิดอื่น.
+- `CORRECTION_SAVED` ใช้ชื่อ `ผู้ตรวจการณ์ส่งผลการแก้นัดที่ X`; typography hierarchy ให้หมายเลขเป้าหมายเป็น primary numeric value, `จาก` ใช้สีประจำ alert พร้อมขนาด/น้ำหนักที่เด่นกว่า และ `ถึง` ใช้ขาวโทนกลางเป็นข้อความรอง. Day mode ใช้ neutral dark แทนเพื่อคง contrast.
+- Mapping ของ party ต้องตามทิศทางข้อความ: CFF/Observer action → ถึง Fire Station / จาก Observer; Fire Order/หลักฐาน/EOM → ถึง Firing Unit / จาก Fire Station; Active FP → ถึง Firing Unit / จาก direct `FiringUnit.fireStationId` ของ Unit นั้นก่อนเสมอ และ fallback ไป FDC ของ actor ได้เฉพาะเมื่อ actor มี assignment เดียวที่ยืนยันได้ มิฉะนั้นใช้ `ไม่ระบุ`; READY/HOLD/FIRE ระดับหน่วย → ถึง Fire Station / จาก Firing Unit; READY/HOLD ระดับ Mass Fire group → ถึง Higher Fire Station / จาก `Call sign ของ Higher FDC - massFireUnitName`; FIRE-confirmed → ถึง Observer / จาก Firing Unit.
+- HUB persistent command card ต้อง portal เหนือ workspace, focus trap, `role="alertdialog"`, `aria-modal="true"` และมี accessible title/description. DUAL ใช้ contained `role="alert"` และ pointer blocking เฉพาะ side โดยห้าม global focus trap เพราะสอง side อาจมี alert พร้อมกัน
+- รองรับ safe-area, 375px และ landscape โดยไม่มี horizontal overflow; touch target อย่างน้อย 44px
+- สีต้องมี icon/text/border ประกอบ ห้ามสื่อความหมายด้วยสีอย่างเดียว
+- motion ใช้เฉพาะ signal/header และต้องปิด animation ภายใต้ `prefers-reduced-motion`
+- FIRE-confirmed สำหรับ Observer ใช้ red command surface; alert จาก Observer/CFF ไป staff ใช้ green command surface
+
+## FDC Chain of Command Delivery
+
+- ใช้กับ CFF, mission-operation event จาก Observer, Fire Order, หลักฐาน และ FIRE ที่มี FDC ปลายทาง. สถานีปลายทางเป็น `ปฏิบัติ`; สถานีแม่ทุกระดับและสถานีลูกทั้ง subtree ของปลายทางเป็น `เฝ้าฟัง`.
+- Gunline READY/HOLD ใช้ policy เฉพาะแทน chain ทั่วไป: card ระดับหน่วยของ Mass Fire ส่ง exact ไป Direct FDC ของหน่วยนั้นเท่านั้น ส่วน card สรุประดับ group ส่งจาก Higher FDC ขึ้น ancestor chain โดยห้ามกระจายลง Lower FDC หรือกิ่ง sibling. ภารกิจหน่วยเดียวส่งจาก Destination FDC ขึ้น ancestor chain โดยไม่ลง subtree.
+- ถ้า alert เข้าสถานีแม่ ให้ลูกทุกสายใต้สถานีแม่นั้นรับ `เฝ้าฟัง`. ถ้า alert เข้าสถานีลูก ให้ส่งขึ้นเฉพาะ ancestor chain และลงเฉพาะ subtree ของลูกนั้น; ห้ามกระจายเข้ากิ่งพี่น้องหรือ subtree ของกิ่งพี่น้อง.
+- Owner ทุกคนของสถานีได้รับ delivery เดียวกัน แต่ acknowledgement เป็นระดับสถานี: Owner คนใดรับทราบแล้วต้องปิด card ของสถานีนั้นสำหรับ Owner คนอื่นทั้งหมด. เก็บผู้กด, สถานีของผู้กด, delivery mode และ revision ไว้ใน audit record.
+- COMPUTER รับทราบได้เฉพาะสถานีของตน. FDO รับทราบแทนสถานีอื่นได้เมื่อทั้งสถานีของ FDO และสถานีเป้าหมายอยู่ใน recipient set ของ alert เดียวกัน; ห้าม proxy ข้าม sibling branch ที่ไม่ได้รับ alert.
+- ADMIN และ COMMANDER เป็น global `เฝ้าฟัง`; HCO เป็น global `เฝ้าฟัง` เฉพาะ operational alert เดิมที่ HCO มีสิทธิ์เห็น. ผู้ใช้ global ใช้ acknowledgement ต่อบัญชี ไม่รวมกับ station acknowledgement.
+- FIRE signal แบบชั่วคราวยังหายเองภายใน 5 วินาทีและไม่ต้อง acknowledgement แต่ต้องใช้ badge/ขอบ `ปฏิบัติ` หรือ `เฝ้าฟัง` ตาม delivery เดียวกัน.
+
+## Delivery and Failure Rules
+
+- Persist alert ใน transaction เดียวกับ canonical write แล้วค่อย emit socket หลัง commit
+- สำหรับ FIRE จาก Gun ต้องรวมการเปลี่ยน `GunlineCommand` เป็น `FIRED`, การสร้าง `MissionFireEvent` และ `ObserverFireAlert` ไว้ใน transaction เดียวกัน; ถ้าขั้นใดล้มเหลวต้อง rollback สถานะ Gun เพื่อให้กด FIRE ซ้ำได้ ห้ามคง `FIRED` ที่ FDO มองไม่เห็น
+- Socket เป็น fast path; pending API เป็น recovery path สำหรับ reconnect, background tab และ delivery failure
+- Role allowlist ต้องเปิดทั้ง pending read และ acknowledgement write ของ persistent alert ให้ผู้รับตาม role; route อื่นยังคง fail-closed
+- Stable ID ต้องทำให้ socket event, API reconciliation และ retry merge เป็นรายการเดียว
+- Delete parent Mission/Fire Event ต้อง cascade alert และ acknowledgement ตาม schema
+- Socket delivery failure หลัง commit ห้ามย้อน canonical FIRE; หาก Observer identity เก่าหรือไม่ถูกต้องให้ skip alert และคง FIRE result
+
+## Verification
+
+- ทดสอบ exact recipient, multi-gun completion, FDO/ADMIN FIRE, deduplication, queue order และ idempotent acknowledgement
+- ทดสอบ refresh/reconnect, visibility restore, cross-tab acknowledgement และ API error recovery
+- ทดสอบ role allowlist ของ pending/acknowledgement และยืนยันว่า method หรือ alert route อื่นยังถูกปฏิเสธ
+- ทดสอบ pointer/Enter/Space/Escape, focus trap, click-through prevention, 375px และ reduced motion
+
+## HUB / DUAL Command Alert Deck
+
+- รวม CFF, action จาก Observer, Fire Order issued, หลักฐานที่ส่งไป Gun, READY, HOLD และ FIRE ในคิว persistent เดียวกันและเรียง **เก่าสุดก่อน**. แสดง card ซ้อนสูงสุด 3 ชั้นและ `+N ALERTS`; กด card หน้า หรือพื้นที่ backdrop/overlay ตรงไหนก็รับทราบรายการหน้าแล้ว optimistic fade 150 ms โดย interaction แรกห้ามทะลุไป control ด้านหลัง.
+- HUB แสดง deck กลาง viewport พร้อม background fade/blur ที่ block workspace ทั้งจอ. card หน้าทุกชนิดใช้ขนาดเดียวกัน `720 × 270px`; mobile ใช้ความกว้างตาม viewport และสูง `250px` โดย body เป็น scroll owner เมื่อพื้นที่ไม่พอ. FDC-facing alert ใช้ recipient ตาม `FDC Chain of Command Delivery`; ADMIN/COMMANDER ยังรับ global. operational event ต้อง match Scenario และ FDC ปลายทางของ mission ก่อนกระจายตาม hierarchy.
+- DUAL ใช้ visual deck เดียวกันแต่ containment อยู่ภายใน LEFT/RIGHT workspace เท่านั้น; card หน้าเต็มความกว้างภายใน gutter `12px` และสูงไม่เกิน `260px` เท่ากันทุกชนิด. backdrop ต้องไม่ล้ำ Firing Chart หรืออีก side และ block pointer เฉพาะ side ของตน.
+- Alert ทั่วไปของสถานีผู้ล็อกอินต้องแสดงใน deck กลางก่อน. หลังรับทราบสถานีตนแล้ว FDO จึงเห็น proxy card ของสถานีที่เลือกไว้ใน LEFT/RIGHT เมื่อสถานีนั้นอยู่ใน recipient set เดียวกัน; สถานี sibling ที่ไม่อยู่ใน recipient set ห้ามแสดง. ข้อยกเว้นคือ Gunline `scope=UNIT` ซึ่งต้องแสดงใน LEFT/RIGHT panel ที่ตรง exact Unit+FP เสมอ และ Gunline `scope=GROUP` ซึ่งต้องแสดง deck กลางเสมอ. ถ้าสอง side เลือก context เดียวกันให้แสดงเพียง side ที่กำลัง focus เพื่อไม่ duplicate. DUAL เปิดได้เฉพาะ ADMIN/FDO.
+- READY/HOLD ของ FDO เป็น state card เดียวต่อ `Mission + Unit + FP + Shot` และคำนวณเฉพาะปืนที่ต้องยิงตาม issued Fire Order: `HOLD` ชนะทันทีเมื่อมี eligible gun อย่างน้อยหนึ่งกระบอก HOLD, `READY` เกิดเมื่อ eligible guns ทุกกระบอกเป็น READY/FIRED และกรณีอื่นเป็น `PENDING` ซึ่งไม่แสดง card. การเปลี่ยน state อัปเดต revision; `PENDING` ต้องถอน card ที่ค้างอยู่.
+- ใน DUAL Mass Fire ให้แต่ละ Lower FDC เห็น card ระดับหน่วยใน panel ของตนเมื่อหน่วยตน READY หรือ HOLD. Higher FDC/พื้นที่กลางเห็น card สรุป group เพียงหนึ่งใบเมื่อทุกหน่วยใน `massFire.members` READY; ถ้าหน่วยใด HOLD ให้แสดง group HOLD ทันทีโดยไม่รออีกฝั่ง. การรับทราบระดับหน่วยและระดับ group แยกกัน.
+- เมื่อ Higher ยืนยัน Group FIRE สำเร็จ ให้สร้าง FIRE event/alert แยกตาม exact `Mission + Unit + FP + Shot` ของสมาชิกทั้งสองหลัง transaction commit เท่านั้น เพื่อให้ Gun/FDC/Observer ใช้ routing เดิมของแต่ละหน่วย. ห้าม emit ฝั่งใดล่วงหน้าเมื่ออีกฝั่งยัง commit ไม่สำเร็จ และ idempotent retry ห้ามสร้าง alert ซ้ำ.
+- FIRE ยังคงเป็น card แยกต่อ `Mission + Unit + FP + Shot + Phase`; UI ไม่แสดง gun-status block และ revision ใหม่กว่าค่าที่รับทราบต้องกลับมาแสดงอีกครั้ง. กฎนี้เปลี่ยนเฉพาะ staff alert; Alert และ interaction ของ Gun User คงเดิม.
+- Alert ทุกชนิดใช้ party contract `ถึง/จาก Call sign - นามหน่วย` ตาม mapping กลางข้างต้น. ห้าม render technical ID, username หรือ display name เป็น fallback; payload เก่า hydrate จาก relation/snapshot โดยไม่ migration schema.
+- FIRE flash เดิมใน HUB/DUAL ต้องไม่ render ร่วมกับ persistent FIRE card. Socket เป็น fast path และ pending API ต้องคืนคิวเดิมหลัง refresh/reconnect โดยไม่ auto-dismiss.
+- ใช้สีพร้อม icon/text/border: incoming CFF/Observer เขียวนีออน, Fire Order/หลักฐานฟ้า, READY เขียวอ่อน, HOLD ส้ม และ FIRE แดง. Classic และ Observer surface ไม่เปลี่ยนจากกฎนี้.
+
+## Gun Global Command Alert
+
+- หน้า Gun สร้าง persistent alert ทุกครั้งที่มีการ issue/re-issue Fire Order, dispatch/re-dispatch หลักฐาน, จบภารกิจ, ยกเลิกจบภารกิจ หรือ set/change/clear Active FP ที่ส่งมาถึง mapping ปัจจุบัน. สำหรับ Mass Fire การสร้าง/ยกเลิก EOM ต้องสร้าง alert แยกตาม exact context ของ member ทั้ง 2 หน่วยใน transaction เดียวกับ lifecycle write. ไม่ backfill เหตุการณ์เก่าก่อน deploy ยกเว้น migration repair ที่ระบุเป้าหมายชัดเจน.
+- Recipient ต้อง match exact `Scenario + Unit + Gun Number + Active FP`; alert ของ Gun อื่น, Unit อื่น, FP อื่น หรือ Scenario อื่นห้ามเข้าคิว. Active FP clear ใช้ `firingPointId = null` และส่งได้เฉพาะเมื่อ canonical Active FP ถูก clear แล้ว.
+- ห้ามสร้าง Gun alert จาก background polling, manual SYNC, chart/entity refresh, raw Firing Sheet write หรือ READY/FIRE ที่ Gun คนนั้นเป็นผู้กดเอง. Target List `NEW`/unread คงเป็นอีก signal หนึ่งและไม่ถูกล้างจาก acknowledgement ของ Alert.
+- Fire Order/หลักฐานใช้ฟ้า, EOM ใช้แดง, ยกเลิก EOM และ Active FP ใช้ฟ้า. Active FP ใช้บรรทัด primary `FP <ชื่อ>` แทนหมายเลขเป้าหมาย.
+- หลักฐานของ target ปัจจุบันยัง flash เขียว 10 ครั้งและสลับไปนัดล่าสุดอัตโนมัติ; target อื่น flash เหลือง 1 ครั้ง, เพิ่ม `NEW` ที่ปุ่ม/Target List และไม่สลับ target.
+- Gun ต้องใช้ global `CommandAlertDeck` surface เดียวกับ FDO/Observer: backdrop สีดำ block ทั้ง viewport, Alert อยู่กึ่งกลาง, desktop `720 × 270px`, mobile สูง `250px` พร้อม safe-area. แสดงซ้อนสูงสุด 3 ชั้นและ `+N ALERTS`; Alert กลางต้องอยู่เหนือ flash หลักฐานขณะยัง pending.
+- คิวเรียงเก่าสุดก่อนและรับ interaction เฉพาะ card หน้า. แตะ card/backdrop หรือกด Enter/Space/Escape เพื่อรับทราบ พร้อม focus trap, body scroll lock และ optimistic fade `150 ms`; ACK ล้มเหลวต้องคืน card พร้อม error. socket เป็น fast path และ pending API ต้องกู้คิวหลัง refresh/reconnect/visibility restore.
+- Kicker ของ EOM คือ `END OF MISSION`, ยกเลิก EOM คือ `END OF MISSION CANCELLED` และ Active FP คือ `FIRING POINT UPDATE`; ห้ามใช้ `FIRE CONFIRMED` กับ EOM.
+- Alert ต้อง persist ใน transaction เดียวกับ canonical Fire Order/dispatch/EOM/Active FP write แล้ว emit หลัง commit. ถ้า persist ล้มเหลว canonical write ต้อง rollback; socket ล้มหลัง commit ห้ามย้อน canonical state.
+
+## Authentication Session Replacement
+
+- Login conflict ไม่ใช่ operational alert และห้ามเข้าคิว Scenario. แสดงเป็น blocking confirmation modal บนเครื่องใหม่ก่อน revoke session เดิม.
+- หลังยืนยัน backend ต้อง revoke ก่อนสร้าง session ใหม่ แล้ว emit `auth:session-replaced` ตรง user room เพื่อให้เครื่องเดิมล้าง token, disconnect socket และกลับหน้า Login พร้อมข้อความสั้น.
+- ห้าม auto-confirm, auto-dismiss หรือเปิดเผย token/IP/user-agent เต็มในข้อความ conflict.
+
+## Exact-context Staff Alert Routing (2026-11-26)
+
+- Staff alert ของ `FIRE_ORDER_ISSUED`, `EVIDENCE_DISPATCHED` และ `GUN_FIRE_PROGRESS` เป็น `scope=UNIT` และต้องมี exact `missionId + firingUnitId + firingPointId`; DUAL เลือก panel จาก Unit+FP ก่อน delivery station เพื่อไม่ให้ alert ข้ามฝั่ง.
+- `routing.actionFireStationId` ของ alert ระดับ Unit มาจาก FDC ที่ Unit สังกัด และส่ง `UPWARD` ไป ancestors. ผู้รับที่อยู่เหนือเป็น WATCH เว้นแต่กำลังปฏิบัติผ่าน DUAL CONTROL ที่ backend อนุญาต; การเห็น/รับทราบ alert ไม่สร้าง authorization.
+- Mass Fire group READY/HOLD/FIRE summary คง `scope=GROUP` ที่ Higher FDC; unit-member card/dispatch/FIRE แยก exact context ของแต่ละ member. ห้ามลด group card เป็น Unit cardหรือกระจายลง sibling Lower.
+- Persist alert กับ canonical mutation ใน transaction เดียวและ emit หลัง commit; realtime/pending recovery ต้อง deduplicate source+revision โดยไม่ fallback ไป panel อื่น.

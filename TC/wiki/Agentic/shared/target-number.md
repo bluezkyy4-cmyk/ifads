@@ -11,7 +11,9 @@ source: TC-3-09.81
 
 - ออก Fire Order ต้อง assign `targetNumber` **ทันที** ไม่รอ EOM
 - ถ้า CFF ขอด้วยหมายเลขเป้าหมายเดิม (`cff.targetNumber`) → ใช้เลขนั้น
-- ถ้าไม่มี → backend assign จาก `scenario.targetPrefix + scenario.missionCounter`, increment counter, persist ลง `mission.targetNumber` และ `fireOrder.targetNumber`
+- ถ้าไม่มี → backend increment `scenario.missionCounter` แบบ atomic ภายใน transaction เดียวกับ Fire Order, ใช้ค่า pre-increment ร่วมกับ `scenario.targetPrefix`, แล้ว persist ลง `mission.targetNumber` และ `fireOrder.targetNumber`
+- UI ห้ามแสดงเลข TGT คาดการณ์ก่อน commit; หลัง issue สำเร็จให้แสดงเลขจริงใน success modal และค่อยทำ Firing Sheet flow ต่อเมื่อผู้ใช้ปิด modal
+- Counter ไม่ลดและเลขที่เคย commit แล้วไม่ใช้ซ้ำแม้ Mission หรือ Fire Order ถูกลบ; transaction ที่ rollback ต้องไม่ใช้เลข
 
 ## Preservation Rule
 

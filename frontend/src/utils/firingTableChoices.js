@@ -24,6 +24,7 @@ export function buildFiringTableChargeGroups(rows = [], options = {}) {
         tableTypes: [],
         tableIds: {},
         rowCounts: {},
+        rangeMetaByType: {},
       });
     }
 
@@ -37,6 +38,8 @@ export function buildFiringTableChargeGroups(rows = [], options = {}) {
     }
     if (tableType) {
       group.rowCounts[tableType] = Number.isFinite(Number(row.rowCount)) ? Number(row.rowCount) : null;
+      if (row.rangeMeta) group.rangeMetaByType[tableType] = row.rangeMeta;
+      if (tableType === 'F' && row.rangeMeta) Object.assign(group, row.rangeMeta);
     }
   }
 

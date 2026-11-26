@@ -1,3 +1,8 @@
+const {
+  FIRING_POINT_ORDER_BY,
+  nextFiringPointSortOrder,
+} = require('./firingPointOrder');
+
 function hydrateFiringUnitLocation(unit) {
   if (!unit) return unit;
   const activePoint = unit.activeFiringPoint || null;
@@ -23,7 +28,7 @@ async function ensureLegacyFiringPoints(prisma, scenarioId) {
   const units = await prisma.firingUnit.findMany({
     where: { scenarioId },
     include: {
-      firingPoints: { orderBy: { createdAt: 'asc' } },
+      firingPoints: { orderBy: FIRING_POINT_ORDER_BY },
       activeFiringPoint: true,
     },
     orderBy: { createdAt: 'asc' },
@@ -47,10 +52,12 @@ async function ensureLegacyFiringPoints(prisma, scenarioId) {
 
     if (unit.easting == null || unit.northing == null || unit.altitude == null) continue;
 
+    const sortOrder = await nextFiringPointSortOrder(prisma, scenarioId);
     const point = await prisma.firingPoint.create({
       data: {
         scenarioId,
         firingUnitId: unit.id,
+        sortOrder,
         name: `${unit.unitName || unit.shortName || unit.callSign || 'FU'} FP-1`,
         easting: unit.easting,
         northing: unit.northing,

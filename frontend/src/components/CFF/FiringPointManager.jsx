@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
-import { formatFiringUnitName, formatScenarioGridCoord, parseScenarioGridCoord } from '../../utils/military';
+import { formatFiringUnitName, formatScenarioGridCoord, normalizeScenarioGridInput } from '../../utils/military';
 import { useScenario } from '../../context/ScenarioContext';
 import { activateFiringPointWithSafety } from '../../utils/firingPointActivation';
+import GridCoordinateInput from '../common/GridCoordinateInput';
 
 const EMPTY = {
   firingUnitId: '',
@@ -41,13 +42,10 @@ function activationToast(result) {
 }
 
 function getDefaultFiringUnitId(units, initialFiringUnitId) {
-  if (initialFiringUnitId !== undefined) {
-    if (initialFiringUnitId == null) return '';
-    return units.some((unit) => String(unit.id) === String(initialFiringUnitId))
-      ? String(initialFiringUnitId)
-      : '';
-  }
-  return units[0]?.id || '';
+  if (initialFiringUnitId == null) return '';
+  return units.some((unit) => String(unit.id) === String(initialFiringUnitId))
+    ? String(initialFiringUnitId)
+    : '';
 }
 
 export default function FiringPointManager({
@@ -86,14 +84,10 @@ export default function FiringPointManager({
 
   useEffect(() => {
     if (initialEditPointId) return;
-    if (initialFiringUnitId !== undefined) {
-      const nextFiringUnitId = getDefaultFiringUnitId(safeUnits, initialFiringUnitId);
-      setForm((prev) => (prev.firingUnitId === nextFiringUnitId
-        ? prev
-        : { ...prev, firingUnitId: nextFiringUnitId }));
-      return;
-    }
-    setForm((prev) => (prev.firingUnitId || safeUnits.length === 0 ? prev : { ...prev, firingUnitId: safeUnits[0].id }));
+    const nextFiringUnitId = getDefaultFiringUnitId(safeUnits, initialFiringUnitId);
+    setForm((prev) => (prev.firingUnitId === nextFiringUnitId
+      ? prev
+      : { ...prev, firingUnitId: nextFiringUnitId }));
   }, [initialEditPointId, initialFiringUnitId, safeUnits]);
 
   function resetForm() {
@@ -121,17 +115,16 @@ export default function FiringPointManager({
 
   async function handleSave(event) {
     event.preventDefault();
-    if (!form.firingUnitId) {
-      toast.error('เลือก Firing Unit');
+    if (!editId && !form.firingUnitId) {
+      toast.error('เลือกหน่วยยิงจากหน้าหลักก่อนเพิ่มที่ตั้งยิง');
       return;
     }
     setSaving(true);
     try {
       const payload = {
-        firingUnitId: form.firingUnitId,
         name: form.name.trim(),
-        easting: form.easting === '' ? '' : parseScenarioGridCoord(form.easting, scenario?.llhcEasting),
-        northing: form.northing === '' ? '' : parseScenarioGridCoord(form.northing, scenario?.llhcNorthing),
+        easting: normalizeScenarioGridInput(form.easting),
+        northing: normalizeScenarioGridInput(form.northing),
         altitude: form.altitude,
         setActive: Boolean(form.setActive),
       };
@@ -139,7 +132,10 @@ export default function FiringPointManager({
         await api.put(`/firing-points/${editId}`, payload);
         toast.success('แก้ไขที่ตั้งยิงแล้ว');
       } else {
-        await api.post(`/scenarios/${scenarioId}/firing-points`, payload);
+        await api.post(`/scenarios/${scenarioId}/firing-points`, {
+          ...payload,
+          firingUnitId: form.firingUnitId,
+        });
         toast.success('เพิ่มที่ตั้งยิงแล้ว');
       }
       resetForm();
@@ -234,32 +230,25 @@ export default function FiringPointManager({
       <div className="fp-edit-form-block">
         <form onSubmit={handleSave} className="fp-edit-form">
           <div className="fp-edit-form-grid">
-            <label className="fp-edit-field fp-edit-field-unit">
-              <span>Firing Unit *</span>
-              <select className="input-field text-xs" value={form.firingUnitId} onChange={(event) => setForm((prev) => ({ ...prev, firingUnitId: event.target.value }))} required>
-                <option value="">—</option>
-                {safeUnits.map((unit) => <option key={unit.id} value={unit.id}>{unitLabel(unit)}</option>)}
-              </select>
-            </label>
             <label className="fp-edit-field fp-edit-field-name">
               <span>Firing Point *</span>
               <input className="input-field text-xs" value={form.name} onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))} placeholder="BRAVO FP-1" required />
             </label>
             <label className="fp-edit-field">
               <span>Easting</span>
-              <input className="input-field text-xs" value={form.easting} onChange={(event) => setForm((prev) => ({ ...prev, easting: event.target.value }))} placeholder="3899" required />
+              <GridCoordinateInput className="input-field text-xs" value={form.easting} onValueChange={(value) => setForm((prev) => ({ ...prev, easting: value }))} placeholder="3899" required />
             </label>
             <label className="fp-edit-field">
               <span>Northing</span>
-              <input className="input-field text-xs" value={form.northing} onChange={(event) => setForm((prev) => ({ ...prev, northing: event.target.value }))} placeholder="6718" required />
+              <GridCoordinateInput className="input-field text-xs" value={form.northing} onValueChange={(value) => setForm((prev) => ({ ...prev, northing: value }))} placeholder="6718" required />
             </label>
-            <label className="fp-edit-field">
+            <label className="fp-edit-field fp-edit-field-altitude">
               <span>Altitude (m)</span>
               <input className="input-field text-xs" type="number" value={form.altitude} onChange={(event) => setForm((prev) => ({ ...prev, altitude: event.target.value }))} placeholder="150" required />
             </label>
           </div>
           <div className="fp-edit-actions">
-            <button className="btn-primary px-3 py-1 text-xs" type="submit" disabled={saving || safeUnits.length === 0}>
+            <button className="btn-primary px-3 py-1 text-xs" type="submit" disabled={saving || (!editId && !form.firingUnitId)}>
               {saving ? 'กำลังบันทึก...' : editId ? 'บันทึก' : '+ เพิ่มที่ตั้งยิง'}
             </button>
             <button type="button" className="btn-secondary px-3 py-1 text-xs" onClick={handleCancel}>ยกเลิก</button>

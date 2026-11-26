@@ -1,4 +1,4 @@
-import { formatDtgStamp } from './dtg';
+import { formatDtgStamp } from './dtg.js';
 
 // Military grid and formatting utilities
 
@@ -31,6 +31,7 @@ export function getScenarioGridBase(value) {
 
 export function expandScenarioGridCoord(value) {
   if (value == null || value === '') return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   const cleaned = String(value).replace(/\s/g, '');
   if (!/^\d+$/.test(cleaned)) return Number(value);
 
@@ -40,11 +41,15 @@ export function expandScenarioGridCoord(value) {
   return Number(cleaned);
 }
 
-export function normalizeScenarioGridInput(value) {
+export function sanitizeScenarioGridInput(value) {
   if (value == null || value === '') return '';
-  const cleaned = String(value).replace(/\D/g, '');
+  return String(value).replace(/\D/g, '').slice(0, 4);
+}
+
+export function normalizeScenarioGridInput(value) {
+  const cleaned = sanitizeScenarioGridInput(value);
   if (!cleaned) return '';
-  return String(expandScenarioGridCoord(cleaned)).padStart(4, '0');
+  return cleaned.length < 4 ? cleaned.padEnd(4, '0') : cleaned;
 }
 
 export function shrinkScenarioGridInput(value) {
@@ -607,9 +612,23 @@ export function getUnitToFireOption(value) {
   return UNIT_TO_FIRE_OPTIONS.find(option => option.value === canonical) || null;
 }
 
-export function formatUnitToFireLabel(value) {
+function formatBatteryUnitToFireLabel(firingUnit) {
+  const raw = formatFiringUnitName(firingUnit);
+  if (!raw) return '';
+  return String(raw)
+    .trim()
+    .replace(/^ร้อย\.ป\./, 'ร้อย.')
+    .replace(/^ร้อยป\./, 'ร้อย.')
+    .replace(/^ร้อย\s*ป\./, 'ร้อย.');
+}
+
+export function formatUnitToFireLabel(value, options = {}) {
   const raw = String(value || '').trim();
   if (!raw) return '';
+  if (normalizeUnitToFire(raw) === 'BATTERY') {
+    const firingUnitLabel = formatBatteryUnitToFireLabel(options?.firingUnit);
+    if (firingUnitLabel) return firingUnitLabel;
+  }
   return getUnitToFireOption(raw)?.label || raw;
 }
 

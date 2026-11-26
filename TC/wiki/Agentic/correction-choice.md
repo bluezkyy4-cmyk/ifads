@@ -48,3 +48,9 @@ CROSS WIND CORR (L) / R
 - [[00-overview|Agentic — Standing Rules Overview]]
 - [[fire-mission-processing|Fire Mission Processing Rule]] (direction correction display path)
 - [[../TC-3-09.81/ch11-meteorological-techniques|Ch.11 Met corrections (cross wind, deflection)]]
+
+## Observer operational correction
+
+- ขั้นผลการแก้ของ Observer `บันทึกผลการยิง` ไม่แสดง switch หรือคอลัมน์ `ส่งแก้ / ON-OFF`; ทุกแกนที่ axis policy ของชนวนอนุญาตต้องส่งเสมอ.
+- ช่องผลการแก้ที่เว้นว่าง persist เป็นศูนย์แบบ canonical: ทางทิศ `ไม่แก้`, ทางระยะ `0`, และ สกต. `<ทิศเดิม> 0`; แกนที่ `ช.เวลา` ปิดไว้คง `null`.
+- กฎนี้ใช้เฉพาะ operational sequential workflow; editor ใน `ประวัติ` คง behavior การแก้ Record เดิมจนกว่าจะมีคำสั่งเปลี่ยนเฉพาะส่วนนั้น.

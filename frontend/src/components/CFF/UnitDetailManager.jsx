@@ -5,6 +5,8 @@ import { useScenario } from '../../context/ScenarioContext';
 import StationManager from './StationManager';
 import ObserverManager from './ObserverManager';
 import FiringUnitManager from './FiringUnitManager';
+import FdcHierarchyTree from './FdcHierarchyTree';
+import useFdcHierarchy from '../../hooks/useFdcHierarchy';
 
 const UNIT_DETAIL_TABS = [
   {
@@ -40,6 +42,7 @@ export default function UnitDetailManager({
   className = 'panel no-print max-w-5xl',
   allowedTabs = null,
   readOnly = false,
+  initialObserverId = null,
 }) {
   const { scenario, loadScenario } = useScenario();
   const allowedTabsKey = Array.isArray(allowedTabs) ? allowedTabs.join('|') : '';
@@ -56,6 +59,11 @@ export default function UnitDetailManager({
   const [stations, setStations] = useState([]);
   const [observers, setObservers] = useState([]);
   const [firingUnits, setFiringUnits] = useState([]);
+  const [hierarchyOpen, setHierarchyOpen] = useState(false);
+  const hierarchy = useFdcHierarchy({
+    scenarioId: scenario?.id,
+    enabled: Boolean(scenario?.id && (hierarchyOpen || tab === 'station')),
+  });
 
   useEffect(() => {
     setTab(normalizeVisibleTab(initialTab));
@@ -87,7 +95,7 @@ export default function UnitDetailManager({
   }, [scenario?.id]);
 
   function refreshScenario() {
-    return loadScenario?.();
+    return loadScenario?.().catch(() => null);
   }
 
   function updateUnits(next) {
@@ -111,22 +119,6 @@ export default function UnitDetailManager({
     observer: observers.length,
   };
 
-  const activeContent = (
-    <>
-      {tab === 'firing-unit' && (
-        <FiringUnitManager scenarioId={scenario?.id} scenario={scenario} units={firingUnits} onUpdate={updateUnits} />
-      )}
-
-      {tab === 'station' && (
-        <StationManager scenarioId={scenario?.id} scenario={scenario} stations={stations} onUpdate={updateStations} />
-      )}
-
-      {tab === 'observer' && (
-        <ObserverManager scenarioId={scenario?.id} scenario={scenario} observers={observers} onUpdate={updateObservers} readOnly={readOnly} />
-      )}
-    </>
-  );
-
   return (
     <section className={`${className} unit-detail-manager`.trim()}>
       {showTitle && (
@@ -138,6 +130,15 @@ export default function UnitDetailManager({
         </>
       )}
 
+      {hierarchyOpen ? (
+        <FdcHierarchyTree
+          hierarchy={hierarchy}
+          onBack={() => {
+            setHierarchyOpen(false);
+            window.setTimeout(() => document.querySelector('.unit-manager-tree-button')?.focus(), 0);
+          }}
+        />
+      ) : (
       <div className="unit-detail-workspace">
         <div className="unit-detail-tabs" role="tablist" aria-label="Unit detail sections">
           {visibleTabs.map((item) => {
@@ -148,6 +149,7 @@ export default function UnitDetailManager({
                 type="button"
                 role="tab"
                 aria-selected={tab === item.id}
+                aria-controls={`unit-detail-panel-${item.id}`}
                 className={`unit-detail-tab ${tab === item.id ? 'is-active' : ''}`}
                 onClick={() => setTab(item.id)}
               >
@@ -165,14 +167,55 @@ export default function UnitDetailManager({
           })}
         </div>
 
-        <div
-          className="unit-detail-panel"
-          role="tabpanel"
-          aria-label={visibleTabs.find((item) => item.id === tab)?.label || 'Unit detail'}
-        >
-          {activeContent}
+        <div className="unit-detail-panel">
+          {visibleTabs.some((item) => item.id === 'firing-unit') && (
+            <div
+              id="unit-detail-panel-firing-unit"
+              role="tabpanel"
+              aria-label="Firing Unit"
+              hidden={tab !== 'firing-unit'}
+            >
+              <FiringUnitManager scenarioId={scenario?.id} scenario={scenario} units={firingUnits} onUpdate={updateUnits} />
+            </div>
+          )}
+          {visibleTabs.some((item) => item.id === 'station') && (
+            <div
+              id="unit-detail-panel-station"
+              role="tabpanel"
+              aria-label="FDC / Fire Station"
+              hidden={tab !== 'station'}
+            >
+              <StationManager
+                scenarioId={scenario?.id}
+                scenario={scenario}
+                stations={stations}
+                firingUnits={firingUnits}
+                onUpdate={updateStations}
+                onOpenHierarchy={() => setHierarchyOpen(true)}
+                hierarchy={hierarchy}
+              />
+            </div>
+          )}
+          {visibleTabs.some((item) => item.id === 'observer') && (
+            <div
+              id="unit-detail-panel-observer"
+              role="tabpanel"
+              aria-label="Observer"
+              hidden={tab !== 'observer'}
+            >
+              <ObserverManager
+                scenarioId={scenario?.id}
+                scenario={scenario}
+                observers={observers}
+                onUpdate={updateObservers}
+                readOnly={readOnly}
+                initialEditId={initialObserverId}
+              />
+            </div>
+          )}
         </div>
       </div>
+      )}
     </section>
   );
 }

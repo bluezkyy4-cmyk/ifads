@@ -1,6 +1,6 @@
 # FDC Font Set
 
-> Global typography standard for Fire Direction Center UI and agent work.
+> Global typography standard for Fire Direction Center UI and repository work.
 > Future frontend additions that touch font, layout density, labels, values, charts, or contrast must follow this file first.
 
 ## Font Family Policy

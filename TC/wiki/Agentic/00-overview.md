@@ -5,10 +5,10 @@ source: TC-3-09.81
 
 # Agentic — Program Standing Rules (Overview)
 
-Hub ของ **standing-rule layer** ของโปรแกรม FDC layer นี้คือกฎ operating/program ที่ agent ต้องอ่านก่อนแตะ code (เทียบกับ doctrine layer `TC-3-09.81/`) ทุก page mirror/dedup จาก root standing-rule files และ wikilink เข้า doctrine wiki
+Hub ของ **standing-rule layer** ของโปรแกรม FDC layer นี้คือกฎ operating/program ที่ต้องอ่านก่อนแตะ code (เทียบกับ doctrine layer `TC-3-09.81/`) ทุก page mirror/dedup จาก root standing-rule files และ wikilink เข้า doctrine wiki
 
 > **โครงสร้าง 2 ชั้น:**
-> - **Root files** (`FireOrder.md`, `SafetyRule.md`, ...) = operational triggers, source-of-truth ที่ agent อ่านก่อนแก้ code
+> - **Root files** (`FireOrder.md`, `SafetyRule.md`, ...) = operational triggers และ source-of-truth ที่ต้องอ่านก่อนแก้ code
 > - **Agentic wiki** (page นี้และลูก) = navigable, de-duplicated, Obsidian-linked mirror; `shared/` pages คือ canonical statement ของกฎที่เคยซ้ำหลายไฟล์
 
 ## Schema
@@ -71,6 +71,7 @@ Hub ของ **standing-rule layer** ของโปรแกรม FDC layer �
    [[correction-choice]]   [[metsection]]   [[rounding-rule]] ──► [[m17adjustfiringmode]]
           │                       │                         └────► [[safety/safety-rule]]   [[dtg]]
           [[hipshoot]] ─────────────► [[safety/safety-rule]]
+   [[alert]] ──► [[fire-mission-processing]] + [[responsive-web]]
 ```
 
 ## เชื่อมกับ Doctrine Wiki

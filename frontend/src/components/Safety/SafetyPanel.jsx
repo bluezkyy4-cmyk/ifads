@@ -1,10 +1,11 @@
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { useScenario } from '../../context/ScenarioContext';
-import { CHARGES, formatFiringUnitName } from '../../utils/military';
+import { CHARGES, formatFiringUnitName, formatScenarioGridCoord } from '../../utils/military';
 import api from '../../utils/api';
 import FiringChart from '../FiringChart/FiringChart';
 import Modal from '../common/Modal';
+import GridCoordinateInput from '../common/GridCoordinateInput';
 import {
   computeSafetyGtlLine,
   computeSafetyDiagram,
@@ -25,12 +26,12 @@ function clampValue(value, min, max) {
 // ── Editable corner row ───────────────────────────────────────────────────────
 function CornerRow({ index, corner, onChange }) {
   const label = `C${index + 1}`;
-  const [eStr, setEStr] = useState(corner ? String(Math.round(corner.easting)) : '');
-  const [nStr, setNStr] = useState(corner ? String(Math.round(corner.northing)) : '');
+  const [eStr, setEStr] = useState(corner ? formatScenarioGridCoord(corner.easting) : '');
+  const [nStr, setNStr] = useState(corner ? formatScenarioGridCoord(corner.northing) : '');
 
   useEffect(() => {
-    setEStr(corner ? String(Math.round(corner.easting)) : '');
-    setNStr(corner ? String(Math.round(corner.northing)) : '');
+    setEStr(corner ? formatScenarioGridCoord(corner.easting) : '');
+    setNStr(corner ? formatScenarioGridCoord(corner.northing) : '');
   }, [corner?.easting, corner?.northing]);
 
   const commit = (newE, newN) => {
@@ -46,25 +47,21 @@ function CornerRow({ index, corner, onChange }) {
         {label}
       </span>
       <div>
-        <input
+        <GridCoordinateInput
           className={INPUT}
-          type="text"
-          inputMode="numeric"
           placeholder="Easting"
           value={eStr}
-          onChange={e => setEStr(e.target.value)}
-          onBlur={() => commit(eStr, nStr)}
+          onValueChange={setEStr}
+          onBlur={(_event, normalized) => commit(normalized, nStr)}
         />
       </div>
       <div>
-        <input
+        <GridCoordinateInput
           className={INPUT}
-          type="text"
-          inputMode="numeric"
           placeholder="Northing"
           value={nStr}
-          onChange={e => setNStr(e.target.value)}
-          onBlur={() => commit(eStr, nStr)}
+          onValueChange={setNStr}
+          onBlur={(_event, normalized) => commit(eStr, normalized)}
         />
       </div>
     </div>
@@ -3170,7 +3167,23 @@ export default function SafetyPanel({
 
   // Auto-save when 4 corners placed
   const saveTimer = useRef(null);
+  const serverSafetyApplyRef = useRef(false);
   useEffect(() => () => { if (saveTimer.current) clearTimeout(saveTimer.current); }, []);
+  useEffect(() => {
+    const handleServerState = (event) => {
+      const detail = event?.detail || {};
+      const entityType = String(detail.entityType || '');
+      if (String(detail.scenarioId || '') !== String(scenario?.id || '')) return;
+      if (entityType && !entityType.includes('scenario')) return;
+      serverSafetyApplyRef.current = true;
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+      }
+    };
+    window.addEventListener('fdc:server-state-applied', handleServerState);
+    return () => window.removeEventListener('fdc:server-state-applied', handleServerState);
+  }, [scenario?.id]);
   const prevSaveRef = useRef(null);
   const prevFiringPointKeyRef = useRef(`${selectedGunId || ''}:${selectedFiringPointId || ''}`);
 
@@ -3279,6 +3292,11 @@ export default function SafetyPanel({
     };
     const s = JSON.stringify(payload);
     if (s === prevSaveRef.current) return;
+    if (serverSafetyApplyRef.current) {
+      serverSafetyApplyRef.current = false;
+      prevSaveRef.current = s;
+      return;
+    }
     prevSaveRef.current = s;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => updateSafetyConfig(payload), 800);

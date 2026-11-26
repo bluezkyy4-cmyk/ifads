@@ -14,9 +14,9 @@ Standing rule สำหรับงาน `Delete Record`, cleanup, DB bloat aud
 | Data | Role | Cleanup rule |
 |---|---|---|
 | `FireMission` | CFF root | ใช้ CFF delete route เป็น cleanup path หลัก |
-| `MissionRound` | canonical Record of Fire | ลบ round แล้วไม่ลบ worksheet snapshot อัตโนมัติ |
+| `MissionRound` | canonical Record of Fire | observation delete ลบหนึ่งผล; Normal Adjust correction delete ย้อน scoped suffix และสั่ง worksheet rebuild |
 | `FiringSheet.cellValues` | worksheet snapshot | ค้างได้จนกว่าจะ rebuild/delete sheet |
-| `MissionFiringPointSetup` | owner pair `missionId + firingPointId` | Active-FP cleanup ต้อง key จาก pair นี้ |
+| `MissionFiringPointSetup` | owner triple `missionId + firingUnitId + firingPointId` | Workflow/cleanup ต้อง key จาก exact execution context นี้ |
 | `MetCorrectionRecord` / Special Correction | derived artifact | ต้องมี owner metadata; shared/unclear owner ต้อง skip |
 | `MetMessage` / `RegistrationCorrection` | protected source data | ห้ามลบจาก CFF/Fire Order cleanup |
 
@@ -44,7 +44,11 @@ Standing rule สำหรับงาน `Delete Record`, cleanup, DB bloat aud
 
 - ใช้ CFF delete (`DELETE /missions/:id`) สำหรับ full CFF cleanup เพราะ route นี้ตรวจ Precision Registration source และ shared Met/Special ownership
 - ใช้ Fire Order cancel (`DELETE /missions/:id/fire-order?firingPointId=...`) สำหรับ cleanup เฉพาะ Active FP
+- การลบ CFF-derived row ใน HUB `TGT LIST` ต้องใช้ Fire Order cancel ของคู่ `missionId + Active firingPointId` เท่านั้น ห้ามเรียก full CFF delete; CFF ใน `CFF LIST` และ Fire Order ของ FP อื่นต้องคงอยู่
 - Fire Order cancel ลบ `MissionRound` ได้เฉพาะเมื่อ Fire Order ที่ยกเลิกเป็น Fire Order สุดท้ายของ mission; ถ้ายังมี Fire Order ของ FP อื่นอยู่ ต้อง skip และส่ง warning เพราะ `MissionRound` ยังไม่มี per-FP owner
+- Exact-context Fire Order cancel ต้องลบ `MissionFireEvent` ของ `missionId + firingUnitId + firingPointId` ที่ยกเลิก; Gunline RESET ไม่ใช่ cleanup และห้ามลบ event นี้
+- Normal Adjust Fire correction delete ทำได้เฉพาะ `ADMIN/FDO`; หา `shotSpan.start` ใน exact Mission+Unit+FP แล้วลบ correction/observation suffix พร้อม FireEvent/dispatch/Gun evidence/status ตั้งแต่นัดนั้นเป็นต้นไปเฉพาะ pair เดียวกัน. Observation-only delete ลบเฉพาะผลตรวจและไม่ rewind.
+- EOM cancel ทำได้เฉพาะ `ADMIN/FDO` และลบเฉพาะ canonical EOM row ของ exact Mission+Unit+FP; ไม่ rewind suffix และไม่ลบ Fire Order, setup, correction/observation, FireEvent, Gun dispatch/evidence/status หรือ artifact อื่น. Missing/concurrent row ตอบ `409 EOM_NOT_FOUND`.
 - ห้ามถือว่า round delete คือ worksheet cleanup; ถ้าต้องให้ record หายจากแผ่นที่ save แล้ว ต้อง rebuild หรือ delete `FiringSheet`
 - ห้ามลบ `MetMessage` หรือ `RegistrationCorrection` เป็นผลข้างเคียงของ CFF/Fire Order cleanup
 - automated cleanup ในอนาคตต้อง return counts + skipped ids ของ `FiringSheet`, `MissionRound`, `MissionFiringPointSetup`, `MetCorrectionRecord`, และ protected records
@@ -53,11 +57,14 @@ Standing rule สำหรับงาน `Delete Record`, cleanup, DB bloat aud
 
 - ใช้ปุ่ม action เดิมเป็น binding surface; v1 ไม่เพิ่มปุ่ม cleanup ใหม่
 - `DELETE /missions/rounds/:roundId` ส่ง `worksheetSyncRequired: true`; frontend reload mission/sheets แล้วให้ worksheet builder เดิม rebuild normal Firing Sheet
+- Response ของ round delete ส่ง `rewoundFromShot` กับ deleted round/observation/event/dispatch ids และ updated command ids; correction ใหม่เริ่มต่อจากนัดสุดท้ายที่ยังเหลือ.
 - round delete ไม่ overwrite Special/M17 snapshot sheets อัตโนมัติ
 - Fire Order cancel ส่ง `deletedCounts`, `deletedRoundIds`, deleted/skipped ids, orphan candidates, warnings, และ `worksheetSyncRequired` เมื่อ cleanup round เกิดขึ้น
+- Runtime binding: `TGT LIST` CFF-derived delete = pair cancel พร้อมข้อความยืนยันว่า CFF ยังคงอยู่; `CFF LIST`/Firing Chart CFF delete = full cleanup เดิม; manual target delete = Position endpoint เดิม
 - Fire Order cancel ลบ `MissionRound` เฉพาะเมื่อ mission ไม่เหลือ issued Fire Order อื่น; ถ้ายังมี FP อื่นอยู่ให้คง rounds แล้วรายงาน warning
 - CFF delete ส่ง `deletedCounts`, deleted ids, skipped ids, orphan candidates, และ warnings กลับไปให้ UI แสดงผล
 - direct Met delete ต้อง guard references ก่อน hard delete; ถ้ายังถูกใช้ให้ return `409 MET_RECORD_IN_USE` พร้อม `referencedBy`
+- EOM cancel ส่ง deleted round ids, remaining EOM contexts, restored status และ `worksheetSyncRequired: true`; worksheet ใช้ sync path เดิม.
 
 ## ดูเพิ่มเติม / See Also
 
@@ -66,3 +73,18 @@ Standing rule สำหรับงาน `Delete Record`, cleanup, DB bloat aud
 - [[metsection|Met Section Rule]]
 - [[m17adjustfiringmode|M17 Adjust Firing Mode Rule]]
 - [[shared/issue-snapshot|Issue Snapshot]]
+# Entity history retention (2026-11-15)
+
+`EntityHistoryEvent` retains compact snapshots without foreign keys to operational entities, so deleting Unit/FP/Observer/TGT/CFF does not erase provenance. Only Scenario deletion cascades to history. Creation events are removed as non-operational history; hidden exit, reassignment, and cancellation events remain retained. Subject/time indexes and 20-row cursor paging control read cost.
+
+## Gun Evidence Dispatch Cleanup
+
+- `MissionRoundGunDispatch` เป็น versioned snapshot ต่อ `MissionRound + Unit + FP`; round/CFF delete cascade dispatch.
+- Exact-context Fire Order cancel ลบ dispatch เฉพาะ mission+Unit+FP และรายงาน deleted ids/count แม้คง context อื่น.
+- Direct Firing Sheet delete ใช้ SetNull กับ snapshot เพื่อไม่ลบหลักฐานที่ Gun ได้รับแล้วโดยเงียบ.
+
+## Exact-context Lifecycle Cleanup (2026-11-26)
+
+- Normal cancel ลบ exact `Mission + Unit + FP` เท่านั้น รวม setup/sheet/commands/dispatch/FIRE/alerts ของ context; FP อย่างเดียวไม่พอเมื่อหลาย Unit ใช้ FP เดียว.
+- คง context อื่นและ CFF; last-context cancel จึงคืน mission lifecycle. EOM ปกติเป็น exact pair ส่วน Mass Fire EOM/cancel เป็น group atomic.
+- Legacy owner ไม่ครบต้อง warning/fail closed ห้าม newest/active fallback. Audit read-only: `cd backend && npm run db:audit-mission-flow -- --scenario=<scenarioId> --strict`.

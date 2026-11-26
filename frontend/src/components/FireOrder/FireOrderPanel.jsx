@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import api from '../../utils/api';
 import { useScenario } from '../../context/ScenarioContext';
 import { useAuth } from '../../context/AuthContext';
+import useGunUserAssignments from '../../hooks/useGunUserAssignments';
 import toast from 'react-hot-toast';
 import {
-  CHARGES,
   DEFAULT_FIRE_ORDER_CHARGE,
   DEFAULT_FIRE_ORDER_LOT,
   FIRE_ORDER_EFFECT_FUZE_TYPES,
@@ -23,35 +23,49 @@ import {
   normalizeSpecialInstructions,
   normalizeSpecialInstructionDetails,
   combineFireOrderLotCharge,
-  formatChargeThaiLabel,
   normalizeFireOrderEffectFuze,
   normalizeFireOrderLotCharge,
   normalizeSheafType,
   parseFireOrderLotCharge,
-  LOT_OPTIONS,
 } from '../../utils/military';
 import {
   getFireOrderFiringPointId,
-  getIssuedFireOrderForFiringPoint,
+  getFireOrderFiringUnitId,
+  getIssuedFireOrderForFiringContext,
+  resolveFireOrderFiringUnit,
 } from '../../utils/fireOrderContext';
+import {
+  buildAssignedAdjustingElementOptions,
+  combineIssueLotCharge,
+  getIssueChargeInput,
+  getIssueLotInput,
+  isValidIssueLot,
+  resolveAssignedAdjustingElement,
+} from '../../utils/fireOrderIssueDefaults';
+import NumberAssignedModal from '../common/NumberAssignedModal';
+import { getFiringUnitGunNumbers } from '../../utils/firingUnitGuns';
 
 const DEFAULT_ADJ_LOT_CHARGE = 'LOT A/H CHG 4';
 const DEFAULT_EFFECT_LOT_CHARGE = `${DEFAULT_FIRE_ORDER_LOT} ${DEFAULT_FIRE_ORDER_CHARGE}`;
 
 const EMPTY_FO = {
-  unitToFire: '1ST_PLT',
-  adjustingElement: '#3',
+  unitToFire: 'BATTERY',
+  adjustingElement: '',
   adjustRounds: '1',
   projectileAdj: 'HE',
   lotChgAdj: DEFAULT_ADJ_LOT_CHARGE,
+  adjLot: 'ก',
+  adjCharge: '',
   fuzeAdj: 'QUICK',
   basisForCorrections: 'GFT',
   distribution: 'PARALLEL',
   specialInstructions: [],
   specialInstructionDetails: {},
-  methodOfFireEffect: '2',
+  methodOfFireEffect: '1',
   projectileEffect: 'HE',
   lotChgEffect: DEFAULT_EFFECT_LOT_CHARGE,
+  effectLot: 'ก',
+  effectCharge: '',
   fuzeEffect: 'QUICK',
 };
 
@@ -59,27 +73,6 @@ function combineLegacyLotCharge(lot, charge, fallback = DEFAULT_ADJ_LOT_CHARGE) 
   const nextLot = String(lot || '').trim();
   const nextCharge = String(charge || '').trim();
   return [nextLot, nextCharge].filter(Boolean).join(' ') || fallback;
-}
-
-function splitLegacyLotCharge(value, fallbackLot = 'LOT A/H', fallbackCharge = 'CHG 4') {
-  const text = String(value || '').trim();
-  if (!text) return { lot: fallbackLot, charge: fallbackCharge };
-  const match = text.match(/\bCHG\s*\S+/i);
-  if (!match) return { lot: text || fallbackLot, charge: fallbackCharge };
-  const charge = match[0].toUpperCase().replace(/\s+/g, ' ');
-  const lot = text.replace(match[0], '').trim() || fallbackLot;
-  return { lot, charge };
-}
-
-function replaceLegacyChargeInLotCharge(value, charge, fallback = DEFAULT_ADJ_LOT_CHARGE) {
-  if (!charge) return value || fallback;
-  const { lot } = splitLegacyLotCharge(value);
-  return combineLegacyLotCharge(lot, charge, fallback);
-}
-
-function replaceEffectChargeInLotCharge(value, charge, fallback = DEFAULT_EFFECT_LOT_CHARGE) {
-  const { lot } = parseFireOrderLotCharge(value);
-  return combineFireOrderLotCharge(lot, charge, fallback);
 }
 
 function mapSopFireOrderToIssueDefaults(value = {}) {
@@ -111,13 +104,19 @@ function normalizeRoundCountValue(value, fallback = '') {
 }
 
 function normalizeFireOrderState(value = {}) {
+  const adjLotCharge = parseFireOrderLotCharge(value.lotChgAdj || EMPTY_FO.lotChgAdj);
+  const effectLotCharge = parseFireOrderLotCharge(value.lotChgEffect || EMPTY_FO.lotChgEffect);
   return {
     ...value,
     unitToFire: normalizeUnitToFire(value.unitToFire) || EMPTY_FO.unitToFire,
     distribution: normalizeSheafType(value.distribution) || EMPTY_FO.distribution,
     lotChgAdj: value.lotChgAdj || EMPTY_FO.lotChgAdj,
+    adjLot: getIssueLotInput(value.adjLot || adjLotCharge.lot),
+    adjCharge: getIssueChargeInput(value.adjCharge || adjLotCharge.charge),
     fuzeAdj: normalizeFireOrderEffectFuze(value.fuzeAdj, EMPTY_FO.fuzeAdj),
     lotChgEffect: normalizeFireOrderLotCharge(value.lotChgEffect, EMPTY_FO.lotChgEffect),
+    effectLot: getIssueLotInput(value.effectLot || effectLotCharge.lot),
+    effectCharge: getIssueChargeInput(value.effectCharge || effectLotCharge.charge),
     fuzeEffect: normalizeFireOrderEffectFuze(value.fuzeEffect, EMPTY_FO.fuzeEffect),
     methodOfFireEffect: normalizeRoundCountValue(value.methodOfFireEffect, EMPTY_FO.methodOfFireEffect),
     specialInstructions: normalizeSpecialInstructions(value.specialInstructions),
@@ -194,18 +193,69 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
   const activeMission = missionOverride || scenarioActiveMission;
   const [fo, setFo] = useState(EMPTY_FO);
   const [submitting, setSubmitting] = useState(false);
+  const [issuedMission, setIssuedMission] = useState(null);
   const fireOrderControls = computationSnapshot?.controls || setupDefaults || {};
+  const selectedFiringUnitId = getFireOrderFiringUnitId({
+    firingUnitOverride,
+    computationSnapshot,
+    setupDefaults,
+    mission: activeMission,
+  });
+  const selectedFiringUnit = resolveFireOrderFiringUnit({
+    scenario,
+    firingUnitOverride,
+    computationSnapshot,
+    setupDefaults,
+    mission: activeMission,
+  });
   const fireOrderFiringPointId = getFireOrderFiringPointId({
     computationSnapshot,
     computationSetup: setupDefaults,
     controls: fireOrderControls,
   });
-  const currentPairFireOrder = fireOrderFiringPointId
-    ? getIssuedFireOrderForFiringPoint(activeMission, fireOrderFiringPointId, scenario?.missionFiringPointSetups || [])
-    : activeMission?.fireOrder || null;
+  const currentPairFireOrder = selectedFiringUnitId && fireOrderFiringPointId
+    ? getIssuedFireOrderForFiringContext(
+        activeMission,
+        selectedFiringUnitId,
+        fireOrderFiringPointId,
+        scenario?.missionFiringPointSetups || [],
+      )
+    : null;
+  const isAdjustFireMission = isAdjustFireWarningOrder(activeMission?.cff?.warningOrder);
+  const assignmentFiringUnitId = selectedFiringUnit?.parentFiringUnitId || selectedFiringUnitId;
+  const selectedGunNumbers = useMemo(
+    () => getFiringUnitGunNumbers(selectedFiringUnit),
+    [selectedFiringUnit],
+  );
+  const selectedGunNumberKey = selectedGunNumbers.join('|');
+  const isSplitFiringUnit = Boolean(
+    selectedFiringUnit?.parentFiringUnitId
+    || (scenario?.firingUnits || []).some((unit) => String(unit.parentFiringUnitId || '') === String(selectedFiringUnitId || ''))
+  );
+  const unitToFireOptions = isSplitFiringUnit ? ['BATTERY'] : UNITS_TO_FIRE;
+  const gunUserAssignments = useGunUserAssignments({
+    scenarioId: scenario?.id,
+    firingUnitId: assignmentFiringUnitId,
+    enabled: Boolean(scenario?.id && assignmentFiringUnitId && isAdjustFireMission),
+  });
+  const adjustingElementOptions = useMemo(
+    () => buildAssignedAdjustingElementOptions(
+      gunUserAssignments.assignments.filter((assignment) => selectedGunNumbers.includes(Number(assignment.gunNumber))),
+      assignmentFiringUnitId,
+    ),
+    [assignmentFiringUnitId, gunUserAssignments.assignments, selectedGunNumberKey],
+  );
+
+  useEffect(() => {
+    if (!isSplitFiringUnit) return;
+    setFo((current) => current.unitToFire === 'BATTERY' ? current : { ...current, unitToFire: 'BATTERY' });
+  }, [isSplitFiringUnit, selectedFiringUnitId]);
+  const selectedCharge = getIssueChargeInput(fireOrderControls?.charge);
   const lockedSpecialInstructionValues = getLockedSpecialInstructionValues(fireOrderControls);
   const lockedSpecialInstructionKey = lockedSpecialInstructionValues.join('|');
   const lockedSpecialInstructionSet = new Set(lockedSpecialInstructionValues);
+  const draftContextKey = `${activeMission?.id || ''}:${fireOrderFiringPointId || 'legacy'}:${selectedFiringUnitId || 'legacy-unit'}`;
+  const initializedDraftKeyRef = React.useRef('');
 
   function set(field) { return e => setFo(f => ({ ...f, [field]: e.target.value })); }
 
@@ -259,6 +309,14 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
     }
     const activeTargetNumber = activeMission.targetNumber || activeMission.cff?.targetNumber || '';
     const adjustFireMission = isAdjustFireWarningOrder(activeMission.cff?.warningOrder);
+    if (adjustFireMission && !adjustingElementOptions.some(option => option.value === fo.adjustingElement)) {
+      toast.error('เลือก Gun User ที่ match กับปืนก่อนออก Fire Order');
+      return;
+    }
+    if (!isValidIssueLot(fo.adjLot) || !isValidIssueLot(fo.effectLot)) {
+      toast.error('งวดงานต้องเป็น ก, ข หรือ ค');
+      return;
+    }
     const specialInstructions = mergeSpecialInstructionValues(fo.specialInstructions, lockedSpecialInstructionValues);
     const methodOfFireEffect = normalizeRoundCountValue(fo.methodOfFireEffect);
     const adjustRounds = normalizeRoundCountValue(fo.adjustRounds);
@@ -276,16 +334,24 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
       return;
     }
     const specialInstructionDetails = buildSpecialInstructionDetailsPayload(fo.specialInstructionDetails, specialInstructions);
+    const {
+      adjLot,
+      adjCharge,
+      effectLot,
+      effectCharge,
+      ...fireOrderFields
+    } = fo;
     setSubmitting(true);
     try {
       const payload = {
-        ...fo,
+        ...fireOrderFields,
         unitToFire: normalizeUnitToFire(fo.unitToFire) || EMPTY_FO.unitToFire,
         distribution: normalizeSheafType(fo.distribution) || EMPTY_FO.distribution,
         adjustRounds: adjustFireMission ? adjustRounds : fo.adjustRounds,
         fuzeAdj: normalizeFireOrderEffectFuze(fo.fuzeAdj, EMPTY_FO.fuzeAdj),
         methodOfFireEffect,
-        lotChgEffect: normalizeFireOrderLotCharge(fo.lotChgEffect, EMPTY_FO.lotChgEffect),
+        lotChgAdj: combineIssueLotCharge(adjLot, adjCharge, EMPTY_FO.lotChgAdj),
+        lotChgEffect: combineIssueLotCharge(effectLot, effectCharge, EMPTY_FO.lotChgEffect),
         fuzeEffect: normalizeFireOrderEffectFuze(fo.fuzeEffect, EMPTY_FO.fuzeEffect),
         specialInstructions,
         specialInstructionDetails,
@@ -306,8 +372,7 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
       const { data } = await api.put(`/missions/${activeMission.id}/fire-order`, {
         fireOrder: payload,
       });
-      toast.success('ออกคำสั่งยิงแล้ว (Fire Order Issued)');
-      onSuccess?.(data.fireOrder, data);
+      setIssuedMission(data);
     } catch (err) {
       toast.error(err.response?.data?.error || 'เกิดข้อผิดพลาด');
     } finally {
@@ -317,56 +382,66 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
 
   // Load current fire order into form when mission selected
   React.useEffect(() => {
-    const firingUnitId = firingUnitOverride?.id || activeMission?.cff?.firingUnit?.id;
-    const unit = (scenario?.firingUnits || []).find((item) => item.id === firingUnitId);
-    const unitSop = unit?.sop || scenario?.sop?.units?.[firingUnitId] || {};
+    if (!activeMission?.id) {
+      initializedDraftKeyRef.current = '';
+      setFo(EMPTY_FO);
+      return;
+    }
+    if (initializedDraftKeyRef.current === draftContextKey) return;
+    initializedDraftKeyRef.current = draftContextKey;
+    const unitSop = selectedFiringUnit?.sop || scenario?.sop?.units?.[selectedFiringUnitId] || {};
     const sopFo = compactFireOrderDefaults(mapSopFireOrderToIssueDefaults(unitSop.fireOrder || {}));
-    const setupAdjLotCharge = sopFo.lotChgAdj || EMPTY_FO.lotChgAdj;
-    const setupEffectLotCharge = sopFo.lotChgEffect || EMPTY_FO.lotChgEffect;
     const setupFo = {
       ...EMPTY_FO,
       ...sopFo,
-      ...(setupDefaults?.shell ? { projectileAdj: setupDefaults.shell, projectileEffect: setupDefaults.shell } : {}),
-      ...(setupDefaults?.fuze ? { fuzeAdj: setupDefaults.fuze, fuzeEffect: normalizeFireOrderEffectFuze(setupDefaults.fuze, EMPTY_FO.fuzeEffect) } : {}),
-      ...(setupDefaults?.charge ? {
-        lotChgAdj: replaceLegacyChargeInLotCharge(setupAdjLotCharge, setupDefaults.charge, EMPTY_FO.lotChgAdj),
-        lotChgEffect: replaceEffectChargeInLotCharge(setupEffectLotCharge, setupDefaults.charge, EMPTY_FO.lotChgEffect),
-      } : {}),
+      unitToFire: 'BATTERY',
+      adjustingElement: '',
+      methodOfFireEffect: '1',
+      adjLot: 'ก',
+      effectLot: 'ก',
+      adjCharge: selectedCharge,
+      effectCharge: selectedCharge,
+      lotChgAdj: combineIssueLotCharge('ก', selectedCharge, EMPTY_FO.lotChgAdj),
+      lotChgEffect: combineIssueLotCharge('ก', selectedCharge, EMPTY_FO.lotChgEffect),
+      ...(fireOrderControls?.shell ? { projectileAdj: fireOrderControls.shell, projectileEffect: fireOrderControls.shell } : {}),
+      ...(fireOrderControls?.fuze ? { fuzeAdj: fireOrderControls.fuze, fuzeEffect: normalizeFireOrderEffectFuze(fireOrderControls.fuze, EMPTY_FO.fuzeEffect) } : {}),
     };
     if (currentPairFireOrder) setFo(applySpecialInstructionLocks(normalizeFireOrderState({ ...setupFo, ...currentPairFireOrder }), lockedSpecialInstructionValues));
     else setFo(applySpecialInstructionLocks(normalizeFireOrderState(setupFo), lockedSpecialInstructionValues));
-  }, [activeMission?.id, activeMission?.cff?.firingUnit?.id, currentPairFireOrder, firingUnitOverride?.id, scenario?.id, scenario?.firingUnits, setupDefaults?.charge, setupDefaults?.fuze, setupDefaults?.shell, lockedSpecialInstructionKey]);
+  }, [activeMission?.id, currentPairFireOrder, draftContextKey, scenario?.id, selectedFiringUnit, selectedFiringUnitId, selectedCharge, fireOrderControls?.fuze, fireOrderControls?.shell, lockedSpecialInstructionKey]);
 
-  const canIssue = user.role === 'ADMIN' || user.role === 'FDO';
+  React.useEffect(() => {
+    if (currentPairFireOrder) return;
+    setFo(current => {
+      if (current.adjCharge === selectedCharge && current.effectCharge === selectedCharge) return current;
+      return { ...current, adjCharge: selectedCharge, effectCharge: selectedCharge };
+    });
+  }, [currentPairFireOrder, selectedCharge]);
+
+  React.useEffect(() => {
+    if (currentPairFireOrder || !isAdjustFireMission || gunUserAssignments.loading) return;
+    setFo(current => {
+      const adjustingElement = resolveAssignedAdjustingElement(current.adjustingElement, adjustingElementOptions);
+      return adjustingElement === current.adjustingElement ? current : { ...current, adjustingElement };
+    });
+  }, [adjustingElementOptions, currentPairFireOrder, gunUserAssignments.loading, isAdjustFireMission]);
+
+  const canIssue = ['ADMIN', 'FDO', 'COMPUTER'].includes(user.role);
   const requiresSelectedCharge = Object.prototype.hasOwnProperty.call(fireOrderControls || {}, 'selectedTableKey');
   const hasSelectedCharge = Boolean(fireOrderControls?.charge) && (!requiresSelectedCharge || Boolean(fireOrderControls?.selectedTableKey));
   const activeTargetNumber = activeMission?.targetNumber || activeMission?.cff?.targetNumber || '';
-  const nextTargetNumberPreview = activeTargetNumber || (
-    scenario?.targetPrefix && scenario?.missionCounter != null
-      ? `${scenario.targetPrefix}${scenario.missionCounter}`
-      : 'Assign on Issue'
-  );
-  const isAdjustFireMission = isAdjustFireWarningOrder(activeMission?.cff?.warningOrder);
+  const targetNumberDisplay = activeTargetNumber || 'กำหนดเมื่อยืนยัน';
+  const selectedFiringPoint = scenario?.firingPoints?.find((point) => (
+    String(point.id) === String(fireOrderFiringPointId || '')
+  )) || null;
   const selectedSpecialInstructions = mergeSpecialInstructionValues(fo.specialInstructions, lockedSpecialInstructionValues);
   const selectedSweepZoneOption = selectedSpecialInstructions
     .map(value => getSpecialInstructionOption(value))
     .find(option => option?.exclusiveGroup === 'sweepZone')?.value || '';
-  const effectLotCharge = parseFireOrderLotCharge(fo.lotChgEffect);
-  const chargeEffectOptions = CHARGES.map(charge => formatChargeThaiLabel(charge));
-
-  function setEffectLotCharge(next = {}) {
-    setFo(current => {
-      const currentLotCharge = parseFireOrderLotCharge(current.lotChgEffect);
-      return {
-        ...current,
-        lotChgEffect: combineFireOrderLotCharge(
-          next.lot ?? currentLotCharge.lot,
-          next.charge ?? currentLotCharge.charge,
-          EMPTY_FO.lotChgEffect,
-        ),
-      };
-    });
-  }
+  const hasAssignedAdjustingElement = !isAdjustFireMission
+    || adjustingElementOptions.some(option => option.value === fo.adjustingElement);
+  const canSubmitFireOrder = hasSelectedCharge
+    && hasAssignedAdjustingElement;
 
   return (
     <div className="max-w-3xl">
@@ -378,14 +453,18 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
           <div className="mt-1 text-label">ลบคำสั่งยิงเดิมก่อน หากต้องการออกคำสั่งใหม่</div>
         </div>
       ) : (
-          <form onSubmit={issueFireOrder} className="m-0">
+          <form onSubmit={issueFireOrder} className="fire-order-issue-form m-0">
             <div className="space-y-3">
               {/* 1. Unit to fire */}
               <div className="grid grid-cols-3 gap-2 items-start">
                 <div className="text-xs text-fdc-lime font-bold pt-2">1. Unit to Fire</div>
                 <div className="col-span-2">
                   <select className="select-field" value={fo.unitToFire} onChange={set('unitToFire')} disabled={!canIssue}>
-                    {UNITS_TO_FIRE.map(u => <option key={u} value={u}>{formatUnitToFireLabel(u)}</option>)}
+                    {unitToFireOptions.map(u => (
+                      <option key={u} value={u}>
+                        {formatUnitToFireLabel(u, { firingUnit: selectedFiringUnit })}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -397,7 +476,21 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
                   <div className="col-span-2 grid grid-cols-2 gap-2">
                     <div>
                       <label className="field-label">Element</label>
-                      <input className="input-field" value={fo.adjustingElement} onChange={set('adjustingElement')} disabled={!canIssue} placeholder="#3" />
+                      <select
+                        className="select-field"
+                        value={fo.adjustingElement}
+                        onChange={set('adjustingElement')}
+                        disabled={!canIssue || gunUserAssignments.loading || adjustingElementOptions.length === 0}
+                        aria-describedby="adjusting-element-status"
+                      >
+                        {gunUserAssignments.loading ? <option value="">กำลังโหลด Gun User...</option> : null}
+                        {!gunUserAssignments.loading && adjustingElementOptions.length === 0
+                          ? <option value="">ไม่พบ Gun User ที่ match</option>
+                          : null}
+                        {adjustingElementOptions.map(option => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <label className="field-label">Rounds in adj</label>
@@ -424,15 +517,43 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
                         {PROJECTILES.map(p => <option key={p} value={p}>{formatProjectileLabel(p, { field: 'thai', includeEnglish: true })}</option>)}
                       </select>
                     </div>
-                    <div>
-                      <label className="field-label">Lot/Charge (adj)</label>
-                      <input className="input-field" value={fo.lotChgAdj} onChange={set('lotChgAdj')} disabled={!canIssue} />
+                    <div className="fire-order-ammunition-grid col-span-2 grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="field-label">งวดงาน</label>
+                        <input
+                          className="input-field"
+                          value={fo.adjLot}
+                          maxLength={1}
+                          onChange={(event) => setFo(current => ({ ...current, adjLot: event.target.value.trim().slice(0, 1) }))}
+                          disabled={!canIssue}
+                          placeholder="ก"
+                          aria-invalid={!isValidIssueLot(fo.adjLot)}
+                        />
+                      </div>
+                      <div>
+                        <label className="field-label">ส่วนบรรจุ</label>
+                        <input
+                          className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-amber"
+                          value={fo.adjCharge}
+                          readOnly
+                          aria-readonly="true"
+                          placeholder="—"
+                          title="ค่า CHG จาก Primary Computation"
+                        />
+                      </div>
                     </div>
                     <div>
                       <label className="field-label">Fuze (adj)</label>
                       <select className="select-field" value={fo.fuzeAdj} onChange={set('fuzeAdj')} disabled={!canIssue}>
                         {FIRE_ORDER_EFFECT_FUZE_TYPES.map(f => <option key={f} value={f}>{formatFuzeLabel(f)}</option>)}
                       </select>
+                    </div>
+                    <div id="adjusting-element-status" className="flex items-end text-label font-bold text-fdc-muted" role="status">
+                      {gunUserAssignments.loading
+                        ? 'กำลังตรวจ Gun User assignment...'
+                        : adjustingElementOptions.length === 0
+                          ? 'ต้อง match Gun User กับปืนในหน่วยนี้ก่อน'
+                          : `${adjustingElementOptions.length} ปืนพร้อมเลือก`}
                     </div>
                   </div>
                 ) : (
@@ -539,7 +660,7 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
                     value={fo.methodOfFireEffect}
                     onChange={set('methodOfFireEffect')}
                     disabled={!canIssue}
-                    placeholder="2"
+                    placeholder="1"
                   />
                   <span className="font-numeric text-detail font-bold uppercase text-fdc-muted">ROUND(S)</span>
                 </div>
@@ -558,28 +679,29 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
               {/* 8. Ammunition lot and charge in effect */}
               <div className="grid grid-cols-3 gap-2 items-center">
                 <div className="text-xs text-fdc-lime font-bold">8. Lot/Charge in Effect</div>
-                <div className="col-span-2 grid grid-cols-2 gap-2">
+                <div className="fire-order-ammunition-grid col-span-2 grid grid-cols-2 gap-2">
                   <div>
                     <label className="field-label">งวดงาน</label>
-                    <select
-                      className="select-field"
-                      value={effectLotCharge.lot}
-                      onChange={(event) => setEffectLotCharge({ lot: event.target.value })}
+                    <input
+                      className="input-field"
+                      value={fo.effectLot}
+                      maxLength={1}
+                      onChange={(event) => setFo(current => ({ ...current, effectLot: event.target.value.trim().slice(0, 1) }))}
                       disabled={!canIssue}
-                    >
-                      {LOT_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}
-                    </select>
+                      placeholder="ก"
+                      aria-invalid={!isValidIssueLot(fo.effectLot)}
+                    />
                   </div>
                   <div>
                     <label className="field-label">ส่วนบรรจุ</label>
-                    <select
-                      className="select-field"
-                      value={effectLotCharge.charge}
-                      onChange={(event) => setEffectLotCharge({ charge: event.target.value })}
-                      disabled={!canIssue}
-                    >
-                      {chargeEffectOptions.map(option => <option key={option} value={option}>{option}</option>)}
-                    </select>
+                    <input
+                      className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-amber"
+                      value={fo.effectCharge}
+                      readOnly
+                      aria-readonly="true"
+                      placeholder="—"
+                      title="ค่า CHG จาก Primary Computation"
+                    />
                   </div>
                 </div>
               </div>
@@ -597,7 +719,7 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
               {/* 10. Target number (auto) */}
               <div className="grid grid-cols-3 gap-2 items-center">
                 <div className="text-xs text-fdc-lime font-bold">10. Target Number</div>
-                <div className="col-span-2 data-value text-lg">{nextTargetNumberPreview}</div>
+                <div className="col-span-2 data-value text-lg">{targetNumberDisplay}</div>
               </div>
 
             </div>
@@ -606,14 +728,44 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
               <button
                 className="btn-primary w-full mt-4"
                 type="submit"
-                disabled={submitting || !hasSelectedCharge}
-                title={!hasSelectedCharge ? 'เลือก CHG ก่อนออก Fire Order' : undefined}
+                disabled={submitting || !canSubmitFireOrder}
+                title={!hasSelectedCharge
+                  ? 'เลือก CHG ก่อนออก Fire Order'
+                  : !hasAssignedAdjustingElement
+                    ? 'ต้อง match Gun User กับปืนก่อน'
+                    : undefined}
               >
                 {submitting ? 'กำลังออกคำสั่ง...' : '⚡ ออกคำสั่งยิง (Issue Fire Order)'}
               </button>
             )}
           </form>
       )}
+      <NumberAssignedModal
+        open={Boolean(issuedMission)}
+        onClose={() => {
+          const committedMission = issuedMission;
+          if (!committedMission) return;
+          setIssuedMission(null);
+          onSuccess?.(committedMission.fireOrder, committedMission);
+        }}
+        kind="TGT"
+        assignedNumber={issuedMission?.targetNumber || issuedMission?.cff?.targetNumber}
+        details={[
+          { label: 'CFF', value: issuedMission?.cffNumber ? `CFF #${issuedMission.cffNumber}` : '' },
+          {
+            label: 'หน่วย / ที่ตั้งยิง',
+            value: [selectedFiringUnit?.unitName || selectedFiringUnit?.name, selectedFiringPoint?.name]
+              .filter(Boolean)
+              .join(' · '),
+          },
+          {
+            label: 'Unit to Fire',
+            value: issuedMission?.fireOrder?.unitToFire
+              ? formatUnitToFireLabel(issuedMission.fireOrder.unitToFire, { firingUnit: selectedFiringUnit })
+              : '',
+          },
+        ]}
+      />
     </div>
   );
 }

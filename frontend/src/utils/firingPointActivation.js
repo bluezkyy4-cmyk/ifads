@@ -1,6 +1,7 @@
 import api from './api';
 import { computeSafetyDiagram, resolveSafetyPointAol } from '../components/Safety/safetyMath';
 import { executeSafetyBlockSnapshot, getSafetyTRuntime } from '../components/Safety/SafetyPanel';
+import { buildFiringPointActivationLayPatch } from './firingPointLay';
 
 export function stripSafetyTransient(config) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) return config;
@@ -18,11 +19,13 @@ export function stripSafetyTransient(config) {
 export async function activateFiringPointWithSafety({
   scenario,
   point,
+  firingUnitId = '',
   updateSafetyConfig,
   primaryCharge = '',
   primaryRangeKContext = null,
 }) {
-  if (!scenario?.id || !point?.id || !point?.firingUnitId) {
+  const activeFiringUnitId = String(firingUnitId || point?.firingUnitId || '');
+  if (!scenario?.id || !point?.id || !activeFiringUnitId) {
     throw new Error('Firing Point ไม่ครบ');
   }
 
@@ -32,13 +35,11 @@ export async function activateFiringPointWithSafety({
   const hasSafetyArea = corners.length === 4;
   const aolResolution = resolveSafetyPointAol(point, corners, scenario?.safetyConfig);
   const selectedAol = aolResolution.activeAol;
+  const selectedUnit = (scenario?.firingUnits || []).find((unit) => String(unit.id) === activeFiringUnitId) || null;
   if (hasSafetyArea && selectedAol == null) {
     throw new Error(aolResolution.invalidReason || 'INVALID GTL');
   }
-  const activePointPatch = {
-    deflection: 4400,
-    ...(selectedAol != null ? { azimuthOfLay: selectedAol } : {}),
-  };
+  const activePointPatch = buildFiringPointActivationLayPatch({ point, firingUnit: selectedUnit, selectedAol });
   const activePayload = {
     firingPointId: point.id,
     ...activePointPatch,
@@ -53,7 +54,7 @@ export async function activateFiringPointWithSafety({
     deflection: patchedPoint.deflection ?? null,
   };
 
-  await api.put(`/firing-units/${point.firingUnitId}/active-firing-point`, activePayload);
+  await api.put(`/firing-units/${activeFiringUnitId}/active-firing-point`, activePayload);
 
   let nextSafetyConfig = stripSafetyTransient(scenario?.safetyConfig);
   let diagram = null;
@@ -63,14 +64,14 @@ export async function activateFiringPointWithSafety({
       const savedConfig = await updateSafetyConfig({
         ...nextSafetyConfig,
         corners,
-        gunId: point.firingUnitId,
+        gunId: activeFiringUnitId,
         firingPointId: point.id,
         diagram,
       }, { silent: true });
       nextSafetyConfig = savedConfig || {
         ...nextSafetyConfig,
         corners,
-        gunId: point.firingUnitId,
+        gunId: activeFiringUnitId,
         firingPointId: point.id,
         diagram,
       };
@@ -82,7 +83,7 @@ export async function activateFiringPointWithSafety({
   const patchedScenario = {
     ...scenario,
     firingUnits: (scenario?.firingUnits || []).map((item) => (
-      String(item.id) === String(point.firingUnitId)
+      String(item.id) === activeFiringUnitId
         ? { ...item, ...activeUnitSnapshot }
         : item
     )),
@@ -97,7 +98,7 @@ export async function activateFiringPointWithSafety({
   if (diagram && primaryCharge && updateSafetyConfig) {
     const runtime = getSafetyTRuntime({
       scenario: patchedScenario,
-      selectedGunId: point.firingUnitId,
+      selectedGunId: activeFiringUnitId,
       selectedFiringPointId: point.id,
       primaryCharge,
       primaryRangeKContext,
@@ -108,7 +109,7 @@ export async function activateFiringPointWithSafety({
         await executeSafetyBlockSnapshot({
           scenario: patchedScenario,
           updateSafetyConfig,
-          selectedGunId: point.firingUnitId,
+          selectedGunId: activeFiringUnitId,
           selectedFiringPointId: point.id,
           primaryCharge,
           primaryRangeKContext,

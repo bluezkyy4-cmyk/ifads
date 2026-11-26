@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ClipboardList, Edit3, Trash2 } from 'lucide-react';
 import { formatScenarioGridCoord } from '../../utils/military';
+import GridCoordinateInput from '../common/GridCoordinateInput';
 
 const TPQ36_FIRE_TYPES = ['ปรับการยิง', 'ยิงหาผล', 'ยิงซ้ำ', 'จบภารกิจ'];
 const TPQ36_LIFECYCLE_FIRE_TYPES = new Set(['ยิงซ้ำ', 'จบภารกิจ']);
@@ -51,25 +52,21 @@ function BurstGridCell({ row, disabled, onChange, numeric = false }) {
   const isLifecycle = TPQ36_LIFECYCLE_FIRE_TYPES.has(row?.fireType || 'ปรับการยิง');
   return (
     <div className="tpq36-burst-input-grid">
-      <input
+      <GridCoordinateInput
         className="input-field text-xs font-numeric"
-        type={numeric ? 'number' : 'text'}
-        inputMode={numeric ? 'numeric' : undefined}
         value={row?.burstEasting ?? ''}
         disabled={disabled || isLifecycle}
-        onChange={(event) => onChange?.({ burstEasting: event.target.value })}
+        onValueChange={(value) => onChange?.({ burstEasting: value })}
         placeholder="E"
-        aria-label="พิกัดตำบลระเบิด Easting"
+        ariaLabel="พิกัดตำบลระเบิด Easting"
       />
-      <input
+      <GridCoordinateInput
         className="input-field text-xs font-numeric"
-        type={numeric ? 'number' : 'text'}
-        inputMode={numeric ? 'numeric' : undefined}
         value={row?.burstNorthing ?? ''}
         disabled={disabled || isLifecycle}
-        onChange={(event) => onChange?.({ burstNorthing: event.target.value })}
+        onValueChange={(value) => onChange?.({ burstNorthing: value })}
         placeholder="N"
-        aria-label="พิกัดตำบลระเบิด Northing"
+        ariaLabel="พิกัดตำบลระเบิด Northing"
       />
     </div>
   );

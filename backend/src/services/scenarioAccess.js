@@ -1,4 +1,4 @@
-const STAFF_ROLES = new Set(['ADMIN', 'FDO', 'COMPUTER', 'HCO']);
+const STAFF_ROLES = new Set(['ADMIN', 'FDO', 'COMMANDER', 'COMPUTER', 'HCO']);
 
 async function canAccessScenario(prisma, user, scenarioId) {
   const normalizedScenarioId = String(scenarioId || '');

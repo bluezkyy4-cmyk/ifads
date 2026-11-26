@@ -1,5 +1,11 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+
+const ModalHeaderSlotContext = createContext(null);
+
+export function useModalHeaderSlot() {
+  return useContext(ModalHeaderSlotContext);
+}
 
 const openModalStack = [];
 let savedBodyOverflow = [];
@@ -39,22 +45,9 @@ function getFocusableElements(panel) {
   ));
 }
 
-// variant: 'hud-right' | 'hud-center' | 'hud-fullscreen'
-// position (legacy): 'right' | 'center' — mapped to variant if variant not provided
-export default function Modal({
-  open, onClose, title, children,
-  position = 'center',
-  variant,
-  panelClassName = '', panelStyle = {},
-  showBackdrop = true,
-  headerContent = null, headerActions = null,
-  accessible = false, ariaLabel,
-  bodyClassName = '',
-}) {
-  const panelRef = useRef(null);
+export function useModalSurface({ open, onClose, panelRef, accessible = true }) {
   const tokenRef = useRef({});
   const onCloseRef = useRef(onClose);
-  const titleId = useId();
   onCloseRef.current = onClose;
 
   useEffect(() => {
@@ -114,7 +107,27 @@ export default function Modal({
         returnFocus.focus({ preventScroll: true });
       }
     };
-  }, [open, accessible]);
+  }, [open, accessible, panelRef]);
+}
+
+// variant: 'hud-right' | 'hud-center' | 'hud-fullscreen'
+// position (legacy): 'right' | 'center' — mapped to variant if variant not provided
+export default function Modal({
+  open, onClose, title, children,
+  position = 'center',
+  variant,
+  panelClassName = '', panelStyle = {},
+  showBackdrop = true,
+  headerContent = null, headerActions = null,
+  accessible = false, ariaLabel,
+  bodyClassName = '',
+  dismissOnPanelClick = false,
+}) {
+  const panelRef = useRef(null);
+  const titleId = useId();
+  const [headerSlot, setHeaderSlot] = useState(null);
+  const setHeaderSlotRef = useCallback((node) => setHeaderSlot(node), []);
+  useModalSurface({ open, onClose, panelRef, accessible });
 
   if (!open) return null;
 
@@ -137,6 +150,7 @@ export default function Modal({
                              'hud-anim-center';
 
   return createPortal(
+    <ModalHeaderSlotContext.Provider value={headerSlot}>
     <div className={shellClass}>
       {showBackdrop && (
         <div
@@ -152,7 +166,8 @@ export default function Modal({
         aria-label={accessible ? ariaLabel : undefined}
         aria-labelledby={accessible && !ariaLabel ? titleId : undefined}
         tabIndex={accessible ? -1 : undefined}
-        className={`hud-modal-bg ${animClass} ${panelBase} ${panelClassName}`.trim()}
+        className={`hud-modal-bg ${animClass} ${panelBase} ${dismissOnPanelClick ? 'cursor-pointer' : ''} ${panelClassName}`.trim()}
+        onClick={dismissOnPanelClick ? onClose : undefined}
         style={{
           border: '1px solid rgba(42,61,28,0.65)',
           boxShadow: '0 0 40px rgba(74,99,32,0.20), 0 0 0 1px rgba(196,151,42,0.10), inset 0 0 60px rgba(0,0,0,0.25)',
@@ -177,21 +192,25 @@ export default function Modal({
 
         {/* Header */}
         <div
-          className="relative z-[1] flex items-center justify-between px-4 py-2.5 flex-shrink-0"
+          className="hud-modal-header relative z-[1] flex items-center justify-between px-4 py-2.5 flex-shrink-0"
           style={{ borderBottom: '1px solid rgba(196,151,42,0.25)', background: 'rgba(0,0,0,0.20)' }}
         >
-          <div id={accessible ? titleId : undefined} className="min-w-0 flex-1">
+          <div id={accessible ? titleId : undefined} className="hud-modal-header-title min-w-0 flex-1">
             {headerContent || (
               <span className="font-condensed text-label tracking-widest uppercase text-fdc-yellow">
                 ▶ {title}
               </span>
             )}
           </div>
-          <div className="ml-3 flex items-center gap-2 flex-shrink-0">
+          <div ref={setHeaderSlotRef} className="hud-modal-header-slot min-w-0" />
+          <div className="hud-modal-header-actions ml-3 flex items-center gap-2 flex-shrink-0">
             {headerActions}
             <button
               type="button"
-              onClick={onClose}
+              onClick={(event) => {
+                event.stopPropagation();
+                onClose?.();
+              }}
               className={`text-fdc-muted hover:text-fdc-amber text-base leading-none px-1 transition-colors ${accessible ? 'min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-amber' : ''}`.trim()}
               aria-label="Close"
             >
@@ -205,7 +224,8 @@ export default function Modal({
           {children}
         </div>
       </div>
-    </div>,
+    </div>
+    </ModalHeaderSlotContext.Provider>,
     document.body
   );
 }

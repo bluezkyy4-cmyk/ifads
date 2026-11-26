@@ -5,11 +5,14 @@ import { useTheme } from '../hooks/useTheme';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 import DtgText from '../components/common/DtgText';
+import GridCoordinateInput from '../components/common/GridCoordinateInput';
+import AdminMemberModal from '../components/admin/AdminMemberModal';
 
-const ROLE_COLOR = { ADMIN: 'text-fdc-amber', FDO: 'text-blue-400', COMPUTER: 'text-fdc-lime', HCO: 'text-purple-400', GUN: 'text-orange-300', OBSERVER: 'text-cyan-300' };
+const ROLE_COLOR = { ADMIN: 'text-fdc-amber', FDO: 'text-blue-400', COMMANDER: 'text-lime-200', COMPUTER: 'text-fdc-lime', HCO: 'text-purple-400', GUN: 'text-orange-300', OBSERVER: 'text-cyan-300' };
 const ROLE_BG    = {
   ADMIN:    'bg-fdc-yellow/10 border-fdc-yellow/40',
   FDO:      'bg-blue-900/20 border-blue-700/40',
+  COMMANDER:'bg-lime-900/20 border-lime-500/50',
   COMPUTER: 'bg-fdc-olive/20 border-fdc-olive/50',
   HCO:      'bg-purple-900/20 border-purple-700/40',
   GUN:      'bg-orange-900/20 border-orange-700/40',
@@ -22,7 +25,9 @@ export default function ScenarioListPage() {
   const navigate = useNavigate();
   const [scenarios, setScenarios] = useState([]);
   const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ name: '', llhcEasting: 300000, llhcNorthing: 0, azimuthOfLay: 3200, gunAltitude: 0, targetPrefix: 'AA' });
+  const [showMemberAdmin, setShowMemberAdmin] = useState(false);
+  const [form, setForm] = useState({ name: '', llhcEasting: '3000', llhcNorthing: '0000', azimuthOfLay: 3200, gunAltitude: 0, targetPrefix: 'AA' });
+  const commanderMode = user.role === 'COMMANDER';
 
   useEffect(() => {
     api.get('/scenarios').then(r => setScenarios(r.data)).catch(() => toast.error('โหลด scenario ไม่ได้'));
@@ -82,8 +87,8 @@ export default function ScenarioListPage() {
             <div className="text-xs text-fdc-muted">{user.username}</div>
           </div>
           {user.role === 'ADMIN' && (
-            <button className="btn-secondary text-xs py-1.5" onClick={() => navigate('/admin')}>
-              Admin
+            <button className="btn-secondary min-h-11 text-xs" onClick={() => setShowMemberAdmin(true)}>
+              ADMIN
             </button>
           )}
           <button
@@ -124,11 +129,11 @@ export default function ScenarioListPage() {
               <h2 className="text-sm font-bold tracking-widest uppercase text-fdc-yellow"
                 style={{ fontFamily: 'var(--font-family-heading)' }}
               >
-                ▶ Scenarios / ภารกิจฝึก
+                ▶ {commanderMode ? 'COMMANDER ENTITY SCENARIOS' : 'Scenarios / ภารกิจฝึก'}
               </h2>
               <p className="text-xs text-fdc-muted mt-0.5">{scenarios.length} รายการ</p>
             </div>
-            {(user.role === 'ADMIN' || user.role === 'FDO') && (
+            {['ADMIN', 'FDO', 'COMPUTER'].includes(user.role) && (
               <button className="btn-primary text-xs py-1.5" onClick={() => setShowCreate(!showCreate)}>
                 {showCreate ? '✕ ยกเลิก' : '+ สร้าง Scenario ใหม่'}
               </button>
@@ -146,11 +151,11 @@ export default function ScenarioListPage() {
                 </div>
                 <div>
                   <label className="field-label">มุมซ้ายล่าง Easting (ม.)</label>
-                  <input className="input-field" type="number" value={form.llhcEasting} onChange={e => setForm(f => ({...f, llhcEasting: e.target.value}))} />
+                  <GridCoordinateInput className="input-field" value={form.llhcEasting} onValueChange={(value) => setForm((current) => ({ ...current, llhcEasting: value }))} />
                 </div>
                 <div>
                   <label className="field-label">มุมซ้ายล่าง Northing (ม.)</label>
-                  <input className="input-field" type="number" value={form.llhcNorthing} onChange={e => setForm(f => ({...f, llhcNorthing: e.target.value}))} />
+                  <GridCoordinateInput className="input-field" value={form.llhcNorthing} onValueChange={(value) => setForm((current) => ({ ...current, llhcNorthing: value }))} placeholder="0000" />
                 </div>
                 <div>
                   <label className="field-label">Azimuth of Lay (มิล)</label>
@@ -188,7 +193,7 @@ export default function ScenarioListPage() {
               {scenarios.map(s => (
                 <button
                   key={s.id}
-                  onClick={() => navigate(`/scenario/${s.id}`)}
+                  onClick={() => navigate(commanderMode ? `/commander/scenario/${s.id}/entity` : `/scenario/${s.id}`)}
                   className="w-full hud-panel text-left hover:border-fdc-olive/70 transition-all duration-150 group p-3"
                 >
                   <div className="flex items-start justify-between gap-4">
@@ -219,6 +224,14 @@ export default function ScenarioListPage() {
           )}
         </div>
       </div>
+
+      {user.role === 'ADMIN' && (
+        <AdminMemberModal
+          open={showMemberAdmin}
+          onClose={() => setShowMemberAdmin(false)}
+          scenarios={scenarios}
+        />
+      )}
     </div>
   );
 }

@@ -9,11 +9,15 @@ import AdminPage from './pages/AdminPage';
 import GunlineMobilePage from './pages/GunlineMobilePage';
 import ObserverPage from './pages/ObserverPage';
 import XoPage from './pages/XoPage';
+import CommanderEntityPage from './pages/CommanderEntityPage';
+import CffRequestAlertOverlay from './components/common/CffRequestAlertOverlay';
+import { CffAlertSurfaceProvider } from './context/CffAlertSurfaceContext';
 
 function roleHomePath(role) {
   if (role === 'GUN') return '/gunline';
   if (role === 'OBSERVER') return '/observer';
   if (role === 'XO') return '/xo';
+  if (role === 'COMMANDER') return '/commander';
   return '/';
 }
 
@@ -30,6 +34,7 @@ function RoleHome() {
   if (user?.role === 'GUN') return <Navigate to="/gunline" replace />;
   if (user?.role === 'OBSERVER') return <Navigate to="/observer" replace />;
   if (user?.role === 'XO') return <Navigate to="/xo" replace />;
+  if (user?.role === 'COMMANDER') return <Navigate to="/commander" replace />;
   return <ScenarioListPage />;
 }
 
@@ -41,6 +46,8 @@ function AppRoutes() {
       <Route path="/gunline" element={<ProtectedRoute roles={['GUN']}><GunlineMobilePage /></ProtectedRoute>} />
       <Route path="/observer" element={<ProtectedRoute roles={['OBSERVER']}><ObserverPage /></ProtectedRoute>} />
       <Route path="/xo" element={<ProtectedRoute roles={['XO']}><XoPage /></ProtectedRoute>} />
+      <Route path="/commander" element={<ProtectedRoute roles={['COMMANDER']}><ScenarioListPage /></ProtectedRoute>} />
+      <Route path="/commander/scenario/:id/entity" element={<ProtectedRoute roles={['COMMANDER']}><CommanderEntityPage /></ProtectedRoute>} />
       <Route path="/scenario/:id" element={<ProtectedRoute roles={['ADMIN', 'FDO', 'COMPUTER', 'HCO']}><ScenarioPage /></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute roles={['ADMIN']}><AdminPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -51,10 +58,13 @@ function AppRoutes() {
 export default function App() {
   return (
     <AuthProvider>
-      <Toaster position="top-right" toastOptions={{
-        style: { background: '#1f2a12', color: '#c8b89a', border: '1px solid #4a5e3a', fontFamily: 'var(--font-family-body)' },
-      }} />
-      <AppRoutes />
+      <CffAlertSurfaceProvider>
+        <Toaster position="top-right" toastOptions={{
+          style: { background: '#1f2a12', color: '#c8b89a', border: '1px solid #4a5e3a', fontFamily: 'var(--font-family-body)' },
+        }} />
+        <CffRequestAlertOverlay />
+        <AppRoutes />
+      </CffAlertSurfaceProvider>
     </AuthProvider>
   );
 }

@@ -1,8 +1,10 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
+import { invalidateFiringTableCache } from '../utils/firingTableRepository';
 import toast from 'react-hot-toast';
 import { getFiringTableColumnLabel } from '../utils/firingTableLabels';
+import UserApprovalPanel from '../components/admin/UserApprovalPanel';
 
 function formatValue(value) {
   return value == null || value === '' ? '—' : String(value);
@@ -19,7 +21,7 @@ function getColumnWidth(columns) {
 
 export default function AdminPage() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('firing-tables');
+  const [activeTab, setActiveTab] = useState('user-approval');
   const [tables, setTables] = useState([]);
   const [selected, setSelected] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -155,6 +157,7 @@ export default function AdminPage() {
       const { data } = await api.post('/firing-tables/upload-csv', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+      invalidateFiringTableCache();
       setTables(prev => [...prev, data]);
       toast.success('Upload สำเร็จ: ' + data.name);
       setNewForm({ name: '', weaponType: '', charge: '' });
@@ -169,6 +172,7 @@ export default function AdminPage() {
   async function deleteTable(id) {
     if (!confirm('ลบ Firing Table นี้?')) return;
     await api.delete(`/firing-tables/${id}`);
+    invalidateFiringTableCache();
     setTables(prev => prev.filter(t => t.id !== id));
     if (selected?.id === id) setSelected(null);
     toast.success('ลบแล้ว');
@@ -413,6 +417,13 @@ export default function AdminPage() {
       <div className="mb-4 flex flex-wrap gap-2">
         <button
           type="button"
+          className={`btn-secondary text-xs ${activeTab === 'user-approval' ? 'border-fdc-yellow text-fdc-yellow' : ''}`}
+          onClick={() => setActiveTab('user-approval')}
+        >
+          User Approval
+        </button>
+        <button
+          type="button"
           className={`btn-secondary text-xs ${activeTab === 'firing-tables' ? 'border-fdc-yellow text-fdc-yellow' : ''}`}
           onClick={() => setActiveTab('firing-tables')}
         >
@@ -440,6 +451,8 @@ export default function AdminPage() {
           XO Users
         </button>
       </div>
+
+      {activeTab === 'user-approval' && <UserApprovalPanel scenarios={scenarios} />}
 
       {activeTab === 'firing-tables' && (
       <>

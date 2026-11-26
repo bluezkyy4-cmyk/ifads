@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import {
   Activity,
   BarChart3,
+  Check,
   CheckCircle2,
   ClipboardList,
   Crosshair,
@@ -10,9 +12,16 @@ import {
   EyeOff,
   FileText,
   Info,
+  GitMerge,
+  MapPinOff,
   Maximize2,
+  Minimize2,
   Plus,
   RadioTower,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  ScrollText,
   Send,
   ShieldCheck,
   Table2,
@@ -21,13 +30,18 @@ import {
 } from 'lucide-react';
 import { CHARGES, expandScenarioGridCoord, expressRange10m, formatChargeCanonicalLabel, formatFiringUnitName, formatFuzeLabel, formatProjectileLabel, formatScenarioGridCoord, missionDisplayName, pol, PROJECTILES, WARNING_ORDERS } from '../../utils/military';
 import api from '../../utils/api';
+import GridCoordinateInput from '../common/GridCoordinateInput';
 import { getCorrectionDisplayName } from '../../utils/correctionIdentity';
 import { formatDtgParts, formatDtgStamp } from '../../utils/dtg';
 import { CORRECTION_MODE_MET_TO_TARGET, CORRECTION_MODE_MET_VE, useMissionComputation } from '../../hooks/useMissionComputation';
 import {
+  getIssuedFireOrderForFiringContext,
   getIssuedFireOrderForFiringPoint,
+  getMissionSetupForFiringContext,
+  missionHasIssuedFireOrderForFiringContext,
   missionHasIssuedFireOrderForFiringPoint,
 } from '../../utils/fireOrderContext';
+import { computeBatteryMvv } from '../../utils/firingUnitGuns';
 import {
   ADJUST_FIRE_METHOD_M17,
   ADJUST_FIRE_METHOD_NONE,
@@ -37,22 +51,58 @@ import {
   resolveAdjustFireMethodForMission,
 } from '../../utils/adjustFireMethod';
 import { useScenario } from '../../context/ScenarioContext';
+import { useCffAlertSurface } from '../../context/CffAlertSurfaceContext';
 import { activateFiringPointWithSafety } from '../../utils/firingPointActivation';
+import { applyDualEntityActivation, resolveEntityActivationContext } from '../../utils/entityActivation';
 import LazyZDiagram from '../ComputationPanel/LazyZDiagram';
 import FiringChart from '../FiringChart/FiringChart';
 import M17AdjustFiringPanel from '../M17/M17AdjustFiringPanel';
 import M17Board from '../M17/M17PlottingBoard';
 import SpecialCorrectionPanel from '../SpecialCorrection/SpecialCorrectionPanel';
 import UnitDetailManager from '../CFF/UnitDetailManager';
+import FiringUnitManager from '../CFF/FiringUnitManager';
 import { buildSpecialCorrectionSummary, isSpecialFiringPointStale } from '../SpecialCorrection/savedBatch';
 import DtgText from '../common/DtgText';
-import Modal from '../common/Modal';
+import Modal, { useModalSurface } from '../common/Modal';
 import './HubSummaryModal.css';
 import DA3677Detail from '../MetCorrection/DA3677Detail';
 import DA4200Sheet from '../MetCorrection/DA4200Sheet';
 import { buildMetCorrectionRecord, buildMetRecordPayload, computeMetCorrection, firstPresent, getMissionChtRg } from '../MetCorrection/metCorrectionEngine';
 import SafetyPanel, { executeSafetyBlockSnapshot, getSafetyTRuntime, SafetyTPreview } from '../Safety/SafetyPanel';
 import { computeSafetyDiagram, parseManualSafetyAol, resolveSafetyPointAol } from '../Safety/safetyMath';
+import { formatGunlineShotProgressLabel } from '../../utils/gunlineShotProgress';
+import {
+  buildGunlineSimulationPreferenceKey,
+  getDualGunlineSimulationState,
+  gunlineRowAssignmentClass,
+  readGunlineSimulationPreference,
+  writeGunlineSimulationPreference,
+} from '../../utils/gunlineSimulation';
+import { resolveFiringPointLayValue } from '../../utils/firingPointLay';
+import {
+  canCancelEndOfMission as canUserCancelEndOfMission,
+  endOfMissionActionKey,
+  endOfMissionLifecycleForFireOrder,
+  pairHasEndOfMission,
+} from '../../utils/endOfMission';
+import {
+  getFireStationOwnerIds,
+  getFireStationOwners,
+  resolveMirroredWorkspaceContext,
+} from '../../utils/fdoWorkspace';
+import { shouldShowNewCffAttention } from '../../utils/cffAttention';
+import { resolveDualSelectedMissionIds } from '../../utils/dualMissionSelection';
+import {
+  firingUnitsForStationScope,
+  hubFiringUnitScope,
+  includesFiringUnit,
+} from '../../utils/fdcFiringUnitScope';
+import UnitActivityLogViewer from '../Log/UnitActivityLogViewer';
+import MassFireOrderPanel from '../FireOrder/MassFireOrderPanel';
+import { hierarchyDescendantIds } from '../../utils/fdcHierarchy';
+import { captureComputationSnapshot, massFireWorkspaceFingerprint } from '../../utils/computationSnapshot';
+import { createRefreshQueue } from '../../utils/refreshQueue';
+import { gunlineStatusEventMatchesContext } from '../../utils/gunlineStatusRefresh';
 
 const STATUS_LABEL = {
   PENDING: 'PENDING',
@@ -70,6 +120,7 @@ const MET_LABEL = {
 };
 
 const HUB_MANUAL_TARGET_RECORD_TYPE = 'manual-target-position';
+const HUB_CHART_ENTITY_TYPES = ['OB', 'GP', 'OP', 'KP', 'TARGET', 'TGT', 'FP'];
 
 function valueOrDash(value) {
   if (value === '' || value == null) return '—';
@@ -350,31 +401,102 @@ function formatLineCoord(baseValue, lineOffset) {
   return formatScenarioGridCoord(base + lineOffset * 100, baseValue);
 }
 
-function HubPanel({ title, icon: Icon, actionLabel = 'FOCUS', onAction, actionDisabled = false, children, className = '', headerAddon = null, headerActions = null }) {
+function HubPanel({
+  title,
+  icon: Icon,
+  onTitleClick = null,
+  titleActionLabel = '',
+  actionLabel = 'FOCUS',
+  onAction,
+  actionDisabled = false,
+  children,
+  className = '',
+  headerAddon = null,
+  headerActions = null,
+  expandable = true,
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const panelRef = useRef(null);
+  const titleId = useId();
+  const modalOpen = expandable && expanded;
+  useModalSurface({
+    open: modalOpen,
+    onClose: () => setExpanded(false),
+    panelRef,
+    accessible: true,
+  });
+
   return (
-    <section className={`hub-panel ${className}`}>
-      <div className="hub-panel-corners" />
-      <div className="hub-panel-corners-br" />
-      <div className="hub-panel-header">
-        <div className="hub-panel-title">
-          {Icon && <Icon size={14} strokeWidth={1.8} />}
-          <span>{title}</span>
-        </div>
-        {headerAddon}
-        {(onAction || headerActions) && (
-          <div className="hub-panel-actions">
-            {onAction && (
-              <button className="hub-panel-action" onClick={onAction} title={actionLabel} disabled={actionDisabled}>
-                <Maximize2 size={12} strokeWidth={2} />
-                <span>{actionLabel}</span>
+    <>
+      {modalOpen && createPortal(
+        <div
+          className="hub-panel-expand-backdrop"
+          aria-hidden="true"
+          onClick={() => setExpanded(false)}
+        />,
+        document.body,
+      )}
+      <section
+        ref={panelRef}
+        className={`hub-panel ${className} ${modalOpen ? 'is-expanded' : ''}`.trim()}
+        role={modalOpen ? 'dialog' : undefined}
+        aria-modal={modalOpen ? true : undefined}
+        aria-labelledby={modalOpen ? titleId : undefined}
+        tabIndex={modalOpen ? -1 : undefined}
+      >
+        <div className="hub-panel-corners" />
+        <div className="hub-panel-corners-br" />
+        <div className="hub-panel-header">
+          <div className="hub-panel-title">
+            {Icon && <Icon size={14} strokeWidth={1.8} />}
+            {onTitleClick ? (
+              <button
+                id={titleId}
+                type="button"
+                className="hub-panel-title-toggle"
+                onClick={onTitleClick}
+                aria-label={titleActionLabel || `สลับจาก ${title}`}
+              >
+                {title}
               </button>
-            )}
-            {headerActions}
+            ) : <span id={titleId}>{title}</span>}
           </div>
-        )}
-      </div>
-      <div className="hub-panel-body">{children}</div>
-    </section>
+          {(headerAddon || onAction || headerActions || expandable) && (
+            <div className="hub-panel-header-trailing">
+              {headerAddon}
+              {(onAction || headerActions || expandable) && (
+                <div className="hub-panel-actions">
+                  {onAction && (
+                    <button className="hub-panel-action" onClick={onAction} title={actionLabel} disabled={actionDisabled}>
+                      <Maximize2 size={12} strokeWidth={2} />
+                      <span>{actionLabel}</span>
+                    </button>
+                  )}
+                  {headerActions}
+                  {expandable && (
+                    <button
+                      type="button"
+                      className="hub-panel-action hub-panel-expand-action"
+                      onClick={() => setExpanded((value) => !value)}
+                      aria-label={modalOpen ? `ย่อ ${title}` : `ขยาย ${title}`}
+                      aria-haspopup="dialog"
+                      aria-expanded={modalOpen}
+                      data-modal-autofocus={modalOpen ? true : undefined}
+                      title={modalOpen ? 'ย่อ Panel' : 'ขยาย Panel'}
+                    >
+                      {modalOpen
+                        ? <Minimize2 size={15} strokeWidth={2} />
+                        : <Maximize2 size={15} strokeWidth={2} />}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="hub-panel-body">{children}</div>
+      </section>
+    </>
   );
 }
 
@@ -407,8 +529,18 @@ function HubCffSummaryLine({ cells, danger = false }) {
   );
 }
 
-function HubCffSummaryInput({ value, onChange, type = 'text', ariaLabel }) {
+function HubCffSummaryInput({ value, onChange, type = 'text', ariaLabel, grid = false }) {
   const numeric = type === 'number';
+  if (grid) {
+    return (
+      <GridCoordinateInput
+        className="hub-cff-summary-edit-input"
+        value={value}
+        onValueChange={onChange}
+        ariaLabel={ariaLabel}
+      />
+    );
+  }
   return (
     <input
       className="hub-cff-summary-edit-input"
@@ -448,6 +580,21 @@ function HubComputeSelect({ label, value, onChange, disabled = false, className 
         {children}
       </select>
     </label>
+  );
+}
+
+function HubReadOnlyValue({ label, value, className = '', tone = '', inline = false }) {
+  const displayValue = valueOrDash(value);
+  const displayText = [label, displayValue].filter(Boolean).join(' ');
+  return (
+    <div
+      className={`hub-readonly-value-block ${inline ? 'is-inline' : ''} ${className}`.trim()}
+      aria-label={label ? `${label}: ${displayValue}` : String(displayValue)}
+      title={displayText}
+    >
+      {label ? <span>{label}</span> : null}
+      <strong className={tone}>{displayValue}</strong>
+    </div>
   );
 }
 
@@ -801,10 +948,14 @@ function PrimarySpecialGunStrip({
 }
 
 function HubChip({ label, value, tone = '', glow = false, inactive = false }) {
+  const displayValue = valueOrDash(value);
   return (
-    <div className={`hub-compute-chip ${glow ? 'is-output-glow' : ''} ${inactive ? 'is-inactive-shade' : ''}`}>
+    <div
+      className={`hub-compute-chip ${glow ? 'is-output-glow' : ''} ${inactive ? 'is-inactive-shade' : ''}`}
+      aria-label={`${label}: ${displayValue}`}
+    >
       <span>{label}</span>
-      <strong className={tone}>{valueOrDash(value)}</strong>
+      <strong className={tone} title={String(displayValue)}>{displayValue}</strong>
     </div>
   );
 }
@@ -871,11 +1022,6 @@ function computeHubManualChartData(firingPoint, targetPosition) {
   return { chartRange, directionMils, deflection };
 }
 
-function pointLayValue(point, field) {
-  const value = point?.[field];
-  return value === '' || value == null ? null : value;
-}
-
 function formatHubPointGrid(item) {
   if (item?.easting == null || item?.northing == null) return 'GRID —';
   return `${formatScenarioGridCoord(item.easting)} ${formatScenarioGridCoord(item.northing)}`;
@@ -885,13 +1031,32 @@ function formatHubFiringPointName(point) {
   return point?.name || point?.callSign || point?.id || 'Firing Point';
 }
 
-function sortHubFiringPoints(points = [], unitById = new Map()) {
+function formatHubUnitPickerName(unit) {
+  const primary = String(formatFiringUnitName(unit, unit?.id) || '').trim();
+  const callSign = String(unit?.callSign || '').trim();
+  if (!callSign || primary.toLocaleLowerCase() === callSign.toLocaleLowerCase()) return primary;
+  return `${primary} / ${callSign}`;
+}
+
+function formatHubUnitPickerMvv(unit) {
+  const average = computeBatteryMvv(unit?.gunMvvs, unit?.gunCount);
+  if (average == null) return '--';
+  return average.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+}
+
+function formatHubUnitPickerDetail(unit) {
+  const gunCount = Number.isFinite(Number(unit?.gunCount)) ? Number(unit.gunCount) : '--';
+  return `AZ ${formatHubMils(unit?.azimuthOfLay)} / DF ${formatHubMils(unit?.deflection)} / ${gunCount} GUNS / MVV ${formatHubUnitPickerMvv(unit)}`;
+}
+
+function sortHubFiringPoints(points = []) {
   return [...points].sort((a, b) => {
-    const unitA = unitById.get(a.firingUnitId);
-    const unitB = unitById.get(b.firingUnitId);
-    const unitCompare = String(formatFiringUnitName(unitA)).localeCompare(String(formatFiringUnitName(unitB)));
-    if (unitCompare !== 0) return unitCompare;
-    return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+    const orderA = Number.isFinite(Number(a?.sortOrder)) ? Number(a.sortOrder) : Number.MAX_SAFE_INTEGER;
+    const orderB = Number.isFinite(Number(b?.sortOrder)) ? Number(b.sortOrder) : Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+    const createdCompare = new Date(a?.createdAt || 0) - new Date(b?.createdAt || 0);
+    if (createdCompare !== 0) return createdCompare;
+    return String(a?.id || '').localeCompare(String(b?.id || ''));
   });
 }
 
@@ -899,6 +1064,24 @@ function applyHubPointOrder(sortedPoints = [], pointOrder = []) {
   const byId = new Map(sortedPoints.map((point) => [point.id, point]));
   const known = pointOrder.filter((id) => byId.has(id));
   const missing = sortedPoints.map((point) => point.id).filter((id) => !known.includes(id));
+  return [...known, ...missing].map((id) => byId.get(id)).filter(Boolean);
+}
+
+function sortHubObservers(observers = []) {
+  return [...observers].sort((a, b) => {
+    const orderA = Number.isFinite(Number(a?.sortOrder)) ? Number(a.sortOrder) : Number.MAX_SAFE_INTEGER;
+    const orderB = Number.isFinite(Number(b?.sortOrder)) ? Number(b.sortOrder) : Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+    const createdCompare = new Date(a?.createdAt || 0) - new Date(b?.createdAt || 0);
+    if (createdCompare !== 0) return createdCompare;
+    return String(a?.id || '').localeCompare(String(b?.id || ''));
+  });
+}
+
+function applyHubObserverOrder(sortedObservers = [], observerOrder = []) {
+  const byId = new Map(sortedObservers.map((observer) => [observer.id, observer]));
+  const known = observerOrder.filter((id) => byId.has(id));
+  const missing = sortedObservers.map((observer) => observer.id).filter((id) => !known.includes(id));
   return [...known, ...missing].map((id) => byId.get(id)).filter(Boolean);
 }
 
@@ -1098,6 +1281,169 @@ function setupPairKey(missionId, firingPointId) {
   return `${missionId}:${firingPointId}`;
 }
 
+function setupFiringUnitId(setup = {}) {
+  return String(
+    setup?.firingUnitId
+    || setup?.computationSnapshot?.controls?.selectedFiringUnitId
+    || setup?.controls?.selectedFiringUnitId
+    || '',
+  );
+}
+
+function fireOrderFiringUnitId(fireOrder = {}) {
+  return String(
+    fireOrder?.computationSnapshot?.controls?.selectedFiringUnitId
+    || fireOrder?.computationSetup?.selectedFiringUnitId
+    || fireOrder?.controls?.selectedFiringUnitId
+    || '',
+  );
+}
+
+function ObserverPostList({
+  observers,
+  sortedObserverIds,
+  setObserverOrder,
+  persistObserverOrder,
+  reorderDisabled = false,
+  hiddenChartEntityIds = new Set(),
+  chartVisibilityBusyKey = '',
+  onSetChartEntityHidden,
+  onEditObserver,
+  observerCoordinateBusyId = '',
+  onClearObserverCoordinate,
+}) {
+  const [pressedObserverId, setPressedObserverId] = useState(null);
+  const [draggingObserverId, setDraggingObserverId] = useState(null);
+  const holdTimerRef = useRef(null);
+  const draggedObserverIdRef = useRef(null);
+  const pendingObserverOrderRef = useRef(null);
+
+  const stopObserverDrag = () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    const pendingOrder = pendingObserverOrderRef.current;
+    pendingObserverOrderRef.current = null;
+    if (pendingOrder) persistObserverOrder(pendingOrder);
+    holdTimerRef.current = null;
+    draggedObserverIdRef.current = null;
+    setPressedObserverId(null);
+    setDraggingObserverId(null);
+  };
+
+  useEffect(() => () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!pressedObserverId && !draggingObserverId) return undefined;
+    window.addEventListener('pointerup', stopObserverDrag);
+    window.addEventListener('pointercancel', stopObserverDrag);
+    return () => {
+      window.removeEventListener('pointerup', stopObserverDrag);
+      window.removeEventListener('pointercancel', stopObserverDrag);
+    };
+  }, [pressedObserverId, draggingObserverId]);
+
+  const moveDraggedObserver = (sourceId, targetId) => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    const currentIds = pendingObserverOrderRef.current || observers.map((observer) => observer.id);
+    const base = [
+      ...currentIds.filter((id) => sortedObserverIds.includes(id)),
+      ...sortedObserverIds.filter((id) => !currentIds.includes(id)),
+    ];
+    const from = base.indexOf(sourceId);
+    const to = base.indexOf(targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    const next = [...base];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    pendingObserverOrderRef.current = next;
+    setObserverOrder(next);
+  };
+
+  const handlePointerDown = (event, observer) => {
+    if (reorderDisabled || event.button !== 0 || event.target.closest('button')) return;
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    setPressedObserverId(observer.id);
+    holdTimerRef.current = setTimeout(() => {
+      draggedObserverIdRef.current = observer.id;
+      setPressedObserverId(null);
+      setDraggingObserverId(observer.id);
+    }, 260);
+  };
+
+  const handlePointerMove = (event) => {
+    const sourceId = draggedObserverIdRef.current || draggingObserverId;
+    if (!sourceId) return;
+    const targetRow = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-observer-id]');
+    const targetId = targetRow?.getAttribute('data-observer-id');
+    if (targetId) moveDraggedObserver(sourceId, targetId);
+  };
+
+  if (!observers.length) return <div className="hub-empty compact">NO OBSERVER POST</div>;
+
+  return (
+    <div
+      className={`hub-observer-post-list ${draggingObserverId ? 'is-reordering' : ''}`}
+      onPointerMove={handlePointerMove}
+    >
+      {observers.map((observer, index) => {
+        const entityKey = `ob:${observer.id}`;
+        const hidden = hiddenChartEntityIds.has(entityKey);
+        const busy = chartVisibilityBusyKey === entityKey;
+        const hasCoordinate = Boolean(observer.activePositionId)
+          || (observer.easting != null && observer.northing != null);
+        const clearingCoordinate = String(observerCoordinateBusyId || '') === String(observer.id);
+        return (
+          <div
+            key={observer.id}
+            data-observer-id={observer.id}
+            className={`hub-observer-post-row ${pressedObserverId === observer.id ? 'is-pressing' : ''} ${draggingObserverId === observer.id ? 'is-dragging' : ''}`}
+            onPointerDown={(event) => handlePointerDown(event, observer)}
+          >
+            <div className="hub-firing-point-copy">
+              <div className="hub-firing-point-main">
+                <span className="hub-record-index">{index + 1}.</span>
+                <span className="hub-firing-point-call">{observer.callSign || observer.shortName || 'OBSERVER'}</span>
+              </div>
+              <div className="hub-firing-point-data">
+                <span>{observer.name || observer.shortName || '—'}</span>
+                <span>{formatHubPointGrid(observer)}</span>
+                <span>ALT {valueOrDash(observer.altitude)}</span>
+              </div>
+            </div>
+            <div className="hub-firing-point-actions hub-observer-post-actions">
+              <button
+                type="button"
+                className={`hub-mission-visible-btn hub-observer-visibility-btn ${hidden ? 'is-hidden' : 'is-visible'}`}
+                onClick={() => onSetChartEntityHidden?.('OBSERVER', observer.id, !hidden)}
+                disabled={busy}
+                title={`${hidden ? 'แสดง' : 'ซ่อน'} ${observer.callSign || 'Observer'} บน Firing Chart สำหรับผู้ใช้นี้`}
+                aria-label={`${hidden ? 'แสดง' : 'ซ่อน'} ${observer.callSign || 'Observer'} บน Firing Chart สำหรับผู้ใช้นี้`}
+                aria-pressed={!hidden}
+              >
+                {busy ? <span className="hub-mission-visible-spinner" aria-hidden="true" /> : hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+              </button>
+              {onClearObserverCoordinate && (
+                <button
+                  type="button"
+                  className="hub-observer-clear-coordinate-btn"
+                  onClick={() => onClearObserverCoordinate(observer)}
+                  disabled={!hasCoordinate || clearingCoordinate}
+                  title={hasCoordinate ? `เคลียร์พิกัด ACTIVE ของ ${observer.callSign || 'Observer'}` : 'Observer ไม่มีพิกัด ACTIVE'}
+                  aria-label={hasCoordinate ? `เคลียร์พิกัด ACTIVE ของ ${observer.callSign || 'Observer'}` : `${observer.callSign || 'Observer'} ไม่มีพิกัด ACTIVE`}
+                >
+                  {clearingCoordinate ? <span className="hub-mission-visible-spinner" aria-hidden="true" /> : <MapPinOff size={13} aria-hidden="true" />}
+                </button>
+              )}
+              <button type="button" onClick={() => onEditObserver?.(observer.id)}>EDIT</button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function FiringPointSection({
   scenario,
   activeMission,
@@ -1105,6 +1451,7 @@ function FiringPointSection({
   sortedPointIds,
   setPointOrder,
   persistPointOrder,
+  reorderDisabled = false,
   onHoverFiringPoint,
   onEditFiringPoint,
   onHipShoot,
@@ -1113,15 +1460,30 @@ function FiringPointSection({
   linkedFiringPointIds = new Set(),
   selectedFiringPointId = '',
   activeFiringPointId = '',
+  selectedFiringUnitId = '',
+  observers = [],
+  sortedObserverIds = [],
+  setObserverOrder,
+  persistObserverOrder,
+  observerReorderDisabled = false,
+  hiddenChartEntityIds = new Set(),
+  chartVisibilityBusyKey = '',
+  onSetChartEntityHidden,
+  onEditObserver,
+  observerCoordinateBusyId = '',
+  onClearObserverCoordinate,
 }) {
+  const [panelMode, setPanelMode] = useState('firing-point');
   const units = scenario?.firingUnits || [];
   const [activatingPointId, setActivatingPointId] = useState(null);
   const [pressedPointId, setPressedPointId] = useState(null);
   const [draggingPointId, setDraggingPointId] = useState(null);
   const holdTimerRef = useRef(null);
   const draggedPointIdRef = useRef(null);
+  const pendingPointOrderRef = useRef(null);
   const unitById = useMemo(() => new Map(units.map((unit) => [unit.id, unit])), [units]);
-  const activeFiringUnitId = activeMission?.cff?.firingUnit?.id;
+  const activeFiringUnitId = selectedFiringUnitId || activeMission?.cff?.firingUnit?.id;
+  const contextFiringUnit = unitById.get(activeFiringUnitId) || null;
 
   useEffect(() => () => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
@@ -1129,6 +1491,9 @@ function FiringPointSection({
 
   const stopPointDrag = () => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    const pendingOrder = pendingPointOrderRef.current;
+    pendingPointOrderRef.current = null;
+    if (pendingOrder) persistPointOrder(pendingOrder);
     holdTimerRef.current = null;
     draggedPointIdRef.current = null;
     setPressedPointId(null);
@@ -1148,24 +1513,23 @@ function FiringPointSection({
   const moveDraggedPoint = (sourceId, targetId) => {
     if (!sourceId || !targetId || sourceId === targetId) return;
     const sortedIds = sortedPointIds || [];
-    setPointOrder((prev) => {
-      const base = [
-        ...prev.filter((id) => sortedIds.includes(id)),
-        ...sortedIds.filter((id) => !prev.includes(id)),
-      ];
-      const from = base.indexOf(sourceId);
-      const to = base.indexOf(targetId);
-      if (from < 0 || to < 0 || from === to) return prev;
-      const next = [...base];
-      const [item] = next.splice(from, 1);
-      next.splice(to, 0, item);
-      persistPointOrder(next);
-      return next;
-    });
+    const currentIds = pendingPointOrderRef.current || orderedPoints.map((point) => point.id);
+    const base = [
+      ...currentIds.filter((id) => sortedIds.includes(id)),
+      ...sortedIds.filter((id) => !currentIds.includes(id)),
+    ];
+    const from = base.indexOf(sourceId);
+    const to = base.indexOf(targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    const next = [...base];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    pendingPointOrderRef.current = next;
+    setPointOrder(next);
   };
 
   const handlePointPointerDown = (event, point) => {
-    if (event.button !== 0 || event.target.closest('button')) return;
+    if (reorderDisabled || event.button !== 0 || event.target.closest('button')) return;
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     setPressedPointId(point.id);
     holdTimerRef.current = setTimeout(() => {
@@ -1184,13 +1548,13 @@ function FiringPointSection({
   };
 
   const handleActivate = async (point) => {
-    if (!point?.firingUnitId || !point?.id || activatingPointId) return;
+    if (!selectedFiringUnitId || !point?.id || activatingPointId) return;
     setActivatingPointId(point.id);
     try {
       if (onActivateFiringPoint) {
         await onActivateFiringPoint(point);
       } else {
-        await api.put(`/firing-units/${point.firingUnitId}/active-firing-point`, { firingPointId: point.id });
+        await api.put(`/firing-units/${selectedFiringUnitId}/active-firing-point`, { firingPointId: point.id });
         toast.success('ตั้งที่ตั้งยิง active แล้ว');
         await onScenarioChanged?.();
       }
@@ -1202,21 +1566,46 @@ function FiringPointSection({
   };
 
   const headerAddon = (
-    <div className="hub-header-fp-actions">
-      <button className="hub-primary-button hub-header-fp-button" onClick={() => onEditFiringPoint?.(null)}>
-        <Plus size={13} strokeWidth={2.2} />
-        FP
-      </button>
-      <button className="hub-primary-button hub-header-hip-button" onClick={() => onHipShoot?.()}>
-        <Crosshair size={13} strokeWidth={2.2} />
-        Hip Shoot
-      </button>
+    <div className="hub-header-fp-actions hub-fp-observer-header-actions">
+      {panelMode === 'firing-point' && (
+        <>
+          <button className="hub-primary-button hub-header-fp-button" onClick={() => onEditFiringPoint?.(null)} disabled={!selectedFiringUnitId}>
+            <Plus size={13} strokeWidth={2.2} />
+            FP
+          </button>
+          <button className="hub-primary-button hub-header-hip-button" onClick={() => onHipShoot?.()} disabled={!selectedFiringUnitId}>
+            <Crosshair size={13} strokeWidth={2.2} />
+            Hip Shoot
+          </button>
+        </>
+      )}
     </div>
   );
 
   return (
-    <HubPanel title="FIRING POINT" icon={Target} className="hub-firing-point-panel" headerAddon={headerAddon}>
-      <div
+    <HubPanel
+      title={panelMode === 'firing-point' ? 'FIRING POINT' : 'OBSERVER POST'}
+      icon={Target}
+      className="hub-firing-point-panel"
+      headerAddon={headerAddon}
+      onTitleClick={() => setPanelMode((current) => current === 'firing-point' ? 'observer-post' : 'firing-point')}
+      titleActionLabel={panelMode === 'firing-point' ? 'แสดง Observer Post' : 'แสดง Firing Point'}
+    >
+      {panelMode === 'observer-post' ? (
+        <ObserverPostList
+          observers={observers}
+          sortedObserverIds={sortedObserverIds}
+          setObserverOrder={setObserverOrder}
+          persistObserverOrder={persistObserverOrder}
+          reorderDisabled={observerReorderDisabled || readOnly}
+          hiddenChartEntityIds={hiddenChartEntityIds}
+          chartVisibilityBusyKey={chartVisibilityBusyKey}
+          onSetChartEntityHidden={readOnly ? undefined : onSetChartEntityHidden}
+          onEditObserver={readOnly ? undefined : onEditObserver}
+          observerCoordinateBusyId={observerCoordinateBusyId}
+          onClearObserverCoordinate={readOnly ? undefined : onClearObserverCoordinate}
+        />
+      ) : <div
         className={`hub-firing-point-list ${draggingPointId ? 'is-reordering' : ''}`}
         onPointerMove={handlePointPointerMove}
       >
@@ -1226,7 +1615,7 @@ function FiringPointSection({
           const unit = unitById.get(point.firingUnitId);
           const isActive = Boolean(activeFiringPointId)
             && String(activeFiringPointId) === String(point.id);
-          const isMissionUnit = unit?.id === activeFiringUnitId;
+          const isMissionUnit = !selectedFiringUnitId && unit?.id === activeFiringUnitId;
           const isLinked = linkedFiringPointIds.has(String(point.id));
           const isSelectedPairPoint = selectedFiringPointId && String(selectedFiringPointId) === String(point.id);
           return (
@@ -1244,11 +1633,10 @@ function FiringPointSection({
                   <span className="hub-firing-point-call">{point.name || 'FP'}</span>
                 </div>
                 <div className="hub-firing-point-data">
-                <span>{unit?.unitName || unit?.callSign || 'FU —'}</span>
                   <span>{formatHubPointGrid(point)}</span>
                   <span>ALT {valueOrDash(point.altitude)}</span>
-                  <span>AOL {formatHubMils(pointLayValue(point, 'azimuthOfLay'))}</span>
-                  <span>DF {formatHubMils(pointLayValue(point, 'deflection'))}</span>
+                  <span>AOL {formatHubMils(resolveFiringPointLayValue(point, contextFiringUnit || unit, 'azimuthOfLay'))}</span>
+                  <span>DF {formatHubMils(resolveFiringPointLayValue(point, contextFiringUnit || unit, 'deflection'))}</span>
                 </div>
               </div>
               <div className="hub-firing-point-actions">
@@ -1257,7 +1645,7 @@ function FiringPointSection({
                   type="button"
                   className={isActive ? 'active' : ''}
                   onClick={() => handleActivate(point)}
-                  disabled={activatingPointId === point.id}
+                  disabled={!selectedFiringUnitId || activatingPointId === point.id}
                 >
                   {activatingPointId === point.id ? '...' : 'ACTIVE'}
                 </button>
@@ -1265,7 +1653,7 @@ function FiringPointSection({
             </div>
           );
         })}
-      </div>
+      </div>}
     </HubPanel>
   );
 }
@@ -1277,6 +1665,7 @@ function ObserverUnitDetailSection({ observerMapping = null }) {
       title="UNIT DETAIL"
       icon={ClipboardList}
       className="hub-observer-unit-detail-panel"
+      expandable={false}
       headerAddon={observer ? (
         <span className="hub-observer-lock-badge">{observer.callSign || 'OBSERVER'}</span>
       ) : null}
@@ -1306,15 +1695,15 @@ function MissionQueueSection({
   onOpenDetail,
   onInfo,
   onDeleteMission,
+  onDeleteTargetMission,
   onDeleteTargetPosition,
   onHoverMission,
   onToggleMissionVisibility,
   onToggleTargetPositionVisibility,
-  visibilityBusyMissionId = null,
-  visibilityBusyPositionId = null,
-  visibilityOverrides = {},
-  positionVisibilityOverrides = {},
+  hiddenChartEntityIds = new Set(),
+  chartVisibilityBusyKey = '',
   canDelete = false,
+  canDeleteTargetMission = false,
   canDeleteTargetPosition = false,
   canToggleMissionVisibility = true,
   canToggleTargetPositionVisibility = false,
@@ -1322,6 +1711,12 @@ function MissionQueueSection({
   highlightedMissionIds = new Set(),
   emptyLabel = 'NO MISSIONS',
   targetEmptyLabel = 'NO TARGETS',
+  expandable = true,
+  showNewCffAttention = false,
+  attentionUser = null,
+  attentionFireStations = [],
+  attentionHierarchyEdges = [],
+  attentionFireStationId,
 }) {
   const activeListMode = listMode === 'target' ? 'target' : 'cff';
   const isTargetListMode = activeListMode === 'target';
@@ -1362,7 +1757,13 @@ function MissionQueueSection({
   );
 
   return (
-    <HubPanel title={panelTitle} icon={RadioTower} className={`hub-mission-panel ${onOpenDetail ? 'has-summary-detail' : ''}`} headerAddon={headerAddon}>
+    <HubPanel
+      title={panelTitle}
+      icon={RadioTower}
+      className={`hub-mission-panel ${onOpenDetail ? 'has-summary-detail' : ''}`}
+      headerAddon={headerAddon}
+      expandable={expandable}
+    >
       <div className="hub-mission-list">
         {sorted.length === 0 ? (
           <div className="hub-empty">{activeEmptyLabel}</div>
@@ -1370,6 +1771,19 @@ function MissionQueueSection({
           const manualTarget = isTargetListMode && isHubManualTargetRecord(record);
           const position = manualTarget ? record.position : null;
           const mission = manualTarget ? null : record;
+          const isNewCff = Boolean(
+            showNewCffAttention
+            && !isTargetListMode
+            && mission
+            && shouldShowNewCffAttention(
+              attentionUser,
+              mission,
+              attentionFireStations,
+              attentionFireStationId === undefined
+                ? { hierarchyEdges: attentionHierarchyEdges }
+                : { fireStationId: attentionFireStationId, hierarchyEdges: attentionHierarchyEdges },
+            )
+          );
           const recordKey = manualTarget ? record.id : mission?.id;
           const active = manualTarget
             ? String(position?.id || '') === String(selectedTargetPositionId || '')
@@ -1378,16 +1792,9 @@ function MissionQueueSection({
           const cff = mission?.cff || {};
           const missionId = manualTarget ? '' : String(mission?.id || '');
           const positionId = manualTarget ? String(position?.id || '') : '';
-          const targetVisible = manualTarget
-            ? Object.prototype.hasOwnProperty.call(positionVisibilityOverrides, positionId)
-              ? positionVisibilityOverrides[positionId]
-              : hubPositionVisible(position)
-            : Object.prototype.hasOwnProperty.call(visibilityOverrides, missionId)
-              ? visibilityOverrides[missionId]
-              : cff.targetVisible !== false;
-          const visibilityBusy = manualTarget
-            ? String(visibilityBusyPositionId || '') === positionId
-            : String(visibilityBusyMissionId || '') === String(mission?.id);
+          const entityKey = manualTarget ? `pos:${positionId}` : `tgt:${missionId}`;
+          const targetVisible = !hiddenChartEntityIds.has(entityKey);
+          const visibilityBusy = String(chartVisibilityBusyKey || '') === entityKey;
           const visibilityAction = targetVisible ? 'ซ่อน' : 'แสดง';
           const targetLabel = manualTarget ? formatHubManualTargetLabel(position) : formatHubCffTargetLabel(mission);
           const targetDescription = manualTarget
@@ -1398,15 +1805,25 @@ function MissionQueueSection({
             : targetLabel;
           const targetGrid = manualTarget ? formatHubPositionGrid(position) : formatHubTargetGrid(cff);
           const targetAltitude = manualTarget ? formatHubPositionAltitude(position) : formatHubTargetAltitude(cff);
-          const rowCanDelete = manualTarget ? canDeleteTargetPosition : canDelete;
+          const rowCanDelete = manualTarget
+            ? canDeleteTargetPosition
+            : isTargetListMode
+              ? canDeleteTargetMission
+              : canDelete;
+          const deleteActionLabel = manualTarget
+            ? `ลบ Target record ${targetLabel}`
+            : isTargetListMode
+              ? `ยกเลิก Fire Order ของ ${targetLabel} สำหรับ Active Firing Point โดยคง CFF ไว้`
+              : `ลบ CFF ${targetLabel}`;
           const showVisibilityToggle = manualTarget ? canToggleTargetPositionVisibility : canToggleMissionVisibility;
           return (
             <div
               key={recordKey}
-              className={`hub-mission-row ${onOpenDetail ? 'has-detail-action' : ''} ${active ? 'active' : ''} ${isLinkedHighlight ? 'is-linked-fp' : ''} ${isTargetListMode ? 'is-target-list' : ''} ${manualTarget ? 'is-manual-target' : ''}`}
+              className={`hub-mission-row ${onOpenDetail ? 'has-detail-action' : ''} ${active ? 'active' : ''} ${isLinkedHighlight ? 'is-linked-fp' : ''} ${isNewCff ? 'is-new-cff' : ''} ${isTargetListMode ? 'is-target-list' : ''} ${manualTarget ? 'is-manual-target' : ''}`}
               role="button"
               tabIndex={0}
               aria-current={active ? 'true' : undefined}
+              aria-label={isNewCff ? `${targetLabel} · NEW CFF · รอออกคำสั่งยิง` : undefined}
               onClick={() => {
                 if (manualTarget && position) {
                   onSelectTargetPosition?.(position);
@@ -1444,10 +1861,15 @@ function MissionQueueSection({
                 </div>
               ) : (
                 <div className="hub-mission-row-main">
-                  <span className="hub-mission-left">
+                  <span className={`hub-mission-left ${isNewCff ? 'has-new-cff' : ''}`}>
                     <span className="hub-mission-id">
                       <span>{targetLabel}</span>
                     </span>
+                    {isNewCff && (
+                      <span className="hub-new-cff-tag" title="CFF ใหม่ · รอออกคำสั่งยิง">
+                        NEW CFF
+                      </span>
+                    )}
                   </span>
                   <span className="hub-mission-summary-strip">
                     <span className="hub-mission-summary-cell hub-mission-summary-observer">
@@ -1488,12 +1910,14 @@ function MissionQueueSection({
                 <button
                   type="button"
                   className="hub-mission-delete-btn"
-                  title={`${isTargetListMode ? 'ลบ TGT LIST record' : 'ลบ CFF'} ${targetLabel}`}
-                  aria-label={`${isTargetListMode ? 'ลบ TGT LIST record' : 'ลบ CFF'} ${targetLabel}`}
+                  title={deleteActionLabel}
+                  aria-label={deleteActionLabel}
                   onClick={(event) => {
                     event.stopPropagation();
                     if (manualTarget) {
                       onDeleteTargetPosition?.(position);
+                    } else if (isTargetListMode) {
+                      onDeleteTargetMission?.(mission);
                     } else {
                       onDeleteMission?.(mission);
                     }
@@ -1529,7 +1953,7 @@ function TargetSummary({
   scenario,
   editing,
   saving,
-  editForm,
+  editForm = {},
   setEditForm,
   onEdit,
   onCancel,
@@ -1538,6 +1962,7 @@ function TargetSummary({
   canEdit = true,
   canSaveRound = true,
   embedded = false,
+  expandable = true,
 }) {
   const cff = activeMission?.cff || {};
   const updateEdit = (field) => (value) => setEditForm?.((prev) => ({ ...prev, [field]: value }));
@@ -1686,8 +2111,8 @@ function TargetSummary({
           label: 'GRID',
           control: (
             <HubCffSummaryInlineControls>
-              <HubCffSummaryInput value={editForm.gridEasting} onChange={updateEdit('gridEasting')} type="number" ariaLabel="GRID EASTING" />
-              <HubCffSummaryInput value={editForm.gridNorthing} onChange={updateEdit('gridNorthing')} type="number" ariaLabel="GRID NORTHING" />
+              <HubCffSummaryInput value={editForm.gridEasting} onChange={updateEdit('gridEasting')} grid ariaLabel="GRID EASTING" />
+              <HubCffSummaryInput value={editForm.gridNorthing} onChange={updateEdit('gridNorthing')} grid ariaLabel="GRID NORTHING" />
             </HubCffSummaryInlineControls>
           ),
         },
@@ -1701,7 +2126,7 @@ function TargetSummary({
   const EditingFields = embedded ? 'fieldset' : 'div';
   const containerProps = embedded
     ? { className: 'hub-target-summary-content' }
-    : { title: targetSummaryTitle, icon: Target, className: 'hub-target-panel' };
+    : { title: targetSummaryTitle, icon: Target, className: 'hub-target-panel', expandable };
 
   return (
     <SummaryContainer {...containerProps}>
@@ -1934,6 +2359,36 @@ function CorrectionLineSelector({ policy, disabled, onSelect, footerAction = nul
   );
 }
 
+function MirrorCorrectionFactorReadout({ policy }) {
+  const factorLine = policy?.factorLine || {};
+  return (
+    <div className="hub-mirror-correction-factors" aria-label="ตัวแก้ RK TK DK">
+      {[
+        ['RK', factorLine.rk],
+        ['TK', factorLine.tk],
+        ['DK', factorLine.dk],
+      ].map(([label, value]) => (
+        <span key={label}>{label} <strong>{fmtCorrectionTotal(value)}</strong></span>
+      ))}
+    </div>
+  );
+}
+
+function formatAdjustFireMethodLabel(method) {
+  switch (normalizeAdjustFireMethod(method)) {
+    case ADJUST_FIRE_METHOD_PRECISION:
+      return 'Precision Registration';
+    case ADJUST_FIRE_METHOD_M17:
+      return 'M17 Adjust Fire';
+    case ADJUST_FIRE_METHOD_TPQ36:
+      return 'AN/TPQ-36';
+    case ADJUST_FIRE_METHOD_NONE:
+      return 'ปรับการยิงปกติ';
+    default:
+      return '—';
+  }
+}
+
 function HubManualChartDataPanel({ chartData, processingStateClass = '' }) {
   const cells = [
     {
@@ -1978,6 +2433,10 @@ function PrimaryComputation({
   onOpenFireOrder,
   onDeleteFireOrder,
   deletingFireOrder,
+  canCancelEndOfMission = false,
+  cancellingEndOfMission = false,
+  cancelEndOfMissionScope = 'PAIR',
+  onCancelEndOfMission = null,
   specialCorrectionEnabled,
   onSpecialCorrectionToggle,
   specialCorrectionSummary,
@@ -1992,6 +2451,8 @@ function PrimaryComputation({
   showWorksheetButton = true,
   showFiringUnitControl = true,
   showInitialFireDataButton = false,
+  readOnly = false,
+  dualCompact = false,
 }) {
   const { controls, values } = model;
   const [registrationWorkflow, setRegistrationWorkflow] = useState('');
@@ -2007,7 +2468,7 @@ function PrimaryComputation({
     ? model.correctionMode
     : controls.selectedRegistrationCorrectionId;
   const correctionSelectClassName = 'is-correction-selected is-panel-glow';
-  const correctionLineDisabled = hasFireOrder || !controls.selectedRegistrationCorrectionId || displayPolicy?.selectedLine === 'none';
+  const correctionLineDisabled = readOnly || hasFireOrder || !controls.selectedRegistrationCorrectionId || displayPolicy?.selectedLine === 'none';
   const isM17AdjustFirePrimary = Boolean(displayValues.isM17AdjustFirePrimary || activeAdjustFireMethod === ADJUST_FIRE_METHOD_M17);
   const chargeRequired = !hasFireOrder && !controls.selectedTableKey;
   const metCorrectionRequired = !isM17AdjustFirePrimary && isMetCorrectionMode && !model.selectedMetCorrection;
@@ -2043,19 +2504,24 @@ function PrimaryComputation({
     && (!appliedSpecialRows.length || !selectedSpecialSourceIsApplied)
   );
   const primaryAppliedSummary = specialCorrectionApplyRequired ? null : effectiveSpecialAppliedSummary;
-  const fireOrderDisabled = chargeRequired || metCorrectionRequired || specialCorrectionApplyRequired;
+  const adjustFireMethodRequired = Boolean(isAdjustFire && !hasFireOrder && !registrationWorkflow);
+  const fireOrderDisabled = readOnly || adjustFireMethodRequired || chargeRequired || metCorrectionRequired || specialCorrectionApplyRequired;
   const controlsLockedUntilCharge = chargeRequired;
-  const computationControlDisabled = hasFireOrder || controlsLockedUntilCharge;
-  const initialFireDataDisabled = !hasFireOrder && controlsLockedUntilCharge;
-  const fireOrderDisabledTitle = chargeRequired
-    ? 'เลือก CHG ก่อนออก Fire Order'
-    : metCorrectionRequired
-      ? 'คำนวณและบันทึก Met Correction ก่อนออก Fire Order'
-      : specialCorrectionApplyRequired
-        ? 'Apply Special Correction ก่อนออก Fire Order'
-        : undefined;
+  const computationControlDisabled = readOnly || hasFireOrder || controlsLockedUntilCharge;
+  const initialFireDataDisabled = readOnly || (!hasFireOrder && controlsLockedUntilCharge);
+  const fireOrderDisabledTitle = adjustFireMethodRequired
+    ? 'เลือกวิธีปรับการยิงก่อนออก Fire Order'
+    : chargeRequired
+      ? 'เลือก CHG ก่อนออก Fire Order'
+      : metCorrectionRequired
+        ? 'คำนวณและบันทึก Met Correction ก่อนออก Fire Order'
+        : specialCorrectionApplyRequired
+          ? 'Apply Special Correction ก่อนออก Fire Order'
+          : undefined;
   const entryRangeUsesCht = isM17AdjustFirePrimary || (hasFireOrder && Boolean(displayValues.recordOfFireUsesChartRangeOnly));
-  const entryRangeLabel = entryRangeUsesCht ? 'ENTRY RG: CHT' : hasFireOrder ? 'ENTRY RG: ADJ' : 'ENTRY RG';
+  const entryRangeLabel = dualCompact
+    ? 'ENTRY RG'
+    : entryRangeUsesCht ? 'ENTRY RG: CHT' : hasFireOrder ? 'ENTRY RG: ADJ' : 'ENTRY RG';
   const entryRangeValue = entryRangeUsesCht ? displayValues.expressedChartRange : displayValues.expressedAdjustedRange;
   const fallbackDirectionCorrectionLabel = displayPolicy?.selectedLine === 'totals'
     ? 'DR'
@@ -2074,6 +2540,26 @@ function PrimaryComputation({
     ? formatDrCorrectionValue(directionCorrectionValue)
     : directionCorrectionValue;
   const firingDataGlowEnabled = !chargeRequired;
+  const selectedChargeChoice = controls.tableChoices.find((item) => String(item.key) === String(controls.selectedTableKey));
+  const selectedCorrectionRecord = controls.correctionOptions?.registration?.find((item) => (
+    String(item.id) === String(controls.selectedRegistrationCorrectionId || '')
+  ));
+  const correctionReadOnlyLabel = specialCorrectionEnabled
+    ? 'SPECIAL CORRECTION'
+    : !correctionSelectValue
+      ? 'ไม่ใช้ตัวแก้'
+      : selectedCorrectionRecord
+        ? getCorrectionDisplayName(selectedCorrectionRecord, 'Precision Registration')
+        : correctionSelectValue === CORRECTION_MODE_MET_TO_TARGET
+          ? getMetCorrectionModeLabel('Met To Target', controls.matchingMetToTargetRecord)
+          : correctionSelectValue === CORRECTION_MODE_MET_VE
+            ? getMetCorrectionModeLabel('Met + VE', controls.matchingMetVeRecord)
+            : model.correctionLabel || correctionSelectValue;
+  const timeOfFlight = hubFirstPresent(
+    displayValues?.tableReadings?.F?.tof,
+    displayValues?.tableFReadingRow?.tof_sec,
+  );
+  const timeOfFlightDisplay = timeOfFlight == null ? '—' : `${formatCompactNumber(timeOfFlight)} s`;
   useEffect(() => {
     if (!isAdjustFire) {
       setRegistrationWorkflow('');
@@ -2083,7 +2569,7 @@ function PrimaryComputation({
   }, [activeAdjustFireMethod, activeMission?.id, isAdjustFire, isPrecisionRegistrationWorkflow]);
 
   async function handleRegistrationWorkflowChange(value) {
-    if (hasFireOrder || savingRegistrationWorkflow) return;
+    if (readOnly || hasFireOrder || savingRegistrationWorkflow) return;
     const nextWorkflow = normalizeAdjustFireMethod(value);
     const previousWorkflow = registrationWorkflow;
     const isPrecisionWorkflow = nextWorkflow === ADJUST_FIRE_METHOD_PRECISION;
@@ -2112,7 +2598,7 @@ function PrimaryComputation({
         type="button"
         className="hub-panel-action is-danger"
         onClick={linkAction.onReassign}
-        disabled={linkAction.busy}
+        disabled={readOnly || linkAction.busy}
         title={`Reassign to ${linkAction.activeFiringPointName}`}
       >
         <span>Reassign</span>
@@ -2122,7 +2608,7 @@ function PrimaryComputation({
         type="button"
         className="hub-panel-action is-danger"
         onClick={linkAction.onUnlink}
-        disabled={linkAction.busy}
+        disabled={readOnly || linkAction.busy}
         title="Unlink active Fire Mission Processing setup"
       >
         <span>Unlink</span>
@@ -2139,29 +2625,55 @@ function PrimaryComputation({
       <span>Lazy Z</span>
     </button>
   ) : null;
-  const primaryHeaderActions = lazyZHeaderAction || linkHeaderAction ? (
+  const cancelEndOfMissionHeaderAction = canCancelEndOfMission ? (
+    <button
+      type="button"
+      className="hub-panel-action is-warning hub-primary-cancel-eom-action"
+      onClick={onCancelEndOfMission}
+      disabled={cancellingEndOfMission}
+      aria-label={cancelEndOfMissionScope === 'GROUP' ? 'ยกเลิก EOM ทั้งกลุ่ม Mass Fire' : 'ยกเลิก EOM ของ Unit และ Firing Point ปัจจุบัน'}
+      title={cancelEndOfMissionScope === 'GROUP' ? 'ลบสถานะ EOM ของ Mass Fire ทั้งสองหน่วยพร้อมกัน' : 'ลบเฉพาะสถานะ EOM ของ Unit และ Firing Point ปัจจุบัน'}
+    >
+      <RotateCcw size={13} aria-hidden="true" />
+      <span>{cancellingEndOfMission ? 'กำลังยกเลิก…' : cancelEndOfMissionScope === 'GROUP' ? 'ยกเลิก EOM ทั้งกลุ่ม' : 'ยกเลิก EOM'}</span>
+    </button>
+  ) : null;
+  const primaryHeaderActions = lazyZHeaderAction || linkHeaderAction || cancelEndOfMissionHeaderAction ? (
     <>
       {lazyZHeaderAction}
       {linkHeaderAction}
+      {cancelEndOfMissionHeaderAction}
     </>
   ) : null;
-  const precisionRegistrationHeaderControl = isAdjustFire ? (
+  const registrationWorkflowLabel = formatAdjustFireMethodLabel(registrationWorkflow);
+  const precisionRegistrationHeaderControl = isAdjustFire ? (readOnly ? (
+    <div className="hub-primary-registration-header-control is-readonly">
+      <span
+        className="hub-primary-registration-readonly-text"
+        title={registrationWorkflowLabel}
+      >
+        {registrationWorkflowLabel}
+      </span>
+    </div>
+  ) : (
     <div className="hub-primary-registration-header-control">
-      <label className="hub-primary-registration-type-field" aria-label="เลือกวิธีปรับการยิง">
+      <label className={`hub-primary-registration-type-field ${adjustFireMethodRequired ? 'is-required' : ''}`} aria-label="เลือกวิธีปรับการยิง">
         <select
           value={registrationWorkflow || ''}
           onChange={(event) => handleRegistrationWorkflowChange(event.target.value)}
-          disabled={savingRegistrationWorkflow || hasFireOrder}
+          disabled={readOnly || savingRegistrationWorkflow || hasFireOrder}
+          aria-required="true"
+          aria-invalid={adjustFireMethodRequired}
         >
           <option value="" disabled>เลือกวิธีปรับการยิง</option>
           <option value={ADJUST_FIRE_METHOD_PRECISION}>Precision Registration</option>
           <option value={ADJUST_FIRE_METHOD_M17}>M17 Adjust Fire</option>
           <option value={ADJUST_FIRE_METHOD_TPQ36}>AN/TPQ-36</option>
-          <option value={ADJUST_FIRE_METHOD_NONE}>-</option>
+          <option value={ADJUST_FIRE_METHOD_NONE}>ปรับการยิงปกติ</option>
         </select>
       </label>
     </div>
-  ) : null;
+  )) : null;
 
   if (!hasActiveFiringPoint) {
     return (
@@ -2196,46 +2708,77 @@ function PrimaryComputation({
       headerAddon={precisionRegistrationHeaderControl}
       headerActions={primaryHeaderActions}
     >
-      <div className="hub-primary-compute">
+      <div className={`hub-primary-compute ${readOnly ? 'is-mirror-readonly' : ''} ${dualCompact ? 'is-dual-compact' : ''}`}>
         <div className="hub-compute-line hub-compute-controls">
-          {showFiringUnitControl && (
-            <HubComputeSelect label="Firing Unit" value={controls.selectedFiringUnitId} onChange={onFiringUnitChange || controls.setSelectedFiringUnitId} disabled={hasFireOrder}>
-              <option value="">—</option>
-              {controls.firingUnits.map((unit) => (
-                <option key={unit.id} value={unit.id}>{formatFiringUnitName(unit, unit.id)}</option>
-              ))}
-            </HubComputeSelect>
+          {readOnly ? (
+            <>
+              {showFiringUnitControl && (
+                <HubReadOnlyValue
+                  label="Firing Unit"
+                  value={formatFiringUnitName(
+                    controls.firingUnits.find((unit) => String(unit.id) === String(controls.selectedFiringUnitId || '')),
+                    controls.selectedFiringUnitId,
+                  )}
+                />
+              )}
+              <HubReadOnlyValue inline label="CHG" value={selectedChargeChoice ? formatChargeCanonicalLabel(selectedChargeChoice.charge, selectedChargeChoice.charge) : '—'} />
+              <HubReadOnlyValue inline label="" value={controls.selectedCurve === '1' ? 'มุมยิงใหญ่' : 'มุมยิงเล็ก'} />
+              <HubReadOnlyValue inline label="" value={formatProjectileLabel(controls.selectedShell, { field: 'thai', includeEnglish: true })} />
+              <HubReadOnlyValue inline label="" value={formatFuzeLabel(controls.selectedFuze)} />
+              <HubReadOnlyValue inline label="ตัวแก้พิเศษ" value={specialCorrectionEnabled ? 'On' : 'Off'} />
+            </>
+          ) : (
+            <>
+              {showFiringUnitControl && (
+                <HubComputeSelect label="Firing Unit" value={controls.selectedFiringUnitId} onChange={onFiringUnitChange || controls.setSelectedFiringUnitId} disabled={hasFireOrder}>
+                  <option value="">—</option>
+                  {controls.firingUnits.map((unit) => (
+                    <option key={unit.id} value={unit.id}>{formatFiringUnitName(unit, unit.id)}</option>
+                  ))}
+                </HubComputeSelect>
+              )}
+              <HubChargeSelect
+                value={controls.selectedTableKey}
+                onChange={controls.setSelectedTableKey}
+                options={controls.tableChoices}
+                disabled={hasFireOrder}
+                chartRange={displayValues.expressedChartRange}
+                className={chargeRequired ? 'is-charge-required' : ''}
+              />
+              <HubComputeSelect label="Angle" value={controls.selectedCurve} onChange={controls.setSelectedCurve} disabled={computationControlDisabled}>
+                {controls.curvesAvailable.map((curve) => (
+                  <option key={curve} value={curve}>{curve === '1' ? 'มุมยิงใหญ่' : 'มุมยิงเล็ก'}</option>
+                ))}
+              </HubComputeSelect>
+              <HubComputeSelect label="Shell" value={controls.selectedShell} onChange={controls.setSelectedShell} disabled={computationControlDisabled}>
+                {controls.projectiles.map((item) => (
+                  <option key={item} value={item}>{formatProjectileLabel(item, { field: 'thai', includeEnglish: true })}</option>
+                ))}
+              </HubComputeSelect>
+              <HubComputeSelect label="Fuze" value={controls.selectedFuze} onChange={controls.setSelectedFuze} disabled={computationControlDisabled}>
+                {controls.fuzeTypes.map((item) => <option key={item} value={item}>{formatFuzeLabel(item)}</option>)}
+              </HubComputeSelect>
+              <HubSpecialToggle
+                enabled={specialCorrectionEnabled}
+                onChange={onSpecialCorrectionToggle}
+                disabled={computationControlDisabled}
+              />
+            </>
           )}
-          <HubChargeSelect
-            value={controls.selectedTableKey}
-            onChange={controls.setSelectedTableKey}
-            options={controls.tableChoices}
-            disabled={hasFireOrder}
-            chartRange={displayValues.expressedChartRange}
-            className={chargeRequired ? 'is-charge-required' : ''}
-          />
-          <HubComputeSelect label="Angle" value={controls.selectedCurve} onChange={controls.setSelectedCurve} disabled={computationControlDisabled}>
-            {controls.curvesAvailable.map((curve) => (
-              <option key={curve} value={curve}>{curve === '1' ? 'มุมยิงใหญ่' : 'มุมยิงเล็ก'}</option>
-            ))}
-          </HubComputeSelect>
-          <HubComputeSelect label="Shell" value={controls.selectedShell} onChange={controls.setSelectedShell} disabled={computationControlDisabled}>
-            {controls.projectiles.map((item) => (
-              <option key={item} value={item}>{formatProjectileLabel(item, { field: 'thai', includeEnglish: true })}</option>
-            ))}
-          </HubComputeSelect>
-          <HubComputeSelect label="Fuze" value={controls.selectedFuze} onChange={controls.setSelectedFuze} disabled={computationControlDisabled}>
-            {controls.fuzeTypes.map((item) => <option key={item} value={item}>{formatFuzeLabel(item)}</option>)}
-          </HubComputeSelect>
-          <HubSpecialToggle
-            enabled={specialCorrectionEnabled}
-            onChange={onSpecialCorrectionToggle}
-            disabled={computationControlDisabled}
-          />
         </div>
 
-        <div className="hub-compute-line hub-compute-correction">
-          {specialCorrectionEnabled ? (
+        <div className={`hub-compute-line hub-compute-correction ${readOnly ? 'is-mirror-readonly' : ''}`}>
+          {readOnly ? (
+            <>
+              <HubReadOnlyValue
+                inline
+                label=""
+                value={correctionReadOnlyLabel}
+                className="hub-mirror-correction-value is-panel-glow"
+              />
+              <MirrorCorrectionFactorReadout policy={displayPolicy} />
+            </>
+          ) : specialCorrectionEnabled ? (
             <PrimarySpecialGunStrip
               workflow={specialCorrectionWorkflow}
               summary={specialCorrectionSummary}
@@ -2276,16 +2819,44 @@ function PrimaryComputation({
         </div>
 
         <div className="hub-compute-line hub-compute-chips">
-          <HubChip label="CHT RANGE" value={displayValues.expressedChartRange == null ? '—' : `${displayValues.expressedChartRange} m`} glow={chargeRequired} />
-          <HubChip label={entryRangeLabel} value={entryRangeValue == null ? '—' : `${entryRangeValue} m`} tone={entryRangeUsesCht ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled} />
-          <HubChip label="TI" value={displayValues.adjustedFuzeSetting == null ? '—' : displayValues.adjustedFuzeSetting} tone={displayValues.usesTimeFuze ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled && displayValues.usesTimeFuze} />
-          <HubChip label="CHT DF" value={displayValues.chartDeflection} />
-          <HubChip label={directionCorrectionLabel} value={directionCorrectionDisplayValue} glow={firingDataGlowEnabled} inactive={directionCorrectionInactive} />
-          <HubChip label="DEFL ที่ใช้ยิง" value={displayValues.deflectionToFire} glow={firingDataGlowEnabled} />
-          <HubChip label="QE" value={displayValues.qe} tone="text-fdc-lime" glow={firingDataGlowEnabled} />
+          {readOnly ? (
+            <>
+              <HubChip label="CHT RANGE" value={displayValues.expressedChartRange == null ? '—' : `${displayValues.expressedChartRange} m`} />
+              <HubChip label={entryRangeLabel} value={entryRangeValue == null ? '—' : `${entryRangeValue} m`} tone={entryRangeUsesCht ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled} />
+              <HubChip label="TI" value={displayValues.adjustedFuzeSetting == null ? '—' : displayValues.adjustedFuzeSetting} tone={displayValues.usesTimeFuze ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled && displayValues.usesTimeFuze} />
+              <HubChip label="เวลาแล่น" value={timeOfFlightDisplay} />
+              <HubChip label="CHT DF" value={displayValues.chartDeflection} />
+              <HubChip label={directionCorrectionLabel} value={directionCorrectionDisplayValue} glow={firingDataGlowEnabled} inactive={directionCorrectionInactive} />
+              <HubChip label="DEFL ที่ใช้ยิง" value={displayValues.deflectionToFire} glow={firingDataGlowEnabled} />
+              <HubChip label="QE" value={displayValues.qe} tone="text-fdc-lime" glow={firingDataGlowEnabled} />
+            </>
+          ) : (
+            <>
+              <HubChip label="CHT RANGE" value={displayValues.expressedChartRange == null ? '—' : `${displayValues.expressedChartRange} m`} glow={chargeRequired} />
+              <HubChip label={entryRangeLabel} value={entryRangeValue == null ? '—' : `${entryRangeValue} m`} tone={entryRangeUsesCht ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled} />
+              <HubChip label="TI" value={displayValues.adjustedFuzeSetting == null ? '—' : displayValues.adjustedFuzeSetting} tone={displayValues.usesTimeFuze ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled && displayValues.usesTimeFuze} />
+              {dualCompact && <HubChip label="เวลาแล่น" value={timeOfFlightDisplay} />}
+              <HubChip label="CHT DF" value={displayValues.chartDeflection} />
+              <HubChip label={directionCorrectionLabel} value={directionCorrectionDisplayValue} glow={firingDataGlowEnabled} inactive={directionCorrectionInactive} />
+              <HubChip label="DEFL ที่ใช้ยิง" value={displayValues.deflectionToFire} glow={firingDataGlowEnabled} />
+              <HubChip label="QE" value={displayValues.qe} tone="text-fdc-lime" glow={firingDataGlowEnabled} />
+            </>
+          )}
         </div>
 
         <div className="hub-primary-compute-footer">
+          {readOnly ? (
+            <button
+              type="button"
+              className="hub-primary-action-btn hub-primary-action-sheet hub-mirror-firing-sheet-btn"
+              onClick={onOpenWorksheet}
+              disabled={!hasFireOrder || !onOpenWorksheet}
+            >
+              <FileText size={13} strokeWidth={2.1} />
+              <span>{dualCompact ? 'ดูแผ่นบันทึกการยิง' : 'ดู Firing Sheet'}</span>
+            </button>
+          ) : (
+            <>
           {showInitialFireDataButton && (
             <button
               type="button"
@@ -2301,19 +2872,21 @@ function PrimaryComputation({
           {showWorksheetButton && (
             <button type="button" className="hub-primary-action-btn hub-primary-action-sheet" onClick={onOpenWorksheet} disabled={!hasFireOrder}>
               <FileText size={13} strokeWidth={2.1} />
-              <span>Firing Sheet</span>
+              <span>{dualCompact ? 'ดูแผ่นบันทึกการยิง' : 'Firing Sheet'}</span>
             </button>
           )}
           <button
             type="button"
             className={`hub-primary-action-btn ${hasFireOrder ? 'hub-primary-action-danger' : 'hub-primary-action-fo'}`}
-            onClick={hasFireOrder ? onDeleteFireOrder : () => onOpenFireOrder?.(model.issueSnapshot)}
-            disabled={hasFireOrder ? deletingFireOrder : fireOrderDisabled}
+            onClick={hasFireOrder ? onDeleteFireOrder : () => onOpenFireOrder?.(captureComputationSnapshot(model.issueSnapshot))}
+            disabled={readOnly || (hasFireOrder ? deletingFireOrder : fireOrderDisabled)}
             title={hasFireOrder ? undefined : fireOrderDisabledTitle}
           >
             {hasFireOrder ? <Trash2 size={13} strokeWidth={2.1} /> : <Send size={13} strokeWidth={2.1} />}
             <span>{hasFireOrder ? (deletingFireOrder ? 'กำลังลบ...' : 'Cancel') : 'Fire Order'}</span>
           </button>
+            </>
+          )}
         </div>
       </div>
     </HubPanel>
@@ -2827,7 +3400,17 @@ function ChartPreview({
   tpq36Projection = null,
   tpq36Loading = false,
   tpq36Error = '',
+  expandable = true,
+  hiddenChartEntityIds = new Set(),
+  onHideEntity = null,
+  onEditObserver = null,
 }) {
+  const activeUnitLabelByPointId = useMemo(() => {
+    if (!selectedFiringPointId || !selectedGunId) return null;
+    const unit = (scenario?.firingUnits || []).find((item) => String(item.id) === String(selectedGunId));
+    if (!unit) return null;
+    return { [String(selectedFiringPointId)]: formatFiringUnitName(unit, unit.id) };
+  }, [scenario?.firingUnits, selectedFiringPointId, selectedGunId]);
   const runtime = useMemo(
     () => getSafetyTRuntime({
       scenario,
@@ -2889,6 +3472,7 @@ function ChartPreview({
       className="hub-chart-panel"
       headerAddon={previewModeSwitch}
       headerActions={headerActions}
+      expandable={expandable}
     >
       <div className="hub-chart-preview hub-chart-preview-safety">
         {tpq36Loading && (
@@ -2903,6 +3487,8 @@ function ChartPreview({
           <FiringChart
             safetyMode
             safetyPreviewMode
+            singleActiveFiringPointMode
+            safetyPreviewEntityTypes={HUB_CHART_ENTITY_TYPES}
             safetyPreviewOverlayOpacity={1}
             safetyPreviewShowCorridor={false}
             safetyPreviewAreaVariant="light-green"
@@ -2915,6 +3501,7 @@ function ChartPreview({
             safetyPreviewFpIndexById={fpIndexById}
             safetyPreviewCffIndexByMissionId={cffIndexByMissionId}
             activeFiringPointId={selectedFiringPointId}
+            firingPointUnitLabelById={activeUnitLabelByPointId}
             safetyPreviewHighlightedFiringPointId={linkedHighlightedFiringPointIds.length ? linkedHighlightedFiringPointIds : highlightedFiringPointId}
             safetyPreviewHighlightedMissionId={highlightedMissionId}
             safetyPreviewStaticHighlightedMissionId={linkedHighlightedMissionIds}
@@ -2925,6 +3512,10 @@ function ChartPreview({
 	            onSelectedPreviewEntityChange={onSelectedPreviewEntityChange}
 	            onDeleteMission={onDeleteMission}
 	            onEditMission={onEditMission}
+            visibilityPolicy="user"
+            hiddenEntityIds={hiddenChartEntityIds}
+            onHideEntity={onHideEntity}
+            onEditObserver={onEditObserver}
 	          />
         )}
       </div>
@@ -3784,6 +4375,7 @@ function CorrectionPanel({
       <HubPanel
         title="SPECIAL CORRECTION"
         icon={Activity}
+        className="hub-correction-summary-panel"
         actionLabel="DETAIL"
         onAction={onOpenSpecialSetup}
         actionDisabled={!specialCorrectionSummary?.rows?.length}
@@ -3809,6 +4401,7 @@ function CorrectionPanel({
     <HubPanel
       title="CORRECTION"
       icon={Activity}
+      className="hub-correction-summary-panel"
       actionLabel="DETAIL"
       onAction={() => selectedDetail && onOpenCorrectionDetail?.(selectedDetail)}
       actionDisabled={!selectedDetail}
@@ -3985,7 +4578,13 @@ function SafetyTSummary({
   showMetadataInHeader = false,
   compact = false,
   blockExecutionOverride = null,
+  alternateContent = null,
+  alternateHeaderActions = null,
+  defaultView = 'safety',
 }) {
+  const hasAlternateContent = alternateContent != null;
+  const [activeView, setActiveView] = useState(hasAlternateContent ? defaultView : 'safety');
+  const showingLog = hasAlternateContent && activeView === 'log';
   const unit = (scenario?.firingUnits || []).find((item) => String(item.id) === String(selectedGunId || '')) || null;
   const point = (scenario?.firingPoints || []).find((item) => String(item.id) === String(selectedFiringPointId || '')) || null;
   const pointName = point?.name || point?.callSign || '—';
@@ -4021,106 +4620,354 @@ function SafetyTSummary({
       <span>Conduct Safety Area</span>
     </button>
   ) : null;
+  const safetyContent = !selectedFiringPointId ? (
+    <div className="hub-processing-gate compact">
+      <strong>SELECT FIRING POINT</strong>
+      <span>Safety-T waits for active FP</span>
+    </div>
+  ) : (
+    <SafetyTPreview
+      scenario={scenario}
+      selectedGunId={selectedGunId}
+      selectedFiringPointId={selectedFiringPointId}
+      primaryCharge={primaryCharge}
+      primaryRangeKContext={primaryRangeKContext}
+      preferPrimaryCharge={preferPrimaryCharge}
+      fireSolution={fireSolution}
+      showMetadata={!showMetadataInHeader}
+      compact={compact}
+      blockExecutionOverride={blockExecutionOverride}
+    />
+  );
 
   return (
     <HubPanel
-      title="SAFETY - T"
-      icon={ShieldCheck}
-      className="hub-safety-t-panel"
+      title={showingLog ? 'LOG' : 'SAFETY - T'}
+      icon={showingLog ? ScrollText : ShieldCheck}
+      onTitleClick={hasAlternateContent ? () => setActiveView((current) => current === 'log' ? 'safety' : 'log') : null}
+      titleActionLabel={hasAlternateContent ? `สลับเป็น ${showingLog ? 'SAFETY - T' : 'LOG'}` : ''}
+      className={`hub-safety-t-panel ${showingLog ? 'is-log-mode' : 'is-safety-mode'}`}
       actionLabel="DETAIL"
-      onAction={onOpenDetail}
-      headerActions={conductSafetyAction}
-      headerAddon={metadataHeader}
+      onAction={showingLog ? null : onOpenDetail}
+      headerActions={showingLog ? alternateHeaderActions : conductSafetyAction}
+      headerAddon={showingLog ? null : metadataHeader}
     >
-      {!selectedFiringPointId ? (
-        <div className="hub-processing-gate compact">
-          <strong>SELECT FIRING POINT</strong>
-          <span>Safety-T waits for active FP</span>
-        </div>
-      ) : (
-        <SafetyTPreview
-          scenario={scenario}
-          selectedGunId={selectedGunId}
-          selectedFiringPointId={selectedFiringPointId}
-          primaryCharge={primaryCharge}
-          primaryRangeKContext={primaryRangeKContext}
-          preferPrimaryCharge={preferPrimaryCharge}
-          fireSolution={fireSolution}
-          showMetadata={!showMetadataInHeader}
-          compact={compact}
-          blockExecutionOverride={blockExecutionOverride}
-        />
-      )}
+      {hasAlternateContent
+        ? (showingLog
+          ? <div className="hub-dual-mode-content is-log">{alternateContent}</div>
+          : <div className="hub-dual-mode-content is-safety">{safetyContent}</div>)
+        : safetyContent}
     </HubPanel>
   );
 }
 
-function GunlineStatusPanel({ scenarioId, firingUnitId, missionId, socket }) {
+function GunlineStatusPanel({
+  scenarioId,
+  fireStationId = '',
+  firingUnitId,
+  firingPointId,
+  missionId,
+  socket,
+  connectionState = '',
+  userId = '',
+  simulationScope = 'hub',
+  simulationSurface = 'HUB',
+  showSimulationControl = false,
+  simulationDisabledReason = '',
+  canSimulate = false,
+  canFire = false,
+  readOnly = false,
+  endOfMission = null,
+}) {
   const [rows, setRows] = useState([]);
+  const [fireAction, setFireAction] = useState(null);
+  const [statusEndOfMission, setStatusEndOfMission] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [resetting, setResetting] = useState(false);
+  const [firing, setFiring] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [readyingGunNumber, setReadyingGunNumber] = useState(null);
+  const [simulationEnabled, setSimulationEnabled] = useState(false);
   const [error, setError] = useState('');
+  const pairEndOfMission = typeof endOfMission === 'boolean'
+    ? endOfMission
+    : statusEndOfMission;
+  const simulationPreferenceKey = useMemo(() => buildGunlineSimulationPreferenceKey({
+    userId,
+    scenarioId,
+    scope: simulationScope,
+  }), [scenarioId, simulationScope, userId]);
+
+  useEffect(() => {
+    const storage = typeof window === 'undefined' ? null : window.localStorage;
+    setSimulationEnabled(readGunlineSimulationPreference(storage, simulationPreferenceKey));
+  }, [simulationPreferenceKey]);
+
+  const handleSimulationToggle = useCallback(() => {
+    if (!canSimulate || readOnly || pairEndOfMission) return;
+    setSimulationEnabled((current) => {
+      const next = !current;
+      const storage = typeof window === 'undefined' ? null : window.localStorage;
+      writeGunlineSimulationPreference(storage, simulationPreferenceKey, next);
+      return next;
+    });
+  }, [canSimulate, pairEndOfMission, readOnly, simulationPreferenceKey]);
 
   const loadStatus = useCallback(async () => {
     if (!scenarioId || !firingUnitId) {
       setRows([]);
+      setFireAction(null);
+      setStatusEndOfMission(false);
       setError('');
       return;
     }
     setLoading(true);
     try {
-      const params = { scenarioId, firingUnitId };
+      const params = {
+        scenarioId,
+        firingUnitId,
+        ...(fireStationId ? { fireStationId } : {}),
+        ...(simulationSurface ? { simulationSurface } : {}),
+      };
       if (missionId) params.missionId = missionId;
+      if (firingPointId) params.firingPointId = firingPointId;
       const { data } = await api.get('/gunline/status', { params });
       setRows(Array.isArray(data?.rows) ? data.rows : []);
+      setFireAction(data?.fireAction || null);
+      setStatusEndOfMission(data?.endOfMission === true);
       setError('');
     } catch (err) {
       setError(err.response?.data?.error || 'LOAD FAILED');
     } finally {
       setLoading(false);
     }
-  }, [scenarioId, firingUnitId, missionId]);
+  }, [scenarioId, fireStationId, firingUnitId, firingPointId, missionId, simulationSurface]);
 
   useEffect(() => {
-    loadStatus();
-    if (!scenarioId || !firingUnitId) return undefined;
-    const timer = window.setInterval(loadStatus, 5000);
-    return () => window.clearInterval(timer);
-  }, [scenarioId, firingUnitId, loadStatus]);
+    const queue = createRefreshQueue(() => loadStatus(), { batchMs: 80 });
+    queue.request({ source: 'initial' }, { immediate: true }).catch(() => {});
+    const context = { scenarioId, missionId, firingUnitId, firingPointId };
+    const refresh = (payload = {}) => {
+      if (!gunlineStatusEventMatchesContext(payload, context)) return;
+      queue.request({ source: 'socket', ...payload }).catch(() => {});
+    };
+    const refreshMission = (payload = {}) => {
+      const payloadMissionId = String(payload?.missionId || payload?.mission?.id || payload?.id || '');
+      if (missionId && payloadMissionId && payloadMissionId !== String(missionId)) return;
+      queue.request({ source: 'mission-socket', ...payload }).catch(() => {});
+    };
+    const refreshVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      queue.request({ source: 'visibility' }).catch(() => {});
+    };
+    socket?.on('gunline:commands:updated', refresh);
+    socket?.on('fireorder:issued', refreshMission);
+    socket?.on('firing-sheet:updated', refreshMission);
+    document.addEventListener('visibilitychange', refreshVisible);
+    const realtimeOnline = connectionState
+      ? connectionState === 'online'
+      : Boolean(socket?.connected);
+    const timer = !realtimeOnline && scenarioId && firingUnitId
+      ? window.setInterval(() => queue.request({ source: 'offline-poll' }).catch(() => {}), 5000)
+      : null;
+    return () => {
+      if (timer) window.clearInterval(timer);
+      socket?.off('gunline:commands:updated', refresh);
+      socket?.off('fireorder:issued', refreshMission);
+      socket?.off('firing-sheet:updated', refreshMission);
+      document.removeEventListener('visibilitychange', refreshVisible);
+      queue.dispose();
+    };
+  }, [connectionState, firingPointId, firingUnitId, loadStatus, missionId, scenarioId, socket]);
 
-  useEffect(() => {
-    if (!socket) return undefined;
-    const refresh = () => loadStatus();
-    socket.on('gunline:commands:updated', refresh);
-    return () => socket.off('gunline:commands:updated', refresh);
-  }, [socket, loadStatus]);
-
-  const handleReset = useCallback(async () => {
-    if (!scenarioId || !firingUnitId || !missionId || loading || resetting || !rows.length) return;
-    if (!window.confirm('RESET GUNLINE STATUS FOR ACTIVE MISSION?')) return;
-    setResetting(true);
+  const handleFire = useCallback(async () => {
+    if (pairEndOfMission || !canFire || !fireAction?.canFire || firing || loading) return;
+    const shotNumber = Number(fireAction.shotNumber || 1);
+    const progressLabel = formatGunlineShotProgressLabel(fireAction, shotNumber);
+    if (!window.confirm(`CONFIRM FIRE · ${progressLabel}?`)) return;
+    setFiring(true);
     try {
-      const { data } = await api.post('/gunline/status/reset', { scenarioId, firingUnitId, missionId });
+      const { data } = await api.post('/gunline/status/fire', {
+        scenarioId,
+        fireStationId: fireStationId || undefined,
+        missionId,
+        firingUnitId,
+        firingPointId,
+        expectedFiringUnitId: firingUnitId,
+        expectedFiringPointId: firingPointId,
+        simulationSurface,
+      });
       await loadStatus();
-      toast.success(`RESET ${data?.count ?? 0} GUNLINE STATUS`);
+      const groupCount = Number(fireAction.groupShotCount || 1);
+      const remainingGroupShots = Math.max(0, Number(fireAction.groupEndShot || shotNumber) - shotNumber);
+      toast.success(groupCount > 1
+        ? `FIRE CONFIRMED · SHOT ${data?.shotNumber ?? shotNumber} · REMAINING ${remainingGroupShots}`
+        : `FIRE CONFIRMED · SHOT ${data?.shotNumber ?? shotNumber}`);
     } catch (err) {
-      toast.error(err.response?.data?.error || 'RESET GUNLINE STATUS FAILED');
+      toast.error(err.response?.data?.error || 'FIRE CONFIRMATION FAILED');
+      await loadStatus();
     } finally {
-      setResetting(false);
+      setFiring(false);
     }
-  }, [firingUnitId, loadStatus, loading, missionId, resetting, rows.length, scenarioId]);
+  }, [canFire, fireAction, fireStationId, firing, firingPointId, firingUnitId, loadStatus, loading, missionId, pairEndOfMission, scenarioId, simulationSurface]);
 
-  const resetDisabled = !scenarioId || !firingUnitId || !missionId || loading || resetting || !rows.length;
-  const resetAction = (
+  const handleHoldAll = useCallback(async () => {
+    if (
+      !simulationEnabled
+      || !canSimulate
+      || pairEndOfMission
+      || readOnly
+      || holding
+      || loading
+      || !fireAction?.shotNumber
+    ) return;
+    setHolding(true);
+    try {
+      const { data } = await api.post('/gunline/status/hold', {
+        scenarioId,
+        fireStationId: fireStationId || undefined,
+        missionId,
+        firingUnitId,
+        firingPointId,
+        shotNumber: Number(fireAction.shotNumber),
+        simulationSurface,
+      });
+      await loadStatus();
+      toast.success(`HOLD ${data?.count ?? 0} GUN(S)`);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'เปลี่ยนสถานะ HOLD ไม่สำเร็จ');
+      await loadStatus();
+    } finally {
+      setHolding(false);
+    }
+  }, [
+    canSimulate,
+    fireAction?.shotNumber,
+    fireStationId,
+    firingPointId,
+    firingUnitId,
+    holding,
+    loadStatus,
+    loading,
+    missionId,
+    pairEndOfMission,
+    readOnly,
+    scenarioId,
+    simulationEnabled,
+    simulationSurface,
+  ]);
+
+  const handleToggleReady = useCallback(async (row) => {
+    const gunNumber = Number(row?.gunNumber);
+    const status = String(row?.status || '').toUpperCase();
+    if (
+      !canSimulate
+      || !simulationEnabled
+      || pairEndOfMission
+      || !row?.readyAllowed
+      || !row?.command?.id
+      || !Number.isInteger(gunNumber)
+      || !fireAction?.shotNumber
+      || readyingGunNumber != null
+    ) return;
+    const nextReady = status !== 'READY';
+    setReadyingGunNumber(gunNumber);
+    try {
+      await api.post('/gunline/status/ready', {
+        scenarioId,
+        missionId,
+        firingUnitId,
+        firingPointId,
+        fireStationId: fireStationId || undefined,
+        gunNumber,
+        shotNumber: Number(fireAction.shotNumber),
+        ready: nextReady,
+        simulationSurface,
+      });
+      await loadStatus();
+      toast.success(`G${gunNumber} · ${nextReady ? 'READY' : 'HOLD'}`);
+    } catch (err) {
+      toast.error(err.response?.data?.error || `เปลี่ยนสถานะ G${gunNumber} ไม่สำเร็จ`);
+      await loadStatus();
+    } finally {
+      setReadyingGunNumber(null);
+    }
+  }, [
+    canSimulate,
+    fireAction?.shotNumber,
+    fireStationId,
+    firingPointId,
+    firingUnitId,
+    loadStatus,
+    missionId,
+    pairEndOfMission,
+    readyingGunNumber,
+    scenarioId,
+    simulationEnabled,
+    simulationSurface,
+  ]);
+  const fireDisabled = pairEndOfMission || !canFire || !fireAction?.canFire || firing || loading;
+  const holdDisabled = pairEndOfMission
+    || readOnly
+    || !canSimulate
+    || !simulationEnabled
+    || holding
+    || loading
+    || !rows.some((row) => row?.requiredToFire && String(row?.status || '').toUpperCase() === 'READY');
+  const fireProgressLabel = formatGunlineShotProgressLabel(fireAction || {}, fireAction?.shotNumber || 1);
+  const readyGateReason = pairEndOfMission
+    ? ''
+    : rows.find((row) => (
+      row?.requiredToFire && row?.readyBlockedReason
+    ))?.readyBlockedReason || '';
+  const simulationDisabled = !canSimulate || readOnly || pairEndOfMission;
+  const simulationControlVisible = showSimulationControl
+    || (canSimulate && !readOnly && !pairEndOfMission);
+  const simulationControlTitle = pairEndOfMission
+    ? 'ภารกิจจบแล้ว ไม่สามารถควบคุมปืนได้'
+    : simulationDisabledReason || (simulationEnabled ? 'ปิดโหมดควบคุมปืน' : 'เปิดโหมดควบคุมปืน');
+  const simulationToggle = simulationControlVisible ? (
     <button
       type="button"
-      className="hub-panel-action is-danger hub-gunline-reset-action"
-      onClick={handleReset}
-      disabled={resetDisabled}
-      title="RESET GUNLINE STATUS"
-      aria-busy={resetting ? 'true' : 'false'}
+      role="switch"
+      aria-checked={simulationEnabled ? 'true' : 'false'}
+      className={`hub-gunline-simulation-toggle ${simulationEnabled ? 'is-on' : ''}`}
+      onClick={handleSimulationToggle}
+      disabled={simulationDisabled}
+      title={simulationControlTitle}
+      aria-label={simulationDisabled
+        ? `ควบคุมปืนไม่ได้: ${simulationControlTitle}`
+        : `${simulationEnabled ? 'ปิด' : 'เปิด'}โหมดควบคุมปืน`}
     >
-      <span>RESET</span>
+      <span className="hub-gunline-simulation-indicator" aria-hidden="true" />
+      <span>ควบคุมปืน</span>
+    </button>
+  ) : null;
+  const fireActionButton = (
+    <button
+      type="button"
+      className="hub-gunline-footer-action hub-gunline-fire-action"
+      onClick={handleFire}
+      disabled={fireDisabled}
+      title={fireAction?.reason || `CONFIRM FIRE · SHOT ${fireAction?.shotNumber || 1}`}
+      aria-label={`ยืนยัน FIRE ${fireProgressLabel}`}
+      aria-busy={firing ? 'true' : 'false'}
+    >
+      <strong>{firing ? 'FIRING...' : 'FIRE'}</strong>
+      <span>{fireProgressLabel}</span>
+    </button>
+  );
+  const holdActionButton = (
+    <button
+      type="button"
+      className="hub-gunline-footer-action hub-gunline-hold-action"
+      onClick={handleHoldAll}
+      disabled={holdDisabled}
+      title="เปลี่ยนปืนที่ READY ในนัดปัจจุบันเป็น HOLD"
+      aria-label={`HOLD ปืนที่ READY ${fireProgressLabel}`}
+      aria-busy={holding ? 'true' : 'false'}
+    >
+      <strong>{holding ? 'HOLDING...' : 'HOLD'}</strong>
+      <span>{fireProgressLabel}</span>
     </button>
   );
 
@@ -4128,8 +4975,8 @@ function GunlineStatusPanel({ scenarioId, firingUnitId, missionId, socket }) {
     <HubPanel
       title="GUNLINE STATUS"
       icon={RadioTower}
-      className="hub-gunline-panel"
-      headerActions={resetAction}
+      className={`hub-gunline-panel ${readOnly ? 'is-readonly' : ''} ${pairEndOfMission ? 'is-end-of-mission' : ''}`}
+      headerActions={simulationToggle}
     >
       {!firingUnitId ? (
         <div className="hub-processing-gate compact">
@@ -4139,30 +4986,71 @@ function GunlineStatusPanel({ scenarioId, firingUnitId, missionId, socket }) {
       ) : (
         <div className="hub-gunline-body">
           {error && <div className="hub-gunline-error">{error}</div>}
+          {!error && pairEndOfMission && (
+            <div className="hub-gunline-eom-status" role="status" aria-live="polite">
+              จบภารกิจ / END OF MISSION
+            </div>
+          )}
+          {!error && readyGateReason && (
+            <div className="hub-gunline-ready-gate" role="status">
+              {readyGateReason} ก่อนเปิด READY
+            </div>
+          )}
           <div className="hub-gunline-list">
             {rows.map((row) => {
               const command = row.command || {};
               const status = row.status || (command.id ? 'NOT_READY' : 'NO_CMD');
               const statusReady = status === 'READY';
               const statusFired = status === 'FIRED';
+              const statusHold = status === 'HOLD';
+              const statusNoCommand = status === 'NO_CMD';
+              const evidenceBlocked = row.readyBlockedCode === 'GUN_EVIDENCE_NOT_DISPATCHED';
+              const isUpdatingReady = Number(readyingGunNumber) === Number(row.gunNumber);
+              const readyDisabled = !canSimulate
+                || !simulationEnabled
+                || pairEndOfMission
+                || !row.readyAllowed
+                || !command.id
+                || statusFired
+                || readyingGunNumber != null;
               const statusLabel = statusFired
                 ? 'FIRED'
                 : statusReady
                   ? 'READY'
-                  : 'NOT READY';
+                  : statusHold
+                    ? 'HOLD'
+                    : statusNoCommand
+                      ? 'NO CMD'
+                      : 'NOT READY';
+              const buttonLabel = `GUN ${row.gunNumber} ${statusLabel}`;
+              const assignmentClass = gunlineRowAssignmentClass(row);
               return (
-                <div key={row.mappingId || row.gunNumber} className={`hub-gunline-row ${statusFired ? 'is-fired' : statusReady ? 'is-ready' : 'is-not-ready'}`}>
-                  <div className="hub-gunline-gun">G{row.gunNumber}</div>
-                  <div className="hub-gunline-state">
-                    <strong>{statusLabel}</strong>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  key={row.gunNumber}
+                  className={`hub-gunline-row ${statusFired ? 'is-fired' : statusReady ? 'is-ready' : statusHold ? 'is-hold' : statusNoCommand ? 'is-no-command' : 'is-not-ready'} ${assignmentClass} ${evidenceBlocked ? 'is-evidence-blocked' : ''} ${!readyDisabled ? 'is-interactive' : ''}`}
+                  onClick={() => handleToggleReady(row)}
+                  disabled={readyDisabled}
+                  aria-pressed={statusReady ? 'true' : 'false'}
+                  aria-busy={isUpdatingReady ? 'true' : 'false'}
+                  aria-label={`${buttonLabel}${!readyDisabled ? ' กดเพื่อเปลี่ยนสถานะ' : ''}`}
+                  title={pairEndOfMission ? 'จบภารกิจแล้ว' : row.readyBlockedReason || row.displayName || buttonLabel}
+                >
+                  <strong className="hub-gunline-gun-label">GUN {row.gunNumber}</strong>
+                  <span className="hub-gunline-status-label">{statusLabel}</span>
+                </button>
               );
             })}
             {!rows.length && !loading && (
               <div className="hub-gunline-empty">NO GUNLINE DEVICE</div>
             )}
           </div>
+          {!readOnly && !pairEndOfMission && (
+            <footer className="hub-gunline-footer" aria-label="Gunline group actions">
+              {holdActionButton}
+              {fireActionButton}
+            </footer>
+          )}
         </div>
       )}
     </HubPanel>
@@ -4200,8 +5088,10 @@ function HubSingleSurface({
   onOpenFireSopDetail,
   onOpenCorrectionDetail,
   onDeleteFireOrder,
+  onCancelEndOfMission,
   onDeleteMission,
   deletingFireOrder,
+  cancellingEndOfMissionKey = '',
   firingSheets,
   selectedFiringSheetId,
   setSelectedFiringSheetId,
@@ -4219,8 +5109,19 @@ function HubSingleSurface({
   observerMapping = null,
   canEditActiveCff = true,
   canRecordActiveCff = true,
+  hiddenChartEntityIds = new Set(),
+  chartVisibilityBusyKey = '',
+  onSetChartEntityHidden,
+  onHideChartEntity,
+  onEditObserver,
+  observerCoordinateBusyId = '',
+  onClearObserverCoordinate,
+  onEntityActivatorChange,
+  onPublishFdoWorkspace,
 }) {
-  const { updateSafetyConfig, updateMissionCffLocal, socket } = useScenario();
+  const { updateSafetyConfig, socket, connectionState } = useScenario();
+  const { registerHubSurface } = useCffAlertSurface();
+  const hubAlertRegistrationId = useId();
   const [specialCorrectionEnabled, setSpecialCorrectionEnabledState] = useState(false);
   const [specialPlotMode, setSpecialPlotMode] = useState('aol');
   const [hubPreviewMode, setHubPreviewMode] = useState('chart');
@@ -4249,14 +5150,15 @@ function HubSingleSurface({
   const [conductSafetyDiagram, setConductSafetyDiagram] = useState(null);
   const [hubSafetyManualGtlDraft, setHubSafetyManualGtlDraft] = useState('');
   const [hubPointOrder, setHubPointOrder] = useState([]);
+  const [hubPointOrderSaving, setHubPointOrderSaving] = useState(false);
+  const [hubObserverOrder, setHubObserverOrder] = useState([]);
+  const [hubObserverOrderSaving, setHubObserverOrderSaving] = useState(false);
   const [hoveredHubFiringPointId, setHoveredHubFiringPointId] = useState(null);
   const [hoveredHubMissionId, setHoveredHubMissionId] = useState(null);
-  const [visibilityBusyMissionId, setVisibilityBusyMissionId] = useState(null);
-  const [visibilityBusyPositionId, setVisibilityBusyPositionId] = useState(null);
-  const [visibilityOverrides, setVisibilityOverrides] = useState({});
-  const [positionVisibilityOverrides, setPositionVisibilityOverrides] = useState({});
   const [selectedHubManualTargetPositionId, setSelectedHubManualTargetPositionId] = useState('');
   const [selectedHubPreviewEntityRequest, setSelectedHubPreviewEntityRequest] = useState(null);
+  const [hubSelectedFiringUnitId, setHubSelectedFiringUnitId] = useState('');
+  const hubUnitInitializedKeyRef = useRef('');
   const [processingLinkBusy, setProcessingLinkBusy] = useState(false);
   const [suppressedProcessingLinkKeys, setSuppressedProcessingLinkKeys] = useState(() => new Set());
   const [optimisticProcessingSetups, setOptimisticProcessingSetups] = useState([]);
@@ -4267,12 +5169,36 @@ function HubSingleSurface({
   const lastHubSafetyRecomputeRef = useRef('');
   const hubSafetyAutoExecuteAttemptRef = useRef('');
   const hubSafetyAutoExecuteFailedRef = useRef('');
+  const entityActivationSequenceRef = useRef(0);
+  const entityActivationDeferredRef = useRef(null);
+  const entityActivationInFlightRef = useRef('');
+  const [pendingEntityActivation, setPendingEntityActivation] = useState(null);
   const resetHubSpecialCorrectionState = useCallback(() => {
     setComputingHubSpecial(false);
     setApplyingHubSpecial(false);
     setHubSpecialWorkflow(null);
     setSpecialPlotMode('aol');
   }, []);
+  const requestEntityActivation = useCallback((request) => {
+    if (entityActivationDeferredRef.current) {
+      return Promise.reject(new Error('กำลัง Activate Entity context ก่อนหน้า'));
+    }
+    const requestId = `hub-entity-${++entityActivationSequenceRef.current}`;
+    return new Promise((resolve, reject) => {
+      entityActivationDeferredRef.current = { requestId, resolve, reject };
+      setPendingEntityActivation({ ...request, requestId });
+    });
+  }, []);
+
+  useEffect(() => {
+    onEntityActivatorChange?.(requestEntityActivation);
+    return () => {
+      onEntityActivatorChange?.(null);
+      const deferred = entityActivationDeferredRef.current;
+      if (deferred) deferred.reject(new Error('HUB context ถูกปิดก่อน Activate สำเร็จ'));
+      entityActivationDeferredRef.current = null;
+    };
+  }, [onEntityActivatorChange, requestEntityActivation]);
   const effectiveMetRecords = useMemo(() => {
     const baseRecords = Array.isArray(metRecords) ? metRecords : [];
     const baseIds = new Set(baseRecords.map((record) => record?.id).filter(Boolean));
@@ -4285,10 +5211,56 @@ function HubSingleSurface({
     const baseIds = new Set((metRecords || []).map((record) => record?.id).filter(Boolean));
     setOptimisticPrimaryMetRecords((prev) => prev.filter((record) => record?.id && !baseIds.has(record.id)));
   }, [metRecords, optimisticPrimaryMetRecords.length]);
-  const hubUnitById = useMemo(
-    () => new Map((scenario?.firingUnits || []).map((unit) => [unit.id, unit])),
-    [scenario?.firingUnits]
+  const hubUnitStorageKey = scenario?.id && user?.id
+    ? `fdc:hub:firing-unit:${scenario.id}:${user.id}`
+    : '';
+  const hubAvailableFiringUnits = useMemo(
+    () => hubFiringUnitScope(scenario, user),
+    [scenario, user]
   );
+
+  useEffect(() => {
+    if (observerMode) {
+      if (hubUnitInitializedKeyRef.current !== 'observer') {
+        hubUnitInitializedKeyRef.current = 'observer';
+        setHubSelectedFiringUnitId('');
+        setSelectedFiringUnitId?.(null);
+      }
+      return;
+    }
+    if (!hubUnitStorageKey) {
+      if (hubUnitInitializedKeyRef.current !== '') {
+        hubUnitInitializedKeyRef.current = '';
+        setHubSelectedFiringUnitId('');
+        setSelectedFiringUnitId?.(null);
+      }
+      return;
+    }
+    if (hubUnitInitializedKeyRef.current === hubUnitStorageKey) return;
+    hubUnitInitializedKeyRef.current = hubUnitStorageKey;
+    let storedUnitId = '';
+    try {
+      storedUnitId = String(window.localStorage.getItem(hubUnitStorageKey) || '');
+    } catch {
+      storedUnitId = '';
+    }
+    const valid = includesFiringUnit(hubAvailableFiringUnits, storedUnitId);
+    const restoredUnitId = valid ? storedUnitId : '';
+    if (!valid && storedUnitId) {
+      try { window.localStorage.removeItem(hubUnitStorageKey); } catch { /* no-op */ }
+    }
+    setHubSelectedFiringUnitId(restoredUnitId);
+    setSelectedFiringUnitId?.(restoredUnitId || null);
+  }, [hubAvailableFiringUnits, hubUnitStorageKey, observerMode, setSelectedFiringUnitId]);
+
+  useEffect(() => {
+    if (observerMode || !hubSelectedFiringUnitId || !hubUnitStorageKey) return;
+    const stillExists = includesFiringUnit(hubAvailableFiringUnits, hubSelectedFiringUnitId);
+    if (stillExists) return;
+    setHubSelectedFiringUnitId('');
+    setSelectedFiringUnitId?.(null);
+    try { window.localStorage.removeItem(hubUnitStorageKey); } catch { /* no-op */ }
+  }, [hubAvailableFiringUnits, hubSelectedFiringUnitId, hubUnitStorageKey, observerMode, setSelectedFiringUnitId]);
   const scenarioProcessingSetups = scenario?.missionFiringPointSetups || [];
   const hubSetups = useMemo(() => {
     const visibleSetups = scenarioProcessingSetups.filter((setup) => !suppressedProcessingLinkKeys.has(setupPairKey(setup?.missionId, setup?.firingPointId)));
@@ -4326,8 +5298,8 @@ function HubSingleSurface({
     }, {})
   ), [hubSetups]);
   const hubSortedFiringPoints = useMemo(
-    () => sortHubFiringPoints(scenario?.firingPoints || [], hubUnitById),
-    [hubUnitById, scenario?.firingPoints]
+    () => sortHubFiringPoints(scenario?.firingPoints || []),
+    [scenario?.firingPoints]
   );
   const hubSortedPointIds = useMemo(
     () => hubSortedFiringPoints.map((point) => point.id),
@@ -4344,41 +5316,23 @@ function HubSingleSurface({
     });
     return map;
   }, [hubOrderedFiringPoints]);
+  const hubSortedObservers = useMemo(
+    () => sortHubObservers(scenario?.observers || []),
+    [scenario?.observers]
+  );
+  const hubSortedObserverIds = useMemo(
+    () => hubSortedObservers.map((observer) => observer.id),
+    [hubSortedObservers]
+  );
+  const hubOrderedObservers = useMemo(
+    () => applyHubObserverOrder(hubSortedObservers, hubObserverOrder),
+    [hubObserverOrder, hubSortedObservers]
+  );
   const hubMissionQueue = useMemo(() => getHubMissionQueue(missions || []), [missions]);
   const hubManualTargetRecords = useMemo(
     () => buildHubManualTargetRecords(scenario),
     [scenario?.positions]
   );
-  useEffect(() => {
-    setVisibilityOverrides((prev) => {
-      const next = { ...prev };
-      let changed = false;
-      (missions || []).forEach((mission) => {
-        const key = String(mission?.id || '');
-        if (!key || !Object.prototype.hasOwnProperty.call(next, key)) return;
-        if ((mission?.cff?.targetVisible !== false) === next[key]) {
-          delete next[key];
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-  }, [missions]);
-  useEffect(() => {
-    setPositionVisibilityOverrides((prev) => {
-      const next = { ...prev };
-      let changed = false;
-      (scenario?.positions || []).forEach((position) => {
-        const key = String(position?.id || '');
-        if (!key || !Object.prototype.hasOwnProperty.call(next, key)) return;
-        if (hubPositionVisible(position) === next[key]) {
-          delete next[key];
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-  }, [scenario?.positions]);
   useEffect(() => {
     if (!selectedHubManualTargetPositionId) return;
     const exists = (scenario?.positions || []).some((position) => (
@@ -4397,15 +5351,58 @@ function HubSingleSurface({
     });
     return map;
   }, [hubMissionQueue]);
-  const hubPointOrderStorageKey = scenario?.id ? `fdc:hub:firing-point-order:${scenario.id}` : null;
-  const missionUnitId = activeMission?.cff?.firingUnit?.id || selectedFiringUnitId || '';
-  const hubActiveUnit = (scenario?.firingUnits || []).find((unit) => String(unit.id) === String(missionUnitId))
-    || (scenario?.firingUnits || []).find((unit) => unit.activeFiringPointId)
-    || (scenario?.firingUnits || [])[0]
-    || null;
+  const observerMissionUnitId = activeMission?.cff?.firingUnit?.id || selectedFiringUnitId || '';
+  const hubActiveUnit = observerMode
+    ? (scenario?.firingUnits || []).find((unit) => String(unit.id) === String(observerMissionUnitId))
+      || (scenario?.firingUnits || []).find((unit) => unit.activeFiringPointId)
+      || (scenario?.firingUnits || [])[0]
+      || null
+    : hubAvailableFiringUnits.find((unit) => String(unit.id) === String(hubSelectedFiringUnitId)) || null;
   const hubActiveFiringPoint = hubActiveUnit?.activeFiringPointId
     ? (scenario?.firingPoints || []).find((point) => String(point.id) === String(hubActiveUnit.activeFiringPointId)) || null
     : null;
+  const hubAlertRouteData = useMemo(() => ({
+    scenarioId: scenario?.id || '',
+    firingUnitId: hubActiveUnit?.id || '',
+    firingPointId: hubActiveFiringPoint?.id || '',
+  }), [hubActiveFiringPoint?.id, hubActiveUnit?.id, scenario?.id]);
+
+  useEffect(() => {
+    if (observerMode || !scenario?.id) return undefined;
+    return registerHubSurface({
+      registrationId: hubAlertRegistrationId,
+      routeData: hubAlertRouteData,
+    });
+  }, [hubAlertRegistrationId, hubAlertRouteData, observerMode, registerHubSurface, scenario?.id]);
+  const hubRoundContext = {
+    firingUnitId: hubActiveUnit?.id || '',
+    firingPointId: hubActiveFiringPoint?.id || '',
+    firingUnitLabel: formatFiringUnitName(hubActiveUnit),
+    firingPointLabel: hubActiveFiringPoint?.name || '',
+  };
+
+  useEffect(() => {
+    if (observerMode || !['FDO', 'COMPUTER'].includes(user?.role)) return;
+    onPublishFdoWorkspace?.({
+      sourceMode: 'HUB',
+      state: {
+        unitId: hubActiveUnit?.id || null,
+        firingPointId: hubActiveFiringPoint?.id || null,
+        missionId: selectedHubManualTargetPositionId ? null : activeMission?.id || null,
+        targetPositionId: selectedHubManualTargetPositionId || null,
+        listMode: hubMissionListMode,
+      },
+    });
+  }, [
+    activeMission?.id,
+    hubActiveFiringPoint?.id,
+    hubActiveUnit?.id,
+    hubMissionListMode,
+    observerMode,
+    onPublishFdoWorkspace,
+    selectedHubManualTargetPositionId,
+    user?.role,
+  ]);
   const selectedHubManualTargetPosition = useMemo(() => {
     if (!selectedHubManualTargetPositionId) return null;
     return (scenario?.positions || []).find((position) => (
@@ -4420,10 +5417,17 @@ function HubSingleSurface({
   const hubIssuedMissionQueueForActiveFiringPoint = useMemo(() => {
     const firingPointId = hubActiveFiringPoint?.id || '';
     if (!firingPointId) return [];
-    return hubMissionQueue.filter((mission) => (
-      mission?.cff && missionHasFireOrderForFiringPoint(mission, firingPointId, hubSetups)
-    ));
-  }, [hubActiveFiringPoint?.id, hubMissionQueue, hubSetups]);
+    return hubMissionQueue.filter((mission) => {
+      if (!mission?.cff) return false;
+      if (observerMode) return missionHasFireOrderForFiringPoint(mission, firingPointId, hubSetups);
+      return missionHasIssuedFireOrderForFiringContext(
+        mission,
+        hubActiveUnit?.id || '',
+        firingPointId,
+        hubSetups,
+      );
+    });
+  }, [hubActiveFiringPoint?.id, hubActiveUnit?.id, hubMissionQueue, hubSetups, observerMode]);
   const hubTargetQueueForActiveFiringPoint = useMemo(
     () => [
       ...hubIssuedMissionQueueForActiveFiringPoint,
@@ -4442,18 +5446,55 @@ function HubSingleSurface({
     () => buildHubMissionFiringPointResolver(scenario, hubSetups),
     [hubSetups, scenario]
   );
-  const activePairSetup = hubActiveFiringPoint
-    ? activeMissionSetups.find((setup) => String(setup.firingPointId) === String(hubActiveFiringPoint.id)) || null
-    : null;
-  const activePairFireOrder = hubActiveFiringPoint
-    ? getIssuedFireOrderForFiringPoint(activeMission, hubActiveFiringPoint.id, hubSetups)
-    : null;
+  const activePairSetup = hubActiveFiringPoint && hubActiveUnit
+    ? getMissionSetupForFiringContext(
+      activeMission,
+      hubActiveUnit.id,
+      hubActiveFiringPoint.id,
+      hubSetups,
+    )
+    : observerMode && hubActiveFiringPoint
+      ? (() => {
+        const matches = activeMissionSetups.filter((setup) => (
+          String(setup.firingPointId) === String(hubActiveFiringPoint.id)
+        ));
+        return matches.length === 1 ? matches[0] : null;
+      })()
+      : null;
+  const activePairFireOrder = hubActiveFiringPoint && hubActiveUnit
+    ? getIssuedFireOrderForFiringContext(
+      activeMission,
+      hubActiveUnit.id,
+      hubActiveFiringPoint.id,
+      hubSetups,
+    )
+    : observerMode && hubActiveFiringPoint
+      ? getIssuedFireOrderForFiringPoint(activeMission, hubActiveFiringPoint.id, hubSetups)
+      : null;
+  const activeRoundContext = {
+    firingUnitId: hubActiveUnit?.id || '',
+    firingPointId: hubActiveFiringPoint?.id || '',
+  };
+  const activePairHasEndOfMission = pairHasEndOfMission(activeMission?.rounds, activeRoundContext);
+  const activeEomLifecycle = endOfMissionLifecycleForFireOrder(activePairFireOrder);
+  const activeEomActionKey = endOfMissionActionKey({
+    missionId: activeMission?.id,
+    ...activeRoundContext,
+    massFireGroupId: activeEomLifecycle.massFireGroupId,
+  });
+  const canCancelActiveEndOfMission = !observerMode
+    && canUserCancelEndOfMission({
+      user,
+      fireOrder: activePairFireOrder,
+      fireStations: scenario?.fireStations || [],
+    })
+    && activePairHasEndOfMission;
   const issuedSpecialCorrectionSummary = useMemo(
     () => buildIssuedSpecialCorrectionSummary(activePairFireOrder),
     [activePairFireOrder]
   );
-  const specialCorrectionContextKey = activeMission?.id && hubActiveFiringPoint?.id && !selectedHubManualTargetPositionId
-    ? setupPairKey(activeMission.id, hubActiveFiringPoint.id)
+  const specialCorrectionContextKey = activeMission?.id && hubActiveUnit?.id && hubActiveFiringPoint?.id && !selectedHubManualTargetPositionId
+    ? [activeMission.id, hubActiveUnit.id, hubActiveFiringPoint.id].map(String).join('|')
     : '';
   const snapshotSpecialCorrectionEnabled = Boolean(
     activePairFireOrder?.computationSnapshot?.controls?.specialCorrectionEnabled
@@ -4505,11 +5546,18 @@ function HubSingleSurface({
     specialCorrectionEnabled,
   ]);
   const computationActiveMission = activeMission
-    ? { ...activeMission, fireOrder: activePairFireOrder || null }
+    ? {
+        ...activeMission,
+        cff: {
+          ...activeMission.cff,
+          firingUnit: observerMode ? activeMission?.cff?.firingUnit || null : hubActiveUnit,
+        },
+        fireOrder: activePairFireOrder || null,
+      }
     : activeMission;
   const primaryComputationStateClass = activeMission?.id && hubActiveFiringPoint?.id
     ? activePairFireOrder
-      ? activeMission.status === 'END_OF_MISSION'
+      ? activePairHasEndOfMission
         ? 'is-linked-eom'
         : 'is-linked-ready'
       : 'is-setup-needed'
@@ -4518,7 +5566,16 @@ function HubSingleSurface({
   const restoredSetupFiringPoint = restoredSetup?.firingPointId
     ? (scenario?.firingPoints || []).find((point) => String(point.id) === String(restoredSetup.firingPointId)) || null
     : null;
-  const precisionSetupForActiveMission = activeMissionSetups.find((setup) => setup?.isPrecisionRegistration) || null;
+  const activeUnitMissionSetups = useMemo(() => {
+    if (!hubActiveUnit?.id) return [];
+    const exact = activeMissionSetups.filter((setup) => (
+      setupFiringUnitId(setup) === String(hubActiveUnit.id)
+    ));
+    if (exact.length) return exact;
+    const legacy = activeMissionSetups.filter((setup) => !setupFiringUnitId(setup));
+    return activeMissionSetups.length === 1 && legacy.length === 1 ? legacy : [];
+  }, [activeMissionSetups, hubActiveUnit?.id]);
+  const precisionSetupForActiveMission = activeUnitMissionSetups.find((setup) => setup?.isPrecisionRegistration) || null;
   const activeMissionIsPrecisionRegistration = Boolean(
     activePairFireOrder?.computationSnapshot?.controls?.isPrecisionRegistration
     || activePairFireOrder?.computationSetup?.isPrecisionRegistration
@@ -4529,7 +5586,7 @@ function HubSingleSurface({
     activePairFireOrder,
     activePairSetup,
     restoredSetup,
-    activeMissionSetups,
+    activeMissionSetups: activeUnitMissionSetups,
     isPrecisionRegistration: activeMissionIsPrecisionRegistration,
   });
   const isM17AdjustFirePreviewAvailable = isHubAdjustmentMission(activeMission)
@@ -4537,7 +5594,11 @@ function HubSingleSurface({
   const isTpq36AdjustFirePreviewAvailable = isHubAdjustmentMission(activeMission)
     && activeAdjustFireMethod === ADJUST_FIRE_METHOD_TPQ36;
   const mismatchedLinkedSetup = hubActiveFiringPoint && !activePairSetup
-    ? (activeMissionIsPrecisionRegistration ? precisionSetupForActiveMission : activeMissionSetups[0]) || null
+    ? (activeMissionIsPrecisionRegistration
+        ? (precisionSetupForActiveMission && String(precisionSetupForActiveMission.firingPointId) !== String(hubActiveFiringPoint.id)
+            ? precisionSetupForActiveMission
+            : null)
+        : activeUnitMissionSetups.find((setup) => String(setup.firingPointId) !== String(hubActiveFiringPoint.id))) || null
     : null;
   const mismatchedLinkedFiringPoint = mismatchedLinkedSetup?.firingPointId
     ? (scenario?.firingPoints || []).find((point) => String(point.id) === String(mismatchedLinkedSetup.firingPointId)) || null
@@ -4574,6 +5635,7 @@ function HubSingleSurface({
     metRecords: effectiveMetRecords,
     activeFiringPoint: computationFiringPoint,
     activeSetup: activePairSetup,
+    firingUnitContextId: observerMode ? null : hubActiveUnit?.id || '',
   });
   const primaryRangeKContext = useMemo(
     () => buildPrimaryRangeKContext(computationModel),
@@ -4671,8 +5733,17 @@ function HubSingleSurface({
       setM17AdjustError('');
       try {
         const response = m17PreviewDraftRows.length > 0
-          ? await api.post(`/missions/${activeMission.id}/m17-adjust-firing/preview`, { draftRows: m17PreviewDraftRows })
-          : await api.get(`/missions/${activeMission.id}/m17-adjust-firing`);
+          ? await api.post(`/missions/${activeMission.id}/m17-adjust-firing/preview`, {
+              draftRows: m17PreviewDraftRows,
+              firingPointId: hubActiveFiringPoint?.id,
+              firingUnitId: hubActiveUnit?.id,
+            })
+          : await api.get(`/missions/${activeMission.id}/m17-adjust-firing`, {
+              params: {
+                firingPointId: hubActiveFiringPoint?.id,
+                firingUnitId: hubActiveUnit?.id,
+              },
+            });
         if (!cancelled) setM17AdjustProjection(response.data || null);
       } catch (error) {
         if (!cancelled) {
@@ -4694,6 +5765,8 @@ function HubSingleSurface({
     m17DraftSignature,
     m17PreviewDraftRows,
     m17SavedRoundSignature,
+    hubActiveFiringPoint?.id,
+    hubActiveUnit?.id,
     isM17AdjustFirePreviewAvailable,
     specialCorrectionEnabled,
   ]);
@@ -4712,8 +5785,17 @@ function HubSingleSurface({
       setTpq36AdjustError('');
       try {
         const response = tpq36PreviewDraftRows.length > 0
-          ? await api.post(`/missions/${activeMission.id}/tpq36-adjust-firing/preview`, { draftRows: tpq36PreviewDraftRows })
-          : await api.get(`/missions/${activeMission.id}/tpq36-adjust-firing`);
+          ? await api.post(`/missions/${activeMission.id}/tpq36-adjust-firing/preview`, {
+              draftRows: tpq36PreviewDraftRows,
+              firingPointId: hubActiveFiringPoint?.id,
+              firingUnitId: hubActiveUnit?.id,
+            })
+          : await api.get(`/missions/${activeMission.id}/tpq36-adjust-firing`, {
+              params: {
+                firingPointId: hubActiveFiringPoint?.id,
+                firingUnitId: hubActiveUnit?.id,
+              },
+            });
         if (!cancelled) setTpq36AdjustProjection(response.data || null);
       } catch (error) {
         if (!cancelled) {
@@ -4733,6 +5815,8 @@ function HubSingleSurface({
     activeMission?.id,
     m17CffSignature,
     m17SavedRoundSignature,
+    hubActiveFiringPoint?.id,
+    hubActiveUnit?.id,
     tpq36DraftSignature,
     tpq36PreviewDraftRows,
     isTpq36AdjustFirePreviewAvailable,
@@ -4824,28 +5908,57 @@ function HubSingleSurface({
   useEffect(() => {
     if (hubMissionListMode !== 'cff') return;
     if (!activeMission?.id || !activePairFireOrder || !hubActiveFiringPoint?.id) return;
-    if (!missionHasFireOrderForFiringPoint(activeMission, hubActiveFiringPoint.id, hubSetups)) {
+    if (!missionHasIssuedFireOrderForFiringContext(
+      activeMission,
+      hubActiveUnit?.id || '',
+      hubActiveFiringPoint.id,
+      hubSetups,
+    )) {
       setActiveMissionId?.(null);
       setHoveredHubMissionId(null);
     }
-  }, [activeMission, activePairFireOrder, hubActiveFiringPoint?.id, hubMissionListMode, hubSetups, setActiveMissionId]);
+  }, [activeMission, activePairFireOrder, hubActiveFiringPoint?.id, hubActiveUnit?.id, hubMissionListMode, hubSetups, setActiveMissionId]);
 
   useEffect(() => {
-    if (!hubPointOrderStorageKey) {
-      setHubPointOrder([]);
-      return;
-    }
-    try {
-      const stored = JSON.parse(localStorage.getItem(hubPointOrderStorageKey) || '[]');
-      setHubPointOrder(Array.isArray(stored) ? stored : []);
-    } catch {
-      setHubPointOrder([]);
-    }
-  }, [hubPointOrderStorageKey]);
+    setHubPointOrder(hubSortedPointIds);
+  }, [scenario?.id, hubSortedPointIds]);
 
-  const persistHubPointOrder = (nextOrder) => {
-    if (!hubPointOrderStorageKey) return;
-    localStorage.setItem(hubPointOrderStorageKey, JSON.stringify(nextOrder));
+  useEffect(() => {
+    setHubObserverOrder(hubSortedObserverIds);
+  }, [scenario?.id, hubSortedObserverIds]);
+
+  const persistHubPointOrder = async (nextOrder) => {
+    if (!scenario?.id || hubPointOrderSaving) return;
+    setHubPointOrderSaving(true);
+    try {
+      await api.put(`/scenarios/${scenario.id}/firing-points/order`, {
+        firingPointIds: nextOrder,
+      });
+      toast.success('บันทึกลำดับ FP สำหรับทุกผู้ใช้แล้ว');
+      await onScenarioChanged?.();
+    } catch (error) {
+      toast.error(error?.response?.data?.error || 'บันทึกลำดับ FP ไม่สำเร็จ');
+      await onScenarioChanged?.();
+    } finally {
+      setHubPointOrderSaving(false);
+    }
+  };
+
+  const persistHubObserverOrder = async (nextOrder) => {
+    if (!scenario?.id || hubObserverOrderSaving) return;
+    setHubObserverOrderSaving(true);
+    try {
+      await api.put(`/scenarios/${scenario.id}/observers/order`, {
+        observerIds: nextOrder,
+      });
+      toast.success('บันทึกลำดับ Observer Post สำหรับทุกผู้ใช้แล้ว');
+      await onScenarioChanged?.();
+    } catch (error) {
+      toast.error(error?.response?.data?.error || 'บันทึกลำดับ Observer Post ไม่สำเร็จ');
+      await onScenarioChanged?.();
+    } finally {
+      setHubObserverOrderSaving(false);
+    }
   };
 
   useEffect(() => {
@@ -4969,18 +6082,34 @@ function HubSingleSurface({
   };
 
   const handleHubComputationFiringUnitChange = (unitId) => {
-    if (String(unitId || '') !== String(selectedFiringUnitId || '')) {
-      setActiveMissionId?.(null);
+    const nextUnitId = String(unitId || '');
+    if (!observerMode && nextUnitId && !includesFiringUnit(hubAvailableFiringUnits, nextUnitId)) {
+      toast.error('Firing Unit นี้อยู่นอกขอบเขต FDC ที่รับผิดชอบ');
+      return;
     }
+    if (nextUnitId === String(hubSelectedFiringUnitId || '')) return;
+    setHubSelectedFiringUnitId(nextUnitId);
+    if (hubUnitStorageKey) {
+      try {
+        if (nextUnitId) window.localStorage.setItem(hubUnitStorageKey, nextUnitId);
+        else window.localStorage.removeItem(hubUnitStorageKey);
+      } catch { /* no-op */ }
+    }
+    setActiveMissionId?.(null);
+    setSelectedHubManualTargetPositionId('');
+    setSelectedHubPreviewEntityRequest(null);
+    setHoveredHubFiringPointId(null);
+    setHoveredHubMissionId(null);
+    setSummaryPositionId(null);
+    if (editingCff) onCancelCff?.();
+    resetHubSpecialCorrectionState();
     computationModel.controls.setSelectedFiringUnitId(unitId);
-    setSelectedFiringUnitId?.(unitId || null);
+    setSelectedFiringUnitId?.(nextUnitId || null);
   };
 
   const handleHubFiringPointActivate = async (point) => {
-    if (!point?.firingUnitId || !point?.id) return;
-    const unitChanged = String(selectedFiringUnitId || '') !== String(point.firingUnitId);
+    if (!hubActiveUnit?.id || !point?.id) return;
     const activePointChanged = String(hubActiveFiringPoint?.id || '') !== String(point.id);
-    const unit = (scenario?.firingUnits || []).find((item) => String(item.id) === String(point.firingUnitId));
     const {
       centeredAol,
       activeAol,
@@ -4989,6 +6118,7 @@ function HubSingleSurface({
     } = await activateFiringPointWithSafety({
       scenario,
       point,
+      firingUnitId: hubActiveUnit.id,
       updateSafetyConfig,
       primaryCharge: hubSafetyPrimaryCharge,
       primaryRangeKContext,
@@ -5009,11 +6139,62 @@ function HubSingleSurface({
       setActiveMissionId?.(null);
       setHoveredHubMissionId(null);
     }
-    if (unit && unitChanged) {
-      setSelectedFiringUnitId?.(point.firingUnitId);
-    }
     await onScenarioChanged?.();
   };
+
+  useEffect(() => {
+    if (!pendingEntityActivation) return;
+    const deferred = entityActivationDeferredRef.current;
+    if (!deferred || deferred.requestId !== pendingEntityActivation.requestId) return;
+
+    let activationContext;
+    try {
+      if (pendingEntityActivation.destination !== 'hub') throw new Error('ปลายทางนี้ไม่ใช่ HUB');
+      activationContext = resolveEntityActivationContext({
+        scenario,
+        missions,
+        scenarioSetups: hubSetups,
+        request: pendingEntityActivation,
+      });
+    } catch (error) {
+      entityActivationDeferredRef.current = null;
+      entityActivationInFlightRef.current = '';
+      setPendingEntityActivation(null);
+      deferred.reject(error);
+      return;
+    }
+
+    if (String(hubSelectedFiringUnitId || '') !== String(activationContext.unit.id)) {
+      handleHubComputationFiringUnitChange(activationContext.unit.id);
+      return;
+    }
+    if (entityActivationInFlightRef.current === pendingEntityActivation.requestId) return;
+    entityActivationInFlightRef.current = pendingEntityActivation.requestId;
+
+    (async () => {
+      try {
+        await handleHubFiringPointActivate(activationContext.point);
+        setHubMissionListMode('target');
+        setSelectedHubManualTargetPositionId('');
+        setSelectedHubPreviewEntityRequest(null);
+        setHoveredHubFiringPointId(null);
+        setHoveredHubMissionId(null);
+        setSummaryPositionId(null);
+        setActiveMissionId?.(activationContext.mission.id);
+        entityActivationDeferredRef.current = null;
+        setPendingEntityActivation(null);
+        deferred.resolve({ destination: 'hub' });
+      } catch (error) {
+        entityActivationDeferredRef.current = null;
+        setPendingEntityActivation(null);
+        deferred.reject(error);
+      } finally {
+        entityActivationInFlightRef.current = '';
+      }
+    })();
+  // The activation is intentionally staged across the Unit-selection render so Safety uses the requested Unit context.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hubSelectedFiringUnitId, hubSetups, missions, pendingEntityActivation, scenario]);
 
   const handleUseLinkedFiringPoint = async () => {
     if (!mismatchedLinkedFiringPoint) return;
@@ -5028,37 +6209,10 @@ function HubSingleSurface({
   };
 
   const handleToggleMissionVisibility = async (mission) => {
-    if (!mission?.id || visibilityBusyMissionId) return;
+    if (!mission?.id || chartVisibilityBusyKey) return;
     const missionId = String(mission.id);
-    const currentVisible = Object.prototype.hasOwnProperty.call(visibilityOverrides, missionId)
-      ? visibilityOverrides[missionId]
-      : mission?.cff?.targetVisible !== false;
-    const nextVisible = !currentVisible;
-    setVisibilityBusyMissionId(mission.id);
-    setVisibilityOverrides((prev) => ({ ...prev, [missionId]: nextVisible }));
-    updateMissionCffLocal?.(mission.id, (cff) => ({
-      ...(cff || {}),
-      targetVisible: nextVisible,
-    }));
-    try {
-      await api.put(`/missions/${mission.id}/cff`, {
-        cff: {
-          ...(mission.cff || {}),
-          targetVisible: nextVisible,
-        },
-      }, {
-        skipSilentRefresh: true,
-      });
-    } catch (error) {
-      setVisibilityOverrides((prev) => ({ ...prev, [missionId]: currentVisible }));
-      updateMissionCffLocal?.(mission.id, (cff) => ({
-        ...(cff || {}),
-        targetVisible: currentVisible,
-      }));
-      toast.error(error?.response?.data?.error || error?.message || 'ปรับการแสดงเป้าหมายบน Firing Chart ไม่สำเร็จ');
-    } finally {
-      setVisibilityBusyMissionId(null);
-    }
+    const hidden = hiddenChartEntityIds.has(`tgt:${missionId}`);
+    await onSetChartEntityHidden?.('MISSION', missionId, !hidden);
   };
 
   const handleSelectTargetPosition = (position) => {
@@ -5078,25 +6232,10 @@ function HubSingleSurface({
   }, []);
 
   const handleToggleTargetPositionVisibility = async (position) => {
-    if (!position?.id || !scenario?.id || visibilityBusyPositionId) return;
+    if (!position?.id || !scenario?.id || chartVisibilityBusyKey) return;
     const positionId = String(position.id);
-    const currentVisible = Object.prototype.hasOwnProperty.call(positionVisibilityOverrides, positionId)
-      ? positionVisibilityOverrides[positionId]
-      : hubPositionVisible(position);
-    const nextVisible = !currentVisible;
-    setVisibilityBusyPositionId(positionId);
-    setPositionVisibilityOverrides((prev) => ({ ...prev, [positionId]: nextVisible }));
-    try {
-      await api.put(`/scenarios/${scenario.id}/positions/${position.id}`, buildHubPositionPayload(position, {
-        visible: nextVisible,
-      }));
-      await onScenarioChanged?.();
-    } catch (error) {
-      setPositionVisibilityOverrides((prev) => ({ ...prev, [positionId]: currentVisible }));
-      toast.error(error?.response?.data?.error || error?.message || 'ปรับการแสดงเป้าหมายบน Firing Chart ไม่สำเร็จ');
-    } finally {
-      setVisibilityBusyPositionId(null);
-    }
+    const hidden = hiddenChartEntityIds.has(`pos:${positionId}`);
+    await onSetChartEntityHidden?.('POSITION', positionId, !hidden);
   };
 
   const handleDeleteTargetPosition = async (position) => {
@@ -5146,10 +6285,12 @@ function HubSingleSurface({
 
     setProcessingLinkBusy(true);
     try {
+      const capturedSnapshot = captureComputationSnapshot(computationModel.issueSnapshot);
       const { data: reassignedSetup } = await api.put(`/missions/${activeMission.id}/firing-point-setups/${hubActiveFiringPoint.id}/reassign`, {
         fromFiringPointId: mismatchedLinkedSetup.firingPointId,
-        computationSnapshot: computationModel.issueSnapshot,
-        controls: computationModel.issueSnapshot?.controls || null,
+        firingUnitId: hubActiveUnit?.id || null,
+        computationSnapshot: capturedSnapshot,
+        controls: capturedSnapshot?.controls || null,
       });
       const oldKey = setupPairKey(activeMission.id, mismatchedLinkedSetup.firingPointId);
       const newKey = setupPairKey(activeMission.id, hubActiveFiringPoint.id);
@@ -5165,7 +6306,7 @@ function HubSingleSurface({
           ...(reassignedSetup || {}),
           missionId: activeMission.id,
           firingPointId: hubActiveFiringPoint.id,
-          firingUnitId: hubActiveFiringPoint.firingUnitId,
+          firingUnitId: hubActiveUnit?.id || hubActiveFiringPoint.firingUnitId,
           isPrecisionRegistration: true,
           updatedAt: new Date().toISOString(),
         },
@@ -5188,11 +6329,17 @@ function HubSingleSurface({
     }
   };
 
-  const handleHubDeleteFireOrder = async () => {
-    const missionId = activeMission?.id;
-    const activeFiringPointId = hubActiveFiringPoint?.id || '';
+  const handleHubDeleteFireOrder = async (options = {}) => {
+    const missionId = options?.missionId || activeMission?.id;
+    const activeFiringPointId = options?.firingPointId || hubActiveFiringPoint?.id || '';
     const activeSetupKey = setupPairKey(missionId, activeFiringPointId);
-    const result = await onDeleteFireOrder?.({ firingPointId: activeFiringPointId });
+    const result = await onDeleteFireOrder?.({
+      missionId,
+      firingUnitId: options?.firingUnitId || hubActiveUnit?.id || '',
+      firingPointId: activeFiringPointId,
+      fireStationId: options?.fireStationId || hubActiveUnit?.fireStationId || '',
+      confirmationMessage: options?.confirmationMessage,
+    });
     if (!result?.ok || !missionId) return result;
 
     const deletedPointIds = Array.isArray(result.data?.deletedFiringPointIds)
@@ -5213,6 +6360,21 @@ function HubSingleSurface({
       await onMetRecordsChanged?.();
     }
     return result;
+  };
+
+  const handleDeleteTargetMissionFireOrder = async (mission) => {
+    if (!mission?.id || !hubActiveFiringPoint?.id) return { ok: false };
+    const targetLabel = formatHubCffTargetLabel(mission);
+    const firingPointLabel = formatHubFiringPointName(hubActiveFiringPoint);
+    return handleHubDeleteFireOrder({
+      missionId: mission.id,
+      firingPointId: hubActiveFiringPoint.id,
+      confirmationMessage: [
+        `ยกเลิก Fire Order ของ ${targetLabel} สำหรับ ${firingPointLabel} เท่านั้น?`,
+        '',
+        'CFF ต้นทางจะยังคงอยู่ใน CFF LIST และ Fire Order ของ Firing Point อื่นจะไม่ถูกลบ',
+      ].join('\n'),
+    });
   };
 
   const processingLinkManagement = mismatchedLinkedSetup && mismatchedLinkedFiringPoint && hubActiveFiringPoint ? {
@@ -5277,14 +6439,25 @@ function HubSingleSurface({
         computationSnapshot: snapshot,
       })
       : null;
-    onOpenFireOrderIssue?.({
+    const scopedSnapshot = {
       ...(snapshot || {}),
       ...(specialCorrectionFireData ? { specialCorrectionFireData } : {}),
       controls: {
         ...(snapshot?.controls || {}),
+        selectedFiringUnitId: hubActiveUnit?.id || '',
+        firingUnitId: hubActiveUnit?.id || '',
+        firingPointId: hubActiveFiringPoint?.id || '',
+        fireStationId: hubActiveUnit?.fireStationId || '',
         specialCorrectionEnabled: Boolean(specialCorrectionContextKey && specialCorrectionEnabled),
         ...(specialCorrectionFireData?.batchId ? { specialCorrectionBatchId: specialCorrectionFireData.batchId } : {}),
       },
+    };
+    onOpenFireOrderIssue?.({
+      missionId: activeMission.id,
+      firingUnitId: hubActiveUnit?.id || '',
+      firingPointId: hubActiveFiringPoint.id,
+      fireStationId: hubActiveUnit?.fireStationId || '',
+      computationSnapshot: scopedSnapshot,
     });
   };
 
@@ -5316,7 +6489,7 @@ function HubSingleSurface({
       className="hub-panel-action hub-preview-record-btn"
       onClick={() => {
         if (!activeMission) return;
-        (onStartM17Adjustment || onStartAdjustment)?.(activeMission);
+        (onStartM17Adjustment || onStartAdjustment)?.(activeMission, hubRoundContext);
       }}
       disabled={!activeMission?.id}
       title="บันทึกผลการยิง"
@@ -5332,7 +6505,7 @@ function HubSingleSurface({
       className="hub-panel-action hub-preview-record-btn"
       onClick={() => {
         if (!activeMission) return;
-        (onStartTpq36Adjustment || onStartAdjustment)?.(activeMission);
+        (onStartTpq36Adjustment || onStartAdjustment)?.(activeMission, hubRoundContext);
       }}
       disabled={!activeMission?.id}
       title="บันทึกผลการยิง AN/TPQ-36"
@@ -5562,14 +6735,14 @@ function HubSingleSurface({
               onSave={onSaveCff}
               onSaveRound={(mission) => {
                 if (activeAdjustFireMethod === ADJUST_FIRE_METHOD_M17) {
-                  (onStartM17Adjustment || onStartAdjustment)?.(mission);
+                  (onStartM17Adjustment || onStartAdjustment)?.(mission, hubRoundContext);
                   return;
                 }
                 if (activeAdjustFireMethod === ADJUST_FIRE_METHOD_TPQ36) {
-                  (onStartTpq36Adjustment || onStartAdjustment)?.(mission);
+                  (onStartTpq36Adjustment || onStartAdjustment)?.(mission, hubRoundContext);
                   return;
                 }
-                onStartAdjustment?.(mission);
+                onStartAdjustment?.(mission, hubRoundContext);
               }}
               canEdit={canEditActiveCff}
               canSaveRound={canRecordActiveCff}
@@ -5578,27 +6751,56 @@ function HubSingleSurface({
           )}
         </Modal>
       )}
-      <div className={`hub-surface no-print ${observerMode ? 'is-observer-mode' : ''}`}>
-        <div className="hub-left">
+      <div className={`hub-surface no-print ${observerMode ? 'is-observer-mode' : ''} ${String(user?.role || '').toUpperCase() === 'FDO' ? 'is-fdo-role' : ''}`.trim()}>
+        <div className={`hub-left ${observerMode ? '' : 'has-unit-selector'}`}>
         {observerMode ? (
           <ObserverUnitDetailSection observerMapping={observerMapping} />
         ) : (
-          <FiringPointSection
-            scenario={scenario}
-            activeMission={activeMission}
-            orderedPoints={hubOrderedFiringPoints}
-            sortedPointIds={hubSortedPointIds}
-            setPointOrder={setHubPointOrder}
-            persistPointOrder={persistHubPointOrder}
-            onHoverFiringPoint={setHoveredHubFiringPointId}
-            onEditFiringPoint={(point) => onOpenModal?.('hub-firing-point', { pointId: point?.id || null })}
-            onHipShoot={() => onOpenModal?.('hub-hip-shoot')}
-            onActivateFiringPoint={handleHubFiringPointActivate}
-            onScenarioChanged={onScenarioChanged}
-            linkedFiringPointIds={hoveredHubMissionId ? linkedFiringPointIdsForHoveredMission : (activePairSetup ? linkedFiringPointIdsForActiveMission : new Set())}
-            selectedFiringPointId={computationFiringPoint?.id || ''}
-            activeFiringPointId={hubActiveFiringPoint?.id || ''}
-          />
+          <>
+            <HubFiringUnitSelect
+              scenario={scenario}
+              units={hubAvailableFiringUnits}
+              firingUnitId={hubSelectedFiringUnitId}
+              onFiringUnitChange={handleHubComputationFiringUnitChange}
+              onScenarioChanged={onScenarioChanged}
+            />
+            <FiringPointSection
+              scenario={scenario}
+              activeMission={activeMission}
+              orderedPoints={hubOrderedFiringPoints}
+              sortedPointIds={hubSortedPointIds}
+              setPointOrder={setHubPointOrder}
+              persistPointOrder={persistHubPointOrder}
+              reorderDisabled={hubPointOrderSaving}
+              onHoverFiringPoint={setHoveredHubFiringPointId}
+              onEditFiringPoint={(point) => onOpenModal?.('hub-firing-point', {
+                pointId: point?.id || null,
+                firingUnitId: hubSelectedFiringUnitId,
+                primaryCharge: hubSafetyPrimaryCharge,
+              })}
+              onHipShoot={() => onOpenModal?.('hub-hip-shoot', {
+                firingUnitId: hubSelectedFiringUnitId,
+                primaryCharge: hubSafetyPrimaryCharge,
+              })}
+              onActivateFiringPoint={handleHubFiringPointActivate}
+              onScenarioChanged={onScenarioChanged}
+              linkedFiringPointIds={hoveredHubMissionId ? linkedFiringPointIdsForHoveredMission : (activePairSetup ? linkedFiringPointIdsForActiveMission : new Set())}
+              selectedFiringPointId={computationFiringPoint?.id || ''}
+              activeFiringPointId={hubActiveFiringPoint?.id || ''}
+              selectedFiringUnitId={hubSelectedFiringUnitId}
+              observers={hubOrderedObservers}
+              sortedObserverIds={hubSortedObserverIds}
+              setObserverOrder={setHubObserverOrder}
+              persistObserverOrder={persistHubObserverOrder}
+              observerReorderDisabled={hubObserverOrderSaving}
+              hiddenChartEntityIds={hiddenChartEntityIds}
+              chartVisibilityBusyKey={chartVisibilityBusyKey}
+              onSetChartEntityHidden={onSetChartEntityHidden}
+              onEditObserver={onEditObserver}
+              observerCoordinateBusyId={observerCoordinateBusyId}
+              onClearObserverCoordinate={onClearObserverCoordinate}
+            />
+          </>
         )}
         <MissionQueueSection
           missions={missions}
@@ -5630,22 +6832,27 @@ function HubSingleSurface({
             onOpenCffDetail?.(record);
           }}
           onDeleteMission={observerMode ? null : onDeleteMission}
+          onDeleteTargetMission={observerMode ? null : handleDeleteTargetMissionFireOrder}
           onDeleteTargetPosition={observerMode ? null : handleDeleteTargetPosition}
           onHoverMission={setHoveredHubMissionId}
           onToggleMissionVisibility={handleToggleMissionVisibility}
           onToggleTargetPositionVisibility={observerMode ? null : handleToggleTargetPositionVisibility}
-          visibilityBusyMissionId={visibilityBusyMissionId}
-          visibilityBusyPositionId={visibilityBusyPositionId}
-          visibilityOverrides={visibilityOverrides}
-          positionVisibilityOverrides={positionVisibilityOverrides}
+          hiddenChartEntityIds={hiddenChartEntityIds}
+          chartVisibilityBusyKey={chartVisibilityBusyKey}
           canDelete={!observerMode && ['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(user?.role)}
-          canDeleteTargetPosition={!observerMode && ['ADMIN', 'FDO', 'HCO'].includes(user?.role)}
+          canDeleteTargetMission={!observerMode && Boolean(hubActiveFiringPoint?.id) && ['ADMIN', 'FDO', 'COMPUTER'].includes(user?.role)}
+          canDeleteTargetPosition={!observerMode && ['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(user?.role)}
           canToggleMissionVisibility={!observerMode}
-          canToggleTargetPositionVisibility={!observerMode && ['ADMIN', 'FDO', 'HCO'].includes(user?.role)}
+          canToggleTargetPositionVisibility={!observerMode && ['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(user?.role)}
           setupCountByMissionId={setupCountByMissionId}
           highlightedMissionIds={highlightedMissionIdsForPoint}
           emptyLabel="NO CFF"
           targetEmptyLabel={observerMode ? 'NO TARGETS' : hubActiveFiringPoint?.id ? 'NO TARGETS FOR ACTIVE FP' : 'NO ACTIVE FP'}
+          expandable={!observerMode}
+          showNewCffAttention={!observerMode}
+          attentionUser={user}
+          attentionFireStations={scenario?.fireStations || []}
+          attentionHierarchyEdges={scenario?.fdcHierarchyEdges || []}
         />
         <TargetSummary
           activeMission={activeMission}
@@ -5659,17 +6866,18 @@ function HubSingleSurface({
           onSave={onSaveCff}
           onSaveRound={(mission) => {
             if (activeAdjustFireMethod === ADJUST_FIRE_METHOD_M17) {
-              (onStartM17Adjustment || onStartAdjustment)?.(mission);
+              (onStartM17Adjustment || onStartAdjustment)?.(mission, hubRoundContext);
               return;
             }
             if (activeAdjustFireMethod === ADJUST_FIRE_METHOD_TPQ36) {
-              (onStartTpq36Adjustment || onStartAdjustment)?.(mission);
+              (onStartTpq36Adjustment || onStartAdjustment)?.(mission, hubRoundContext);
               return;
             }
-            onStartAdjustment?.(mission);
+            onStartAdjustment?.(mission, hubRoundContext);
           }}
           canEdit={canEditActiveCff}
           canSaveRound={canRecordActiveCff}
+          expandable={!observerMode}
         />
       </div>
 
@@ -5695,6 +6903,7 @@ function HubSingleSurface({
               className="hub-chart-panel"
               headerAddon={previewModeSwitch}
               headerActions={m17RecordAction}
+              expandable={!observerMode}
             >
               <M17AdjustFiringPanel
                 projection={m17AdjustProjection}
@@ -5721,6 +6930,9 @@ function HubSingleSurface({
               onSelectedPreviewEntityChange={handleHubPreviewEntityChange}
               onDeleteMission={observerMode ? null : onDeleteMission}
               onEditMission={observerMode ? null : onEditCff}
+              hiddenChartEntityIds={hiddenChartEntityIds}
+              onHideEntity={observerMode ? null : onHideChartEntity}
+              onEditObserver={observerMode ? null : onEditObserver}
               tpq36Projection={isTpq36AdjustFirePreviewAvailable ? tpq36AdjustProjection : null}
               tpq36Loading={isTpq36AdjustFirePreviewAvailable && tpq36AdjustLoading}
               tpq36Error={isTpq36AdjustFirePreviewAvailable ? tpq36AdjustError : ''}
@@ -5754,10 +6966,15 @@ function HubSingleSurface({
                 }),
                 fpIndexById: hubFiringPointIndexById,
                 cffIndexByMissionId: hubCffIndexByMissionId,
+                entityTypes: HUB_CHART_ENTITY_TYPES,
+                firingPointUnitLabelById: hubSafetyPointId && hubSafetyUnit
+                  ? { [String(hubSafetyPointId)]: formatFiringUnitName(hubSafetyUnit, hubSafetyUnit.id) }
+                  : null,
                 selectedPreviewEntityRequest: buildHubSelectedPositionRequest(selectedHubManualTargetPositionId),
                 tpq36Projection: isTpq36AdjustFirePreviewAvailable ? tpq36AdjustProjection : null,
               })}
               previewModeSwitch={previewModeSwitch}
+              expandable={!observerMode}
             />
           )
         )}
@@ -5772,7 +6989,7 @@ function HubSingleSurface({
               model={computationModel}
               activeMission={computationActiveMission}
               linkManagement={processingLinkManagement}
-              onFiringUnitChange={handleHubComputationFiringUnitChange}
+              showFiringUnitControl={false}
               onOpenCompute={async (options = {}) => {
                 if (!activePairFireOrder) await computationModel.saveSetup?.();
                 const issuedComputationSnapshot = activePairFireOrder?.computationSnapshot || computationActiveMission?.fireOrder?.computationSnapshot || null;
@@ -5799,10 +7016,28 @@ function HubSingleSurface({
                 }
                 onOpenModal('compute', detailSnapshot);
               }}
-              onOpenWorksheet={() => onOpenWorksheet?.(hubActiveFiringPoint?.id || '')}
+              onOpenWorksheet={() => onOpenWorksheet?.({
+                missionId: activeMission?.id || '',
+                firingUnitId: hubActiveUnit?.id || '',
+                firingPointId: hubActiveFiringPoint?.id || '',
+                fireStationId: hubActiveUnit?.fireStationId || '',
+                readOnly: false,
+              })}
               onOpenFireOrder={openHubFireOrder}
               onDeleteFireOrder={handleHubDeleteFireOrder}
               deletingFireOrder={deletingFireOrder}
+              canCancelEndOfMission={canCancelActiveEndOfMission}
+              cancellingEndOfMission={Boolean(activeEomActionKey && activeEomActionKey === cancellingEndOfMissionKey)}
+              cancelEndOfMissionScope={activeEomLifecycle.eomScope}
+              onCancelEndOfMission={() => onCancelEndOfMission?.({
+                missionId: activeMission?.id || '',
+                firingUnitId: hubActiveUnit?.id || '',
+                firingPointId: hubActiveFiringPoint?.id || '',
+                firingUnitLabel: formatFiringUnitName(hubActiveUnit, hubActiveUnit?.id || ''),
+                firingPointLabel: formatHubFiringPointName(hubActiveFiringPoint),
+                eomScope: activeEomLifecycle.eomScope,
+                massFireGroupId: activeEomLifecycle.massFireGroupId,
+              })}
               specialCorrectionEnabled={specialCorrectionEnabled}
               onSpecialCorrectionToggle={setSpecialCorrectionEnabled}
               specialCorrectionSummary={specialCorrectionSummary}
@@ -5895,8 +7130,15 @@ function HubSingleSurface({
         <GunlineStatusPanel
           scenarioId={scenario?.id || ''}
           firingUnitId={hubSafetyUnit?.id || ''}
+          firingPointId={hubSafetyPointId || ''}
           missionId={activeMission?.id || ''}
           socket={socket}
+          connectionState={connectionState}
+          userId={user?.id || ''}
+          simulationScope="hub"
+          canSimulate={['ADMIN', 'FDO', 'COMPUTER'].includes(String(user?.role || '').toUpperCase())}
+          canFire={['ADMIN', 'FDO', 'COMPUTER'].includes(String(user?.role || '').toUpperCase())}
+          endOfMission={activePairHasEndOfMission}
         />
       </div>
       )}
@@ -5951,11 +7193,17 @@ function HubSingleSurface({
             <FiringChart
               safetyMode
               safetyPreviewMode
+              singleActiveFiringPointMode
+              safetyPreviewEntityTypes={HUB_CHART_ENTITY_TYPES}
               safetyCorners={conductSafetyCorners}
               onSafetyCornerClick={handleConductSafetyCornerClick}
               safetyDiagram={conductSafetyDiagram}
               safetyPreviewFpIndexById={hubFiringPointIndexById}
               safetyPreviewCffIndexByMissionId={hubCffIndexByMissionId}
+              activeFiringPointId={hubSafetyPointId}
+              firingPointUnitLabelById={hubSafetyPointId && hubSafetyUnit ? {
+                [String(hubSafetyPointId)]: formatFiringUnitName(hubSafetyUnit, hubSafetyUnit.id),
+              } : null}
               safetyPreviewHighlightedFiringPointId={hoveredHubFiringPointId}
               safetyPreviewHighlightedMissionId={hoveredHubMissionId}
               safetyPreviewActiveMissionId={activeMission?.id}
@@ -5984,7 +7232,7 @@ function HubSingleSurface({
   );
 }
 
-const DUAL_BLANK_CONTEXT = { unitId: '', firingPointId: '', missionId: '', targetPositionId: '', listMode: 'cff', primaryCharge: '' };
+const DUAL_BLANK_CONTEXT = { unitId: '', fireStationId: '', ownerUserId: '', firingPointId: '', missionId: '', targetPositionId: '', listMode: 'cff', primaryCharge: '', workspaceMode: 'control' };
 const DUAL_CHART_ENTITY_TYPES = ['OB', 'GP', 'OP', 'KP', 'TARGET', 'TGT', 'FP'];
 
 function dualSelectionKey(scenarioId, userId) {
@@ -5992,20 +7240,37 @@ function dualSelectionKey(scenarioId, userId) {
 }
 
 function dualSelectionScope(scenario, user) {
-  const ready = Array.isArray(scenario?.firingUnits) && Array.isArray(scenario?.firingPoints);
+  const ready = Array.isArray(scenario?.firingUnits)
+    && Array.isArray(scenario?.fireStations)
+    && Array.isArray(scenario?.firingPoints);
   return `${scenario?.id || ''}:${user?.id || ''}:${ready ? 'ready' : 'pending'}`;
 }
 
 function validateDualSelections(selections, scenario) {
-  const units = scenario?.firingUnits || [];
+  const stations = scenario?.fireStations || [];
   const points = scenario?.firingPoints || [];
   const validateSide = (side) => {
     const selected = selections?.[side] || {};
-    const unit = units.find((item) => String(item.id) === String(selected.unitId || ''));
+    const station = stations.find((item) => String(item.id) === String(selected.fireStationId || ''));
+    const scopedUnits = station ? firingUnitsForStationScope(scenario, station.id) : [];
+    const unit = scopedUnits.find((item) => String(item.id) === String(selected.unitId || ''));
     const point = points.find((item) => String(item.id) === String(selected.firingPointId || ''));
+    const ownerUserIds = getFireStationOwnerIds(station);
+    const requestedOwnerId = String(selected.ownerUserId || '');
+    const ownerUserId = ownerUserIds.length === 1
+      ? ownerUserIds[0]
+      : ownerUserIds.includes(requestedOwnerId) ? requestedOwnerId : '';
+    const mirrorAvailable = Boolean(ownerUserId);
+    const requestedMode = selected.workspaceMode === 'mirror'
+      || (selected.workspaceMode == null && ownerUserIds.length === 1)
+      ? (mirrorAvailable ? 'mirror' : 'control')
+      : 'control';
     return {
       unitId: unit?.id || '',
+      fireStationId: station?.id || '',
+      ownerUserId,
       firingPointId: unit && point ? point.id : '',
+      workspaceMode: mirrorAvailable ? requestedMode : 'control',
     };
   };
   const left = validateSide('left');
@@ -6013,8 +7278,30 @@ function validateDualSelections(selections, scenario) {
   return { left, right };
 }
 
+function DualOwnerSelect({ side, station, ownerUserId, onOwnerChange }) {
+  const owners = getFireStationOwners(station);
+  return (
+    <label className={`hub-unit-select hub-dual-owner-select hub-dual-owner-select-${side}`}>
+      <span className="hub-dual-select-label">เจ้าหน้าที่</span>
+      <select
+        aria-label={`${side.toUpperCase()} FDC Owner`}
+        value={ownerUserId || ''}
+        onChange={(event) => onOwnerChange(event.target.value)}
+        disabled={!station || owners.length <= 1}
+      >
+        <option value="">{owners.length > 1 ? 'SELECT OWNER' : owners.length === 1 ? 'AUTO OWNER' : 'NO OWNER'}</option>
+        {owners.map((owner) => (
+          <option key={owner.id} value={owner.id}>{owner.role} · {owner.displayName || owner.username}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function restoreDualContexts(scenario, user) {
-  const ready = Array.isArray(scenario?.firingUnits) && Array.isArray(scenario?.firingPoints);
+  const ready = Array.isArray(scenario?.firingUnits)
+    && Array.isArray(scenario?.fireStations)
+    && Array.isArray(scenario?.firingPoints);
   const key = ready ? dualSelectionKey(scenario?.id, user?.id) : null;
   let stored = null;
   if (key) {
@@ -6032,53 +7319,358 @@ function restoreDualContexts(scenario, user) {
   };
 }
 
+function workspaceAgeLabel(value) {
+  const timestamp = new Date(value || 0).getTime();
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return 'LAST STATE';
+  const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+  if (minutes < 1) return '<1 MIN';
+  if (minutes < 60) return `${minutes} MIN`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} HR`;
+  return `${Math.floor(hours / 24)} DAY`;
+}
+
+function FiringUnitSelectionDetailModal({
+  open,
+  scenario,
+  unitId,
+  onClose,
+  onConfirm,
+  onScenarioChanged,
+}) {
+  const [dirty, setDirty] = useState(false);
+  const unit = (scenario?.firingUnits || []).find((item) => String(item.id) === String(unitId || '')) || null;
+
+  useEffect(() => {
+    if (!open) setDirty(false);
+  }, [open, unitId]);
+
+  const requestClose = () => {
+    if (dirty && !window.confirm('ทิ้งข้อมูลหน่วยยิงที่ยังไม่ได้บันทึกหรือไม่?')) return;
+    onClose?.();
+  };
+
+  return (
+    <Modal
+      open={Boolean(open && unitId)}
+      onClose={requestClose}
+      title={`รายละเอียดหน่วยยิง${unit ? ` — ${formatHubUnitPickerName(unit)}` : ''}`}
+      variant="hud-center"
+      panelClassName="unit-selection-detail-modal-panel"
+      bodyClassName="unit-selection-detail-modal-body"
+      accessible
+    >
+      <div className="unit-selection-detail-modal-content">
+        <FiringUnitManager
+          key={String(unitId || '')}
+          scenarioId={scenario?.id}
+          units={scenario?.firingUnits || []}
+          detailOnly
+          initialSelectedId={unitId}
+          onDirtyChange={setDirty}
+          onUpdate={() => onScenarioChanged?.()}
+          onConfirm={(confirmedUnit) => {
+            setDirty(false);
+            onConfirm?.(confirmedUnit);
+          }}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+function HubFiringUnitSelect({ scenario, units = [], firingUnitId, onFiringUnitChange, onScenarioChanged }) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pendingUnitId, setPendingUnitId] = useState('');
+  const selectedUnit = units.find((unit) => String(unit.id) === String(firingUnitId || '')) || null;
+  const selectedLabel = selectedUnit
+    ? formatHubUnitPickerName(selectedUnit)
+    : units.length ? 'SELECT FIRING UNIT' : 'NO FIRING UNIT';
+  const selectedDetail = selectedUnit ? formatHubUnitPickerDetail(selectedUnit) : '';
+
+  function confirmUnit(nextUnitId) {
+    onFiringUnitChange(nextUnitId);
+    setPendingUnitId('');
+    setPickerOpen(false);
+  }
+
+  return (
+    <>
+      <div className="hub-unit-select hub-main-unit-select">
+        <button
+          type="button"
+          className="hub-main-unit-trigger"
+          aria-label={`HUB Firing Unit: ${selectedLabel}${selectedDetail ? `, ${selectedDetail}` : ''}`}
+          aria-haspopup="dialog"
+          aria-expanded={pickerOpen}
+          onClick={() => setPickerOpen(true)}
+          disabled={units.length === 0}
+        >
+          <span className="hub-main-unit-trigger-copy">
+            <span className="hub-main-unit-trigger-label">{selectedLabel}</span>
+            {selectedDetail && <span className="hub-main-unit-trigger-meta">{selectedDetail}</span>}
+          </span>
+        </button>
+      </div>
+
+      <Modal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="เลือกหน่วยยิง / FIRING UNIT"
+        variant="hud-center"
+        panelClassName="hub-unit-picker-modal w-[92vw] max-w-lg"
+        bodyClassName="hub-unit-picker-modal-body"
+        accessible
+      >
+        <div className="hub-unit-picker-list" role="listbox" aria-label="เลือกหน่วยยิง">
+          <button
+            type="button"
+            role="option"
+            aria-selected={!selectedUnit}
+            data-modal-autofocus={!selectedUnit ? true : undefined}
+            className={`hub-unit-picker-option is-clear ${!selectedUnit ? 'is-selected' : ''}`}
+            onClick={() => confirmUnit('')}
+          >
+            <span className="hub-unit-picker-option-label">ไม่เลือกหน่วยยิง</span>
+            {!selectedUnit && <Check size={18} strokeWidth={2.2} aria-hidden="true" />}
+          </button>
+          {units.map((unit) => {
+            const selected = String(unit.id) === String(firingUnitId || '');
+            return (
+              <button
+                key={unit.id}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                data-modal-autofocus={selected ? true : undefined}
+                className={`hub-unit-picker-option ${selected ? 'is-selected' : ''}`}
+                onClick={() => setPendingUnitId(String(unit.id))}
+              >
+                <span className="hub-unit-picker-option-copy">
+                  <span className="hub-unit-picker-option-label">
+                    {formatHubUnitPickerName(unit)}
+                  </span>
+                  <span className="hub-unit-picker-option-meta">
+                    {formatHubUnitPickerDetail(unit)}
+                  </span>
+                </span>
+                {selected && <Check size={18} strokeWidth={2.2} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
+      <FiringUnitSelectionDetailModal
+        open={Boolean(pendingUnitId)}
+        scenario={scenario}
+        unitId={pendingUnitId}
+        onClose={() => setPendingUnitId('')}
+        onScenarioChanged={onScenarioChanged}
+        onConfirm={(unit) => confirmUnit(unit.id)}
+      />
+    </>
+  );
+}
+
 function DualFiringUnitSelect({
   side,
   scenario,
+  units = [],
   firingUnitId,
   onFiringUnitChange,
+  onScenarioChanged,
+  disabled = false,
+  displayOnly = false,
 }) {
-  const units = scenario?.firingUnits || [];
+  const [pendingUnitId, setPendingUnitId] = useState('');
+  const selectedUnit = units.find((unit) => String(unit.id) === String(firingUnitId || '')) || null;
+
+  const requestUnitChange = (nextUnitId) => {
+    if (!nextUnitId) {
+      setPendingUnitId('');
+      onFiringUnitChange('');
+      return;
+    }
+    setPendingUnitId(String(nextUnitId));
+  };
 
   return (
-    <label className={`hub-dual-unit-select hub-dual-unit-select-${side}`}>
-      <span className="sr-only">Firing Unit</span>
-      <select aria-label={`${side.toUpperCase()} Firing Unit`} value={firingUnitId || ''} onChange={(event) => onFiringUnitChange(event.target.value)}>
-        <option value="">—</option>
-        {units.map((unit) => (
-          <option key={unit.id} value={unit.id}>
-            {formatFiringUnitName(unit, unit.id)}
-          </option>
-        ))}
+    <>
+      {displayOnly ? (
+        <div
+          className={`hub-unit-select hub-dual-unit-select hub-dual-unit-select-${side} hub-dual-readonly-field`}
+          aria-label={`${side.toUpperCase()} Firing Unit: ${formatFiringUnitName(selectedUnit, firingUnitId) || '—'}`}
+        >
+          <span className="hub-dual-select-label">หน่วยยิง</span>
+          <strong title={formatFiringUnitName(selectedUnit, firingUnitId) || '—'}>
+            {formatFiringUnitName(selectedUnit, firingUnitId) || '—'}
+          </strong>
+        </div>
+      ) : (
+        <>
+          <label className={`hub-unit-select hub-dual-unit-select hub-dual-unit-select-${side}`}>
+            <span className="hub-dual-select-label">หน่วยยิง</span>
+            <select aria-label={`${side.toUpperCase()} Firing Unit`} value={firingUnitId || ''} onChange={(event) => requestUnitChange(event.target.value)} disabled={disabled}>
+              <option value="">—</option>
+              {units.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {formatFiringUnitName(unit, unit.id)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <FiringUnitSelectionDetailModal
+            open={Boolean(pendingUnitId)}
+            scenario={scenario}
+            unitId={pendingUnitId}
+            onClose={() => setPendingUnitId('')}
+            onScenarioChanged={onScenarioChanged}
+            onConfirm={(unit) => {
+              onFiringUnitChange(unit.id);
+              setPendingUnitId('');
+            }}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+function DualFireStationSelect({
+  side,
+  scenario,
+  fireStationId,
+  onFireStationChange,
+}) {
+  const stations = scenario?.fireStations || [];
+
+  return (
+    <label className={`hub-unit-select hub-dual-fdc-select hub-dual-fdc-select-${side}`}>
+      <span className="hub-dual-select-label">เลือก ศอย.</span>
+      <select
+        aria-label={`${side.toUpperCase()} Destination FDC`}
+        value={fireStationId || ''}
+        onChange={(event) => onFireStationChange(event.target.value)}
+      >
+        <option value="">SELECT FDC</option>
+        {stations.map((station) => {
+          const callSign = String(station.callSign || '').trim();
+          const unitName = String(station.unitName || '').trim();
+          const label = callSign && unitName && callSign !== unitName
+            ? `${callSign} / ${unitName}`
+            : callSign || unitName || station.id;
+          const owners = getFireStationOwners(station);
+          const ownerLabel = owners.length === 1
+            ? owners[0].displayName || owners[0].username
+            : owners.length > 1 ? `${owners.length} OWNERS` : '';
+          return <option key={station.id} value={station.id}>{ownerLabel ? `${label} — ${ownerLabel}` : `${label} — NO OWNER`}</option>;
+        })}
       </select>
     </label>
   );
 }
 
-function DualFiringPointPanel({ side, scenario, firingUnitId, firingPointId, onFiringPointChange, onEditFiringPoint, onAddFiringPoint, onHipShoot }) {
+function DualWorkspaceMode({ mode, mirrorAvailable, status, onChange }) {
+  return (
+    <div className="hub-dual-workspace-mode" aria-label="DUAL workspace mode">
+      <div className="hub-dual-workspace-toggle" role="group" aria-label="เลือกโหมด Workspace">
+        <button type="button" className={mode === 'mirror' ? 'active' : ''} aria-pressed={mode === 'mirror'} disabled={!mirrorAvailable} onClick={() => onChange('mirror')}>MIRROR</button>
+        <button type="button" className={mode !== 'mirror' ? 'active' : ''} aria-pressed={mode !== 'mirror'} onClick={() => onChange('control')}>CONTROL</button>
+      </div>
+      <span className={`hub-dual-workspace-status is-${status.tone || 'idle'}`} title={status.title || status.label} aria-live="polite">
+        <span>{status.label}</span>
+      </span>
+    </div>
+  );
+}
+
+function DualFiringPointPanel({
+  side,
+  scenario,
+  firingUnitId,
+  firingPointId,
+  onFiringPointSelect,
+  onFiringPointActivate,
+  activationBusyId = '',
+  onEditFiringPoint,
+  onAddFiringPoint,
+  onHipShoot,
+  observers = [],
+  sortedObserverIds = [],
+  setObserverOrder,
+  persistObserverOrder,
+  observerReorderDisabled = false,
+  hiddenChartEntityIds = new Set(),
+  chartVisibilityBusyKey = '',
+  onSetChartEntityHidden,
+  onEditObserver,
+  observerCoordinateBusyId = '',
+  onClearObserverCoordinate,
+  readOnly = false,
+}) {
+  const [panelMode, setPanelMode] = useState('firing-point');
   const units = scenario?.firingUnits || [];
   const points = scenario?.firingPoints || [];
   const selectedUnit = units.find((unit) => String(unit.id) === String(firingUnitId || '')) || null;
   const pointNumberById = new Map(points.map((point, index) => [String(point.id), index + 1]));
-  const headerActions = (
+  const headerActions = panelMode === 'firing-point' ? (
     <>
-      <button type="button" className="hub-panel-action hub-dual-fp-action" onClick={onAddFiringPoint} disabled={!selectedUnit} title="Add firing point to this unit">
+      <button type="button" className="hub-panel-action hub-dual-fp-action" onClick={onAddFiringPoint} disabled={!selectedUnit || readOnly} title="Add firing point to this unit">
         <Plus size={12} strokeWidth={2.3} /><span>+FP</span>
       </button>
-      <button type="button" className="hub-panel-action hub-dual-fp-action" onClick={onHipShoot} disabled={!selectedUnit} title="Create a Hip Shoot firing point for this unit">
+      <button type="button" className="hub-panel-action hub-dual-fp-action" onClick={onHipShoot} disabled={!selectedUnit || readOnly} title="Create a Hip Shoot firing point for this unit">
         <Crosshair size={12} strokeWidth={2} /><span>HIP SHOOT</span>
       </button>
     </>
-  );
+  ) : null;
 
   return (
-    <HubPanel title="FIRING POINT" icon={Crosshair} className={`hub-dual-fp-panel is-${side}`} headerActions={headerActions}>
-      {points.length ? (
+    <HubPanel
+      title={panelMode === 'firing-point' ? 'FIRING POINT' : 'OBSERVER POST'}
+      icon={panelMode === 'firing-point' ? Crosshair : RadioTower}
+      className={`hub-dual-fp-panel is-${side} is-${panelMode}`}
+      headerActions={headerActions}
+      onTitleClick={() => setPanelMode((current) => current === 'firing-point' ? 'observer-post' : 'firing-point')}
+      titleActionLabel={panelMode === 'firing-point' ? 'แสดง Observer Post' : 'แสดง Firing Point'}
+    >
+      {panelMode === 'observer-post' ? (
+        <ObserverPostList
+          observers={observers}
+          sortedObserverIds={sortedObserverIds}
+          setObserverOrder={setObserverOrder}
+          persistObserverOrder={persistObserverOrder}
+          reorderDisabled={observerReorderDisabled}
+          hiddenChartEntityIds={hiddenChartEntityIds}
+          chartVisibilityBusyKey={chartVisibilityBusyKey}
+          onSetChartEntityHidden={onSetChartEntityHidden}
+          onEditObserver={onEditObserver}
+          observerCoordinateBusyId={observerCoordinateBusyId}
+          onClearObserverCoordinate={onClearObserverCoordinate}
+        />
+      ) : points.length ? (
         <div className="hub-dual-fp-list">
           {points.map((point) => {
             const selected = String(firingPointId || '') === String(point.id);
+            const operationalActive = String(selectedUnit?.activeFiringPointId || '') === String(point.id);
+            const activationBusy = String(activationBusyId || '') === String(point.id);
+            const selectPoint = () => {
+              if (!readOnly) onFiringPointSelect?.(point);
+            };
             return (
-              <div key={point.id} className={`hub-firing-point-row hub-dual-fp-row ${selected ? 'is-dual-active' : ''}`}>
+              <div
+                key={point.id}
+                className={`hub-firing-point-row hub-dual-fp-row ${selected ? 'is-dual-preview' : ''} ${operationalActive ? 'is-dual-active' : ''}`}
+                role={readOnly ? undefined : 'button'}
+                tabIndex={readOnly ? undefined : 0}
+                aria-label={readOnly ? undefined : `ดูตัวอย่างที่ตั้งยิง ${point.name || point.callSign || point.id}`}
+                onClick={selectPoint}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    selectPoint();
+                  }
+                }}
+              >
                 <div className="hub-firing-point-copy">
                   <div className="hub-firing-point-main">
                     <span className="hub-record-index">{pointNumberById.get(String(point.id))}.</span>
@@ -6087,13 +7679,25 @@ function DualFiringPointPanel({ side, scenario, firingUnitId, firingPointId, onF
                   <div className="hub-firing-point-data">
                     <span>{formatHubPointGrid(point)}</span>
                     <span>ALT {valueOrDash(point.altitude)}</span>
-                    <span>AOL {formatHubMils(pointLayValue(point, 'azimuthOfLay'))}</span>
-                    <span>DF {formatHubMils(pointLayValue(point, 'deflection'))}</span>
+                    <span>AOL {formatHubMils(resolveFiringPointLayValue(point, selectedUnit, 'azimuthOfLay'))}</span>
+                    <span>DF {formatHubMils(resolveFiringPointLayValue(point, selectedUnit, 'deflection'))}</span>
                   </div>
                 </div>
                 <div className="hub-firing-point-actions">
-                  <button type="button" onClick={() => onEditFiringPoint(point)}>EDIT</button>
-                  <button type="button" className={selected ? 'active' : ''} aria-pressed={selected} disabled={!selectedUnit} onClick={() => onFiringPointChange(point)}>ACTIVE</button>
+                  <button type="button" onClick={(event) => { event.stopPropagation(); onEditFiringPoint(point); }} disabled={readOnly}>EDIT</button>
+                  <button
+                    type="button"
+                    className={operationalActive ? 'active' : ''}
+                    aria-pressed={operationalActive}
+                    disabled={!selectedUnit || readOnly || operationalActive || Boolean(activationBusyId)}
+                    title={readOnly ? 'MIRROR เป็นโหมดดูอย่างเดียว' : operationalActive ? 'ที่ตั้งยิงนี้ Active อยู่แล้ว' : 'ยืนยัน Active ที่ตั้งยิงนี้'}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onFiringPointActivate?.(point);
+                    }}
+                  >
+                    {activationBusy ? 'ACTIVATING…' : operationalActive ? 'ACTIVE' : 'ACTIVATE'}
+                  </button>
                 </div>
               </div>
             );
@@ -6106,7 +7710,7 @@ function DualFiringPointPanel({ side, scenario, firingUnitId, firingPointId, onF
   );
 }
 
-function HubDualSideWorkspace({
+const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
   side,
   scenario,
   user,
@@ -6114,24 +7718,59 @@ function HubDualSideWorkspace({
   metRecords,
   context,
   onContextChange,
+  onSelectFiringPoint,
   onActivateFiringPoint,
+  firingPointActivationBusyId = '',
   onNewMission,
   onOpenModal,
   onOpenFireOrderIssue,
   onDeleteFireOrder,
+  onCancelEndOfMission,
+  cancellingEndOfMissionKey = '',
   onScenarioChanged,
   onOpenWorksheet,
   onActivateSide,
+  onStartAdjustment,
+  socket,
+  connectionState = '',
+  alertSurfaceRef,
+  observers = [],
+  sortedObserverIds = [],
+  setObserverOrder,
+  persistObserverOrder,
+  observerReorderDisabled = false,
+  hiddenChartEntityIds = new Set(),
+  chartVisibilityBusyKey = '',
+  onSetChartEntityHidden,
+  onEditObserver,
+  observerCoordinateBusyId = '',
+  onClearObserverCoordinate,
+  mirrorReadOnly = false,
+  mirrorAvailable = false,
+  workspaceStatus = { label: 'CONTROL', tone: 'idle', title: 'DUAL local control' },
+  onFireStationChange,
+  ownerUserId = '',
+  onOwnerChange,
+  selectedStation = null,
+  onWorkspaceModeChange,
+  onMassFireStateChange,
+  onCancelMassFire,
 }) {
   const [detailMission, setDetailMission] = useState(null);
   const [showSafetyDetail, setShowSafetyDetail] = useState(false);
   const [localSafetyExecution, setLocalSafetyExecution] = useState(null);
+  const [logSearchInput, setLogSearchInput] = useState('');
+  const [logRefreshSignal, setLogRefreshSignal] = useState(0);
   const safetyAutoAttemptRef = useRef('');
   const safetyAutoFailedRef = useRef('');
   const safetyAutoContextRef = useRef('');
   const safetyAutoInputsRef = useRef(null);
   const safetyAutoMountedRef = useRef(false);
-  const units = scenario?.firingUnits || [];
+  const massFireStateSignatureRef = useRef('');
+  const units = useMemo(
+    () => firingUnitsForStationScope(scenario, context.fireStationId),
+    [context.fireStationId, scenario]
+  );
   const unit = units.find((item) => String(item.id) === String(context.unitId || '')) || null;
   const firingPoint = (scenario?.firingPoints || []).find((point) => (
     String(point.id) === String(context.firingPointId || '')
@@ -6141,14 +7780,31 @@ function HubDualSideWorkspace({
     : firingPoint;
   const mission = (missions || []).find((item) => String(item.id) === String(context.missionId || '')) || null;
   const setupRows = scenario?.missionFiringPointSetups || [];
-  const activeSetup = mission && firingPoint
-    ? getMissionSetups(setupRows, mission.id).find((setup) => String(setup.firingPointId) === String(firingPoint.id))
-      || getMissionSetups(mission.firingPointSetups || [], mission.id).find((setup) => String(setup.firingPointId) === String(firingPoint.id))
-      || null
+  const activeSetup = mission && firingPoint && unit
+    ? getMissionSetupForFiringContext(mission, unit.id, firingPoint.id, setupRows)
     : null;
-  const pairFireOrder = mission && firingPoint
-    ? getIssuedFireOrderForFiringPoint(mission, firingPoint.id, setupRows)
+  const pairFireOrder = mission && firingPoint && unit
+    ? getIssuedFireOrderForFiringContext(mission, unit.id, firingPoint.id, setupRows)
     : null;
+  const pairHasEom = pairHasEndOfMission(mission?.rounds, {
+    firingUnitId: unit?.id || '',
+    firingPointId: firingPoint?.id || '',
+  });
+  const eomLifecycle = endOfMissionLifecycleForFireOrder(pairFireOrder);
+  const eomActionKey = endOfMissionActionKey({
+    missionId: mission?.id,
+    firingUnitId: unit?.id,
+    firingPointId: firingPoint?.id,
+    massFireGroupId: eomLifecycle.massFireGroupId,
+  });
+  const canCancelPairEom = !mirrorReadOnly
+    && canUserCancelEndOfMission({
+      user,
+      fireOrder: pairFireOrder,
+      fireStations: scenario?.fireStations || [],
+      pairRoles: ['ADMIN', 'FDO'],
+    })
+    && pairHasEom;
   const missionForSide = mission && unit
     ? {
       ...mission,
@@ -6162,6 +7818,7 @@ function HubDualSideWorkspace({
     metRecords,
     activeFiringPoint: pairedFiringPoint,
     activeSetup,
+    firingUnitContextId: unit?.id || '',
   });
   const primaryRangeKContext = useMemo(() => buildPrimaryRangeKContext(computationModel), [computationModel]);
   const fireSolution = useMemo(() => ({
@@ -6170,6 +7827,42 @@ function HubDualSideWorkspace({
     qe: computationModel.values?.qe ?? null,
   }), [computationModel.selectedTable?.charge, computationModel.values?.deflectionToFire, computationModel.values?.qe]);
   const primaryCharge = computationModel.selectedTable?.charge || '';
+  useEffect(() => {
+    const nextState = {
+      side,
+      context,
+      unit,
+      firingPoint,
+      mission,
+      pairFireOrder,
+      pairHasEom,
+      computationSnapshot: computationModel.issueSnapshot,
+      primaryCharge,
+      workspaceMode: context.workspaceMode,
+    };
+    const signature = massFireWorkspaceFingerprint({
+      side,
+      context,
+      pairFireOrder: pairFireOrder || null,
+      pairHasEom,
+      computationSnapshot: computationModel.issueSnapshot || null,
+      primaryCharge,
+    });
+    if (massFireStateSignatureRef.current === signature) return;
+    massFireStateSignatureRef.current = signature;
+    onMassFireStateChange?.(side, nextState, signature);
+  }, [
+    computationModel.issueSnapshot,
+    context,
+    firingPoint,
+    mission,
+    onMassFireStateChange,
+    pairFireOrder,
+    pairHasEom,
+    primaryCharge,
+    side,
+    unit,
+  ]);
   const safetyRuntime = useMemo(() => getSafetyTRuntime({
     scenario,
     selectedGunId: unit?.id || '',
@@ -6208,23 +7901,37 @@ function HubDualSideWorkspace({
   const firePointKey = firingPoint?.id || '';
   const allMissionRows = useMemo(() => getHubMissionQueue(missions || []), [missions]);
   const sideTargets = useMemo(() => [
-    ...allMissionRows.filter((item) => item?.cff && missionHasFireOrderForFiringPoint(item, firePointKey, setupRows)),
+    ...allMissionRows.filter((item) => item?.cff && missionHasIssuedFireOrderForFiringContext(
+      item,
+      unit?.id || '',
+      firePointKey,
+      setupRows,
+    )),
     ...buildHubManualTargetRecords(scenario),
-  ], [allMissionRows, firePointKey, scenario?.positions, setupRows]);
+  ], [allMissionRows, firePointKey, scenario?.positions, setupRows, unit?.id]);
   const highlightedMissions = useMemo(() => new Set(context.missionId ? [String(context.missionId)] : []), [context.missionId]);
   const sideUnitChange = (nextUnitId) => {
+    if (mirrorReadOnly) return false;
     if (String(nextUnitId || '') === String(context.unitId || '')) return false;
-    onContextChange(nextUnitId
-      ? { unitId: nextUnitId }
-      : { unitId: '', firingPointId: '' });
+    onContextChange({
+      unitId: nextUnitId || '',
+      firingPointId: '',
+      missionId: '',
+      targetPositionId: '',
+      primaryCharge: '',
+    });
     return true;
   };
   const handleUnitChange = (nextUnitId) => {
     if (!sideUnitChange(nextUnitId)) return;
     computationModel.controls.setSelectedFiringUnitId(nextUnitId || '');
   };
-  const selectMission = (nextMission) => onContextChange({ missionId: nextMission?.id || '', targetPositionId: '' });
-  const selectTargetPosition = (position) => onContextChange({ missionId: '', targetPositionId: position?.id || '' });
+  const selectMission = (nextMission) => {
+    if (!mirrorReadOnly) onContextChange({ missionId: nextMission?.id || '', targetPositionId: '' });
+  };
+  const selectTargetPosition = (position) => {
+    if (!mirrorReadOnly) onContextChange({ missionId: '', targetPositionId: position?.id || '' });
+  };
   const selectedTargetPosition = (scenario?.positions || []).find((position) => (
     String(position.id) === String(context.targetPositionId || '')
   )) || null;
@@ -6236,6 +7943,10 @@ function HubDualSideWorkspace({
   useEffect(() => {
     if (context.firingPointId && !firingPoint) onContextChange({ firingPointId: '' });
   }, [context.firingPointId, firingPoint, onContextChange]);
+
+  useEffect(() => {
+    if (mirrorReadOnly) setShowSafetyDetail(false);
+  }, [mirrorReadOnly]);
 
   useEffect(() => {
     safetyAutoMountedRef.current = true;
@@ -6251,7 +7962,7 @@ function HubDualSideWorkspace({
   }, [safetyExecutionContextKey]);
 
   useEffect(() => {
-    if (!safetyAutoExecuteKey) return undefined;
+    if (mirrorReadOnly || !safetyAutoExecuteKey) return undefined;
     if (safetyAutoAttemptRef.current === safetyAutoExecuteKey) return undefined;
     if (safetyAutoFailedRef.current === safetyAutoExecuteKey) return undefined;
 
@@ -6284,9 +7995,10 @@ function HubDualSideWorkspace({
     }, 350);
 
     return () => clearTimeout(timeout);
-  }, [onScenarioChanged, safetyAutoExecuteKey]);
+  }, [mirrorReadOnly, onScenarioChanged, safetyAutoExecuteKey]);
 
   async function handleOpenFireOrder(snapshot) {
+    if (mirrorReadOnly) return;
     if (!mission?.id || !firingPoint?.id) return;
     const saved = await computationModel.saveSetup?.();
     if (!saved?.ok) {
@@ -6297,11 +8009,23 @@ function HubDualSideWorkspace({
     onOpenFireOrderIssue?.({
       missionId: mission.id,
       firingUnitId: unit?.id || '',
-      computationSnapshot: snapshot,
+      firingPointId: firingPoint.id,
+      fireStationId: context.fireStationId || '',
+      computationSnapshot: {
+        ...(snapshot || {}),
+        controls: {
+          ...(snapshot?.controls || {}),
+          selectedFiringUnitId: unit?.id || '',
+          firingUnitId: unit?.id || '',
+          firingPointId: firingPoint.id,
+          fireStationId: context.fireStationId || '',
+        },
+      },
     });
   }
 
   async function handleOpenCompute(options = {}) {
+    if (mirrorReadOnly) return;
     if (!pairFireOrder) {
       const saved = await computationModel.saveSetup?.();
       if (!saved?.ok) {
@@ -6322,54 +8046,180 @@ function HubDualSideWorkspace({
   }
 
   const handleDeleteOrder = async () => {
+    if (mirrorReadOnly) return;
     if (!mission?.id || !firingPoint?.id) return;
-    await onDeleteFireOrder?.({ missionId: mission.id, firingPointId: firingPoint.id });
+    if (pairFireOrder?.massFire?.groupId) {
+      await onCancelMassFire?.({
+        missionId: mission.id,
+        groupId: pairFireOrder.massFire.groupId,
+        unitToFireName: pairFireOrder.massFire.unitToFireName,
+      });
+      return;
+    }
+    await onDeleteFireOrder?.({
+      missionId: mission.id,
+      firingUnitId: unit?.id || '',
+      firingPointId: firingPoint.id,
+      fireStationId: context.fireStationId || '',
+    });
   };
 
   const sideLabel = side === 'left' ? 'LEFT' : 'RIGHT';
+  const canRecordFireResult = !mirrorReadOnly && ['ADMIN', 'FDO'].includes(String(user?.role || '').toUpperCase());
+  const gunlineRole = String(user?.role || '').toUpperCase();
+  const canOperateGunline = !mirrorReadOnly && ['ADMIN', 'FDO'].includes(gunlineRole);
+  const dualSimulationState = getDualGunlineSimulationState({
+    role: gunlineRole,
+    mirrorReadOnly,
+    fireStationId: context.fireStationId,
+    firingUnitId: unit?.id,
+    firingPointId: firingPoint?.id,
+    missionId: mission?.id,
+  });
+  const dualLogHeaderActions = (
+    <div className="hub-dual-log-header-tools">
+      <label className="hub-dual-log-search">
+        <Search size={13} aria-hidden="true" />
+        <span className="sr-only">ค้นหา Log ฝั่ง {sideLabel}</span>
+        <input
+          type="search"
+          value={logSearchInput}
+          onChange={(event) => setLogSearchInput(event.target.value)}
+          placeholder="ค้นหา Log"
+          aria-label={`ค้นหา Log ฝั่ง ${sideLabel}`}
+        />
+      </label>
+      <button
+        type="button"
+        className="hub-panel-action hub-dual-log-refresh"
+        onClick={() => setLogRefreshSignal((current) => current + 1)}
+        aria-label={`รีเฟรช Log ฝั่ง ${sideLabel}`}
+        title="รีเฟรช Log"
+      >
+        <RefreshCw size={13} aria-hidden="true" />
+      </button>
+    </div>
+  );
+
+  const handleRecordFireResult = (recordMission) => {
+    if (!canRecordFireResult || !recordMission?.id) return;
+    setDetailMission(null);
+    onStartAdjustment?.(recordMission, {
+      firingUnitId: unit?.id || '',
+      firingPointId: firingPoint?.id || '',
+      firingUnitLabel: formatFiringUnitName(unit),
+      firingPointLabel: firingPoint?.name || '',
+    });
+  };
 
   return (
     <div
-      className={`hub-dual-side hub-dual-side-${side}`}
+      ref={alertSurfaceRef}
+      className={`hub-dual-side hub-dual-side-${side} ${mirrorReadOnly ? 'is-workspace-mirror' : 'is-workspace-control'}`}
+      aria-readonly={mirrorReadOnly ? 'true' : undefined}
       onPointerDownCapture={() => onActivateSide?.(side)}
       onFocusCapture={() => onActivateSide?.(side)}
     >
-      <DualFiringUnitSelect
-        side={side}
-        scenario={scenario}
-        firingUnitId={context.unitId}
-        onFiringUnitChange={handleUnitChange}
-      />
+      <div className="hub-dual-context-toolbar">
+        <DualFireStationSelect
+          side={side}
+          scenario={scenario}
+          fireStationId={context.fireStationId}
+          onFireStationChange={onFireStationChange}
+        />
+        <DualOwnerSelect
+          side={side}
+          station={selectedStation}
+          ownerUserId={ownerUserId}
+          onOwnerChange={onOwnerChange}
+        />
+        <DualFiringUnitSelect
+          side={side}
+          scenario={scenario}
+          units={units}
+          firingUnitId={context.unitId}
+          onFiringUnitChange={handleUnitChange}
+          onScenarioChanged={onScenarioChanged}
+          disabled={mirrorReadOnly}
+          displayOnly={mirrorReadOnly}
+        />
+        <DualWorkspaceMode
+          mode={context.workspaceMode}
+          mirrorAvailable={mirrorAvailable}
+          status={workspaceStatus}
+          onChange={onWorkspaceModeChange}
+        />
+      </div>
+      {mirrorReadOnly ? (
+        <div className="hub-dual-mirror-readonly" role="status" aria-live="polite">
+          <Eye size={14} aria-hidden="true" />
+          <strong>MIRROR · READ ONLY</strong>
+          <span>แสดง Workspace ของเจ้าหน้าที่ที่เลือก การควบคุมและการส่งหลักฐานถูกปิด</span>
+        </div>
+      ) : null}
       <DualFiringPointPanel
         side={side}
         scenario={scenario}
         firingUnitId={context.unitId}
         firingPointId={context.firingPointId}
-        onFiringPointChange={(point) => onActivateFiringPoint?.(side, point)}
-        onEditFiringPoint={(point) => onOpenModal?.('hub-firing-point', { pointId: point.id, firingUnitId: unit?.id || '', primaryCharge, dualMode: true, dualSide: side })}
-        onAddFiringPoint={() => onOpenModal?.('hub-firing-point', { pointId: null, firingUnitId: unit?.id || '', primaryCharge, dualMode: true, dualSide: side })}
-        onHipShoot={() => onOpenModal?.('hub-hip-shoot', { firingUnitId: unit?.id || '', primaryCharge, dualMode: true, dualSide: side })}
+        onFiringPointSelect={(point) => onSelectFiringPoint?.(side, point)}
+        onFiringPointActivate={(point) => onActivateFiringPoint?.(side, point)}
+        activationBusyId={firingPointActivationBusyId}
+        onEditFiringPoint={(point) => onOpenModal?.('hub-firing-point', { pointId: point.id, firingUnitId: unit?.id || '', fireStationId: context.fireStationId || '', primaryCharge, dualMode: true, dualSide: side })}
+        onAddFiringPoint={() => onOpenModal?.('hub-firing-point', { pointId: null, firingUnitId: unit?.id || '', fireStationId: context.fireStationId || '', primaryCharge, dualMode: true, dualSide: side })}
+        onHipShoot={() => onOpenModal?.('hub-hip-shoot', { firingUnitId: unit?.id || '', fireStationId: context.fireStationId || '', primaryCharge, dualMode: true, dualSide: side })}
+        observers={observers}
+        sortedObserverIds={sortedObserverIds}
+        setObserverOrder={setObserverOrder}
+        persistObserverOrder={persistObserverOrder}
+        observerReorderDisabled={observerReorderDisabled}
+        hiddenChartEntityIds={hiddenChartEntityIds}
+        chartVisibilityBusyKey={chartVisibilityBusyKey}
+        onSetChartEntityHidden={onSetChartEntityHidden}
+        onEditObserver={onEditObserver}
+        observerCoordinateBusyId={observerCoordinateBusyId}
+        onClearObserverCoordinate={onClearObserverCoordinate}
+        readOnly={mirrorReadOnly}
       />
       <MissionQueueSection
         missions={missions}
         missionQueue={allMissionRows}
         targetQueue={sideTargets}
         listMode={context.listMode || 'cff'}
-        onListModeChange={(listMode) => onContextChange({ listMode })}
+        onListModeChange={(listMode) => { if (!mirrorReadOnly) onContextChange({ listMode }); }}
         activeMissionId={context.missionId}
         selectedTargetPositionId={context.targetPositionId}
         onSelectMission={selectMission}
         onSelectTargetPosition={selectTargetPosition}
-        onNewMission={onNewMission}
+        onNewMission={mirrorReadOnly ? undefined : onNewMission}
         onInfo={(record) => setDetailMission(record)}
         emptyLabel="NO CFF"
         targetEmptyLabel={firingPoint ? 'NO TARGETS FOR FP' : 'SELECT FIRING POINT'}
         highlightedMissionIds={highlightedMissions}
         canDelete={false}
         canDeleteTargetPosition={false}
-        canToggleMissionVisibility={false}
-        canToggleTargetPositionVisibility={false}
+        hiddenChartEntityIds={hiddenChartEntityIds}
+        chartVisibilityBusyKey={chartVisibilityBusyKey}
+        onToggleMissionVisibility={(missionRecord) => {
+          const missionId = missionRecord?.id;
+          if (!missionId) return;
+          const hidden = hiddenChartEntityIds.has(`tgt:${missionId}`);
+          onSetChartEntityHidden?.('MISSION', missionId, !hidden);
+        }}
+        onToggleTargetPositionVisibility={(positionRecord) => {
+          const positionId = positionRecord?.id;
+          if (!positionId) return;
+          const hidden = hiddenChartEntityIds.has(`pos:${positionId}`);
+          onSetChartEntityHidden?.('POSITION', positionId, !hidden);
+        }}
+        canToggleMissionVisibility={!mirrorReadOnly}
+        canToggleTargetPositionVisibility={!mirrorReadOnly}
         setupCountByMissionId={{}}
+        showNewCffAttention
+        attentionUser={user}
+        attentionFireStations={scenario?.fireStations || []}
+        attentionHierarchyEdges={scenario?.fdcHierarchyEdges || []}
+        attentionFireStationId={context.fireStationId}
       />
       {!firingPoint ? (
         <HubPanel title="PRIMARY COMPUTATION" icon={Crosshair} className="hub-primary-computation-panel">
@@ -6391,10 +8241,29 @@ function HubDualSideWorkspace({
           activeMission={missionForSide}
           linkManagement={null}
           onOpenCompute={handleOpenCompute}
-          onOpenWorksheet={() => onOpenWorksheet?.({ missionId: mission?.id || '', firingPointId: firingPoint?.id || '' })}
+          onOpenWorksheet={() => onOpenWorksheet?.({
+            missionId: mission?.id || '',
+            firingUnitId: unit?.id || '',
+            firingPointId: firingPoint?.id || '',
+            fireStationId: context.fireStationId || '',
+            readOnly: mirrorReadOnly,
+            allowMassFireMemberDispatch: !mirrorReadOnly,
+          })}
           onOpenFireOrder={handleOpenFireOrder}
           onDeleteFireOrder={handleDeleteOrder}
           deletingFireOrder={false}
+          canCancelEndOfMission={canCancelPairEom}
+          cancellingEndOfMission={Boolean(eomActionKey && eomActionKey === cancellingEndOfMissionKey)}
+          cancelEndOfMissionScope={eomLifecycle.eomScope}
+          onCancelEndOfMission={() => onCancelEndOfMission?.({
+            missionId: mission?.id || '',
+            firingUnitId: unit?.id || '',
+            firingPointId: firingPoint?.id || '',
+            firingUnitLabel: formatFiringUnitName(unit, unit?.id || ''),
+            firingPointLabel: firingPoint?.name || firingPoint?.callSign || firingPoint?.id || '',
+            eomScope: eomLifecycle.eomScope,
+            massFireGroupId: eomLifecycle.massFireGroupId,
+          })}
           specialCorrectionEnabled={false}
           onSpecialCorrectionToggle={() => {}}
           specialCorrectionSummary={null}
@@ -6402,15 +8271,35 @@ function HubDualSideWorkspace({
           specialCorrectionIssuedSummary={null}
           specialCorrectionWorkflow={null}
           hasActiveFiringPoint={Boolean(firingPoint?.id)}
-          processingStateClass={mission?.id && firingPoint?.id ? (pairFireOrder ? 'is-linked-ready' : 'is-setup-needed') : ''}
+          processingStateClass={mission?.id && firingPoint?.id ? (pairFireOrder ? (pairHasEom ? 'is-linked-eom' : 'is-linked-ready') : 'is-setup-needed') : ''}
           isPrecisionRegistrationWorkflow={Boolean(activeSetup?.isPrecisionRegistration)}
           activeAdjustFireMethod={resolveAdjustFireMethodForMission(missionForSide, { activePairSetup: activeSetup })}
           onSetupChanged={onScenarioChanged}
           showWorksheetButton
-          showInitialFireDataButton
+          showInitialFireDataButton={!mirrorReadOnly}
           showFiringUnitControl={false}
+          readOnly={mirrorReadOnly}
+          dualCompact
         />
       )}
+      <GunlineStatusPanel
+        scenarioId={scenario?.id || ''}
+        fireStationId={context.fireStationId || ''}
+        firingUnitId={unit?.id || ''}
+        firingPointId={firingPoint?.id || ''}
+        missionId={mission?.id || ''}
+        socket={socket}
+        connectionState={connectionState}
+        userId={user?.id || ''}
+        simulationScope={`dual-${side}`}
+        simulationSurface="DUAL_CONTROL"
+        showSimulationControl
+        simulationDisabledReason={dualSimulationState.reason}
+        canSimulate={dualSimulationState.enabled}
+        canFire={canOperateGunline}
+        readOnly={mirrorReadOnly}
+        endOfMission={pairHasEom}
+      />
       <SafetyTSummary
         scenario={scenario}
         selectedGunId={unit?.id || ''}
@@ -6419,28 +8308,44 @@ function HubDualSideWorkspace({
         primaryRangeKContext={primaryRangeKContext}
         preferPrimaryCharge
         fireSolution={fireSolution}
-        onOpenDetail={() => setShowSafetyDetail(true)}
+        onOpenDetail={mirrorReadOnly ? undefined : () => setShowSafetyDetail(true)}
         showMetadataInHeader
         compact
         blockExecutionOverride={localSafetyExecution}
+        defaultView="log"
+        alternateHeaderActions={dualLogHeaderActions}
+        alternateContent={(
+          <UnitActivityLogViewer
+            scenario={scenario}
+            socket={socket}
+            selectedUnitId={unit?.id || ''}
+            layout="dual-adaptive"
+            embedded
+            hideToolbar
+            controlledSearchInput={logSearchInput}
+            refreshSignal={logRefreshSignal}
+            pageSize={20}
+          />
+        )}
       />
       <Modal
         open={Boolean(detailMission)}
         onClose={() => setDetailMission(null)}
-        title={`${sideLabel} · CFF DETAILS`}
+        title={`${sideLabel} · CFF DETAILS${detailMission ? ` · ${missionDisplayName(detailMission)}` : ''}`}
         variant="hud-center"
-        panelClassName="w-[min(760px,92vw)] max-h-[86vh]"
+        panelClassName="hub-summary-modal hub-dual-cff-detail-modal"
+        bodyClassName="hub-summary-modal-body"
       >
-        <div className="max-h-[78vh] overflow-auto p-2">
-          <TargetSummary
-            activeMission={detailMission}
-            scenario={scenario}
-            editing={false}
-            saving={false}
-            canEdit={false}
-            canSaveRound={false}
-          />
-        </div>
+        <TargetSummary
+          activeMission={detailMission}
+          scenario={scenario}
+          editing={false}
+          saving={false}
+          canEdit={false}
+          canSaveRound={canRecordFireResult}
+          onSaveRound={handleRecordFireResult}
+          embedded
+        />
       </Modal>
       <Modal
         open={showSafetyDetail}
@@ -6463,23 +8368,42 @@ function HubDualSideWorkspace({
       </Modal>
     </div>
   );
-}
+});
 
 function HubDualSurface({
   scenario,
   user,
+  onlineUsers = [],
   missions,
   onNewMission,
   onOpenModal,
   onOpenFireOrderIssue,
   onDeleteFireOrder,
+  onCancelEndOfMission,
+  cancellingEndOfMissionKey = '',
   onScenarioChanged,
   onOpenWorksheet,
+  onStartAdjustment,
   metRecords = [],
+  firingSheets = [],
   onConductSafetyArea = null,
   onFiringSheetsChanged,
+  onEntityActivatorChange,
+  hiddenChartEntityIds = new Set(),
+  chartVisibilityBusyKey = '',
+  onSetChartEntityHidden,
+  onEditObserver,
+  observerCoordinateBusyId = '',
+  onClearObserverCoordinate,
+  fdoWorkspaces = {},
+  fdoWorkspacesLoading = false,
+  onPublishFdoWorkspace,
 }) {
-  const { updateSafetyConfig } = useScenario();
+  const { updateSafetyConfig, socket, connectionState } = useScenario();
+  const { registerDualSurface } = useCffAlertSurface();
+  const alertRegistrationId = useId();
+  const leftAlertSurfaceRef = useRef(null);
+  const rightAlertSurfaceRef = useRef(null);
   const scope = dualSelectionScope(scenario, user);
   const selectionStorageKey = scope.endsWith(':ready') ? dualSelectionKey(scenario?.id, user?.id) : null;
   const [contexts, setContexts] = useState(() => restoreDualContexts(scenario, user));
@@ -6487,6 +8411,16 @@ function HubDualSurface({
   const [showConductSafetyArea, setShowConductSafetyArea] = useState(false);
   const [conductSafetyCorners, setConductSafetyCorners] = useState([]);
   const [conductSafetyDiagram, setConductSafetyDiagram] = useState(null);
+  const [dualObserverOrder, setDualObserverOrder] = useState([]);
+  const [dualObserverOrderSaving, setDualObserverOrderSaving] = useState(false);
+  const [massFireSideStates, setMassFireSideStates] = useState({ left: null, right: null });
+  const massFireSideSignatureRef = useRef({ left: '', right: '' });
+  const [showMassFireOrder, setShowMassFireOrder] = useState(false);
+  const [massFireCancelling, setMassFireCancelling] = useState(false);
+  const [massFireFireStatus, setMassFireFireStatus] = useState(null);
+  const [massFireStatusLoading, setMassFireStatusLoading] = useState(false);
+  const [massFireFiring, setMassFireFiring] = useState(false);
+  const [dualFpActivationBusy, setDualFpActivationBusy] = useState({ left: '', right: '' });
   const focusedContext = contexts[focusedSide];
   const focusedPoint = (scenario?.firingPoints || []).find((point) => String(point.id) === String(focusedContext.firingPointId || '')) || null;
   const focusedUnit = (scenario?.firingUnits || []).find((unit) => String(unit.id) === String(focusedContext.unitId || '')) || null;
@@ -6504,12 +8438,209 @@ function HubDualSurface({
   const missionIndexById = useMemo(() => Object.fromEntries(
     getHubMissionQueue(missions || []).map((mission, index) => [String(mission.id), index + 1])
   ), [missions]);
+  const dualSortedObservers = useMemo(
+    () => sortHubObservers(scenario?.observers || []),
+    [scenario?.observers],
+  );
+  const dualSortedObserverIds = useMemo(
+    () => dualSortedObservers.map((observer) => observer.id),
+    [dualSortedObservers],
+  );
+  const dualOrderedObservers = useMemo(
+    () => applyHubObserverOrder(dualSortedObservers, dualObserverOrder),
+    [dualObserverOrder, dualSortedObservers],
+  );
   const setSideContext = useCallback((side, changes) => {
     setContexts((current) => ({
       ...current,
       [side]: { ...current[side], ...changes },
     }));
   }, []);
+  const setLeftContext = useCallback((changes) => setSideContext('left', changes), [setSideContext]);
+  const setRightContext = useCallback((changes) => setSideContext('right', changes), [setSideContext]);
+
+  const sideMirrorMeta = useMemo(() => Object.fromEntries(['left', 'right'].map((side) => {
+    const context = contexts[side] || DUAL_BLANK_CONTEXT;
+    const station = (scenario?.fireStations || []).find((item) => String(item.id) === String(context.fireStationId || '')) || null;
+    const ownerUserIds = getFireStationOwnerIds(station);
+    const ownerUserId = ownerUserIds.includes(String(context.ownerUserId || '')) ? String(context.ownerUserId) : '';
+    const workspace = ownerUserId ? fdoWorkspaces[String(ownerUserId)] || null : null;
+    const ownerOnline = Boolean(ownerUserId && onlineUsers.some((item) => String(item.id || '') === ownerUserId));
+    let status = { label: 'CONTROL', tone: 'idle', title: 'DUAL local control' };
+    if (context.workspaceMode === 'mirror') {
+      if (!ownerUserId) status = { label: 'SELECT OWNER', tone: 'warning', title: 'เลือก Owner ก่อนใช้ MIRROR' };
+      else if (!workspace && fdoWorkspacesLoading) status = { label: 'LOADING', tone: 'idle', title: 'กำลังโหลด Workspace' };
+      else if (!workspace) status = { label: 'NO WORKSPACE', tone: 'warning', title: 'User ยังไม่มี Workspace ใน Scenario นี้' };
+      else if (ownerOnline) status = { label: `LIVE · ${workspace.sourceMode}`, tone: 'live', title: `Revision ${workspace.revision}` };
+      else status = { label: `OFFLINE · ${workspaceAgeLabel(workspace.updatedAt)}`, tone: 'offline', title: `อัปเดตล่าสุด ${new Date(workspace.updatedAt).toLocaleString('th-TH')}` };
+    }
+    return [side, { station, ownerUserId, workspace, ownerOnline, status }];
+  })), [contexts, fdoWorkspaces, fdoWorkspacesLoading, onlineUsers, scenario?.fireStations]);
+
+  useEffect(() => {
+    setContexts((current) => {
+      let changed = false;
+      const next = { ...current };
+      ['left', 'right'].forEach((side) => {
+        const context = current[side] || DUAL_BLANK_CONTEXT;
+        if (context.workspaceMode !== 'mirror') return;
+        const station = (scenario?.fireStations || []).find((item) => String(item.id) === String(context.fireStationId || '')) || null;
+        const ownerUserIds = getFireStationOwnerIds(station);
+        const ownerUserId = ownerUserIds.includes(String(context.ownerUserId || '')) ? String(context.ownerUserId) : '';
+        if (!ownerUserId) {
+          next[side] = { ...context, ownerUserId: ownerUserIds.length === 1 ? ownerUserIds[0] : '', workspaceMode: 'control' };
+          changed = true;
+          return;
+        }
+        const workspace = fdoWorkspaces[String(ownerUserId)] || null;
+        const mirroredCandidate = workspace
+          ? resolveMirroredWorkspaceContext(workspace, scenario, missions)
+          : { unitId: '', firingPointId: '', missionId: '', targetPositionId: '', listMode: 'cff' };
+        const scopedUnits = firingUnitsForStationScope(scenario, station?.id || '');
+        const mirrored = !mirroredCandidate.unitId || includesFiringUnit(scopedUnits, mirroredCandidate.unitId)
+          ? mirroredCandidate
+          : { unitId: '', firingPointId: '', missionId: '', targetPositionId: '', listMode: mirroredCandidate.listMode || 'cff' };
+        if (Object.entries(mirrored).some(([key, value]) => String(context[key] || '') !== String(value || ''))) {
+          next[side] = { ...context, ...mirrored, primaryCharge: '' };
+          changed = true;
+        }
+      });
+      return changed ? next : current;
+    });
+  }, [fdoWorkspaces, missions, scenario]);
+
+  const changeSideFireStation = useCallback((side, fireStationId) => {
+    const station = (scenario?.fireStations || []).find((item) => String(item.id) === String(fireStationId || '')) || null;
+    const ownerUserIds = getFireStationOwnerIds(station);
+    const ownerUserId = ownerUserIds.length === 1 ? ownerUserIds[0] : '';
+    const mirrorAvailable = Boolean(ownerUserId);
+    setSideContext(side, {
+      fireStationId: station?.id || '',
+      ownerUserId,
+      workspaceMode: mirrorAvailable ? 'mirror' : 'control',
+      unitId: '',
+      firingPointId: '',
+      missionId: '',
+      targetPositionId: '',
+      primaryCharge: '',
+    });
+  }, [scenario?.fireStations, setSideContext]);
+
+  const changeSideOwner = useCallback((side, nextOwnerUserId) => {
+    const context = contexts[side] || DUAL_BLANK_CONTEXT;
+    const station = (scenario?.fireStations || []).find((item) => String(item.id) === String(context.fireStationId || '')) || null;
+    const ownerUserId = getFireStationOwnerIds(station).includes(String(nextOwnerUserId || ''))
+      ? String(nextOwnerUserId)
+      : '';
+    setSideContext(side, {
+      ownerUserId,
+      workspaceMode: ownerUserId ? 'mirror' : 'control',
+      ...(ownerUserId ? { unitId: '', firingPointId: '', missionId: '', targetPositionId: '', primaryCharge: '' } : {}),
+    });
+  }, [contexts, scenario?.fireStations, setSideContext]);
+
+  const changeSideWorkspaceMode = useCallback((side, mode) => {
+    const meta = sideMirrorMeta[side];
+    const nextMode = mode === 'mirror' && meta?.ownerUserId ? 'mirror' : 'control';
+    setSideContext(side, { workspaceMode: nextMode });
+  }, [setSideContext, sideMirrorMeta]);
+  const changeLeftFireStation = useCallback(
+    (fireStationId) => changeSideFireStation('left', fireStationId),
+    [changeSideFireStation],
+  );
+  const changeRightFireStation = useCallback(
+    (fireStationId) => changeSideFireStation('right', fireStationId),
+    [changeSideFireStation],
+  );
+  const changeLeftOwner = useCallback(
+    (ownerUserId) => changeSideOwner('left', ownerUserId),
+    [changeSideOwner],
+  );
+  const changeRightOwner = useCallback(
+    (ownerUserId) => changeSideOwner('right', ownerUserId),
+    [changeSideOwner],
+  );
+  const changeLeftWorkspaceMode = useCallback(
+    (mode) => changeSideWorkspaceMode('left', mode),
+    [changeSideWorkspaceMode],
+  );
+  const changeRightWorkspaceMode = useCallback(
+    (mode) => changeSideWorkspaceMode('right', mode),
+    [changeSideWorkspaceMode],
+  );
+
+  useEffect(() => {
+    if (user?.role !== 'FDO') return;
+    const context = contexts[focusedSide];
+    if (!context || context.workspaceMode === 'mirror') return;
+    onPublishFdoWorkspace?.({
+      sourceMode: 'DUAL',
+      sourceSide: focusedSide,
+      state: {
+        unitId: context.unitId || null,
+        firingPointId: context.firingPointId || null,
+        missionId: context.missionId || null,
+        targetPositionId: context.targetPositionId || null,
+        listMode: context.listMode || 'cff',
+      },
+    });
+  }, [contexts, focusedSide, onPublishFdoWorkspace, user?.role]);
+
+  useEffect(() => {
+    setDualObserverOrder(dualSortedObserverIds);
+  }, [scenario?.id, dualSortedObserverIds]);
+
+  const persistDualObserverOrder = useCallback(async (nextOrder) => {
+    if (!scenario?.id || dualObserverOrderSaving) return;
+    setDualObserverOrderSaving(true);
+    try {
+      await api.put(`/scenarios/${scenario.id}/observers/order`, { observerIds: nextOrder });
+      await onScenarioChanged?.();
+    } catch (error) {
+      toast.error(error?.response?.data?.error || 'บันทึกลำดับ Observer Post ไม่สำเร็จ');
+      await onScenarioChanged?.();
+    } finally {
+      setDualObserverOrderSaving(false);
+    }
+  }, [dualObserverOrderSaving, onScenarioChanged, scenario?.id]);
+
+  const dualAlertRouteData = useMemo(() => ({
+    scenarioId: scenario?.id || '',
+    focusedSide,
+    contexts: {
+      left: contexts.left,
+      right: contexts.right,
+    },
+    setups: scenario?.missionFiringPointSetups || [],
+  }), [contexts.left, contexts.right, focusedSide, scenario?.id, scenario?.missionFiringPointSetups]);
+
+  useEffect(() => registerDualSurface({
+    registrationId: alertRegistrationId,
+    targets: { left: leftAlertSurfaceRef, right: rightAlertSurfaceRef },
+    routeData: dualAlertRouteData,
+  }), [alertRegistrationId, dualAlertRouteData, registerDualSurface]);
+  const activateEntityContext = useCallback(async (request) => {
+    const destination = String(request?.destination || '');
+    const side = destination === 'dual-left' ? 'left' : destination === 'dual-right' ? 'right' : '';
+    if (!side) throw new Error('ไม่พบ DUAL panel ปลายทาง');
+    resolveEntityActivationContext({
+      scenario,
+      missions,
+      scenarioSetups: scenario?.missionFiringPointSetups || [],
+      request,
+    });
+    setContexts((current) => {
+      const next = applyDualEntityActivation(current, destination, request);
+      return { ...next, [side]: { ...next[side], workspaceMode: 'control' } };
+    });
+    setFocusedSide(side);
+    return { destination };
+  }, [missions, scenario]);
+
+  useEffect(() => {
+    onEntityActivatorChange?.(activateEntityContext);
+    return () => onEntityActivatorChange?.(null);
+  }, [activateEntityContext, onEntityActivatorChange]);
 
   useEffect(() => {
     setContexts(restoreDualContexts(scenario, user));
@@ -6523,34 +8654,53 @@ function HubDualSurface({
       if (current.scope !== scope) return current;
       const valid = validateDualSelections(current, scenario);
       if (String(current.left.unitId) === String(valid.left.unitId)
+        && String(current.left.fireStationId) === String(valid.left.fireStationId)
+        && String(current.left.ownerUserId) === String(valid.left.ownerUserId)
         && String(current.left.firingPointId) === String(valid.left.firingPointId)
+        && String(current.left.workspaceMode) === String(valid.left.workspaceMode)
         && String(current.right.unitId) === String(valid.right.unitId)
-        && String(current.right.firingPointId) === String(valid.right.firingPointId)) return current;
+        && String(current.right.fireStationId) === String(valid.right.fireStationId)
+        && String(current.right.ownerUserId) === String(valid.right.ownerUserId)
+        && String(current.right.firingPointId) === String(valid.right.firingPointId)
+        && String(current.right.workspaceMode) === String(valid.right.workspaceMode)) return current;
       return {
         ...current,
         left: { ...current.left, ...valid.left },
         right: { ...current.right, ...valid.right },
       };
     });
-  }, [scenario?.firingUnits, scenario?.firingPoints, scope]);
+  }, [scenario?.fdcHierarchyEdges, scenario?.firingUnits, scenario?.fireStations, scenario?.firingPoints, scope]);
 
   useEffect(() => {
     if (!selectionStorageKey || contexts.scope !== scope) return;
     try {
       window.localStorage.setItem(selectionStorageKey, JSON.stringify({
-        left: { unitId: contexts.left.unitId, firingPointId: contexts.left.firingPointId },
-        right: { unitId: contexts.right.unitId, firingPointId: contexts.right.firingPointId },
+        left: {
+          unitId: contexts.left.unitId,
+          fireStationId: contexts.left.fireStationId,
+          ownerUserId: contexts.left.ownerUserId,
+          firingPointId: contexts.left.firingPointId,
+          workspaceMode: contexts.left.workspaceMode,
+        },
+        right: {
+          unitId: contexts.right.unitId,
+          fireStationId: contexts.right.fireStationId,
+          ownerUserId: contexts.right.ownerUserId,
+          firingPointId: contexts.right.firingPointId,
+          workspaceMode: contexts.right.workspaceMode,
+        },
       }));
     } catch {
       // DUAL remains usable when storage is unavailable.
     }
   }, [selectionStorageKey, contexts, scope]);
 
-  const activateDualFiringPoint = useCallback((side, point) => {
+  const selectDualFiringPoint = useCallback((side, point) => {
     if (!point?.id) return;
     setContexts((current) => {
+      if (current[side].workspaceMode === 'mirror') return current;
       if (!current[side].unitId) {
-        toast.error('Select a firing unit before activating a firing point');
+        toast.error('Select a firing unit before previewing a firing point');
         return current;
       }
       if (String(current[side].firingPointId || '') === String(point.id)) return current;
@@ -6560,6 +8710,42 @@ function HubDualSurface({
       };
     });
   }, []);
+
+  const activateDualFiringPoint = useCallback(async (side, point) => {
+    if (!point?.id || !['left', 'right'].includes(side)) return;
+    const sideContext = contexts[side] || DUAL_BLANK_CONTEXT;
+    if (sideContext.workspaceMode === 'mirror') {
+      toast.error('MIRROR เป็นโหมดดูอย่างเดียว');
+      return;
+    }
+    if (!sideContext.unitId) {
+      toast.error('Select a firing unit before activating a firing point');
+      return;
+    }
+    if (dualFpActivationBusy[side]) return;
+    setDualFpActivationBusy((current) => ({ ...current, [side]: String(point.id) }));
+    try {
+      const result = await activateFiringPointWithSafety({
+        scenario,
+        point,
+        firingUnitId: sideContext.unitId,
+        updateSafetyConfig,
+        primaryCharge: sideContext.primaryCharge || '',
+        primaryRangeKContext: null,
+      });
+      setSideContext(side, { firingPointId: point.id, missionId: '', targetPositionId: '' });
+      if (result?.safetyExecuteError) {
+        toast.error(result.safetyExecuteError?.response?.data?.error || result.safetyExecuteError?.message || 'Safety execute ไม่สำเร็จ');
+      } else {
+        toast.success(`${side.toUpperCase()} · ACTIVE FP ${point.name || point.callSign || point.id}`);
+      }
+      await onScenarioChanged?.();
+    } catch (error) {
+      toast.error(error?.response?.data?.error || error?.message || 'Activate Firing Point ไม่สำเร็จ');
+    } finally {
+      setDualFpActivationBusy((current) => ({ ...current, [side]: '' }));
+    }
+  }, [contexts, dualFpActivationBusy, onScenarioChanged, scenario, setSideContext, updateSafetyConfig]);
 
   const firingPointUnitLabelById = useMemo(() => {
     const labels = {};
@@ -6594,11 +8780,12 @@ function HubDualSurface({
 
   const onChartEntityChange = (entity) => {
     if (!entity) return;
+    if (contexts[focusedSide]?.workspaceMode === 'mirror') return;
     if (String(entity.type || '').toUpperCase() === 'FP' || String(entity.id || '').startsWith('fp:')) {
       const pointId = String(entity.id || '').replace(/^fp:/, '');
       const point = (scenario?.firingPoints || []).find((item) => String(item.id) === pointId);
       if (!point) return;
-      activateDualFiringPoint(focusedSide, point);
+      selectDualFiringPoint(focusedSide, point);
       return;
     }
     if (String(entity.type || '').toUpperCase() === 'TGT' || String(entity.id || '').startsWith('tgt:')) {
@@ -6619,6 +8806,7 @@ function HubDualSurface({
   };
 
   const addSafetyCorner = async (easting, northing) => {
+    if (focusedContext.workspaceMode === 'mirror') return;
     if (conductSafetyCorners.length >= 4) return;
     const nextCorners = [
       ...conductSafetyCorners,
@@ -6667,6 +8855,7 @@ function HubDualSurface({
   };
 
   const clearSafetyArea = async () => {
+    if (focusedContext.workspaceMode === 'mirror') return;
     setConductSafetyCorners([]);
     setConductSafetyDiagram(null);
     try {
@@ -6681,12 +8870,225 @@ function HubDualSurface({
     }
   };
 
+  const handleMassFireStateChange = useCallback((side, nextState, signature = '') => {
+    if (massFireSideSignatureRef.current[side] === signature) return;
+    massFireSideSignatureRef.current = {
+      ...massFireSideSignatureRef.current,
+      [side]: signature,
+    };
+    setMassFireSideStates((current) => ({ ...current, [side]: nextState }));
+  }, []);
+  const massFireMembers = useMemo(() => {
+    const left = massFireSideStates.left;
+    const right = massFireSideStates.right;
+    if (!left || !right) return [];
+    return [
+      { ...left, side: 'LEFT' },
+      { ...right, side: 'RIGHT' },
+    ];
+  }, [massFireSideStates.left, massFireSideStates.right]);
+  const massFireHigherStation = useMemo(() => {
+    if (massFireMembers.length !== 2) return null;
+    const unitStationIds = massFireMembers.map((member) => String(member.unit?.fireStationId || '')).filter(Boolean);
+    if (unitStationIds.length !== 2) return null;
+    const stations = scenario?.fireStations || [];
+    const edges = scenario?.fdcHierarchyEdges || [];
+    const candidates = stations.filter((station) => {
+      const descendants = new Set(hierarchyDescendantIds(station.id, edges, false));
+      if (!unitStationIds.every((stationId) => descendants.has(stationId))) return false;
+      return String(user?.role || '').toUpperCase() === 'ADMIN'
+        || getFireStationOwnerIds(station).includes(String(user?.id || ''));
+    });
+    return candidates.sort((left, right) => (
+      hierarchyDescendantIds(left.id, edges, false).length - hierarchyDescendantIds(right.id, edges, false).length
+    ))[0] || null;
+  }, [massFireMembers, scenario?.fdcHierarchyEdges, scenario?.fireStations, user?.id, user?.role]);
+  const massFireIssuedGroup = useMemo(() => {
+    if (massFireMembers.length !== 2) return null;
+    const leftGroup = massFireMembers[0].pairFireOrder?.massFire?.groupId;
+    const rightGroup = massFireMembers[1].pairFireOrder?.massFire?.groupId;
+    return leftGroup && leftGroup === rightGroup
+      ? massFireMembers[0].pairFireOrder.massFire
+      : null;
+  }, [massFireMembers]);
+  const massFireMissionId = String(massFireMembers[0]?.mission?.id || '');
+  const massFireControlStation = useMemo(() => (
+    (scenario?.fireStations || []).find((station) => (
+      String(station.id) === String(massFireIssuedGroup?.higherFireStationId || '')
+    )) || null
+  ), [massFireIssuedGroup?.higherFireStationId, scenario?.fireStations]);
+  const canControlMassFireGroup = Boolean(
+    massFireIssuedGroup
+    && (String(user?.role || '').toUpperCase() === 'ADMIN'
+      || getFireStationOwnerIds(massFireControlStation).includes(String(user?.id || '')))
+  );
+  const massFireSummarySheet = useMemo(() => {
+    const groupId = massFireIssuedGroup?.groupId;
+    if (!groupId) return null;
+    return (firingSheets || []).find((sheet) => (
+      String(sheet?.fireOrder?.massFire?.groupId || '') === String(groupId)
+      && sheet?.fireOrder?.massFire?.role === 'HIGHER'
+    )) || null;
+  }, [firingSheets, massFireIssuedGroup?.groupId]);
+  const massFireTargetMatched = Boolean(
+    massFireMembers.length === 2
+    && massFireMembers[0].mission?.id
+    && String(massFireMembers[0].mission.id) === String(massFireMembers[1].mission?.id || '')
+  );
+  let massFireDisabledReason = '';
+  if (massFireMembers.length !== 2 || !massFireMembers.every((member) => member.unit && member.firingPoint && member.mission)) {
+    massFireDisabledReason = 'เลือก Unit, FP และ Target ให้ครบทั้ง LEFT/RIGHT';
+  } else if (!massFireTargetMatched) {
+    massFireDisabledReason = 'ทั้งสอง Panel ต้องเลือก Target เดียวกัน';
+  } else if (massFireMembers.some((member) => member.workspaceMode === 'mirror')) {
+    massFireDisabledReason = 'Mass Fire ใช้ได้ใน CONTROL เท่านั้น';
+  } else if (new Set(massFireMembers.map((member) => member.unit.id)).size !== 2) {
+    massFireDisabledReason = 'เลือก Firing Unit ต่างกัน 2 หน่วย';
+  } else if (new Set(massFireMembers.map((member) => member.firingPoint.id)).size !== 2) {
+    massFireDisabledReason = 'เลือก Firing Point ต่างกัน 2 แห่ง';
+  } else if (!massFireHigherStation) {
+    massFireDisabledReason = 'ทั้งสองหน่วยต้องอยู่ใน Lower Level subtree ของ Higher FDC ที่ผู้สั่งควบคุม';
+  } else if (!String(massFireHigherStation.massFireUnitName || '').trim()) {
+    massFireDisabledReason = 'กรอกนามหน่วยยิงใน Unit Detail ของ Higher FDC';
+  } else if (massFireMembers.some((member) => !member.computationSnapshot?.controls?.charge)) {
+    massFireDisabledReason = 'คำนวณ CHG ให้ครบทั้งสอง Panel';
+  } else if (massFireMembers.some((member) => member.pairHasEom)) {
+    massFireDisabledReason = 'ภารกิจฝั่งหนึ่งจบภารกิจแล้ว';
+  } else if (!massFireIssuedGroup && massFireMembers.some((member) => member.pairFireOrder)) {
+    massFireDisabledReason = 'ลบ Fire Order เดิมของทั้งสองฝั่งก่อน';
+  }
+  const massFireReady = !massFireDisabledReason && !massFireIssuedGroup;
+
+  const loadMassFireFireStatus = useCallback(async () => {
+    const groupId = String(massFireIssuedGroup?.groupId || '');
+    if (!scenario?.id || !massFireMissionId || !groupId || !canControlMassFireGroup) {
+      setMassFireFireStatus(null);
+      setMassFireStatusLoading(false);
+      return null;
+    }
+    setMassFireStatusLoading(true);
+    try {
+      const { data } = await api.get('/gunline/status/mass-fire', {
+        params: { scenarioId: scenario.id, missionId: massFireMissionId, groupId },
+      });
+      const next = data?.fireAction || null;
+      setMassFireFireStatus(next);
+      return next;
+    } catch (error) {
+      setMassFireFireStatus({
+        canFire: false,
+        reason: error.response?.data?.error || 'โหลดสถานะ Mass Fire ไม่สำเร็จ',
+        shotNumber: null,
+        members: [],
+      });
+      return null;
+    } finally {
+      setMassFireStatusLoading(false);
+    }
+  }, [canControlMassFireGroup, massFireIssuedGroup?.groupId, massFireMissionId, scenario?.id]);
+
+  useEffect(() => {
+    const queue = createRefreshQueue(() => loadMassFireFireStatus(), { batchMs: 80 });
+    queue.request({ source: 'initial' }, { immediate: true }).catch(() => {});
+    const refresh = (payload = {}) => {
+      if (String(payload?.missionId || '') !== massFireMissionId) return;
+      queue.request({ source: 'socket', ...payload }).catch(() => {});
+    };
+    socket?.on('gunline:commands:updated', refresh);
+    socket?.on('mission:fire-confirmed', refresh);
+    const realtimeOnline = connectionState
+      ? connectionState === 'online'
+      : Boolean(socket?.connected);
+    const timer = !realtimeOnline && massFireIssuedGroup?.groupId && canControlMassFireGroup
+      ? window.setInterval(() => queue.request({ source: 'offline-poll' }).catch(() => {}), 5000)
+      : null;
+    return () => {
+      if (timer) window.clearInterval(timer);
+      socket?.off('gunline:commands:updated', refresh);
+      socket?.off('mission:fire-confirmed', refresh);
+      queue.dispose();
+    };
+  }, [canControlMassFireGroup, connectionState, loadMassFireFireStatus, massFireIssuedGroup?.groupId, massFireMissionId, socket]);
+
+  const fireMassFireGroup = useCallback(async () => {
+    const groupId = String(massFireIssuedGroup?.groupId || '');
+    const shotNumber = Number(massFireFireStatus?.shotNumber || 0);
+    if (!canControlMassFireGroup || !massFireFireStatus?.canFire || !shotNumber || massFireFiring) return;
+    const unitLabels = (massFireFireStatus.members || [])
+      .filter((member) => member.participating !== false)
+      .map((member) => member.callSign || member.unitName || member.side)
+      .filter(Boolean)
+      .join(' + ');
+    const phaseLabel = massFireFireStatus?.phase === 'ADJUST' ? 'ปรับการยิง' : 'ยิงหาผลพร้อมกัน';
+    if (!window.confirm(`ยืนยัน FIRE นัดที่ ${shotNumber}${unitLabels ? ` · ${unitLabels}` : ''} · ${phaseLabel} หรือไม่?`)) return;
+    setMassFireFiring(true);
+    try {
+      const { data } = await api.post('/gunline/status/mass-fire/fire', {
+        scenarioId: scenario.id,
+        missionId: massFireMissionId,
+        groupId,
+        expectedShotNumber: shotNumber,
+      });
+      toast.success(`MASS FIRE CONFIRMED · SHOT ${data?.shotNumber || shotNumber}`);
+      await loadMassFireFireStatus();
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'ยืนยัน Mass Fire ไม่สำเร็จ');
+      await loadMassFireFireStatus();
+    } finally {
+      setMassFireFiring(false);
+    }
+  }, [canControlMassFireGroup, loadMassFireFireStatus, massFireFireStatus, massFireFiring, massFireIssuedGroup?.groupId, massFireMissionId, scenario?.id]);
+
+  const cancelMassFire = useCallback(async ({ missionId, groupId, unitToFireName }) => {
+    if (!missionId || !groupId || massFireCancelling) return false;
+    if (!window.confirm(`ยกเลิก Mass Fire ${unitToFireName || ''} ทั้ง 2 หน่วยหรือไม่?`)) return false;
+    setMassFireCancelling(true);
+    try {
+      await api.delete(`/missions/${missionId}/mass-fire-orders/${groupId}`);
+      toast.success('ยกเลิก Mass Fire ทั้งกลุ่มแล้ว');
+      await Promise.all([onScenarioChanged?.(), onFiringSheetsChanged?.()]);
+      return true;
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'ยกเลิก Mass Fire ไม่ได้');
+      return false;
+    } finally {
+      setMassFireCancelling(false);
+    }
+  }, [massFireCancelling, onFiringSheetsChanged, onScenarioChanged]);
+
+  const handleMassFireSuccess = useCallback(async (data) => {
+    setShowMassFireOrder(false);
+    await Promise.all([onScenarioChanged?.(), onFiringSheetsChanged?.()]);
+    const summary = (data?.firingSheets || []).find((sheet) => sheet?.fireOrder?.massFire?.role === 'HIGHER');
+    const missionId = String(data?.mission?.id || '');
+    const groupId = String(data?.groupId || summary?.fireOrder?.massFire?.groupId || '');
+    if (missionId && groupId) {
+      onOpenWorksheet?.({
+        missionId,
+        sheetId: summary?.id || '',
+        massFireGroupId: groupId,
+        massFireRole: 'HIGHER',
+        readOnly: false,
+        allowMassFireMemberDispatch: true,
+      });
+    }
+  }, [onFiringSheetsChanged, onOpenWorksheet, onScenarioChanged]);
+
   const leftMission = (missions || []).find((mission) => String(mission.id) === String(contexts.left.missionId || ''));
   const rightMission = (missions || []).find((mission) => String(mission.id) === String(contexts.right.missionId || ''));
+  const dualSelectedMissionIds = useMemo(() => resolveDualSelectedMissionIds(contexts, missions), [
+    contexts.left.missionId,
+    contexts.right.missionId,
+    missions,
+  ]);
+  const dualHighlightedFiringPointIds = useMemo(
+    () => [contexts.left.firingPointId, contexts.right.firingPointId].filter(Boolean),
+    [contexts.left.firingPointId, contexts.right.firingPointId],
+  );
   const chartHeaderActions = (
     <div className="hub-dual-chart-tools">
       <span className={`hub-dual-chart-focus-label is-${focusedSide}`}>INPUT · {focusedSide.toUpperCase()}</span>
-      <button type="button" className="hub-panel-action hub-conduct-safety-btn" onClick={openConductSafety} disabled={!focusedPoint?.id} title="Conduct shared Safety Area">
+      <button type="button" className="hub-panel-action hub-conduct-safety-btn" onClick={openConductSafety} disabled={!focusedPoint?.id || focusedContext.workspaceMode === 'mirror'} title="Conduct shared Safety Area">
         <span>Conduct Safety Area</span>
       </button>
     </div>
@@ -6701,15 +9103,44 @@ function HubDualSurface({
         missions={missions}
         metRecords={metRecords}
         context={contexts.left}
-        onContextChange={(changes) => setSideContext('left', changes)}
+        onContextChange={setLeftContext}
+        onSelectFiringPoint={selectDualFiringPoint}
         onActivateFiringPoint={activateDualFiringPoint}
+        firingPointActivationBusyId={dualFpActivationBusy.left}
         onActivateSide={setFocusedSide}
         onNewMission={onNewMission}
         onOpenModal={onOpenModal}
         onOpenFireOrderIssue={onOpenFireOrderIssue}
         onDeleteFireOrder={onDeleteFireOrder}
+        onCancelEndOfMission={onCancelEndOfMission}
+        cancellingEndOfMissionKey={cancellingEndOfMissionKey}
         onScenarioChanged={onScenarioChanged}
         onOpenWorksheet={onOpenWorksheet}
+        onStartAdjustment={onStartAdjustment}
+        socket={socket}
+        connectionState={connectionState}
+        alertSurfaceRef={leftAlertSurfaceRef}
+        observers={dualOrderedObservers}
+        sortedObserverIds={dualSortedObserverIds}
+        setObserverOrder={setDualObserverOrder}
+        persistObserverOrder={persistDualObserverOrder}
+        observerReorderDisabled={dualObserverOrderSaving}
+        hiddenChartEntityIds={hiddenChartEntityIds}
+        chartVisibilityBusyKey={chartVisibilityBusyKey}
+        onSetChartEntityHidden={onSetChartEntityHidden}
+        onEditObserver={onEditObserver}
+        observerCoordinateBusyId={observerCoordinateBusyId}
+        onClearObserverCoordinate={onClearObserverCoordinate}
+        mirrorReadOnly={contexts.left.workspaceMode === 'mirror'}
+        mirrorAvailable={Boolean(sideMirrorMeta.left?.ownerUserId)}
+        workspaceStatus={sideMirrorMeta.left?.status}
+        selectedStation={sideMirrorMeta.left?.station}
+        ownerUserId={contexts.left.ownerUserId}
+        onFireStationChange={changeLeftFireStation}
+        onOwnerChange={changeLeftOwner}
+        onWorkspaceModeChange={changeLeftWorkspaceMode}
+        onMassFireStateChange={handleMassFireStateChange}
+        onCancelMassFire={cancelMassFire}
       />
       <HubPanel title="FIRING CHART" icon={BarChart3} className="hub-dual-chart-panel" headerActions={chartHeaderActions}>
         <div className="hub-chart-preview hub-chart-preview-safety">
@@ -6728,13 +9159,86 @@ function HubDualSurface({
               safetyDiagram={sharedRuntime.diagram}
               safetyPreviewFpIndexById={pointIndexById}
               safetyPreviewCffIndexByMissionId={missionIndexById}
-              safetyPreviewHighlightedFiringPointId={[contexts.left.firingPointId, contexts.right.firingPointId].filter(Boolean)}
+              safetyPreviewSelectedMissionIds={dualSelectedMissionIds}
+              safetyPreviewHighlightedFiringPointId={dualHighlightedFiringPointIds}
               firingPointColorById={firingPointColorById}
               firingPointUnitLabelById={firingPointUnitLabelById}
+              hiddenEntityIds={hiddenChartEntityIds}
               onSelectedPreviewEntityChange={onChartEntityChange}
             />
           ) : <div className="hub-chart-empty">NO CHART DATA</div>}
         </div>
+        <footer
+          className={`hub-dual-chart-footer ${massFireReady ? 'is-ready' : ''} ${massFireIssuedGroup ? 'is-issued' : ''}`}
+          aria-label={massFireIssuedGroup
+            ? 'คำสั่งยิงพร้อมกันสองหน่วยออกแล้ว'
+            : massFireReady
+              ? 'พร้อมออกคำสั่งยิงพร้อมกันสองหน่วย'
+              : `ยังไม่พร้อมออกคำสั่งยิงพร้อมกันสองหน่วย: ${massFireDisabledReason}`}
+        >
+          {massFireIssuedGroup ? (
+            <div className="hub-mass-fire-issued-controls">
+              <div className="hub-mass-fire-actions">
+                <button
+                  type="button"
+                  className="hub-mass-fire-sheet"
+                  disabled={!massFireMissionId || !massFireIssuedGroup?.groupId || !onOpenWorksheet}
+                  onClick={() => onOpenWorksheet?.({
+                    missionId: massFireMissionId,
+                    sheetId: massFireSummarySheet?.id || '',
+                    massFireGroupId: massFireIssuedGroup?.groupId || '',
+                    massFireRole: 'HIGHER',
+                    readOnly: !canControlMassFireGroup,
+                    allowMassFireMemberDispatch: canControlMassFireGroup,
+                  })}
+                  title="เปิด Firing Sheet ของ LEFT, RIGHT และ Higher FDC"
+                >
+                  เปิด Firing Sheet รวม
+                </button>
+                <button
+                  type="button"
+                  className="hub-mass-fire-cancel"
+                  disabled={massFireCancelling || !canControlMassFireGroup}
+                  onClick={() => cancelMassFire({
+                    missionId: massFireMembers[0]?.mission?.id,
+                    groupId: massFireIssuedGroup.groupId,
+                    unitToFireName: massFireIssuedGroup.unitToFireName,
+                  })}
+                >
+                  {massFireCancelling ? 'กำลังยกเลิก...' : 'ยกเลิกทั้งกลุ่ม'}
+                </button>
+              </div>
+              <button
+                type="button"
+                className="hub-mass-fire-fire"
+                disabled={!canControlMassFireGroup || massFireStatusLoading || massFireFiring || !massFireFireStatus?.canFire}
+                onClick={fireMassFireGroup}
+                title={!canControlMassFireGroup
+                  ? 'เฉพาะ Higher FDC ของกลุ่มหรือ ADMIN'
+                  : massFireStatusLoading
+                    ? 'กำลังตรวจ READY ของทั้งสองหน่วย'
+                    : massFireFireStatus?.reason || `FIRE นัดที่ ${massFireFireStatus?.shotNumber || '—'}`}
+              >
+                {massFireFiring
+                  ? 'กำลังยืนยัน FIRE...'
+                  : massFireStatusLoading
+                    ? 'กำลังตรวจ READY...'
+                    : `FIRE · นัดที่ ${massFireFireStatus?.shotNumber || '—'}`}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="hub-mass-fire-launch"
+              disabled={!massFireReady}
+              onClick={() => setShowMassFireOrder(true)}
+              title={massFireReady ? 'เปิด Mass Fire Order' : massFireDisabledReason}
+            >
+              <GitMerge size={18} aria-hidden="true" />
+              <span>ออกคำสั่งยิงพร้อมกัน 2 หน่วย</span>
+            </button>
+          )}
+        </footer>
       </HubPanel>
       <HubDualSideWorkspace
         side="right"
@@ -6743,16 +9247,63 @@ function HubDualSurface({
         missions={missions}
         metRecords={metRecords}
         context={contexts.right}
-        onContextChange={(changes) => setSideContext('right', changes)}
+        onContextChange={setRightContext}
+        onSelectFiringPoint={selectDualFiringPoint}
         onActivateFiringPoint={activateDualFiringPoint}
+        firingPointActivationBusyId={dualFpActivationBusy.right}
         onActivateSide={setFocusedSide}
         onNewMission={onNewMission}
         onOpenModal={onOpenModal}
         onOpenFireOrderIssue={onOpenFireOrderIssue}
         onDeleteFireOrder={onDeleteFireOrder}
+        onCancelEndOfMission={onCancelEndOfMission}
+        cancellingEndOfMissionKey={cancellingEndOfMissionKey}
         onScenarioChanged={onScenarioChanged}
         onOpenWorksheet={onOpenWorksheet}
+        onStartAdjustment={onStartAdjustment}
+        socket={socket}
+        connectionState={connectionState}
+        alertSurfaceRef={rightAlertSurfaceRef}
+        observers={dualOrderedObservers}
+        sortedObserverIds={dualSortedObserverIds}
+        setObserverOrder={setDualObserverOrder}
+        persistObserverOrder={persistDualObserverOrder}
+        observerReorderDisabled={dualObserverOrderSaving}
+        hiddenChartEntityIds={hiddenChartEntityIds}
+        chartVisibilityBusyKey={chartVisibilityBusyKey}
+        onSetChartEntityHidden={onSetChartEntityHidden}
+        onEditObserver={onEditObserver}
+        observerCoordinateBusyId={observerCoordinateBusyId}
+        onClearObserverCoordinate={onClearObserverCoordinate}
+        mirrorReadOnly={contexts.right.workspaceMode === 'mirror'}
+        mirrorAvailable={Boolean(sideMirrorMeta.right?.ownerUserId)}
+        workspaceStatus={sideMirrorMeta.right?.status}
+        selectedStation={sideMirrorMeta.right?.station}
+        ownerUserId={contexts.right.ownerUserId}
+        onFireStationChange={changeRightFireStation}
+        onOwnerChange={changeRightOwner}
+        onWorkspaceModeChange={changeRightWorkspaceMode}
+        onMassFireStateChange={handleMassFireStateChange}
+        onCancelMassFire={cancelMassFire}
       />
+      <Modal
+        open={showMassFireOrder}
+        onClose={() => setShowMassFireOrder(false)}
+        title="MASS FIRE ORDER · 2 FIRING UNITS"
+        variant="hud-center"
+        panelClassName="mass-fire-order-modal"
+      >
+        {massFireReady && massFireMembers[0]?.mission ? (
+          <MassFireOrderPanel
+            mission={massFireMembers[0].mission}
+            higherStation={massFireHigherStation}
+            members={massFireMembers}
+            onSuccess={handleMassFireSuccess}
+          />
+        ) : (
+          <div className="mass-fire-order-unavailable">{massFireDisabledReason || 'Mass Fire ยังไม่พร้อม'}</div>
+        )}
+      </Modal>
       <Modal
         open={showConductSafetyArea}
         onClose={() => setShowConductSafetyArea(false)}
@@ -6787,6 +9338,7 @@ function HubDualSurface({
                 [focusedPoint.id]: focusedSide === 'left' ? '#84cc16' : '#38bdf8',
               } : {}}
               firingPointUnitLabelById={focusedUnitLabelByPointId}
+              hiddenEntityIds={hiddenChartEntityIds}
               safetyPreviewHighlightedMissionId={contexts[focusedSide].missionId || ''}
               safetyPreviewActiveMissionId={contexts[focusedSide].missionId || ''}
             />

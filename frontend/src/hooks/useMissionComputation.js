@@ -9,6 +9,10 @@ import {
 import { buildFiringTableChargeGroups } from '../utils/firingTableChoices';
 import { formatUnitFiringPointLabel } from '../utils/fireOrderContext';
 import { expressRange10m, formatFiringUnitName, FUZE_TYPES, pol, PROJECTILES } from '../utils/military';
+import { calculateObserverTargetDirection, formatGridWithObserverDirection } from '../utils/observerTargetDirection';
+import { computeBatteryMvv } from '../utils/firingUnitGuns';
+import { captureComputationSnapshot } from '../utils/computationSnapshot';
+import { loadFiringTableCatalog, loadFiringTableDetail } from '../utils/firingTableRepository';
 
 export const CORRECTION_MODE_MET_TO_TARGET = 'metToTarget';
 export const CORRECTION_MODE_MET_VE = 'metVE';
@@ -307,7 +311,14 @@ function concurrentMetRecordMatchesContext(record, context) {
   return true;
 }
 
-export function useMissionComputation({ scenario, activeMission, metRecords = [], activeFiringPoint = null, activeSetup = null }) {
+export function useMissionComputation({
+  scenario,
+  activeMission,
+  metRecords = [],
+  activeFiringPoint = null,
+  activeSetup = null,
+  firingUnitContextId = null,
+}) {
   const [tableChoices, setTableChoices] = useState([]);
   const [selectedTableKey, setSelectedTableKey] = useState('');
   const [selectedCurve, setSelectedCurve] = useState('0');
@@ -329,19 +340,12 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
     let ignore = false;
     async function loadTableChoices() {
       try {
-        const response = await api.get('/firing-tables');
+        const catalog = await loadFiringTableCatalog();
         if (ignore) return;
-        const grouped = buildFiringTableChargeGroups(response.data, { primaryOnly: true });
-        const enriched = await Promise.all(grouped.map(async (choice) => {
-          const tableFId = choice.tableIds?.F;
-          if (!tableFId) return { ...choice, ...getFiringTableRangeMeta([]) };
-          try {
-            const detail = await api.get(`/firing-tables/${tableFId}`);
-            return { ...choice, ...getFiringTableRangeMeta(detail.data?.data) };
-          } catch {
-            return { ...choice, ...getFiringTableRangeMeta([]) };
-          }
-        }));
+        const enriched = buildFiringTableChargeGroups(catalog, { primaryOnly: true })
+          .map((choice) => choice.rangeMetaByType?.F
+            ? choice
+            : { ...choice, ...getFiringTableRangeMeta([]) });
         if (ignore) return;
         setTableChoices(enriched);
         setSelectedTableKey((current) => {
@@ -372,18 +376,13 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
       if (!selectedTable) return;
       setLoadingTables(true);
       try {
-        const listResponse = await api.get('/firing-tables', {
-          params: { charge: selectedTable.charge, weaponType: selectedTable.weaponType },
-        });
-        const fMeta = (listResponse.data || []).find((item) => item.tableType === 'F');
-        const gMeta = (listResponse.data || []).find((item) => item.tableType === 'G');
-        const [fResponse, gResponse] = await Promise.all([
-          fMeta ? api.get(`/firing-tables/${fMeta.id}`) : Promise.resolve({ data: null }),
-          gMeta ? api.get(`/firing-tables/${gMeta.id}`) : Promise.resolve({ data: null }),
+        const [tableF, tableG] = await Promise.all([
+          loadFiringTableDetail(selectedTable.tableIds?.F),
+          loadFiringTableDetail(selectedTable.tableIds?.G),
         ]);
         if (ignore) return;
-        setSelectedTables({ F: fResponse.data, G: gResponse.data });
-        const curves = Array.from(new Set((fResponse.data?.data || []).map((row) => String(row.curve ?? 0)))).sort();
+        setSelectedTables({ F: tableF, G: tableG });
+        const curves = Array.from(new Set((tableF?.data || []).map((row) => String(row.curve ?? 0)))).sort();
         setSelectedCurve((current) => (curves.includes(current) ? current : (curves[0] || '0')));
       } catch {
         if (!ignore) setSelectedTables({ F: null, G: null });
@@ -410,6 +409,7 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
       activeFiringPoint?.id || '',
       activeSetup?.id || '',
       activeMission?.fireOrder?.id || activeMission?.fireOrder?.createdAt || '',
+      firingUnitContextId || '',
     ].join(':');
     const contextChanged = restoreContextRef.current !== restoreContextKey;
     if (contextChanged) {
@@ -417,7 +417,9 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
       chargeSelectionDirtyRef.current = false;
       correctionSelectionDirtyRef.current = false;
     }
-    setSelectedFiringUnitId(cff.firingUnit?.id || '');
+    setSelectedFiringUnitId(
+      firingUnitContextId != null ? String(firingUnitContextId) : (cff.firingUnit?.id || ''),
+    );
     if (!hasActiveSetup && !issuedSnapshotControls) {
       setSelectedShell(cff.projectile || 'HE');
       setSelectedFuze(cff.fuze || 'QUICK');
@@ -492,6 +494,7 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
     activeSetup?.id,
     activeSetup?.computedData,
     activeSetup?.computationSnapshot,
+    firingUnitContextId,
     tableChoices,
   ]);
 
@@ -536,14 +539,13 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
 
   const selectedTable = tableChoices.find((item) => item.key === selectedTableKey) || null;
   const firingUnit = useMemo(() => {
-    const unit = (
-      (scenario?.firingUnits || []).find((item) => item.id === selectedFiringUnitId)
-    || (scenario?.firingUnits || []).find((item) => item.id === activeMission?.cff?.firingUnit?.id)
-    || activeMission?.cff?.firingUnit
-    || null
-    );
+    const selectedUnit = (scenario?.firingUnits || []).find((item) => item.id === selectedFiringUnitId) || null;
+    const unit = selectedUnit || (firingUnitContextId == null
+      ? (scenario?.firingUnits || []).find((item) => item.id === activeMission?.cff?.firingUnit?.id)
+        || activeMission?.cff?.firingUnit
+        || null
+      : null);
     if (!unit || !activeFiringPoint) return unit;
-    if (String(activeFiringPoint.firingUnitId || '') !== String(unit.id || '')) return unit;
     return {
       ...unit,
       easting: activeFiringPoint.easting,
@@ -554,7 +556,7 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
       activeFiringPointId: activeFiringPoint.id,
       activeFiringPoint,
     };
-  }, [activeFiringPoint, activeMission?.cff?.firingUnit, scenario?.firingUnits, selectedFiringUnitId]);
+  }, [activeFiringPoint, activeMission?.cff?.firingUnit, firingUnitContextId, scenario?.firingUnits, selectedFiringUnitId]);
 
   const observer = useMemo(() => (
     (scenario?.observers || []).find((item) => item.id === activeMission?.cff?.observer?.id)
@@ -603,13 +605,10 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
   const mvvCol10AtChtRg = useMemo(() => interpolateNonZeroField(filteredFRows, chartRange, 'col10_mv_decrease'), [filteredFRows, chartRange]);
   const tableGRow = useMemo(() => interpolateRows(filteredGRows, chartRange), [filteredGRows, chartRange]);
 
-  const batteryMvv = useMemo(() => {
-    const mvvs = firingUnit?.gunMvvs;
-    if (!Array.isArray(mvvs) || mvvs.length === 0) return null;
-    const valid = mvvs.map((g) => g.mvv).filter((v) => v != null && Number.isFinite(Number(v)));
-    if (valid.length === 0) return null;
-    return valid.reduce((sum, v) => sum + Number(v), 0) / valid.length;
-  }, [firingUnit?.gunMvvs]);
+  const batteryMvv = useMemo(
+    () => computeBatteryMvv(firingUnit?.gunMvvs, firingUnit?.gunCount),
+    [firingUnit?.gunCount, firingUnit?.gunMvvs],
+  );
   const mvvRangeCorr = useMemo(() => {
     if (batteryMvv == null || tableFRowAtChtRg == null || Math.abs(batteryMvv) < 0.05) return null;
     if (batteryMvv < 0) return roundTo(Math.abs(batteryMvv) * Math.abs(Number(mvvCol10AtChtRg ?? 0)), 10);
@@ -970,10 +969,21 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
     csfMinus: tableGRow?.csf_minus == null ? null : roundTo(tableGRow.csf_minus, 0.001),
     angleOfFall: tableGRow?.angle_of_fall == null ? null : roundTo(tableGRow.angle_of_fall, 1),
   };
+  const cffObserverTargetDirection = activeMission?.cff?.observerTargetDirection
+    ?? calculateObserverTargetDirection(activeMission?.cff?.observer, {
+      easting: activeMission?.cff?.targetEasting,
+      northing: activeMission?.cff?.targetNorthing,
+    });
+  const issuedTargetGrid = String(activeMission?.cff?.locMethod || '').toLowerCase() === 'grid'
+    ? formatGridWithObserverDirection(
+      activeMission?.cff?.targetEasting,
+      activeMission?.cff?.targetNorthing,
+      cffObserverTargetDirection,
+    )
+    : '';
   const issueSnapshot = {
     missionId: activeMission?.id || null,
     targetNumber: missionTargetNumber,
-    capturedAt: new Date().toISOString(),
     correctionLabel,
     activeCorrectionPolicy,
     correction: selectedRegistrationCorrection ? {
@@ -1059,6 +1069,7 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
         chartRange10: expressedChartRange,
         adjustedRange10: isM17AdjustFirePrimary ? expressedChartRange : expressedAdjustedRange,
         worksheetRangeDisplay,
+        targetGrid: issuedTargetGrid,
       },
       correctionDisplay: {
         totalDeflectionLabel,
@@ -1104,17 +1115,18 @@ export function useMissionComputation({ scenario, activeMission, metRecords = []
   async function saveSetup(overrides = {}) {
     if (!activeMission?.id) return { ok: false };
     const computedData = buildComputedDataSnapshot(overrides);
-    const snapshot = {
+    const snapshot = captureComputationSnapshot({
       ...issueSnapshot,
       controls: {
         ...issueSnapshot.controls,
         isPrecisionRegistration: Boolean(computedData.config?.isPrecisionRegistration),
         adjustFireMethod: computedData.config?.adjustFireMethod || '',
       },
-    };
+    });
     try {
       if (activeFiringPoint?.id) {
         await api.put(`/missions/${activeMission.id}/firing-point-setups/${activeFiringPoint.id}`, {
+          firingUnitId: selectedFiringUnitId || null,
           computedData,
           computationSnapshot: snapshot,
           controls: snapshot.controls,

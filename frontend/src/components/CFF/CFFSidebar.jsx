@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { missionDisplayName } from '../../utils/military';
 import DtgText from '../common/DtgText';
 import { isTargetInZone } from '../Safety/safetyMath';
+import { shouldShowNewCffAttention } from '../../utils/cffAttention';
 
 const STATUS_META = {
   PENDING:            { short: 'PEND',  color: 'text-fdc-muted',    border: 'rgba(160,173,130,0.45)' },
@@ -13,7 +14,17 @@ const STATUS_META = {
   CANCELLED:          { short: 'CANC',  color: 'text-red-400',      border: 'rgba(239,68,68,0.45)'   },
 };
 
-export default function CFFSidebar({ missions, activeMissionId, onSelect, onDelete, canDelete = false, safetyConfig }) {
+export default function CFFSidebar({
+  missions,
+  activeMissionId,
+  onSelect,
+  onDelete,
+  canDelete = false,
+  safetyConfig,
+  attentionUser = null,
+  attentionFireStations = [],
+  attentionHierarchyEdges = [],
+}) {
   const orderedMissions = useMemo(() => (
     [...missions].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
   ), [missions]);
@@ -38,15 +49,25 @@ export default function CFFSidebar({ missions, activeMissionId, onSelect, onDele
           mission.cff?.targetEasting, mission.cff?.targetNorthing,
           safetyConfig?.corners || null
         );
+        const isNewCff = shouldShowNewCffAttention(
+          attentionUser,
+          mission,
+          attentionFireStations,
+          { hierarchyEdges: attentionHierarchyEdges }
+        );
 
         return (
           <div
             key={mission.id}
-            className={`border-b border-fdc-grid/20 transition-colors ${
+            className={`classic-cff-row border-b border-fdc-grid/20 transition-colors ${isNewCff ? 'is-new-cff' : ''} ${
               isActive ? 'bg-fdc-olive/15 border-l-2 border-l-fdc-amber' : 'hover:bg-fdc-panel/40'
             }`}
           >
-            <button className="w-full text-left px-2 py-1.5" onClick={() => onSelect(mission)}>
+            <button
+              className="relative z-[1] w-full text-left px-2 py-1.5"
+              onClick={() => onSelect(mission)}
+              aria-label={isNewCff ? `${missionDisplayName(mission)} · NEW CFF · รอออกคำสั่งยิง` : undefined}
+            >
               {/* Header row: target number (left) + badges (right) */}
               <div className="flex items-start justify-between gap-1 mb-1">
                 <span
@@ -56,6 +77,9 @@ export default function CFFSidebar({ missions, activeMissionId, onSelect, onDele
                   {missionDisplayName(mission)}
                 </span>
                 <div className="flex items-center gap-1 flex-shrink-0">
+                  {isNewCff && (
+                    <span className="classic-new-cff-tag" title="CFF ใหม่ · รอออกคำสั่งยิง">NEW CFF</span>
+                  )}
                   {inZone === false && (
                     <span
                       title="Target outside Safety Zone"

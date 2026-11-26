@@ -17,16 +17,29 @@ const stationRoutes = require('./routes/stations');
 const gunlineRoutes = require('./routes/gunline');
 const xoRoutes = require('./routes/xo');
 const observerRoutes = require('./routes/observer');
+const cffAlertRoutes = require('./routes/cffAlerts');
+const observerAlertRoutes = require('./routes/observerAlerts');
+const observerFireAlertRoutes = require('./routes/observerFireAlerts');
+const operationalAlertRoutes = require('./routes/operationalAlerts');
+const fdoWorkspaceRoutes = require('./routes/fdoWorkspaces');
+const fdcHierarchyRoutes = require('./routes/fdcHierarchy');
 const { setupSocketHandlers } = require('./socket/handlers');
+const {
+  disconnectReplacedUserSessions,
+  notifyObserverAccessChange,
+  observerScenarioRoom,
+  userRoom,
+} = require('./socket/rooms');
 const { captureJsonResponse, installMutationEvents } = require('./middleware/mutationEvents');
+const { closeRegistrationRateLimit } = require('./services/registrationRateLimit');
 
 function parseOrigins() {
-  const raw = process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || 'http://localhost:5173';
+  const raw = process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || 'http://localhost:4702';
   return raw.split(',').map((item) => item.trim()).filter(Boolean);
 }
 
 function parsePrivateNetworkPorts() {
-  const raw = process.env.CORS_PRIVATE_NETWORK_PORTS || '5173';
+  const raw = process.env.CORS_PRIVATE_NETWORK_PORTS || '4702';
   return new Set(raw.split(',').map((item) => item.trim()).filter(Boolean));
 }
 
@@ -78,6 +91,7 @@ function corsOrigin(origin, callback) {
 }
 
 const app = express();
+app.set('trust proxy', process.env.TRUST_PROXY || 'loopback');
 const server = http.createServer(app);
 const redisClients = [];
 
@@ -98,7 +112,24 @@ app.use(captureJsonResponse);
 
 // Attach io to req so routes can emit events
 app.use((req, _res, next) => {
-  req.io = io;
+  const scenarioRooms = new Set();
+  req.res.locals.scenarioRooms = scenarioRooms;
+  req.io = {
+    notifyObserverAccessChange: (userId) => notifyObserverAccessChange(io, userId),
+    disconnectReplacedUserSessions: (userId, keepSessionId) => (
+      disconnectReplacedUserSessions(io, userId, keepSessionId)
+    ),
+    refreshObservers: (scenarioId, eventId) => io.to(observerScenarioRoom(scenarioId))
+      .emit('observer:refresh', { eventId, scenarioId }),
+    toUser(userId) {
+      return io.to(userRoom(userId));
+    },
+    to(room) {
+      const normalizedRoom = String(room || '');
+      if (normalizedRoom) scenarioRooms.add(normalizedRoom);
+      return io.to(room);
+    },
+  };
   next();
 });
 app.use(installMutationEvents(prisma));
@@ -113,6 +144,12 @@ app.use('/api/compute', computationRoutes);
 app.use('/api/gunline', gunlineRoutes);
 app.use('/api/xo', xoRoutes);
 app.use('/api/observer', observerRoutes);
+app.use('/api/cff-alerts', cffAlertRoutes);
+app.use('/api/observer-alerts', observerAlertRoutes);
+app.use('/api/observer-fire-alerts', observerFireAlertRoutes);
+app.use('/api/operational-alerts', operationalAlertRoutes);
+app.use('/api/scenarios', fdcHierarchyRoutes);
+app.use('/api/scenarios', fdoWorkspaceRoutes);
 app.use('/api', stationRoutes);
 
 setupSocketHandlers(io);
@@ -159,7 +196,10 @@ async function shutdown(signal) {
   try {
     io.close();
     await closeServer();
-    await Promise.all(redisClients.map((client) => client.quit().catch(() => client.disconnect())));
+    await Promise.all([
+      ...redisClients.map((client) => client.quit().catch(() => client.disconnect())),
+      closeRegistrationRateLimit(),
+    ]);
     await prisma.$disconnect();
   } catch (error) {
     console.error('Graceful shutdown failed', error);

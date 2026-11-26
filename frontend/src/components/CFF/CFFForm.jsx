@@ -1,9 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId } from 'react';
 import api from '../../utils/api';
 import { useScenario } from '../../context/ScenarioContext';
 import toast from 'react-hot-toast';
-import { WARNING_ORDERS, METHOD_OF_CONTROL, PROJECTILES, FUZE_TYPES, dtgNow, formatFiringUnitName, formatFuzeLabel, formatProjectileLabel, formatScenarioGridCoord, missionDisplayName, parseScenarioGridCoord, rec } from '../../utils/military';
+import { WARNING_ORDERS, METHOD_OF_CONTROL, PROJECTILES, FUZE_TYPES, dtgNow, formatFuzeLabel, formatProjectileLabel, missionDisplayName, normalizeScenarioGridInput, parseScenarioGridCoord, rec } from '../../utils/military';
+import { calculateObserverTargetDirection, formatObserverTargetDirection } from '../../utils/observerTargetDirection';
 import Modal from '../common/Modal';
+import NumberAssignedModal from '../common/NumberAssignedModal';
+import GridCoordinateInput from '../common/GridCoordinateInput';
+import {
+  OBSERVER_ADJUST_FIRE_METHOD_OPTIONS,
+} from '../../utils/adjustFireMethod';
+import { buildObserverCffConfirmTransmissions } from '../../utils/observerCffConfirmation';
 
 const LOC_METHODS = [
   { id: 'grid', label: 'Grid' },
@@ -25,7 +32,6 @@ const ADJUST_FIRE_METHOD_OPTIONS = [
 
 const INITIAL_FORM = {
   // T1
-  firingUnitId: '',
   destinationId: '',
   observerId: '',
   warningOrder: 'ADJUST FIRE',
@@ -62,10 +68,11 @@ const INITIAL_FORM = {
   immediateTargetInputMode: '',
 };
 
-function buildInitialForm(warningOrder = INITIAL_FORM.warningOrder) {
+function buildInitialForm(warningOrder = INITIAL_FORM.warningOrder, adjustFireMethod = INITIAL_FORM.adjustFireMethod) {
   return {
     ...INITIAL_FORM,
     warningOrder: WARNING_ORDERS.includes(warningOrder) ? warningOrder : INITIAL_FORM.warningOrder,
+    adjustFireMethod,
   };
 }
 
@@ -74,8 +81,9 @@ function isAdjustFireWarningOrder(value) {
   return normalized === 'ADJUST FIRE' || normalized === 'AF' || normalized.includes('ปรับ');
 }
 
-function normalizeAdjustFireMethod(value) {
+function normalizeAdjustFireMethod(value, { allowEmpty = false } = {}) {
   const text = String(value || '').trim();
+  if (!text && allowEmpty) return '';
   return ADJUST_FIRE_METHOD_OPTIONS.some((option) => option.value === text)
     ? text
     : ADJUST_FIRE_METHOD_NONE;
@@ -99,19 +107,26 @@ export default function CFFForm({
   lockWarningOrder = false,
   lockedObserverId = '',
   onSubmitted = null,
+  presentation = 'shared',
 } = {}) {
   const { scenario, missions, setActiveMissionId } = useScenario();
+  const observerPresentation = presentation === 'observer';
   const normalizedInitialWarningOrder = WARNING_ORDERS.includes(initialWarningOrder)
     ? initialWarningOrder
     : INITIAL_FORM.warningOrder;
-  const initialForm = useMemo(() => buildInitialForm(normalizedInitialWarningOrder), [normalizedInitialWarningOrder]);
-  const [form, setForm] = useState(() => buildInitialForm(normalizedInitialWarningOrder));
+  const initialAdjustFireMethod = observerPresentation && isAdjustFireWarningOrder(normalizedInitialWarningOrder)
+    ? ''
+    : ADJUST_FIRE_METHOD_NONE;
+  const initialForm = useMemo(
+    () => buildInitialForm(normalizedInitialWarningOrder, initialAdjustFireMethod),
+    [initialAdjustFireMethod, normalizedInitialWarningOrder],
+  );
+  const [form, setForm] = useState(() => buildInitialForm(normalizedInitialWarningOrder, initialAdjustFireMethod));
   const [stations, setStations] = useState([]);
   const [observers, setObservers] = useState([]);
-  const [firingUnits, setFiringUnits] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [confirmAttempted, setConfirmAttempted] = useState(false);
+  const [assignedMission, setAssignedMission] = useState(null);
   const observerLocked = Boolean(lockedObserverId);
   const isSuppressionShort = isSuppressionShortWarningOrder(form.warningOrder);
   const isImmediateSuppression = isImmediateSuppressionWarningOrder(form.warningOrder);
@@ -131,19 +146,20 @@ export default function CFFForm({
     if (!scenario) return;
     api.get(`/scenarios/${scenario.id}/stations`).then(r => setStations(r.data)).catch(() => {});
     api.get(`/scenarios/${scenario.id}/observers`).then(r => setObservers(r.data)).catch(() => {});
-    api.get(`/scenarios/${scenario.id}/firing-units`).then(r => setFiringUnits(r.data)).catch(() => {});
   }, [scenario?.id]);
 
   useEffect(() => {
-    if (!isSuppressionFlow || form.firingUnitId || firingUnits.length === 0) return;
-    setForm((prev) => (
-      prev.firingUnitId ? prev : { ...prev, firingUnitId: firingUnits[0].id }
-    ));
-  }, [firingUnits, form.firingUnitId, isSuppressionFlow]);
-
-  useEffect(() => {
-    setForm((prev) => ({ ...prev, warningOrder: normalizedInitialWarningOrder }));
-  }, [normalizedInitialWarningOrder]);
+    setForm((prev) => ({
+      ...prev,
+      warningOrder: normalizedInitialWarningOrder,
+      adjustFireMethod: observerPresentation && (
+        !isAdjustFireWarningOrder(normalizedInitialWarningOrder)
+        || !isAdjustFireWarningOrder(prev.warningOrder)
+      )
+        ? ''
+        : prev.adjustFireMethod,
+    }));
+  }, [normalizedInitialWarningOrder, observerPresentation]);
 
   useEffect(() => {
     if (!observerLocked) return;
@@ -157,7 +173,6 @@ export default function CFFForm({
   useEffect(() => {
     setForm((prev) => {
       const next = { ...prev };
-      if (prev.firingUnitId && !firingUnits.some((u) => u.id === prev.firingUnitId)) next.firingUnitId = '';
       if (prev.destinationId && !stations.some((s) => s.id === prev.destinationId)) next.destinationId = '';
       if (observerLocked) {
         next.observerId = lockedObserverId;
@@ -166,7 +181,7 @@ export default function CFFForm({
       }
       return next;
     });
-  }, [firingUnits, stations, observers, lockedObserverId, observerLocked]);
+  }, [stations, observers, lockedObserverId, observerLocked]);
 
   function set(field) { return e => setForm(f => ({ ...f, [field]: e.target.value })); }
   function setCheck(field) { return e => setForm(f => ({ ...f, [field]: e.target.checked })); }
@@ -176,8 +191,14 @@ export default function CFFForm({
       ...prev,
       warningOrder: nextWarningOrder,
       adjustFireMethod: isAdjustFireWarningOrder(nextWarningOrder)
-        ? normalizeAdjustFireMethod(prev.adjustFireMethod)
-        : ADJUST_FIRE_METHOD_NONE,
+        ? isAdjustFireWarningOrder(prev.warningOrder)
+          ? normalizeAdjustFireMethod(prev.adjustFireMethod, { allowEmpty: observerPresentation })
+          : observerPresentation
+            ? ''
+            : normalizeAdjustFireMethod(prev.adjustFireMethod)
+        : observerPresentation
+          ? ''
+          : ADJUST_FIRE_METHOD_NONE,
     }));
   }
   function toggleImmediateTargetInputMode() {
@@ -191,7 +212,6 @@ export default function CFFForm({
 
   const selectedObserver = observers.find(o => o.id === form.observerId);
   const selectedStation = stations.find(s => s.id === form.destinationId);
-  const selectedFiringUnit = firingUnits.find(u => u.id === form.firingUnitId) || (isSuppressionFlow ? firingUnits[0] : null);
   const knownPointOptions = useMemo(() => buildKnownPointOptions(scenario, missions), [scenario, missions]);
   const suppressionTargetOptions = useMemo(() => buildSuppressionTargetOptions(scenario, missions), [scenario, missions]);
   const selectedSuppressionTarget = suppressionTargetOptions.find((target) => target.key === form.suppressionTargetRef) || null;
@@ -210,21 +230,34 @@ export default function CFFForm({
         Number(form.shiftUDVal) || 0,
       )
     : null;
+  const parsedGridEasting = form.locMethod === 'grid' && form.gridEasting
+    ? parseScenarioGridCoord(form.gridEasting, scenario?.llhcEasting)
+    : null;
+  const parsedGridNorthing = form.locMethod === 'grid' && form.gridNorthing
+    ? parseScenarioGridCoord(form.gridNorthing, scenario?.llhcNorthing)
+    : null;
+  const observerTargetDirection = form.locMethod === 'grid'
+    ? calculateObserverTargetDirection(selectedObserver, {
+        easting: parsedGridEasting,
+        northing: parsedGridNorthing,
+      })
+    : null;
   const transmission2Complete = form.locMethod === 'grid'
-    ? Boolean(form.gridEasting && form.gridNorthing)
+    ? Boolean(form.gridEasting && form.gridNorthing && observerTargetDirection != null)
     : form.locMethod === 'polar'
       ? Boolean(form.polarDir && form.polarDist)
       : Boolean(form.shiftKP && form.shiftDir !== '');
-  const suppressionBaseComplete = Boolean(form.destinationId && form.observerId && form.warningOrder && selectedFiringUnit?.id);
+  const suppressionBaseComplete = Boolean(form.destinationId && form.observerId && form.warningOrder);
   const suppressionTargetNumberComplete = Boolean(suppressionBaseComplete && form.suppressionTargetRef);
   const suppressionFlowComplete = isImmediateSuppression && !immediateTargetInputSelected
     ? false
     : immediateManualLocation
     ? Boolean(suppressionBaseComplete && transmission2Complete)
     : suppressionTargetNumberComplete;
+  const adjustFireMethodComplete = !observerPresentation || !isAdjustFire || Boolean(form.adjustFireMethod);
   const transmission1Complete = isSuppressionFlow
     ? suppressionFlowComplete
-    : Boolean(form.destinationId && form.observerId && form.warningOrder && form.firingUnitId);
+    : Boolean(form.destinationId && form.observerId && form.warningOrder && adjustFireMethodComplete);
   const transmission3Complete = isSuppressionFlow ? true : Boolean(form.targetDescription);
   const transmissionPanelClass = (complete, accentClass) => [
     'panel cff-transmission-panel overflow-hidden p-2.5 transition-all duration-200',
@@ -239,7 +272,7 @@ export default function CFFForm({
   const filledFieldClass = (value) => value !== '' && value != null
     ? 'cff-field-filled'
     : '';
-  const requiredFieldClass = (value) => confirmAttempted && (value === '' || value == null)
+  const requiredFieldClass = (value) => (value === '' || value == null)
     ? 'cff-field-required'
     : '';
 
@@ -267,8 +300,7 @@ export default function CFFForm({
       destinationId: '',
       observerId: observerLocked ? lockedObserverId : '',
       warningOrder: lockWarningOrder ? normalizedInitialWarningOrder : '',
-      adjustFireMethod: ADJUST_FIRE_METHOD_NONE,
-      firingUnitId: '',
+      adjustFireMethod: observerPresentation ? '' : ADJUST_FIRE_METHOD_NONE,
     }));
   }
 
@@ -307,10 +339,9 @@ export default function CFFForm({
   }
 
   function handleOpenConfirm() {
-    setConfirmAttempted(true);
     if (isSuppressionFlow) {
       if (!suppressionBaseComplete) {
-        toast.error('เลือกปลายทาง ต้นทาง และหน่วยยิงสำหรับภารกิจยิงข่มให้ครบ');
+        toast.error('เลือกปลายทางและต้นทางสำหรับภารกิจยิงข่มให้ครบ');
         return;
       }
       if (isImmediateSuppression && !immediateTargetInputSelected) {
@@ -328,6 +359,10 @@ export default function CFFForm({
       setShowConfirmModal(true);
       return;
     }
+    if (observerPresentation && isAdjustFire && !form.adjustFireMethod) {
+      toast.error('กรุณาเลือกวิธีปรับการยิง');
+      return;
+    }
     if (!transmission1Complete || !transmission2Complete || !transmission3Complete) {
       toast.error('กรอกข้อมูล required ให้ครบทั้ง 3 Transmission ก่อนส่ง CFF');
       return;
@@ -337,16 +372,18 @@ export default function CFFForm({
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const effectiveFiringUnitId = form.firingUnitId || (isSuppressionFlow ? selectedFiringUnit?.id : '');
-    if (!effectiveFiringUnitId) { toast.error('กรุณาเลือกหน่วยยิง'); return; }
     if (!form.destinationId) { toast.error('กรุณาเลือกปลายทาง (Destination)'); return; }
     if (!form.observerId) { toast.error('กรุณาเลือก Observer'); return; }
+    if (observerPresentation && isAdjustFire && !form.adjustFireMethod) { toast.error('กรุณาเลือกวิธีปรับการยิง'); return; }
     if (isImmediateSuppression && !immediateTargetInputSelected) { toast.error('เลือก Target Input สำหรับยิงข่มฉับพลันก่อน'); return; }
     if (usesTargetNumberSuppression && !selectedSuppressionTarget) { toast.error('กรุณาเลือกหมายเลขเป้าหมายสำหรับยิงข่ม'); return; }
     if (!isSuppressionFlow && !form.targetDescription) { toast.error('กรุณาระบุลักษณะเป้าหมาย'); return; }
 
     if (!usesTargetNumberSuppression && form.locMethod === 'grid' && (!form.gridEasting || !form.gridNorthing)) {
       toast.error('กรุณาระบุพิกัด Grid'); return;
+    }
+    if (!usesTargetNumberSuppression && form.locMethod === 'grid' && observerTargetDirection == null) {
+      toast.error('Observer ต้องมีพิกัด Easting และ Northing สำหรับคำนวณ DIR'); return;
     }
     if (!usesTargetNumberSuppression && form.locMethod === 'polar' && (!form.polarDir || !form.polarDist)) {
       toast.error('กรุณาระบุ Direction และ Range สำหรับ Polar'); return;
@@ -376,20 +413,8 @@ export default function CFFForm({
 
     setSubmitting(true);
     try {
-      const parsedGridEasting = form.locMethod === 'grid'
-        ? parseScenarioGridCoord(form.gridEasting, scenario.llhcEasting)
-        : null;
-      const parsedGridNorthing = form.locMethod === 'grid'
-        ? parseScenarioGridCoord(form.gridNorthing, scenario.llhcNorthing)
-        : null;
       const cff = usesTargetNumberSuppression ? {
         dtg: dtgNow(),
-        firingUnit: {
-          id: effectiveFiringUnitId,
-          callSign: selectedFiringUnit?.callSign,
-          unitName: selectedFiringUnit?.unitName,
-          gunCount: selectedFiringUnit?.gunCount ?? null,
-        },
         destination: { id: form.destinationId, callSign: selectedStation?.callSign, unitName: selectedStation?.unitName },
         observer: {
           id: form.observerId,
@@ -428,12 +453,6 @@ export default function CFFForm({
       } : {
         dtg: dtgNow(),
         // T1
-        firingUnit: {
-          id: effectiveFiringUnitId,
-          callSign: selectedFiringUnit?.callSign,
-          unitName: selectedFiringUnit?.unitName,
-          gunCount: selectedFiringUnit?.gunCount ?? null,
-        },
         destination: { id: form.destinationId, callSign: selectedStation?.callSign, unitName: selectedStation?.unitName },
         observer: {
           id: form.observerId,
@@ -449,12 +468,13 @@ export default function CFFForm({
         // T2
         locMethod: form.locMethod,
         ...(form.locMethod === 'grid' && {
-          gridEasting: parsedGridEasting,
-          gridNorthing: parsedGridNorthing,
+          gridEasting: normalizeScenarioGridInput(form.gridEasting),
+          gridNorthing: normalizeScenarioGridInput(form.gridNorthing),
           gridAltitude: form.gridAltitude ? Number(form.gridAltitude) : null,
           targetEasting: parsedGridEasting,
           targetNorthing: parsedGridNorthing,
           targetAltitude: form.gridAltitude ? Number(form.gridAltitude) : 0,
+          observerTargetDirection,
         }),
         ...(form.locMethod === 'polar' && {
           polarDir: Number(form.polarDir),
@@ -506,14 +526,9 @@ export default function CFFForm({
       };
 
       const { data } = await api.post('/missions/cff', { scenarioId: scenario.id, cff });
-      setActiveMissionId(data.id);
       setForm(initialForm);
       setShowConfirmModal(false);
-      setConfirmAttempted(false);
-      toast.success(`CFF ส่งแล้ว — ${missionDisplayName(data)}`);
-      if (typeof onSubmitted === 'function') {
-        window.setTimeout(() => onSubmitted(data), 0);
-      }
+      setAssignedMission(data);
       return data;
     } catch (err) {
       toast.error('ส่ง CFF ไม่ได้: ' + (err.response?.data?.error || err.message));
@@ -523,7 +538,7 @@ export default function CFFForm({
     }
   }
 
-  const preview = buildPreview(form, selectedFiringUnit, selectedStation, selectedObserver, selectedKnownPoint, selectedSuppressionTarget);
+  const preview = buildPreview(form, selectedStation, selectedObserver, selectedKnownPoint, selectedSuppressionTarget, observerTargetDirection);
   const cffModeClass = isSuppressionShort
     ? 'cff-form-mode-suppression-short'
     : isImmediateSuppression
@@ -536,9 +551,36 @@ export default function CFFForm({
       : 'cff-single-form-standard';
 
   return (
-    <div className={`cff-readable cff-modal-single ${cffModeClass} h-full w-full overflow-hidden`}>
-      <form className={`cff-single-form ${cffFormClass} flex h-full flex-col overflow-hidden`} onSubmit={handleSubmit}>
-        {isSuppressionFlow ? (
+    <div className={`cff-readable cff-modal-single ${cffModeClass} ${observerPresentation ? 'cff-observer-presentation' : ''} h-full w-full overflow-hidden`}>
+      <form className={`cff-single-form ${cffFormClass} ${observerPresentation ? 'cff-observer-form' : ''} flex h-full flex-col overflow-hidden`} onSubmit={handleSubmit}>
+        {observerPresentation ? (
+          <ObserverCffComposer
+            form={form}
+            setForm={setForm}
+            set={set}
+            setCheck={setCheck}
+            stations={stations}
+            selectedObserver={selectedObserver}
+            observerLocked={observerLocked}
+            isAdjustFire={isAdjustFire}
+            isSuppressionFlow={isSuppressionFlow}
+            isImmediateSuppression={isImmediateSuppression}
+            immediateTargetNumber={immediateTargetNumber}
+            immediateManualLocation={immediateManualLocation}
+            immediateTargetInputSelected={immediateTargetInputSelected}
+            immediateTargetInputLabel={immediateTargetInputLabel}
+            toggleImmediateTargetInputMode={toggleImmediateTargetInputMode}
+            usesTargetNumberSuppression={usesTargetNumberSuppression}
+            suppressionTargetOptions={suppressionTargetOptions}
+            selectedSuppressionTarget={selectedSuppressionTarget}
+            suppressionActionLabel={suppressionActionLabel}
+            knownPointOptions={knownPointOptions}
+            selectedKnownPoint={selectedKnownPoint}
+            observerTargetDirection={observerTargetDirection}
+            filledFieldClass={filledFieldClass}
+            requiredFieldClass={requiredFieldClass}
+          />
+        ) : isSuppressionFlow ? (
           <div className={`cff-suppression-short ${isSuppressionShort ? 'cff-suppression-short-form' : 'cff-immediate-suppression-form'} min-h-0 flex-1 overflow-hidden`}>
             <div className="cff-suppression-short-line">
               <div className="cff-suppression-short-field">
@@ -657,18 +699,22 @@ export default function CFFForm({
                 </div>
 
                 {form.locMethod === 'grid' && (
-                  <div className="cff-suppression-location-grid three">
+                  <div className="cff-suppression-location-grid four">
                     <div className="cff-field-cell">
-                      <label className="field-label">Easting</label>
-                      <input className={`input-field cff-number-input ${filledFieldClass(form.gridEasting)} ${requiredFieldClass(form.gridEasting)}`} type="number" value={form.gridEasting} onChange={set('gridEasting')} placeholder="เช่น 348500" />
+                      <label className="field-label cff-label-required">Easting</label>
+                      <GridCoordinateInput aria-required="true" aria-invalid={!form.gridEasting} className={`input-field cff-number-input ${filledFieldClass(form.gridEasting)} ${requiredFieldClass(form.gridEasting)}`} value={form.gridEasting} onValueChange={(value) => setForm((current) => ({ ...current, gridEasting: value }))} placeholder="เช่น 3485" />
                     </div>
                     <div className="cff-field-cell">
-                      <label className="field-label">Northing</label>
-                      <input className={`input-field cff-number-input ${filledFieldClass(form.gridNorthing)} ${requiredFieldClass(form.gridNorthing)}`} type="number" value={form.gridNorthing} onChange={set('gridNorthing')} placeholder="เช่น 003200" />
+                      <label className="field-label cff-label-required">Northing</label>
+                      <GridCoordinateInput aria-required="true" aria-invalid={!form.gridNorthing} className={`input-field cff-number-input ${filledFieldClass(form.gridNorthing)} ${requiredFieldClass(form.gridNorthing)}`} value={form.gridNorthing} onValueChange={(value) => setForm((current) => ({ ...current, gridNorthing: value }))} placeholder="เช่น 0032" />
                     </div>
                     <div className="cff-field-cell">
                       <label className="field-label">Altitude</label>
                       <input className={`input-field cff-number-input ${filledFieldClass(form.gridAltitude)}`} type="number" value={form.gridAltitude} onChange={set('gridAltitude')} placeholder="ไม่จำเป็น" />
+                    </div>
+                    <div className="cff-field-cell">
+                      <label className="field-label cff-label-required">DIR / ภต</label>
+                      <input className={`input-field cff-dir-output font-numeric ${filledFieldClass(observerTargetDirection)} ${requiredFieldClass(observerTargetDirection)}`} value={formatObserverTargetDirection(observerTargetDirection)} placeholder="รอพิกัด Observer" readOnly aria-required="true" aria-invalid={observerTargetDirection == null} />
                     </div>
                   </div>
                 )}
@@ -776,8 +822,8 @@ export default function CFFForm({
 
           <div className={`cff-transmission-one grid gap-2 ${isAdjustFire ? 'has-adjust-fire-method' : ''}`}>
           <div>
-            <label className="field-label !mb-0.5 text-label">ปลายทาง / FDC</label>
-            <select className={`select-field py-1 text-xs ${selectedSelectClass(form.destinationId)} ${requiredFieldClass(form.destinationId)}`} value={form.destinationId} onChange={set('destinationId')}>
+            <label className="field-label cff-label-required !mb-0.5 text-label">ปลายทาง / FDC</label>
+            <select aria-required="true" aria-invalid={!form.destinationId} className={`select-field py-1 text-xs ${selectedSelectClass(form.destinationId)} ${requiredFieldClass(form.destinationId)}`} value={form.destinationId} onChange={set('destinationId')}>
               <option value="">— เลือก FDC —</option>
               {stations.map(s => (
                 <option key={s.id} value={s.id}>{s.callSign}{s.unitName ? ` / ${s.unitName}` : ''}</option>
@@ -786,8 +832,10 @@ export default function CFFForm({
           </div>
 
           <div>
-            <label className="field-label !mb-0.5 text-label">DE / Observer</label>
+            <label className="field-label cff-label-required !mb-0.5 text-label">DE / Observer</label>
             <select
+              aria-required="true"
+              aria-invalid={!form.observerId}
               className={`select-field py-1 text-xs ${selectedSelectClass(form.observerId)} ${requiredFieldClass(form.observerId)} ${observerLocked ? 'cff-observer-locked' : ''}`}
               value={form.observerId}
               onChange={observerLocked ? undefined : set('observerId')}
@@ -804,8 +852,10 @@ export default function CFFForm({
 
           {/* Warning Order */}
           <div className="cff-warning-method-row">
-            <label className="field-label !mb-0.5 text-label">Warning Order</label>
+            <label className="field-label cff-label-required !mb-0.5 text-label">Warning Order</label>
 	            <select
+	              aria-required="true"
+	              aria-invalid={!form.warningOrder}
 	              className={`select-field py-1 text-xs ${selectedSelectClass(form.warningOrder)} ${requiredFieldClass(form.warningOrder)} ${lockWarningOrder ? 'cff-warning-locked' : ''}`}
 	              value={form.warningOrder}
 	              onChange={lockWarningOrder ? undefined : setWarningOrder}
@@ -837,15 +887,6 @@ export default function CFFForm({
             </div>
           )}
 
-          <div>
-            <label className="field-label !mb-0.5 text-label">หน่วยยิง</label>
-            <select className={`select-field py-1 text-xs ${selectedSelectClass(form.firingUnitId)} ${requiredFieldClass(form.firingUnitId)}`} value={form.firingUnitId} onChange={set('firingUnitId')}>
-              <option value="">— เลือกหน่วยยิง —</option>
-              {firingUnits.map(u => (
-                <option key={u.id} value={u.id}>{formatFiringUnitName(u, u.id)}</option>
-              ))}
-            </select>
-	          </div>
 	          </div>
 	          <ClearBlockButton onClick={clearTransmission1} />
 	        </div>
@@ -872,23 +913,37 @@ export default function CFFForm({
           {/* Grid method */}
           {form.locMethod === 'grid' && (
             <div className="space-y-2">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div className="cff-field-cell">
-                  <label className="field-label !mb-0.5 text-label">Easting</label>
-                  <input className={`input-field cff-number-input py-1 text-xs ${filledFieldClass(form.gridEasting)} ${form.locMethod === 'grid' ? requiredFieldClass(form.gridEasting) : ''}`} type="number" value={form.gridEasting}
-                    onChange={set('gridEasting')} placeholder="เช่น 348500" />
+                  <label className="field-label cff-label-required !mb-0.5 text-label">Easting</label>
+                  <GridCoordinateInput className={`input-field cff-number-input py-1 text-xs ${filledFieldClass(form.gridEasting)} ${form.locMethod === 'grid' ? requiredFieldClass(form.gridEasting) : ''}`} value={form.gridEasting}
+                    aria-required="true" aria-invalid={!form.gridEasting} onValueChange={(value) => setForm((current) => ({ ...current, gridEasting: value }))} placeholder="เช่น 3485" />
                 </div>
                 <div className="cff-field-cell">
-                  <label className="field-label !mb-0.5 text-label">Northing</label>
-                  <input className={`input-field cff-number-input py-1 text-xs ${filledFieldClass(form.gridNorthing)} ${form.locMethod === 'grid' ? requiredFieldClass(form.gridNorthing) : ''}`} type="number" value={form.gridNorthing}
-                    onChange={set('gridNorthing')} placeholder="เช่น 003200" />
+                  <label className="field-label cff-label-required !mb-0.5 text-label">Northing</label>
+                  <GridCoordinateInput className={`input-field cff-number-input py-1 text-xs ${filledFieldClass(form.gridNorthing)} ${form.locMethod === 'grid' ? requiredFieldClass(form.gridNorthing) : ''}`} value={form.gridNorthing}
+                    aria-required="true" aria-invalid={!form.gridNorthing} onValueChange={(value) => setForm((current) => ({ ...current, gridNorthing: value }))} placeholder="เช่น 0032" />
                 </div>
                 <div className="cff-field-cell">
                   <label className="field-label !mb-0.5 text-label">Altitude</label>
                   <input className={`input-field cff-number-input py-1 text-xs ${filledFieldClass(form.gridAltitude)}`} type="number" value={form.gridAltitude}
                     onChange={set('gridAltitude')} placeholder="ไม่จำเป็น" />
                 </div>
+                <div className="cff-field-cell">
+                  <label className="field-label cff-label-required !mb-0.5 text-label">DIR / ภต</label>
+                  <input
+                    className={`input-field cff-dir-output py-1 text-xs font-numeric ${filledFieldClass(observerTargetDirection)} ${requiredFieldClass(observerTargetDirection)}`}
+                    value={formatObserverTargetDirection(observerTargetDirection)}
+                    placeholder="รอพิกัด Observer"
+                    readOnly
+                    aria-required="true"
+                    aria-invalid={observerTargetDirection == null}
+                  />
+                </div>
               </div>
+              {form.gridEasting && form.gridNorthing && observerTargetDirection == null && (
+                <div className="cff-inline-error" role="alert">Observer ต้องมีพิกัด Easting และ Northing ก่อนส่ง CFF</div>
+              )}
               {form.gridEasting && form.gridNorthing && (
                 <div className="rounded bg-gray-800 px-2 py-1 font-numeric text-detail text-yellow-400">
                   GRID {String(form.gridEasting).slice(0,3)} {String(form.gridNorthing).slice(0,3)}
@@ -1004,8 +1059,8 @@ export default function CFFForm({
           <div className="space-y-2">
           <div className="grid grid-cols-[2fr_1fr_1fr_1fr] gap-2">
             <div className="cff-field-cell">
-              <label className="field-label !mb-0.5 text-label">Target Description</label>
-              <input className={`input-field py-1 text-xs ${filledFieldClass(form.targetDescription)} ${requiredFieldClass(form.targetDescription)}`} value={form.targetDescription}
+              <label className="field-label cff-label-required !mb-0.5 text-label">Target Description</label>
+              <input aria-required="true" aria-invalid={!form.targetDescription} className={`input-field py-1 text-xs ${filledFieldClass(form.targetDescription)} ${requiredFieldClass(form.targetDescription)}`} value={form.targetDescription}
                 onChange={set('targetDescription')}
                 placeholder="เช่น BTR-70, Infantry platoon in open, Ammunition dump" />
             </div>
@@ -1054,13 +1109,19 @@ export default function CFFForm({
         </div>
         )}
 
-        <button
-          type="button"
-          className="btn-primary cff-submit-button mt-2 h-14 w-full shrink-0 py-0"
-          onClick={handleOpenConfirm}
-        >
-          {isSuppressionFlow ? `📡 ส่ง ${suppressionActionLabel}` : '📡 ส่ง CALL FOR FIRE'}
-        </button>
+        <div className={observerPresentation ? 'cff-observer-action-footer' : ''}>
+          <button
+            type="button"
+            className={`btn-primary cff-submit-button h-14 w-full shrink-0 py-0 ${observerPresentation ? 'cff-observer-submit' : 'mt-2'}`}
+            onClick={handleOpenConfirm}
+          >
+            {observerPresentation
+              ? 'ส่งคำขอยิง'
+              : isSuppressionFlow
+                ? `📡 ส่ง ${suppressionActionLabel}`
+                : '📡 ส่ง CALL FOR FIRE'}
+          </button>
+        </div>
       </form>
 
       {/* ── Confirmation Modal ── */}
@@ -1068,7 +1129,26 @@ export default function CFFForm({
         open={showConfirmModal}
         onClose={() => setShowConfirmModal(false)}
         title="ยืนยัน CALL FOR FIRE"
+        accessible={observerPresentation}
+        ariaLabel={observerPresentation ? 'ยืนยันส่งคำขอยิง' : undefined}
+        panelClassName={observerPresentation ? 'cff-observer-confirm-modal max-w-5xl' : ''}
+        bodyClassName={observerPresentation ? 'overflow-hidden p-0' : ''}
       >
+        {observerPresentation ? (
+          <ObserverCffConfirm
+            form={form}
+            selectedStation={selectedStation}
+            selectedObserver={selectedObserver}
+            selectedKnownPoint={selectedKnownPoint}
+            selectedSuppressionTarget={selectedSuppressionTarget}
+            observerTargetDirection={observerTargetDirection}
+            submitting={submitting}
+            onBack={() => setShowConfirmModal(false)}
+            onConfirm={async () => {
+              await handleSubmit({ preventDefault: () => {} });
+            }}
+          />
+        ) : (
         <div className="space-y-4 text-xs">
           {isSuppressionFlow ? (
             <div className="cff-suppression-confirm-line">
@@ -1089,7 +1169,6 @@ export default function CFFForm({
 	                  <ConfirmRow label="Observer" value={selectedObserver?.callSign} />
 	                  <ConfirmRow label="Warning Order" value={form.warningOrder} />
 	                  {isAdjustFire && <ConfirmRow label="ประเภทการปรับการยิง" value={formatAdjustFireMethod(form.adjustFireMethod)} />}
-	                  <ConfirmRow label="หน่วยยิง" value={formatFiringUnitName(selectedFiringUnit)} />
 	                </div>
               </div>
               <div>
@@ -1099,6 +1178,7 @@ export default function CFFForm({
                   {form.locMethod === 'grid' && <>
                     <ConfirmRow label="Easting" value={form.gridEasting} />
                     <ConfirmRow label="Northing" value={form.gridNorthing} />
+                    <ConfirmRow label="DIR / ภต" value={formatObserverTargetDirection(observerTargetDirection)} />
                     {form.gridAltitude && <ConfirmRow label="Altitude" value={`${form.gridAltitude} ม.`} />}
                   </>}
                   {form.locMethod === 'polar' && <>
@@ -1151,9 +1231,481 @@ export default function CFFForm({
             </button>
           </div>
         </div>
+        )}
       </Modal>
+      <NumberAssignedModal
+        open={Boolean(assignedMission)}
+        onClose={() => {
+          const committedMission = assignedMission;
+          if (!committedMission) return;
+          setAssignedMission(null);
+          setActiveMissionId(committedMission.id);
+          if (typeof onSubmitted === 'function') {
+            window.setTimeout(() => onSubmitted(committedMission), 0);
+          }
+        }}
+        kind="CFF"
+        assignedNumber={assignedMission?.cffNumber}
+        details={[
+          {
+            label: 'เส้นทาง',
+            value: [
+              assignedMission?.cff?.observer?.callSign || assignedMission?.cff?.observer?.name,
+              assignedMission?.cff?.destination?.callSign || assignedMission?.cff?.destination?.unitName,
+            ].filter(Boolean).join(' → '),
+          },
+          { label: 'Warning Order', value: assignedMission?.cff?.warningOrder },
+          { label: 'เป้าหมาย', value: formatCommittedCffTarget(assignedMission?.cff) },
+        ]}
+      />
     </div>
   );
+}
+
+function ObserverTransmission({ number, title, children }) {
+  const titleId = useId();
+
+  return (
+    <section className="cff-observer-transmission" aria-labelledby={titleId}>
+      <div id={titleId} className="cff-observer-transmission-title">
+        TRANSMISSION {number} — {title}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function ObserverReadout({ label, value, tone = '' }) {
+  return (
+    <div className={`cff-observer-field cff-observer-readout ${tone}`.trim()}>
+      <div className="field-label">{label}</div>
+      <div className="cff-observer-readout-value">{value || '—'}</div>
+    </div>
+  );
+}
+
+function observerPartyLabel(entity, nameKey = 'name') {
+  return [entity?.callSign, entity?.[nameKey]].filter((value) => value != null && String(value).trim() !== '').join(' · ') || '—';
+}
+
+function ObserverCffComposer({
+  form,
+  setForm,
+  set,
+  setCheck,
+  stations,
+  selectedObserver,
+  observerLocked,
+  isAdjustFire,
+  isSuppressionFlow,
+  isImmediateSuppression,
+  immediateTargetNumber,
+  immediateManualLocation,
+  immediateTargetInputSelected,
+  immediateTargetInputLabel,
+  toggleImmediateTargetInputMode,
+  usesTargetNumberSuppression,
+  suppressionTargetOptions,
+  suppressionActionLabel,
+  knownPointOptions,
+  selectedKnownPoint,
+  observerTargetDirection,
+  filledFieldClass,
+  requiredFieldClass,
+}) {
+  const showLocation = !isSuppressionFlow || immediateManualLocation;
+  return (
+    <div className="cff-observer-scroll">
+      <div className="cff-observer-surface">
+        <ObserverTransmission number="1" title="การระบุตัว">
+          <div className="cff-observer-line cff-observer-line-two">
+            <label className="cff-observer-field">
+              <span className="field-label cff-label-required">เลือกศอย.</span>
+              <select
+                aria-required="true"
+                aria-invalid={!form.destinationId}
+                className={`select-field ${form.destinationId ? 'cff-select-filled' : ''} ${requiredFieldClass(form.destinationId)}`}
+                value={form.destinationId}
+                onChange={set('destinationId')}
+              >
+                <option value="">— เลือกศอย. —</option>
+                {stations.map((station) => (
+                  <option key={station.id} value={station.id}>
+                    {station.callSign}{station.unitName ? ` · ${station.unitName}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ObserverReadout
+              label="จาก ผตน."
+              value={observerPartyLabel(selectedObserver)}
+              tone={observerLocked ? 'is-locked' : ''}
+            />
+          </div>
+
+          <div className={`cff-observer-line ${isAdjustFire ? 'cff-observer-line-two' : 'cff-observer-line-one'}`}>
+            <ObserverReadout label="Warning Order" value={form.warningOrder} tone="is-command" />
+            {isAdjustFire ? (
+              <label className="cff-observer-field">
+                <span className="field-label cff-label-required">ประเภทการปรับการยิง</span>
+                <select
+                  aria-required="true"
+                  aria-invalid={!form.adjustFireMethod}
+                  className={`select-field ${form.adjustFireMethod ? 'cff-select-filled' : ''} ${requiredFieldClass(form.adjustFireMethod)}`}
+                  value={normalizeAdjustFireMethod(form.adjustFireMethod, { allowEmpty: true })}
+                  onChange={(event) => setForm((current) => ({
+                    ...current,
+                    adjustFireMethod: normalizeAdjustFireMethod(event.target.value, { allowEmpty: true }),
+                  }))}
+                >
+                  {OBSERVER_ADJUST_FIRE_METHOD_OPTIONS.map((option) => (
+                    <option key={option.value || 'placeholder'} value={option.value} disabled={option.disabled}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </div>
+
+          {isSuppressionFlow ? (
+            <div className="cff-observer-line cff-observer-line-two">
+              <ObserverReadout label="ภารกิจ" value={suppressionActionLabel} />
+              {isImmediateSuppression ? (
+                <div className="cff-observer-field">
+                  <div className="field-label">Target Input</div>
+                  <button
+                    type="button"
+                    className={`cff-observer-cycle ${immediateTargetInputSelected ? 'is-selected' : ''}`}
+                    onClick={toggleImmediateTargetInputMode}
+                    aria-label="สลับ Target Input ยิงข่มฉับพลัน"
+                    aria-pressed={immediateTargetInputSelected}
+                  >
+                    {immediateTargetInputLabel}
+                  </button>
+                </div>
+              ) : (
+                <ObserverSuppressionTargetSelect
+                  form={form}
+                  set={set}
+                  options={suppressionTargetOptions}
+                  requiredFieldClass={requiredFieldClass}
+                />
+              )}
+            </div>
+          ) : null}
+
+          {isImmediateSuppression && immediateTargetNumber ? (
+            <div className="cff-observer-line cff-observer-line-one">
+              <ObserverSuppressionTargetSelect
+                form={form}
+                set={set}
+                options={suppressionTargetOptions}
+                requiredFieldClass={requiredFieldClass}
+              />
+            </div>
+          ) : null}
+        </ObserverTransmission>
+
+        {showLocation ? (
+          <ObserverTransmission number="2" title="พิกัดเป้าหมาย">
+            <ObserverLocationInputs
+              form={form}
+              setForm={setForm}
+              set={set}
+              knownPointOptions={knownPointOptions}
+              selectedKnownPoint={selectedKnownPoint}
+              observerTargetDirection={observerTargetDirection}
+              filledFieldClass={filledFieldClass}
+              requiredFieldClass={requiredFieldClass}
+              selectedObserver={selectedObserver}
+            />
+          </ObserverTransmission>
+        ) : null}
+
+        {!isSuppressionFlow ? (
+          <ObserverTransmission number="3" title="ลักษณะเป้าและวิธียิง">
+            <div className="cff-observer-line cff-observer-line-one">
+              <label className="cff-observer-field">
+                <span className="field-label cff-label-required">Target Description</span>
+                <input
+                  aria-required="true"
+                  aria-invalid={!form.targetDescription}
+                  className={`input-field ${filledFieldClass(form.targetDescription)} ${requiredFieldClass(form.targetDescription)}`}
+                  value={form.targetDescription}
+                  onChange={set('targetDescription')}
+                  placeholder="เช่น BTR-70, Infantry platoon in open"
+                />
+              </label>
+            </div>
+            <div className="cff-observer-line cff-observer-line-three">
+              <label className="cff-observer-field">
+                <span className="field-label">Size</span>
+                <input className={`input-field ${filledFieldClass(form.size)}`} value={form.size} onChange={set('size')} placeholder="เช่น 200m × 100m" />
+              </label>
+              <label className="cff-observer-field">
+                <span className="field-label">Projectile</span>
+                <select className={`select-field ${filledFieldClass(form.projectile)}`} value={form.projectile} onChange={set('projectile')}>
+                  <option value="">—</option>
+                  {PROJECTILES.map((projectile) => (
+                    <option key={projectile} value={projectile}>{formatProjectileLabel(projectile, { field: 'thai', includeEnglish: true })}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="cff-observer-field">
+                <span className="field-label">Fuze</span>
+                <select className={`select-field ${filledFieldClass(form.fuze)}`} value={form.fuze} onChange={set('fuze')}>
+                  <option value="">—</option>
+                  {FUZE_TYPES.map((fuze) => <option key={fuze} value={fuze}>{formatFuzeLabel(fuze)}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="cff-observer-line cff-observer-line-three">
+              <label className="cff-observer-field">
+                <span className="field-label">Method of Control</span>
+                <select className={`select-field ${filledFieldClass(form.methodOfControl)}`} value={form.methodOfControl} onChange={set('methodOfControl')}>
+                  <option value="">—</option>
+                  {METHOD_OF_CONTROL.map((method) => <option key={method}>{method}</option>)}
+                </select>
+              </label>
+              <label className="cff-observer-field">
+                <span className="field-label">Remarks</span>
+                <input className={`input-field ${filledFieldClass(form.remarks)}`} value={form.remarks} onChange={set('remarks')} placeholder="เช่น NO ADJUST" />
+              </label>
+              <label className={`cff-observer-danger ${form.dangerClose ? 'is-selected' : ''}`}>
+                <input type="checkbox" checked={form.dangerClose} onChange={setCheck('dangerClose')} />
+                <span>DANGER CLOSE</span>
+              </label>
+            </div>
+          </ObserverTransmission>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ObserverSuppressionTargetSelect({ form, set, options, requiredFieldClass }) {
+  return (
+    <label className="cff-observer-field">
+      <span className="field-label cff-label-required">หมายเลขเป้าหมาย</span>
+      <select
+        className={`select-field ${form.suppressionTargetRef ? 'cff-select-filled' : ''} ${requiredFieldClass(form.suppressionTargetRef)}`}
+        value={form.suppressionTargetRef}
+        onChange={set('suppressionTargetRef')}
+      >
+        <option value="">— เลือกหมายเลขเป้าหมาย —</option>
+        {options.map((target) => (
+          <option key={target.key} value={target.key}>
+            {target.targetNumber}{target.description ? ` · ${target.description}` : ''}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ObserverLocationInputs({
+  form,
+  setForm,
+  set,
+  knownPointOptions,
+  observerTargetDirection,
+  filledFieldClass,
+  requiredFieldClass,
+  selectedObserver,
+}) {
+  return (
+    <>
+      <div className="cff-observer-location-toggle" role="group" aria-label="วิธีกำหนดที่ตั้งเป้าหมาย">
+        {LOC_METHODS.map((method) => {
+          const selected = form.locMethod === method.id;
+          const label = method.id === 'shift' ? 'Shift From Known Point' : method.label;
+          return (
+            <button
+              key={method.id}
+              type="button"
+              aria-pressed={selected}
+              className={selected ? 'is-selected' : ''}
+              onClick={() => setForm((current) => ({ ...current, locMethod: method.id }))}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {form.locMethod === 'grid' ? (
+        <>
+          <div className="cff-observer-line cff-observer-line-two">
+            <label className="cff-observer-field">
+              <span className="field-label cff-label-required">Easting</span>
+              <GridCoordinateInput
+                aria-required="true"
+                aria-invalid={!form.gridEasting}
+                className={`input-field cff-number-input ${filledFieldClass(form.gridEasting)} ${requiredFieldClass(form.gridEasting)}`}
+                value={form.gridEasting}
+                onValueChange={(value) => setForm((current) => ({ ...current, gridEasting: value }))}
+                placeholder="เช่น 3485"
+              />
+            </label>
+            <label className="cff-observer-field">
+              <span className="field-label cff-label-required">Northing</span>
+              <GridCoordinateInput
+                aria-required="true"
+                aria-invalid={!form.gridNorthing}
+                className={`input-field cff-number-input ${filledFieldClass(form.gridNorthing)} ${requiredFieldClass(form.gridNorthing)}`}
+                value={form.gridNorthing}
+                onValueChange={(value) => setForm((current) => ({ ...current, gridNorthing: value }))}
+                placeholder="เช่น 0032"
+              />
+            </label>
+          </div>
+          <div className="cff-observer-line cff-observer-line-two">
+            <label className="cff-observer-field">
+              <span className="field-label">Altitude</span>
+              <input className={`input-field cff-number-input ${filledFieldClass(form.gridAltitude)}`} type="number" value={form.gridAltitude} onChange={set('gridAltitude')} placeholder="ไม่จำเป็น" />
+            </label>
+            <label className="cff-observer-field">
+              <span className="field-label cff-label-required">DIR (ภต.)</span>
+              <input
+                className={`input-field cff-dir-output font-numeric ${filledFieldClass(observerTargetDirection)} ${requiredFieldClass(observerTargetDirection)}`}
+                value={formatObserverTargetDirection(observerTargetDirection)}
+                placeholder="รอพิกัด ผตน."
+                readOnly
+                aria-required="true"
+                aria-invalid={observerTargetDirection == null}
+              />
+            </label>
+          </div>
+          {form.gridEasting && form.gridNorthing && observerTargetDirection == null ? (
+            <div className="cff-inline-error" role="alert">ผตน. ต้องมีพิกัด Easting และ Northing ก่อนส่ง CFF</div>
+          ) : null}
+        </>
+      ) : null}
+
+      {form.locMethod === 'polar' ? (
+        <>
+          <div className="cff-observer-line cff-observer-line-two">
+            <label className="cff-observer-field">
+              <span className="field-label cff-label-required">Direction</span>
+              <input className={`input-field cff-number-input ${filledFieldClass(form.polarDir)} ${requiredFieldClass(form.polarDir)}`} type="number" value={form.polarDir} onChange={set('polarDir')} placeholder="0–6399 มิล" min="0" max="6399" />
+            </label>
+            <label className="cff-observer-field">
+              <span className="field-label cff-label-required">Range</span>
+              <input className={`input-field cff-number-input ${filledFieldClass(form.polarDist)} ${requiredFieldClass(form.polarDist)}`} type="number" value={form.polarDist} onChange={set('polarDist')} placeholder="เช่น 1500" />
+            </label>
+          </div>
+          <div className="cff-observer-line cff-observer-line-one">
+            <ObserverPairedControl
+              label="Vertical Shift"
+              selectValue={form.polarUD}
+              onSelectChange={set('polarUD')}
+              selectOptions={[['U', 'UP'], ['D', 'DOWN']]}
+              inputValue={form.polarUDVal}
+              onInputChange={set('polarUDVal')}
+              filledFieldClass={filledFieldClass}
+            />
+          </div>
+          {selectedObserver?.easting == null || selectedObserver?.northing == null ? (
+            <div className="cff-inline-error" role="alert">ผตน. ไม่มีพิกัดสำหรับคำนวณ Polar</div>
+          ) : null}
+        </>
+      ) : null}
+
+      {form.locMethod === 'shift' ? (
+        <>
+          <div className="cff-observer-line cff-observer-line-two">
+            <label className="cff-observer-field">
+              <span className="field-label cff-label-required">KNPT</span>
+              <select className={`select-field ${filledFieldClass(form.shiftKP)} ${requiredFieldClass(form.shiftKP)}`} value={form.shiftKP} onChange={set('shiftKP')}>
+                <option value="">{knownPointOptions.length ? 'เลือก KNPT' : 'ยังไม่มี KNPT'}</option>
+                {knownPointOptions.map((point) => (
+                  <option key={point.key} value={point.key}>{point.name} · {point.source === 'position' ? 'Chart' : 'CFF'}</option>
+                ))}
+              </select>
+            </label>
+            <label className="cff-observer-field">
+              <span className="field-label cff-label-required">Observer Direction</span>
+              <input className={`input-field cff-number-input font-numeric ${filledFieldClass(form.shiftDir)} ${requiredFieldClass(form.shiftDir)}`} type="number" value={form.shiftDir} onChange={set('shiftDir')} placeholder="0–6399 มิล" min="0" max="6399" />
+            </label>
+          </div>
+          <div className="cff-observer-line cff-observer-line-three">
+            <ObserverPairedControl label="L/R" selectValue={form.shiftLR} onSelectChange={set('shiftLR')} selectOptions={[['L', 'LEFT'], ['R', 'RIGHT']]} inputValue={form.shiftLRVal} onInputChange={set('shiftLRVal')} filledFieldClass={filledFieldClass} />
+            <ObserverPairedControl label="Add/Drop" selectValue={form.shiftPlusMinus} onSelectChange={set('shiftPlusMinus')} selectOptions={[["+", 'ADD'], ["-", 'DROP']]} inputValue={form.shiftRangeVal} onInputChange={set('shiftRangeVal')} filledFieldClass={filledFieldClass} />
+            <ObserverPairedControl label="U/D" selectValue={form.shiftUD} onSelectChange={set('shiftUD')} selectOptions={[['U', 'UP'], ['D', 'DOWN']]} inputValue={form.shiftUDVal} onInputChange={set('shiftUDVal')} filledFieldClass={filledFieldClass} />
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function ObserverPairedControl({ label, selectValue, onSelectChange, selectOptions, inputValue, onInputChange, filledFieldClass }) {
+  return (
+    <div className="cff-observer-field">
+      <div className="field-label">{label}</div>
+      <div className="cff-observer-paired-control">
+        <select className={`select-field ${filledFieldClass(selectValue)}`} value={selectValue} onChange={onSelectChange}>
+          <option value="">—</option>
+          {selectOptions.map(([value, optionLabel]) => <option key={value} value={value}>{optionLabel}</option>)}
+        </select>
+        <input className={`input-field cff-number-input font-numeric ${filledFieldClass(inputValue)}`} type="number" value={inputValue} onChange={onInputChange} placeholder="เมตร" />
+      </div>
+    </div>
+  );
+}
+
+function ObserverCffConfirm({
+  form,
+  selectedStation,
+  selectedObserver,
+  selectedKnownPoint,
+  selectedSuppressionTarget,
+  observerTargetDirection,
+  submitting,
+  onBack,
+  onConfirm,
+}) {
+  const transmissions = buildObserverCffConfirmTransmissions({
+    form,
+    station: selectedStation,
+    observer: selectedObserver,
+    knownPoint: selectedKnownPoint,
+    suppressionTarget: selectedSuppressionTarget,
+    observerTargetDirection,
+  });
+
+  return (
+    <div className="cff-observer-confirm">
+      <div className="cff-observer-confirm-scroll">
+        <div className="cff-observer-surface">
+          {transmissions.map((transmission) => (
+            <ObserverTransmission
+              key={transmission.number}
+              number={transmission.number}
+              title={transmission.title}
+            >
+              <p className="cff-observer-confirm-text">{transmission.text}</p>
+            </ObserverTransmission>
+          ))}
+        </div>
+      </div>
+      <div className="cff-observer-confirm-footer">
+        <button type="button" className="btn-secondary" disabled={submitting} onClick={onBack}>ย้อนกลับ</button>
+        <button type="button" className="btn-primary" disabled={submitting} onClick={onConfirm}>
+          {submitting ? 'กำลังส่ง...' : 'ยืนยันส่ง CFF'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function formatCommittedCffTarget(cff = {}) {
+  if (cff.targetNumber) return cff.targetNumber;
+  if (cff.locMethod === 'grid') {
+    return [cff.gridEasting, cff.gridNorthing].filter((value) => value != null && value !== '').join(' ');
+  }
+  if (cff.locMethod === 'polar') return `ภต ${cff.polarDir ?? '—'} · ระยะ ${cff.polarDist ?? '—'}`;
+  if (cff.locMethod === 'shift') return `Shift from ${cff.shiftKP || 'KNPT'}`;
+  return cff.targetDescription || '';
 }
 
 function ConfirmRow({ label, value, danger = false }) {
@@ -1181,7 +1733,7 @@ function ClearBlockButton({ onClick }) {
 }
 
 function computePolarTarget(observer, dirMils, distM, ud, vertM) {
-  if (!observer?.easting || !observer?.northing) return {};
+  if (observer?.easting == null || observer?.northing == null) return {};
   const target = rec(observer.easting, observer.northing, dirMils, distM);
   if (!target) return {};
   const obsAlt = observer.altitude || 0;
@@ -1212,8 +1764,8 @@ function computeShiftTarget(knownPoint, dirMils, lr, lateralM, plusMinus, rangeM
   };
 }
 
-function buildPreview(form, firingUnit, station, observer, knownPoint = null, suppressionTarget = null) {
-  if (!firingUnit || !station || !observer) return '';
+function buildPreview(form, station, observer, knownPoint = null, suppressionTarget = null, observerTargetDirection = null) {
+  if (!station || !observer) return '';
   const lines = [];
 
   if (isSuppressionShortWarningOrder(form.warningOrder)) {
@@ -1231,14 +1783,14 @@ function buildPreview(form, firingUnit, station, observer, knownPoint = null, su
   }
 
   lines.push(`--- TRANSMISSION 1 ---`);
-  lines.push(`${station.callSign} DE ${observer.callSign} (${formatFiringUnitName(firingUnit)}), ${form.warningOrder}`);
+  lines.push(`${station.callSign} DE ${observer.callSign}, ${form.warningOrder}`);
   if (isAdjustFireWarningOrder(form.warningOrder)) {
     lines.push(`ประเภทการปรับการยิง: ${formatAdjustFireMethod(form.adjustFireMethod)}`);
   }
 
   lines.push(`--- TRANSMISSION 2 ---`);
   if (form.locMethod === 'grid' && form.gridEasting && form.gridNorthing) {
-    lines.push(`GRID ${String(form.gridEasting).slice(0,3)} ${String(form.gridNorthing).slice(0,3)}${form.gridAltitude ? ` ALT ${form.gridAltitude}` : ''}`);
+    lines.push(`GRID ${form.gridEasting} ${form.gridNorthing} (ภต ${formatObserverTargetDirection(observerTargetDirection)})${form.gridAltitude ? ` ALT ${form.gridAltitude}` : ''}`);
   } else if (form.locMethod === 'polar' && form.polarDir && form.polarDist) {
     lines.push(`POLAR: DIR ${form.polarDir} DIS ${form.polarDist}`);
     if (form.polarUDVal) lines.push(`${form.polarUD} ${form.polarUDVal}`);

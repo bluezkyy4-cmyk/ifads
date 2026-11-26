@@ -1,5 +1,6 @@
 import React from 'react';
-import { Activity, ClipboardList, Table2, Target } from 'lucide-react';
+import { Activity, ClipboardList, Moon, Network, ScrollText, Sun, Table2, Target } from 'lucide-react';
+import { canUseDual } from '../../utils/roleCapabilities';
 
 const ROLE_COLOR = {
   ADMIN: 'text-fdc-amber',
@@ -20,7 +21,6 @@ const ROLE_BG = {
 
 export default function AppHeader({
   scenarioName,
-  onlineUsers = [],
   userRole,
   username,
   theme,
@@ -30,16 +30,19 @@ export default function AppHeader({
   displayMode = 'hub',
   onDisplayModeChange,
   onOpenUnitDetail,
+  onOpenEntity,
   onOpenAdmin,
+  adminPendingCount = 0,
   onOpenTargetList,
   onOpenMetCorrection,
   onOpenFiringTable,
+  onOpenLog,
 }) {
   const modeItems = [
     { id: 'hub', label: 'HUB' },
     { id: 'dual', label: 'DUAL' },
     { id: 'classic', label: 'CLASSIC' },
-  ];
+  ].filter((item) => item.id !== 'dual' || canUseDual(userRole));
 
   return (
     <header className="hud-header no-print">
@@ -63,82 +66,94 @@ export default function AppHeader({
         {scenarioName || '—'}
       </div>
 
-      {['hub', 'dual'].includes(displayMode) && (onOpenUnitDetail || onOpenAdmin || onOpenTargetList || onOpenMetCorrection || onOpenFiringTable) && (
+      {['hub', 'dual'].includes(displayMode) && (onOpenUnitDetail || onOpenEntity || onOpenAdmin || onOpenTargetList || onOpenMetCorrection || onOpenFiringTable || onOpenLog) && (
         <>
           <div className="hud-header-sep" />
-          {onOpenUnitDetail && (
-            <button
-              type="button"
-              className="hud-header-action-btn"
-              title="Open Unit Detail"
-              onClick={onOpenUnitDetail}
-            >
-              <ClipboardList size={12} strokeWidth={2.2} />
-              <span>Unit Detail</span>
-            </button>
-          )}
-          {onOpenAdmin && (
-            <button
-              type="button"
-              className="hud-header-action-btn"
-              title="Open Admin"
-              onClick={onOpenAdmin}
-            >
-              <ClipboardList size={12} strokeWidth={2.2} />
-              <span>Admin</span>
-            </button>
-          )}
-          {onOpenTargetList && (
-            <button
-              type="button"
-              className="hud-header-action-btn"
-              title="Open Target List"
-              onClick={onOpenTargetList}
-            >
-              <Target size={12} strokeWidth={2.2} />
-              <span>Target List</span>
-            </button>
-          )}
-          {onOpenMetCorrection && (
-            <button
-              type="button"
-              className="hud-header-action-btn"
-              title="Open Met Correction"
-              onClick={onOpenMetCorrection}
-            >
-              <Activity size={12} strokeWidth={2.2} />
-              <span>Met Correction</span>
-            </button>
-          )}
-          {onOpenFiringTable && (
-            <button
-              type="button"
-              className="hud-header-action-btn"
-              title="Open Firing Table"
-              onClick={onOpenFiringTable}
-            >
-              <Table2 size={12} strokeWidth={2.2} />
-              <span>Firing Table</span>
-            </button>
-          )}
-        </>
-      )}
-
-      {/* Online users */}
-      {onlineUsers.length > 0 && (
-        <>
-          <div className="hud-header-sep" />
-          <div className="hidden lg:flex items-center gap-1">
-            {onlineUsers.map(u => (
-              <span
-                key={`${u.username}:${u.sessionId || ''}`}
-                title={u.username}
-                className={`text-micro px-1.5 py-0.5 border font-condensed tracking-wider ${ROLE_BG[u.role]} ${ROLE_COLOR[u.role]}`}
+          <nav className="hud-header-action-strip" aria-label="Scenario actions">
+            {onOpenUnitDetail && (
+              <button
+                type="button"
+                className="hud-header-action-btn"
+                title="Open Unit Detail"
+                onClick={onOpenUnitDetail}
               >
-                {u.role}
-              </span>
-            ))}
-          </div>
+                <ClipboardList size={12} strokeWidth={2.2} />
+                <span>Unit Detail</span>
+              </button>
+            )}
+            {onOpenEntity && (
+              <button
+                type="button"
+                className="hud-header-action-btn"
+                title="Open Entity Relationships"
+                onClick={onOpenEntity}
+              >
+                <Network size={12} strokeWidth={2.2} />
+                <span>Entity</span>
+              </button>
+            )}
+            {onOpenAdmin && (
+              <button
+                type="button"
+                className="hud-header-action-btn hud-header-admin-action"
+                title={adminPendingCount > 0 ? `Open Admin · ${adminPendingCount} pending approvals` : 'Open Admin'}
+                aria-label={adminPendingCount > 0 ? `Open Admin, ${adminPendingCount} pending approvals` : 'Open Admin'}
+                onClick={onOpenAdmin}
+              >
+                <ClipboardList size={12} strokeWidth={2.2} />
+                <span>Admin</span>
+                {adminPendingCount > 0 && (
+                  <span className="hud-header-admin-pending font-numeric" aria-hidden="true">
+                    {adminPendingCount}
+                  </span>
+                )}
+              </button>
+            )}
+            {onOpenTargetList && (
+              <button
+                type="button"
+                className="hud-header-action-btn"
+                title="Open Target List"
+                onClick={onOpenTargetList}
+              >
+                <Target size={12} strokeWidth={2.2} />
+                <span>Target List</span>
+              </button>
+            )}
+            {onOpenMetCorrection && (
+              <button
+                type="button"
+                className="hud-header-action-btn"
+                title="Open Met Correction"
+                onClick={onOpenMetCorrection}
+              >
+                <Activity size={12} strokeWidth={2.2} />
+                <span>Met Correction</span>
+              </button>
+            )}
+            {onOpenFiringTable && (
+              <button
+                type="button"
+                className="hud-header-action-btn"
+                title="Open Firing Table"
+                onClick={onOpenFiringTable}
+              >
+                <Table2 size={12} strokeWidth={2.2} />
+                <span>Firing Table</span>
+              </button>
+            )}
+            {onOpenLog && (
+              <button
+                type="button"
+                className="hud-header-action-btn"
+                title="Open Unit Activity Log"
+                onClick={onOpenLog}
+              >
+                <ScrollText size={12} strokeWidth={2.2} />
+                <span>Log</span>
+              </button>
+            )}
+          </nav>
         </>
       )}
 
@@ -149,9 +164,11 @@ export default function AppHeader({
         {userRole}
       </div>
 
+      <div className="hud-header-sep" />
+
       {/* Mode switcher */}
       {onDisplayModeChange ? (
-        <div className="flex flex-shrink-0 overflow-hidden border border-fdc-muted/30">
+        <div className="hud-header-mode-strip" aria-label="Display mode">
           {modeItems.map((item) => (
             <button
               key={item.id}
@@ -159,11 +176,7 @@ export default function AppHeader({
               onClick={() => onDisplayModeChange(item.id)}
               aria-pressed={displayMode === item.id}
               title={displayMode === item.id ? `${item.label} mode selected` : `Switch to ${item.label} mode`}
-              className={`text-micro font-condensed tracking-wider px-2 py-1 transition-colors ${
-                displayMode === item.id
-                  ? 'bg-fdc-olive/25 text-fdc-lime'
-                  : 'text-fdc-muted/60 hover:text-fdc-text hover:bg-fdc-olive/10'
-              }`}
+              className={`hud-header-mode-item ${displayMode === item.id ? 'is-active' : ''}`}
             >
               {item.label}
             </button>
@@ -173,25 +186,33 @@ export default function AppHeader({
         <button
           onClick={onModeToggle}
           title="Switch to Classic mode"
-          className="text-micro font-condensed tracking-wider px-2 py-1 border border-fdc-muted/30 text-fdc-muted/60 hover:text-fdc-text hover:border-fdc-border transition-colors flex-shrink-0"
+          className="hud-header-utility-action"
         >
           CLASSIC
         </button>
       )}
 
+      <div className="hud-header-sep" />
+
       {/* Theme toggle */}
       <button
+        type="button"
         onClick={onThemeToggle}
         title={theme === 'night' ? 'Day Mode' : 'Night Mode'}
-        className="text-micro font-condensed tracking-wider px-2 py-1 border border-fdc-border/50 text-fdc-muted hover:text-fdc-text hover:border-fdc-olive/60 transition-colors flex-shrink-0"
+        aria-label={theme === 'night' ? 'Switch to Day Mode' : 'Switch to Night Mode'}
+        className="hud-header-utility-action"
       >
-        {theme === 'night' ? '☀ DAY' : '◑ NIGHT'}
+        {theme === 'night' ? <Sun size={13} aria-hidden="true" /> : <Moon size={13} aria-hidden="true" />}
+        <span>{theme === 'night' ? 'DAY' : 'NIGHT'}</span>
       </button>
+
+      <div className="hud-header-sep" />
 
       {/* Logout */}
       <button
+        type="button"
         onClick={onLogout}
-        className="text-micro text-fdc-muted hover:text-red-400 px-1.5 py-1 hover:bg-red-900/20 transition-colors flex-shrink-0"
+        className="hud-header-utility-action is-logout"
       >
         ออก
       </button>

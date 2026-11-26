@@ -1,26 +1,177 @@
 const express = require('express');
+const { randomUUID } = require('crypto');
 const prisma = require('../db/prisma');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { buildM17AdjustFiringProjection } = require('../services/m17AdjustFiring');
 const { buildTpq36AdjustFiringProjection } = require('../services/tpq36AdjustFiring');
-const { createGunlineCommandsForMission } = require('../services/gunline');
 const {
-  ensureObserverMissionOwnership,
+  buildGunlineRecordRowsFromSheet,
+  createGunlineCommandsForMission,
+  getFiringUnitGunNumbers,
+  getGunNumbersForUnitToFire,
+  mergeGunlinePresentationData,
+  withGunlineEvidenceRecord,
+  withGunlineShotStatus,
+} = require('../services/gunline');
+const {
+  buildGunEvidenceSource,
+  getGunEvidenceFireState,
+  isCorrectionRound: isGunEvidenceCorrectionRound,
+  isRepeatFireRound,
+  rewindGunEvidenceState,
+  rewindGunEvidenceSuffixState,
+} = require('../services/gunEvidenceDispatch');
+const {
   ensureObserverMissionScenarioAccess,
   ensureObserverScenarioAccess,
   normalizeObserverCff,
+  isObserverUser,
+  missionMatchesObserverMapping,
+  observerMissionSelect,
+  publicObserverMission,
+  publicObserverRound,
 } = require('../services/observerAccess');
+const {
+  buildObserverFireSignal,
+  getFireOrderFiringUnitId,
+  getObserverInitialShotCount,
+  isAdjustFireMission,
+  isFireForEffectMission,
+  isObserverRecordMission,
+} = require('../services/fireConfirmation');
+const {
+  buildCorrectionShotEntries,
+  explicitRoundNumbers,
+  getNextCorrectionShotStart,
+  splitMissionRoundDraft,
+} = require('../services/missionRoundBatch');
+const {
+  hasMissionRoundContext,
+  normalizeMissionRoundContext,
+  scopeMissionRounds,
+  withScopedMissionRounds,
+} = require('../services/missionRoundContext');
 const gunlineRoutes = require('./gunline');
+const { compactEntity, observerIdFromCff, recordEntityHistory } = require('../services/entityHistory');
+const {
+  destinationStationIdFromCff,
+  emitCffAlertRefresh,
+  emitNewCffAlert,
+  findCffAlertRecipientIds,
+} = require('../services/cffAlerts');
+const {
+  createObserverMissionAlert,
+  emitObserverMissionAlert,
+} = require('../services/observerMissionAlerts');
+const { emitGunIncomingAlerts } = require('../services/gunIncomingAlerts');
+const {
+  createGunEndOfMissionAlerts,
+  createGunDeliveryAlerts,
+  createStaffFireOrderAlert,
+  createStaffEvidenceAlert,
+  emitOperationalAlert,
+} = require('../services/operationalAlerts');
+const {
+  END_OF_MISSION_FIRE_TYPE,
+  eomContextKey,
+  isEndOfMissionRound,
+  previousMissionStatusForEom,
+  resolveEndOfMissionLifecycle,
+  uniqueEomContexts,
+} = require('../services/endOfMission');
+const {
+  getCommandFuzeForShot,
+  getInitialAdjustFuze,
+  getPreviousCommandFuze,
+  normalizeCorrectionForFuze,
+  normalizeObservationForFuze,
+} = require('../services/observerTimeFuzePolicy');
+const {
+  allocateNextCffNumber,
+  allocateNextTargetNumber,
+  runSerializableTransactionWithRetry,
+} = require('../services/missionNumbering');
+const {
+  assertFiringUnitAllowedForMissionAuthority,
+  descendantFireStationIds,
+  listScenarioEdges,
+  resolveFdcHierarchyRecipientIds,
+  stationOwnerUserIds,
+} = require('../services/fdcHierarchy');
+const {
+  buildMassFireRoundComputationSignature,
+  buildMassFireWorksheetCellValues,
+  findMassFireCompanionRound,
+  isAdjustFire,
+  massFireActionId,
+  massFireAdjustingContext,
+  massFireGroupId,
+  massFireHasEnteredEffect,
+  massFireMembers,
+  massFireRoundRequiresPair,
+  projectMassFireRecordRows,
+  resolveMassFireGroup,
+  withMassFireActionMetadata,
+} = require('../services/massFire');
+const { patchFiringSheetMils } = require('../services/firingSheetMils');
 
 const router = express.Router();
+const RECORD_EVIDENCE_FIRE_TYPE = 'บันทึกหลักฐานกะกำหนด';
+
+function observerRecordAlertType({ correctionInput, endOfMission, noFire, amendedAfterFire }) {
+  if (endOfMission) return 'END_OF_MISSION';
+  if (noFire) return 'NO_FIRE';
+  if (amendedAfterFire) return 'POST_FIRE_AMENDMENT';
+  if (String(correctionInput?.corrections?.recordKind || '').trim().toLowerCase() === 'observation') {
+    return 'OBSERVATION_SAVED';
+  }
+  const fireType = String(correctionInput?.corrections?.fireType || '').trim();
+  if (fireType === 'ยิงซ้ำ') return 'REPEAT_FIRE';
+  if (fireType === 'ยิงหาผล') return 'FIRE_FOR_EFFECT';
+  if (fireType === RECORD_EVIDENCE_FIRE_TYPE) return 'RECORD_EVIDENCE';
+  return correctionInput ? 'CORRECTION_SAVED' : 'OBSERVATION_SAVED';
+}
 
 router.use(authenticate);
 
 const missionInclude = {
   rounds: { orderBy: { roundSeq: 'asc' } },
+  fireEvents: { orderBy: [{ shotNumber: 'asc' }, { firedAt: 'asc' }] },
   createdBy: { select: { displayName: true, role: true } },
   firingPointSetups: { orderBy: { updatedAt: 'desc' } },
 };
+
+async function resolveCffDestinationStation(scenarioId, cff, res) {
+  const destinationId = destinationStationIdFromCff(cff);
+  // Legacy integrations may omit destination. Those CFFs remain visible and
+  // alert ADMIN/COMMANDER, but cannot produce a matched FDC subtree cue.
+  if (!destinationId) return null;
+  const station = await prisma.fireStation.findFirst({
+    where: { id: destinationId, scenarioId },
+    include: {
+      matchedUser: { select: { id: true, role: true, status: true } },
+      ownerAssignments: { select: { userId: true } },
+    },
+  });
+  if (!station) {
+    res.status(400).json({ error: 'FDC ปลายทางไม่อยู่ใน Scenario นี้', code: 'INVALID_CFF_DESTINATION' });
+    return undefined;
+  }
+  return station;
+}
+
+function withCanonicalCffDestination(cff, station) {
+  const { destination: _untrustedDestination, ...base } = jsonObjectOrNull(cff) || {};
+  if (!station) return base;
+  return {
+    ...base,
+    destination: {
+      id: station.id,
+      callSign: station.callSign,
+      unitName: station.unitName,
+    },
+  };
+}
 
 async function findMissionWithRelations(id) {
   return prisma.fireMission.findUnique({
@@ -72,6 +223,19 @@ async function findM17FiringTables(mission) {
 
 function jsonObjectOrNull(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+}
+
+function stableJsonValue(value) {
+  if (Array.isArray(value)) return value.map(stableJsonValue);
+  if (!value || typeof value !== 'object') return value;
+  return Object.keys(value).sort().reduce((result, key) => {
+    result[key] = stableJsonValue(value[key]);
+    return result;
+  }, {});
+}
+
+function sameJsonValue(left, right) {
+  return JSON.stringify(stableJsonValue(left)) === JSON.stringify(stableJsonValue(right));
 }
 
 function withComputedFiringPoint(computedData, firingPointId) {
@@ -167,14 +331,517 @@ function getFireOrderFiringPointId(fireOrder = {}) {
   ) || '');
 }
 
+function getComputationFiringUnitId(payload = {}) {
+  return String(firstPresent(
+    payload?.firingUnitId,
+    payload?.controls?.selectedFiringUnitId,
+    payload?.computationSnapshot?.controls?.selectedFiringUnitId,
+    payload?.computationSetup?.selectedFiringUnitId
+  ) || '');
+}
+
+async function resolveScenarioFiringUnit(client, scenarioId, requestedFiringUnitId, legacyFiringUnitId = '') {
+  const firingUnitId = String(requestedFiringUnitId || legacyFiringUnitId || '');
+  if (!firingUnitId) return null;
+  const unit = await client.firingUnit.findUnique({
+    where: { id: firingUnitId },
+    select: { id: true, scenarioId: true },
+  });
+  return unit && String(unit.scenarioId) === String(scenarioId) ? unit : null;
+}
+
+async function assertMissionFiringUnitAllowed(client, mission, firingUnitId, actor = null) {
+  const fireStationId = String(mission?.destinationFireStationId || '').trim();
+  if (!fireStationId) {
+    const error = new Error('ภารกิจนี้ยังไม่มี Destination FDC จึงเลือก Firing Unit ไม่ได้');
+    error.status = 409;
+    error.code = 'FDC_FIRING_UNIT_NOT_ALLOWED';
+    throw error;
+  }
+  return assertFiringUnitAllowedForMissionAuthority(client, {
+    scenarioId: mission.scenarioId,
+    destinationFireStationId: fireStationId,
+    firingUnitId,
+    actor,
+  });
+}
+
 function getSetupIssuedFireOrder(setup = {}) {
   const issued = setup?.controls?.issuedFireOrder;
   return issued && typeof issued === 'object' ? issued : null;
 }
 
+function projectionRoundContext(mission, source = {}) {
+  const requested = normalizeMissionRoundContext({
+    firingPointId: source?.firingPointId,
+    firingUnitId: source?.firingUnitId,
+  });
+  if (hasMissionRoundContext(requested)) return requested;
+  return normalizeMissionRoundContext({
+    firingPointId: getFireOrderFiringPointId(mission?.fireOrder || {}),
+    firingUnitId: getFireOrderFiringUnitId(mission?.fireOrder || {}),
+  });
+}
+
+function missionProjectionForRoundContext(mission, source = {}) {
+  const context = projectionRoundContext(mission, source);
+  if (!hasMissionRoundContext(context)) return { mission, context };
+  const matchingSetup = (mission?.firingPointSetups || []).find((setup) => (
+    String(setup?.firingPointId || '') === context.firingPointId
+    && String(setup?.firingUnitId || '') === context.firingUnitId
+  )) || null;
+  const issuedFireOrder = getSetupIssuedFireOrder(matchingSetup);
+  return {
+    context,
+    mission: {
+      ...withScopedMissionRounds(mission, context),
+      firingPointSetups: matchingSetup ? [matchingSetup] : [],
+      fireOrder: issuedFireOrder || null,
+    },
+  };
+}
+
+async function validateRoundWriteContext(client, mission, requested = {}) {
+  const context = normalizeMissionRoundContext(requested);
+  if (!hasMissionRoundContext(context)) {
+    throw Object.assign(new Error('กรุณาเลือก Unit และ FP ก่อนบันทึกผลการยิง'), {
+      status: 400,
+      code: 'ROUND_CONTEXT_REQUIRED',
+    });
+  }
+  const [firingUnit, firingPoint] = await Promise.all([
+    client.firingUnit.findFirst({ where: { id: context.firingUnitId, scenarioId: mission.scenarioId }, select: { id: true } }),
+    client.firingPoint.findFirst({ where: { id: context.firingPointId, scenarioId: mission.scenarioId }, select: { id: true } }),
+  ]);
+  if (!firingUnit || !firingPoint) {
+    throw Object.assign(new Error('Unit หรือ FP ไม่อยู่ใน Scenario ของภารกิจนี้'), {
+      status: 409,
+      code: 'ROUND_CONTEXT_INVALID',
+    });
+  }
+  return context;
+}
+
+async function assertCanonicalExecutionSetup(client, mission, requested = {}, options = {}) {
+  const context = await validateRoundWriteContext(client, mission, requested);
+  const setup = await client.missionFiringPointSetup.findUnique({
+    where: {
+      missionId_firingPointId_firingUnitId: {
+        missionId: String(mission.id),
+        firingPointId: context.firingPointId,
+        firingUnitId: context.firingUnitId,
+      },
+    },
+  });
+  if (!setup) {
+    throw Object.assign(new Error('ไม่พบ Fire Mission Processing setup ของ Unit/FP ที่เลือก'), {
+      status: 409,
+      code: 'EXECUTION_SETUP_NOT_FOUND',
+    });
+  }
+  if (options.requireIssued !== false) {
+    const issuedFireOrder = getSetupIssuedFireOrder(setup);
+    if (!issuedFireOrder || !fireOrderMatchesExecution(
+      issuedFireOrder,
+      context.firingUnitId,
+      context.firingPointId,
+    )) {
+      throw Object.assign(new Error('Unit/FP ที่เลือกยังไม่มีคำสั่งยิง canonical'), {
+        status: 409,
+        code: 'EXECUTION_FIRE_ORDER_NOT_ISSUED',
+      });
+    }
+  }
+  return { context, setup };
+}
+
+async function assertOperationalExecutionAuthority(client, mission, requested = {}, actor = null, options = {}) {
+  const resolved = await assertCanonicalExecutionSetup(client, mission, requested, options);
+  await assertMissionFiringUnitAllowed(client, mission, resolved.context.firingUnitId, actor);
+  return resolved;
+}
+
+function buildCanonicalObserverFireSignal(mission = {}, requested = {}) {
+  const exactContexts = new Map();
+  (mission.firingPointSetups || []).forEach((setup) => {
+    const context = normalizeMissionRoundContext(setup);
+    if (!hasMissionRoundContext(context)) return;
+    const issued = getSetupIssuedFireOrder(setup);
+    if (!issued || !fireOrderMatchesExecution(issued, context.firingUnitId, context.firingPointId)) return;
+    exactContexts.set(`${context.firingUnitId}:${context.firingPointId}`, context);
+  });
+  const requestedContext = normalizeMissionRoundContext(requested);
+  if (requested?.firingUnitId || requested?.firingPointId) {
+    if (!hasMissionRoundContext(requestedContext)) {
+      throw Object.assign(new Error('ต้องระบุ Unit และ FP พร้อมกัน'), {
+        status: 400,
+        code: 'OBSERVER_EXECUTION_CONTEXT_REQUIRED',
+      });
+    }
+    const exactContext = exactContexts.get(`${requestedContext.firingUnitId}:${requestedContext.firingPointId}`);
+    if (!exactContext) {
+      throw Object.assign(new Error('Unit/FP ที่เลือกไม่มี Fire Order ของ Observer mission นี้'), {
+        status: 409,
+        code: 'OBSERVER_EXECUTION_CONTEXT_INVALID',
+      });
+    }
+    return buildObserverFireSignal(missionProjectionForRoundContext(mission, exactContext).mission);
+  }
+  const signals = [...exactContexts.values()].map((context) => {
+    const projected = missionProjectionForRoundContext(mission, context).mission;
+    return buildObserverFireSignal(projected);
+  });
+  const actionable = signals.filter((signal) => signal.canSubmitObservation || signal.canSubmitCorrection);
+  if (actionable.length === 1) return actionable[0];
+  if (actionable.length > 1) {
+    throw Object.assign(new Error('มีมากกว่าหนึ่ง Unit/FP ที่รอผลจาก Observer'), {
+      status: 409,
+      code: 'OBSERVER_EXECUTION_CONTEXT_AMBIGUOUS',
+    });
+  }
+  const firedSignals = signals.filter((signal) => Number(signal.latestConfirmedShot || 0) > 0);
+  if (firedSignals.length === 1) return firedSignals[0];
+  if (signals.length === 1) return signals[0];
+  throw Object.assign(new Error('ไม่สามารถระบุ Unit/FP จากสัญญาณ FIRE ได้อย่างเอกเทศ'), {
+    status: 409,
+    code: 'OBSERVER_EXECUTION_CONTEXT_AMBIGUOUS',
+  });
+}
+
+function knownMissionRounds(mission, rounds = [], excludedRoundIds = []) {
+  const excluded = new Set((Array.isArray(excludedRoundIds) ? excludedRoundIds : [])
+    .map((id) => String(id || '').trim())
+    .filter(Boolean));
+  return [...(mission?.rounds || []), ...(rounds || [])].reduce((items, round, index) => {
+    if (!round) return items;
+    const key = String(round.id || `pending:${index}`);
+    if (excluded.has(key)) return items;
+    items.set(key, round);
+    return items;
+  }, new Map());
+}
+
+async function ensureEndOfMissionRoundInTransaction(client, mission, context, rounds = [], options = {}) {
+  const recordEvidenceResult = jsonObjectOrNull(options.recordEvidenceResult);
+  const triggerCorrections = jsonObjectOrNull(options.triggerCorrections);
+  const triggerAmmo = jsonObjectOrNull(options.triggerAmmo);
+  const hasTriggerComputed = Object.prototype.hasOwnProperty.call(options, 'triggerComputed');
+  const recordEvidenceCorrectionFields = recordEvidenceResult ? {
+    evidenceFireType: `${RECORD_EVIDENCE_FIRE_TYPE} จภ.`,
+    sourceShotNumber: recordEvidenceResult.sourceShotNumber ?? null,
+    correctionDeflection: recordEvidenceResult.correctionDeflection ?? null,
+    correctionRangeSide: recordEvidenceResult.correctionRangeSide ?? null,
+    correctionRange: recordEvidenceResult.correctionRange ?? null,
+    correctionBurst: recordEvidenceResult.correctionBurst ?? null,
+    correctionBurstDirection: recordEvidenceResult.correctionBurstDirection ?? null,
+  } : {};
+  const recordEvidenceAmmo = recordEvidenceResult ? {
+    count: 0,
+    shell: recordEvidenceResult.shell || null,
+    fuze: recordEvidenceResult.fuze || null,
+    roundLabel: null,
+  } : {
+    ...(triggerAmmo || {}),
+    count: 0,
+    roundLabel: null,
+  };
+  const knownRounds = [...knownMissionRounds(mission, rounds, options.excludedRoundIds).values()];
+  const hasIssuedFireOrder = Boolean(
+    jsonObjectOrNull(mission?.fireOrder)
+    || (mission?.firingPointSetups || []).some((setup) => getSetupIssuedFireOrder(setup))
+  );
+  const hasSetup = Boolean((mission?.firingPointSetups || []).length || jsonObjectOrNull(mission?.computedData));
+  const previousMissionStatus = options.previousMissionStatus || previousMissionStatusForEom({
+    missionStatus: mission?.status,
+    rounds: knownRounds,
+    hasIssuedFireOrder,
+    hasSetup,
+  });
+  const scopedRounds = scopeMissionRounds(knownRounds, context)
+    .sort((left, right) => Number(left.roundSeq || 0) - Number(right.roundSeq || 0));
+  let eomRound = scopedRounds.find((round) => (
+    String(round?.corrections?.fireType || '').trim() === END_OF_MISSION_FIRE_TYPE
+  )) || null;
+  let eomCreated = false;
+  let eomUpdated = false;
+
+  if (!eomRound) {
+    const nextRoundSeq = scopedRounds.reduce((max, round) => Math.max(max, Number(round.roundSeq) || 0), 0) + 1;
+    eomRound = await client.missionRound.create({
+      data: {
+        missionId: mission.id,
+        firingPointId: context.firingPointId,
+        firingUnitId: context.firingUnitId,
+        roundSeq: nextRoundSeq,
+        corrections: {
+          ...(triggerCorrections || {}),
+          recordKind: 'correction',
+          fireType: END_OF_MISSION_FIRE_TYPE,
+          roundLabel: null,
+          previousMissionStatus,
+          eomScope: options.eomScope || 'PAIR',
+          ...(options.massFireGroupId ? { massFireGroupId: options.massFireGroupId } : {}),
+          ...recordEvidenceCorrectionFields,
+          ...(recordEvidenceResult ? { recordEvidenceResult } : {}),
+        },
+        computed: hasTriggerComputed ? options.triggerComputed : null,
+        ammo: recordEvidenceAmmo,
+        gunDispatchRequired: false,
+      },
+    });
+    eomCreated = true;
+  } else if (recordEvidenceResult || triggerCorrections || triggerAmmo || hasTriggerComputed) {
+    eomRound = await client.missionRound.update({
+      where: { id: eomRound.id },
+      data: {
+        corrections: {
+          ...(jsonObjectOrNull(eomRound.corrections) || {}),
+          ...(triggerCorrections || {}),
+          recordKind: 'correction',
+          fireType: END_OF_MISSION_FIRE_TYPE,
+          roundLabel: null,
+          previousMissionStatus: eomRound?.corrections?.previousMissionStatus || previousMissionStatus,
+          eomScope: options.eomScope || eomRound?.corrections?.eomScope || 'PAIR',
+          ...(options.massFireGroupId ? { massFireGroupId: options.massFireGroupId } : {}),
+          ...recordEvidenceCorrectionFields,
+          recordEvidenceResult,
+        },
+        ...(hasTriggerComputed ? { computed: options.triggerComputed } : {}),
+        ammo: recordEvidenceAmmo,
+        gunDispatchRequired: false,
+      },
+    });
+    eomUpdated = true;
+  }
+
+  return { eomRound, eomCreated, eomUpdated };
+}
+
+async function finalizeEndOfMissionInTransaction(client, mission, context, rounds = [], options = {}) {
+  const lifecycle = resolveEndOfMissionLifecycle(mission, context);
+  const knownRounds = [...knownMissionRounds(mission, rounds, options.excludedRoundIds).values()];
+  const hasIssuedFireOrder = Boolean(
+    jsonObjectOrNull(mission?.fireOrder)
+    || (mission?.firingPointSetups || []).some((setup) => getSetupIssuedFireOrder(setup))
+  );
+  const hasSetup = Boolean((mission?.firingPointSetups || []).length || jsonObjectOrNull(mission?.computedData));
+  const previousMissionStatus = previousMissionStatusForEom({
+    missionStatus: mission?.status,
+    rounds: knownRounds,
+    hasIssuedFireOrder,
+    hasSetup,
+  });
+  const triggerKey = eomContextKey(context);
+  const eomResults = [];
+  const lifecycleRounds = [...knownRounds];
+
+  for (const lifecycleContext of lifecycle.contexts) {
+    const isTriggerContext = eomContextKey(lifecycleContext) === triggerKey;
+    const result = await ensureEndOfMissionRoundInTransaction(
+      client,
+      mission,
+      lifecycleContext,
+      lifecycleRounds,
+      {
+        excludedRoundIds: options.excludedRoundIds,
+        previousMissionStatus,
+        eomScope: lifecycle.eomScope,
+        massFireGroupId: lifecycle.massFireGroupId,
+        recordEvidenceResult: isTriggerContext ? options.recordEvidenceResult : null,
+        ...(isTriggerContext && options.triggerCorrections ? { triggerCorrections: options.triggerCorrections } : {}),
+        ...(isTriggerContext && options.triggerAmmo ? { triggerAmmo: options.triggerAmmo } : {}),
+        ...(isTriggerContext && Object.prototype.hasOwnProperty.call(options, 'triggerComputed')
+          ? { triggerComputed: options.triggerComputed }
+          : {}),
+      }
+    );
+    lifecycleRounds.push(result.eomRound);
+    eomResults.push({ context: lifecycleContext, ...result });
+  }
+
+  let targetNumber = firstPresent(mission.targetNumber, mission.cff?.targetNumber);
+  if (!targetNumber) {
+    targetNumber = await allocateNextTargetNumber(client, mission.scenarioId);
+  }
+
+  const issuedContextKeys = new Set((mission.firingPointSetups || [])
+    .filter((setup) => {
+      const setupContext = normalizeMissionRoundContext(setup);
+      return hasMissionRoundContext(setupContext)
+        && fireOrderMatchesExecution(
+          getSetupIssuedFireOrder(setup),
+          setupContext.firingUnitId,
+          setupContext.firingPointId,
+        );
+    })
+    .map((setup) => eomContextKey(setup)));
+  const completedContextKeys = new Set(lifecycleRounds
+    .filter(isEndOfMissionRound)
+    .filter(hasMissionRoundContext)
+    .map(eomContextKey));
+  const allIssuedContextsComplete = issuedContextKeys.size === 0
+    || [...issuedContextKeys].every((key) => completedContextKeys.has(key));
+  const nextMissionStatus = allIssuedContextsComplete
+    ? 'END_OF_MISSION'
+    : (mission.status === 'END_OF_MISSION' ? 'FIRE_ORDER_ISSUED' : mission.status);
+
+  const updatedMission = await client.fireMission.update({
+    where: { id: mission.id },
+    data: { status: nextMissionStatus, targetNumber },
+    include: missionInclude,
+  });
+  const triggerResult = eomResults.find((item) => eomContextKey(item.context) === triggerKey) || eomResults[0];
+  const changedEomResults = eomResults.filter((item) => item.eomCreated || item.eomUpdated);
+  return {
+    mission: updatedMission,
+    lifecycle,
+    eomRound: triggerResult?.eomRound || null,
+    eomRounds: eomResults.map((item) => item.eomRound).filter(Boolean),
+    eomCreated: eomResults.some((item) => item.eomCreated),
+    eomUpdated: eomResults.some((item) => item.eomUpdated),
+    eomResults,
+    changedEomResults,
+    affectedEomContexts: lifecycle.contexts,
+    eomScope: lifecycle.eomScope,
+    massFireGroupId: lifecycle.massFireGroupId,
+  };
+}
+
+async function createScopedGunEndOfMissionAlerts(client, {
+  mission,
+  context,
+  sourceId,
+  cancelled = false,
+  occurredAt = new Date(),
+}) {
+  if (!mission?.id || !hasMissionRoundContext(context) || !sourceId) return [];
+  const commands = await client.gunlineCommand.findMany({
+    where: {
+      scenarioId: mission.scenarioId,
+      missionId: mission.id,
+      firingUnitId: context.firingUnitId,
+      firingPointId: context.firingPointId,
+    },
+    orderBy: { gunNumber: 'asc' },
+  });
+  return createGunEndOfMissionAlerts(client, {
+    mission,
+    commands,
+    sourceId,
+    cancelled,
+    occurredAt,
+  });
+}
+
+async function createLifecycleGunEndOfMissionAlerts(client, {
+  mission,
+  eomResults = [],
+  sourceId = '',
+  cancelled = false,
+  occurredAt = new Date(),
+}) {
+  const alerts = [];
+  for (const item of eomResults) {
+    const context = normalizeMissionRoundContext(item?.context || item);
+    const rowChanged = item?.eomCreated || item?.eomUpdated;
+    if (!cancelled && !rowChanged) continue;
+    const scoped = await createScopedGunEndOfMissionAlerts(client, {
+      mission,
+      context,
+      sourceId: cancelled ? sourceId : item?.eomRound?.id,
+      cancelled,
+      occurredAt: cancelled
+        ? occurredAt
+        : item?.eomRound?.updatedAt || item?.eomRound?.firedAt || occurredAt,
+    });
+    alerts.push(...scoped);
+  }
+  return alerts;
+}
+
 function fireOrderMatchesFiringPoint(fireOrder = {}, firingPointId = '') {
   const orderPointId = getFireOrderFiringPointId(fireOrder);
   return Boolean(orderPointId && firingPointId && String(orderPointId) === String(firingPointId));
+}
+
+function fireOrderMatchesExecution(fireOrder = {}, firingUnitId = '', firingPointId = '') {
+  return Boolean(
+    firingUnitId
+    && firingPointId
+    && String(getFireOrderFiringUnitId(fireOrder) || '') === String(firingUnitId)
+    && String(getFireOrderFiringPointId(fireOrder) || '') === String(firingPointId)
+  );
+}
+
+function getFiringSheetIdentity(missionId, fireOrder = {}) {
+  const groupId = String(massFireGroupId(fireOrder) || '');
+  const role = String(fireOrder?.massFire?.role || '').trim().toUpperCase();
+  const specialBatchId = String(fireOrder?.specialCorrection?.batchId || '');
+  if (role === 'HIGHER' && groupId) {
+    return {
+      missionId: String(missionId),
+      firingUnitId: null,
+      firingPointId: null,
+      massFireGroupId: groupId,
+      sheetKind: 'MASS_HIGHER',
+      contextKey: `mass-higher:${groupId}`,
+    };
+  }
+  let firingPointId = String(getFireOrderFiringPointId(fireOrder) || '');
+  let firingUnitId = String(getFireOrderFiringUnitId(fireOrder) || '');
+  if (role === 'MEMBER') {
+    const viewFiringUnitId = String(fireOrder?.massFire?.viewFiringUnitId || '');
+    const member = massFireMembers(fireOrder).find((item) => (
+      String(item?.firingUnitId || '') === viewFiringUnitId
+    )) || null;
+    if (!member?.firingPointId) return null;
+    firingUnitId = viewFiringUnitId;
+    firingPointId = String(member.firingPointId);
+  }
+  if (!firingPointId || !firingUnitId) return null;
+  if (role === 'MEMBER' && groupId) {
+    return {
+      missionId: String(missionId),
+      firingUnitId,
+      firingPointId,
+      massFireGroupId: groupId,
+      sheetKind: 'MASS_MEMBER',
+      contextKey: `mass-member:${groupId}:${firingUnitId}:${firingPointId}`,
+    };
+  }
+  if (specialBatchId) {
+    const specialGunKey = String(
+      fireOrder?.specialCorrection?.gunNumber
+      || fireOrder?.gunNumber
+      || 'all'
+    );
+    return {
+      missionId: String(missionId),
+      firingUnitId,
+      firingPointId,
+      massFireGroupId: null,
+      sheetKind: 'SPECIAL',
+      contextKey: `special:${specialBatchId}:${firingUnitId}:${firingPointId}:${specialGunKey}`,
+    };
+  }
+  return {
+    missionId: String(missionId),
+    firingUnitId,
+    firingPointId,
+    massFireGroupId: null,
+    sheetKind: 'NORMAL',
+    contextKey: `normal:${firingUnitId}:${firingPointId}`,
+  };
+}
+
+function setupMatchesExecution(setup = {}, firingUnitId = '', firingPointId = '') {
+  return Boolean(
+    setup?.firingUnitId
+    && firingUnitId
+    && firingPointId
+    && String(setup.firingUnitId) === String(firingUnitId)
+    && String(setup.firingPointId) === String(firingPointId)
+  );
 }
 
 function mergeIssuedFireOrderControls(setup = {}, fireOrder = {}) {
@@ -187,6 +854,177 @@ function mergeIssuedFireOrderControls(setup = {}, fireOrder = {}) {
     ...snapshotControls,
     issuedFireOrder: fireOrder,
   };
+}
+
+function withoutIssuedFireOrder(controls = {}) {
+  const base = controls && typeof controls === 'object' && !Array.isArray(controls) ? controls : {};
+  const next = { ...base };
+  delete next.issuedFireOrder;
+  return next;
+}
+
+function massFireRequestError(message, status = 400, code = 'MASS_FIRE_INVALID') {
+  return Object.assign(new Error(message), { status, code });
+}
+
+function massFireRequestMembers(value) {
+  return (Array.isArray(value) ? value : []).map((member, index) => ({
+    ...member,
+    side: index === 0 ? 'LEFT' : 'RIGHT',
+    firingUnitId: String(member?.firingUnitId || ''),
+    firingPointId: String(member?.firingPointId || ''),
+  }));
+}
+
+async function syncMassFireRepeatPair(tx, { mission, previousRound = null, sourceRound }) {
+  if (!mission || !sourceRound) {
+    return { sourceRound, companionRound: null, deletedRoundIds: [], worksheetSyncRequired: false };
+  }
+  const group = resolveMassFireGroup(mission, sourceRound);
+  if (!group) {
+    return { sourceRound, companionRound: null, deletedRoundIds: [], worksheetSyncRequired: false };
+  }
+  const knownRounds = Array.isArray(mission.rounds) ? mission.rounds : [];
+  const previousActionId = massFireActionId(previousRound);
+  const phaseMission = {
+    ...mission,
+    rounds: [
+      ...knownRounds.filter((round) => (
+        String(round?.id || '') !== String(sourceRound?.id || '')
+        && !(previousActionId && massFireActionId(round) === previousActionId)
+      )),
+      sourceRound,
+    ],
+  };
+  const adjustingContext = massFireAdjustingContext(group.fireOrder);
+  const sourceKind = String(sourceRound?.corrections?.recordKind || 'combined').trim().toLowerCase();
+  const sourceContextKey = `${String(sourceRound.firingUnitId || '')}:${String(sourceRound.firingPointId || '')}`;
+  const adjustingContextKey = adjustingContext
+    ? `${adjustingContext.firingUnitId}:${adjustingContext.firingPointId}`
+    : '';
+  if (adjustingContext
+    && isAdjustFire(phaseMission)
+    && !massFireHasEnteredEffect(phaseMission, group.fireOrder)
+    && sourceKind !== 'observation'
+    && sourceContextKey !== adjustingContextKey) {
+    throw massFireRequestError(
+      'ช่วงปรับการยิงต้องบันทึกจาก Adjusting Element ที่เลือกเท่านั้น',
+      409,
+      'MASS_FIRE_ADJUSTING_CONTEXT_REQUIRED'
+    );
+  }
+  const requiresPair = massFireRoundRequiresPair(phaseMission, sourceRound, group);
+
+  if (!requiresPair) {
+    const sourceActionId = massFireActionId(sourceRound);
+    const previousCompanion = previousActionId || sourceActionId
+      ? findMassFireCompanionRound(knownRounds, previousRound || sourceRound, group)
+      : null;
+    let syncedSource = sourceRound;
+    if (sourceActionId || String(sourceRound?.corrections?.massFireGroupId || '')) {
+      const nextCorrections = { ...(sourceRound.corrections || {}) };
+      delete nextCorrections.massFireGroupId;
+      delete nextCorrections.massFireActionId;
+      syncedSource = await tx.missionRound.update({
+        where: { id: sourceRound.id },
+        data: { corrections: nextCorrections },
+      });
+    }
+    if (!previousCompanion) {
+      return {
+        sourceRound: syncedSource,
+        companionRound: null,
+        deletedRoundIds: [],
+        worksheetSyncRequired: syncedSource !== sourceRound,
+      };
+    }
+    await tx.missionRound.delete({ where: { id: previousCompanion.id } });
+    return {
+      sourceRound: syncedSource,
+      companionRound: null,
+      deletedRoundIds: [String(previousCompanion.id)],
+      worksheetSyncRequired: true,
+    };
+  }
+
+  const actionId = massFireActionId(sourceRound) || previousActionId || randomUUID();
+  const nextCorrections = withMassFireActionMetadata(sourceRound.corrections || {}, group, actionId);
+  let syncedSource = sourceRound;
+  if (massFireActionId(sourceRound) !== actionId
+    || String(sourceRound?.corrections?.massFireGroupId || '') !== String(group.groupId)) {
+    syncedSource = await tx.missionRound.update({
+      where: { id: sourceRound.id },
+      data: { corrections: nextCorrections },
+    });
+  }
+
+  const sourceKey = `${String(syncedSource.firingUnitId || '')}:${String(syncedSource.firingPointId || '')}`;
+  const companionMember = massFireMembers(group.fireOrder).find((member) => (
+    `${String(member.firingUnitId || '')}:${String(member.firingPointId || '')}` !== sourceKey
+  ));
+  if (!companionMember) {
+    return { sourceRound: syncedSource, companionRound: null, deletedRoundIds: [], worksheetSyncRequired: true };
+  }
+
+  const searchRound = { ...syncedSource, corrections: nextCorrections };
+  const existingCompanion = findMassFireCompanionRound(knownRounds, searchRound, group)
+    || (previousActionId ? findMassFireCompanionRound(knownRounds, previousRound || searchRound, group) : null);
+  const companionData = {
+    firingPointId: companionMember.firingPointId,
+    firingUnitId: companionMember.firingUnitId,
+    corrections: nextCorrections,
+    // Each unit retains its own computation context. Copying the source
+    // computation across units would put the other battery's firing data on
+    // its worksheet; the paired record only carries the common fire action.
+    computed: null,
+    ammo: syncedSource.ammo,
+    gunDispatchRequired: syncedSource.gunDispatchRequired,
+  };
+  let companionRound;
+  if (existingCompanion) {
+    companionRound = await tx.missionRound.update({
+      where: { id: existingCompanion.id },
+      data: companionData,
+    });
+  } else {
+    const companionRoundSeq = knownRounds
+      .filter((round) => (
+        String(round.firingUnitId || '') === String(companionMember.firingUnitId || '')
+        && String(round.firingPointId || '') === String(companionMember.firingPointId || '')
+      ))
+      .reduce((max, round) => Math.max(max, Number(round.roundSeq) || 0), 0) + 1;
+    companionRound = await tx.missionRound.create({
+      data: {
+        missionId: mission.id,
+        ...companionData,
+        roundSeq: companionRoundSeq,
+      },
+    });
+  }
+  return {
+    sourceRound: syncedSource,
+    companionRound,
+    deletedRoundIds: [],
+    worksheetSyncRequired: true,
+  };
+}
+
+function expandMassFirePairedRoundIds(mission = {}, roundIds = []) {
+  const allRounds = Array.isArray(mission.rounds) ? mission.rounds : [];
+  const expanded = new Set((roundIds || []).map(String));
+  const actionKeys = new Set();
+  allRounds.forEach((round) => {
+    if (!expanded.has(String(round.id))) return;
+    const actionId = massFireActionId(round);
+    const groupId = String(round?.corrections?.massFireGroupId || '');
+    if (actionId && groupId) actionKeys.add(`${groupId}:${actionId}`);
+  });
+  allRounds.forEach((round) => {
+    const actionId = massFireActionId(round);
+    const groupId = String(round?.corrections?.massFireGroupId || '');
+    if (actionId && groupId && actionKeys.has(`${groupId}:${actionId}`)) expanded.add(String(round.id));
+  });
+  return [...expanded];
 }
 
 function getMetRecordSourceConcurrentId(record) {
@@ -255,6 +1093,8 @@ function emptyDeletedCounts() {
     firingSheets: 0,
     missionFiringPointSetups: 0,
     metCorrectionRecords: 0,
+    missionFireEvents: 0,
+    missionRoundGunDispatches: 0,
   };
 }
 
@@ -272,30 +1112,58 @@ function buildSkippedIds(skippedMetRecordIds = []) {
 }
 
 // Submit Call for Fire
-router.post('/cff', async (req, res) => {
+router.post('/cff', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO', 'OBSERVER'), async (req, res) => {
   const { scenarioId, cff } = req.body;
   if (!scenarioId || !cff) return res.status(400).json({ error: 'scenarioId and cff required' });
 
   const normalized = await normalizeObserverCff(prisma, req, res, scenarioId, cff);
   if (!normalized.allowed) return;
 
+  const destinationFireStation = await resolveCffDestinationStation(scenarioId, normalized.cff, res);
+  if (destinationFireStation === undefined) return;
+  const canonicalCff = withCanonicalCffDestination(normalized.cff, destinationFireStation);
+
   const scenario = await prisma.scenario.findUnique({ where: { id: scenarioId } });
   if (!scenario) return res.status(404).json({ error: 'Scenario not found' });
 
   const mission = await prisma.$transaction(async (tx) => {
-    const aggregate = await tx.fireMission.aggregate({
-      where: { scenarioId },
-      _max: { cffNumber: true },
+    const cffNumber = await allocateNextCffNumber(tx, scenarioId);
+    const created = await tx.fireMission.create({
+      data: {
+        scenarioId,
+        cffNumber,
+        targetNumber: null,
+        cff: canonicalCff,
+        status: 'PENDING',
+        createdById: req.user.id,
+        destinationFireStationId: destinationFireStation?.id || null,
+      },
+      include: {
+        createdBy: { select: { username: true, displayName: true, role: true } },
+        scenario: { select: { id: true, name: true } },
+        destinationFireStation: {
+          select: {
+            id: true,
+            scenarioId: true,
+            matchedUserId: true,
+            callSign: true,
+            unitName: true,
+            ownerAssignments: { select: { userId: true } },
+          },
+        },
+      },
     });
-    const cffNumber = (aggregate._max.cffNumber || 0) + 1;
-    return tx.fireMission.create({
-      data: { scenarioId, cffNumber, targetNumber: null, cff: normalized.cff, status: 'PENDING', createdById: req.user.id },
-      include: { createdBy: { select: { username: true, displayName: true, role: true } } },
-    });
+    const observerId = observerIdFromCff(canonicalCff);
+    if (observerId) {
+      const observer = await tx.observer.findUnique({ where: { id: observerId } });
+      await recordEntityHistory(tx, { scenarioId, subjectType: 'OBSERVER', subjectId: observerId, eventType: 'OBSERVER_CFF_SENT', sourceKey: `mission:${created.id}:observer:${observerId}:sent`, occurredAt: created.createdAt, metadata: { observer: compactEntity(observer), target: { id: created.id, label: `CFF #${cffNumber}` } } });
+    }
+    return created;
   });
 
   req.io.to(scenarioId).emit('cff:received', mission);
-  res.status(201).json(mission);
+  await emitNewCffAlert(prisma, req.io, mission);
+  res.status(201).json(isObserverUser(req) ? publicObserverMission(mission) : mission);
 });
 
 // Get missions for a scenario
@@ -305,19 +1173,23 @@ router.get('/scenario/:scenarioId', async (req, res) => {
   const missions = await prisma.fireMission.findMany({
     where: { scenarioId: req.params.scenarioId },
     orderBy: { createdAt: 'asc' },
-    include: missionInclude,
+    ...(access.mapping ? { select: observerMissionSelect } : { include: missionInclude }),
   });
-  res.json(missions);
+  res.set('Cache-Control', 'private, no-cache');
+  res.json(access.mapping
+    ? missions.filter((mission) => missionMatchesObserverMapping(mission, access.mapping)).map(publicObserverMission)
+    : missions);
 });
 
 router.get('/:id/m17-adjust-firing', async (req, res) => {
   try {
     const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
     if (!access.allowed) return;
-    const mission = await findMissionForM17Projection(req.params.id);
-    if (!mission) return res.status(404).json({ error: 'Mission not found' });
+    const loadedMission = await findMissionForM17Projection(req.params.id);
+    if (!loadedMission) return res.status(404).json({ error: 'Mission not found' });
+    const { mission, context } = missionProjectionForRoundContext(loadedMission, req.query);
     const firingTables = await findM17FiringTables(mission);
-    res.json(buildM17AdjustFiringProjection({ mission, firingTables }));
+    res.json({ ...buildM17AdjustFiringProjection({ mission, firingTables }), recordContext: context });
   } catch (error) {
     console.error('M17 Adjust projection failed', error);
     res.status(400).json({ error: 'สร้าง M17 Adjust projection ไม่ได้' });
@@ -326,11 +1198,17 @@ router.get('/:id/m17-adjust-firing', async (req, res) => {
 
 router.post('/:id/m17-adjust-firing/preview', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
   try {
-    const mission = await findMissionForM17Projection(req.params.id);
-    if (!mission) return res.status(404).json({ error: 'Mission not found' });
+    const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
+    if (!access.allowed) return;
+    const loadedMission = await findMissionForM17Projection(req.params.id);
+    if (!loadedMission) return res.status(404).json({ error: 'Mission not found' });
+    const { mission, context } = missionProjectionForRoundContext(loadedMission, req.body);
+    if (hasMissionRoundContext(context)) {
+      await assertOperationalExecutionAuthority(prisma, loadedMission, context, req.user);
+    }
     const draftRows = Array.isArray(req.body?.draftRows) ? req.body.draftRows : [];
     const firingTables = await findM17FiringTables(mission);
-    res.json(buildM17AdjustFiringProjection({ mission, draftRows, firingTables }));
+    res.json({ ...buildM17AdjustFiringProjection({ mission, draftRows, firingTables }), recordContext: context });
   } catch (error) {
     console.error('M17 Adjust preview failed', error);
     res.status(400).json({ error: 'สร้าง M17 Adjust preview ไม่ได้' });
@@ -341,9 +1219,10 @@ router.get('/:id/tpq36-adjust-firing', async (req, res) => {
   try {
     const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
     if (!access.allowed) return;
-    const mission = await findMissionForM17Projection(req.params.id);
-    if (!mission) return res.status(404).json({ error: 'Mission not found' });
-    res.json(buildTpq36AdjustFiringProjection({ mission }));
+    const loadedMission = await findMissionForM17Projection(req.params.id);
+    if (!loadedMission) return res.status(404).json({ error: 'Mission not found' });
+    const { mission, context } = missionProjectionForRoundContext(loadedMission, req.query);
+    res.json({ ...buildTpq36AdjustFiringProjection({ mission }), recordContext: context });
   } catch (error) {
     console.error('AN/TPQ-36 Adjust projection failed', error);
     res.status(400).json({ error: 'สร้าง AN/TPQ-36 Adjust projection ไม่ได้' });
@@ -352,10 +1231,16 @@ router.get('/:id/tpq36-adjust-firing', async (req, res) => {
 
 router.post('/:id/tpq36-adjust-firing/preview', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
   try {
-    const mission = await findMissionForM17Projection(req.params.id);
-    if (!mission) return res.status(404).json({ error: 'Mission not found' });
+    const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
+    if (!access.allowed) return;
+    const loadedMission = await findMissionForM17Projection(req.params.id);
+    if (!loadedMission) return res.status(404).json({ error: 'Mission not found' });
+    const { mission, context } = missionProjectionForRoundContext(loadedMission, req.body);
+    if (hasMissionRoundContext(context)) {
+      await assertOperationalExecutionAuthority(prisma, loadedMission, context, req.user);
+    }
     const draftRows = Array.isArray(req.body?.draftRows) ? req.body.draftRows : [];
-    res.json(buildTpq36AdjustFiringProjection({ mission, draftRows }));
+    res.json({ ...buildTpq36AdjustFiringProjection({ mission, draftRows }), recordContext: context });
   } catch (error) {
     console.error('AN/TPQ-36 Adjust preview failed', error);
     res.status(400).json({ error: 'สร้าง AN/TPQ-36 Adjust preview ไม่ได้' });
@@ -365,27 +1250,128 @@ router.post('/:id/tpq36-adjust-firing/preview', requireRole('ADMIN', 'FDO', 'COM
 router.get('/:id', async (req, res) => {
   const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
   if (!access.allowed) return;
-  const mission = await findMissionWithRelations(req.params.id);
+  const mission = access.mapping
+    ? await prisma.fireMission.findUnique({ where: { id: req.params.id }, select: observerMissionSelect })
+    : await findMissionWithRelations(req.params.id);
   if (!mission) return res.status(404).json({ error: 'Mission not found' });
-  res.json(mission);
+  if (access.mapping && !missionMatchesObserverMapping(mission, access.mapping)) {
+    return res.status(404).json({ error: 'Mission not found' });
+  }
+  res.json(access.mapping ? publicObserverMission(mission) : mission);
 });
 
-router.put('/:id/cff', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO', 'OBSERVER'), async (req, res) => {
+router.put('/:id/cff', requireRole('ADMIN', 'FDO', 'COMMANDER', 'COMPUTER', 'HCO', 'OBSERVER'), async (req, res) => {
   const { cff } = req.body;
   if (!cff) return res.status(400).json({ error: 'cff required' });
-  const access = await ensureObserverMissionOwnership(prisma, req, res, req.params.id);
+  const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
   if (!access.allowed) return;
   const normalized = await normalizeObserverCff(prisma, req, res, access.mission?.scenarioId || cff.scenarioId, cff);
   if (!normalized.allowed) return;
-
-  const mission = await prisma.fireMission.update({
+  const missionScenarioId = access.mission?.scenarioId || cff.scenarioId;
+  const currentMission = await prisma.fireMission.findUnique({
     where: { id: req.params.id },
-    data: { cff: normalized.cff },
-    include: missionInclude,
+    include: {
+      destinationFireStation: {
+        include: { ownerAssignments: { select: { userId: true } } },
+      },
+      firingPointSetups: { select: { id: true, controls: true } },
+      _count: {
+        select: {
+          firingSheets: true,
+          rounds: true,
+          fireEvents: true,
+          gunlineCommands: true,
+        },
+      },
+    },
+  });
+  if (!currentMission) return res.status(404).json({ error: 'Mission not found' });
+  if (!isObserverUser(req) && req.user?.role !== 'ADMIN') {
+    const recipientIds = currentMission.destinationFireStationId
+      ? await resolveFdcHierarchyRecipientIds(
+          prisma,
+          currentMission.scenarioId,
+          currentMission.destinationFireStationId,
+        )
+      : [];
+    if (!recipientIds.map(String).includes(String(req.user?.id || ''))) {
+      return res.status(403).json({
+        error: 'ไม่มีสิทธิ์แก้ไข CFF ของ Destination FDC นี้',
+        code: 'CFF_DESTINATION_AUTHORITY_REQUIRED',
+      });
+    }
+  }
+  let destinationFireStation = await resolveCffDestinationStation(missionScenarioId, normalized.cff, res);
+  if (destinationFireStation === undefined) return;
+  const hasExecutionArtifacts = currentMission.firingPointSetups.some((setup) => Boolean(getSetupIssuedFireOrder(setup)))
+    || Object.values(currentMission._count || {}).some((count) => Number(count || 0) > 0);
+  const destinationChanged = String(destinationFireStation?.id || '')
+    !== String(currentMission.destinationFireStationId || '');
+  if (isObserverUser(req)) {
+    destinationFireStation = currentMission.destinationFireStation || null;
+  } else if (destinationChanged && hasExecutionArtifacts) {
+    return res.status(409).json({
+      error: 'เปลี่ยน Destination FDC ไม่ได้หลังมี Fire Order/หลักฐาน/ประวัติการยิง กรุณายกเลิก execution context ก่อน',
+      code: 'CFF_DESTINATION_EXECUTION_LOCKED',
+    });
+  }
+  const canonicalCff = withCanonicalCffDestination(normalized.cff, destinationFireStation);
+  const observerAlertId = isObserverUser(req) ? randomUUID() : null;
+
+  const mission = await prisma.$transaction(async (tx) => {
+    const before = await tx.fireMission.findUnique({
+      where: { id: req.params.id },
+      include: {
+        destinationFireStation: {
+          select: {
+            id: true,
+          },
+        },
+      },
+    });
+    const updated = await tx.fireMission.update({
+      where: { id: req.params.id },
+      data: { cff: canonicalCff, destinationFireStationId: destinationFireStation?.id || null },
+      include: missionInclude,
+    });
+    const oldObserverId = observerIdFromCff(before?.cff);
+    const newObserverId = observerIdFromCff(canonicalCff);
+    if (oldObserverId !== newObserverId) {
+      const target = { id: updated.id, label: updated.targetNumber || `CFF #${updated.cffNumber}` };
+      if (oldObserverId) await recordEntityHistory(tx, { scenarioId: updated.scenarioId, subjectType: 'OBSERVER', subjectId: oldObserverId, eventType: 'OBSERVER_CFF_REASSIGNED_OUT', metadata: { target } });
+      if (newObserverId) await recordEntityHistory(tx, { scenarioId: updated.scenarioId, subjectType: 'OBSERVER', subjectId: newObserverId, eventType: 'OBSERVER_CFF_REASSIGNED_IN', metadata: { target } });
+    }
+    const observerAlert = observerAlertId ? await createObserverMissionAlert(tx, {
+      id: observerAlertId,
+      mission: updated,
+      sourceUserId: req.user.id,
+      eventType: 'CFF_UPDATED',
+      detail: updated.targetNumber || `CFF #${updated.cffNumber}`,
+    }) : null;
+    return {
+      updated,
+      observerAlert,
+      previousFireStationId: before?.destinationFireStation?.id || null,
+    };
   });
 
-  req.io.to(mission.scenarioId).emit('cff:received', mission);
-  res.json(mission);
+  req.io.to(mission.updated.scenarioId).emit('cff:received', mission.updated);
+  if (mission.observerAlert) await emitObserverMissionAlert(prisma, req.io, mission.observerAlert);
+  await emitCffAlertRefresh(prisma, req.io, mission.updated.id, 'cff-destination-changed');
+  if (mission.previousFireStationId
+    && mission.previousFireStationId !== (destinationFireStation?.id || null)) {
+    const previousRecipients = await resolveFdcHierarchyRecipientIds(
+      prisma,
+      mission.updated.scenarioId,
+      mission.previousFireStationId
+    );
+    previousRecipients.forEach((userId) => req.io.toUser?.(userId).emit('cff:alerts:refresh', {
+        scenarioId: mission.updated.scenarioId,
+        missionId: mission.updated.id,
+        reason: 'cff-destination-changed',
+      }));
+  }
+  res.json(isObserverUser(req) ? publicObserverMission(mission.updated) : mission.updated);
 });
 
 router.delete('/:id', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
@@ -395,13 +1381,59 @@ router.delete('/:id', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req
     select: {
       id: true,
       scenarioId: true,
+      destinationFireStationId: true,
       fireOrder: true,
       computedData: true,
       sourceRegistrationCorrections: { select: { id: true } },
       firingPointSetups: true,
+      destinationFireStation: {
+        select: {
+          id: true,
+          scenarioId: true,
+          matchedUserId: true,
+          ownerAssignments: { select: { userId: true } },
+        },
+      },
+      _count: {
+        select: {
+          firingSheets: true,
+          rounds: true,
+          fireEvents: true,
+          gunlineCommands: true,
+        },
+      },
     },
   });
   if (!existing) return res.status(404).json({ error: 'Mission not found' });
+  if (req.user?.role !== 'ADMIN') {
+    const recipientIds = existing.destinationFireStationId
+      ? await resolveFdcHierarchyRecipientIds(
+          prisma,
+          existing.scenarioId,
+          existing.destinationFireStationId,
+        )
+      : [];
+    if (!recipientIds.map(String).includes(String(req.user?.id || ''))) {
+      return res.status(403).json({
+        error: 'ไม่มีสิทธิ์ลบ CFF ของ Destination FDC นี้',
+        code: 'CFF_DELETE_AUTHORITY_REQUIRED',
+      });
+    }
+  }
+  const hasExecutionHistory = Boolean(existing.fireOrder)
+    || existing.firingPointSetups.some((setup) => Boolean(getSetupIssuedFireOrder(setup)))
+    || Object.values(existing._count || {}).some((count) => Number(count || 0) > 0);
+  if (hasExecutionHistory) {
+    return res.status(409).json({
+      error: 'CFF นี้มี Fire Order/หลักฐาน/ประวัติการยิง ต้องยกเลิกทีละ Unit/FP และเก็บประวัติไว้',
+      code: 'CFF_EXECUTION_HISTORY_EXISTS',
+    });
+  }
+  const cffAlertRecipientIds = await findCffAlertRecipientIds(prisma, existing.destinationFireStation)
+    .catch((error) => {
+      console.error('CFF delete alert reconciliation failed', error);
+      return [];
+    });
   const protectedRegistrationCorrectionIds = existing.sourceRegistrationCorrections.map((item) => item.id);
   if (protectedRegistrationCorrectionIds.length > 0) {
     return res.status(409).json({
@@ -419,10 +1451,11 @@ router.delete('/:id', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req
   let warnings = [];
 
   await prisma.$transaction(async (tx) => {
-    const [missionRounds, missionSheets, missionSetups] = await Promise.all([
+    const [missionRounds, missionSheets, missionSetups, missionFireEventCount] = await Promise.all([
       tx.missionRound.findMany({ where: { missionId }, select: { id: true } }),
       tx.firingSheet.findMany({ where: { missionId }, select: { id: true } }),
       tx.missionFiringPointSetup.findMany({ where: { missionId }, select: { id: true } }),
+      tx.missionFireEvent.count({ where: { missionId } }),
     ]);
     deletedSheetIds = missionSheets.map((sheet) => sheet.id);
     deletedSetupIds = missionSetups.map((setup) => setup.id);
@@ -431,6 +1464,7 @@ router.delete('/:id', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req
       rounds: missionRounds.length,
       firingSheets: missionSheets.length,
       missionFiringPointSetups: missionSetups.length,
+      missionFireEvents: missionFireEventCount,
     };
 
     const allMetRecords = await tx.metCorrectionRecord.findMany({
@@ -591,16 +1625,554 @@ router.delete('/:id', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req
     skippedMetRecordIds,
     warnings,
   });
+  cffAlertRecipientIds.forEach((userId) => req.io.toUser?.(userId).emit('cff:alerts:refresh', {
+    missionId,
+    scenarioId: existing.scenarioId,
+    reason: 'cff-deleted',
+  }));
   res.json(payload);
 });
 
+// Issue one atomic two-unit Mass Fire Order from the DUAL workspace.
+router.put('/:id/mass-fire-order', requireRole('ADMIN', 'FDO'), async (req, res) => {
+  const higherFireStationId = String(req.body?.higherFireStationId || '').trim();
+  const requestId = String(req.body?.requestId || '').trim() || randomUUID();
+  const commonFireOrder = jsonObjectOrNull(req.body?.commonFireOrder) || {};
+  const requestedAdjustingContext = jsonObjectOrNull(req.body?.adjustingContext);
+  const surveyConfirmation = jsonObjectOrNull(req.body?.surveyConfirmation) || {};
+  const requestedMembers = massFireRequestMembers(req.body?.members);
+  if (!higherFireStationId) {
+    return res.status(400).json({ error: 'กรุณาระบุ Higher Level FDC', code: 'MASS_FIRE_HIGHER_FDC_REQUIRED' });
+  }
+  if (requestedMembers.length !== 2) {
+    return res.status(400).json({ error: 'Mass Fire ใน DUAL ต้องมี 2 หน่วยยิง', code: 'MASS_FIRE_TWO_MEMBERS_REQUIRED' });
+  }
+  if (surveyConfirmation.confirmed !== true) {
+    return res.status(400).json({ error: 'ต้องยืนยัน Common Survey / Common Azimuth ก่อนออก Mass Fire', code: 'MASS_FIRE_SURVEY_CONFIRMATION_REQUIRED' });
+  }
+
+  let result;
+  try {
+    result = await runSerializableTransactionWithRetry(prisma, async (tx) => {
+      const mission = await tx.fireMission.findUnique({
+        where: { id: req.params.id },
+        include: {
+          scenario: true,
+          firingPointSetups: true,
+        },
+      });
+      if (!mission) throw massFireRequestError('Mission not found', 404, 'MISSION_NOT_FOUND');
+
+      const replayOrder = mission.firingPointSetups
+        .map((setup) => getSetupIssuedFireOrder(setup))
+        .find((order) => String(order?.massFire?.requestId || '') === requestId);
+      if (replayOrder?.massFire?.groupId) {
+        const replayMission = await tx.fireMission.findUnique({ where: { id: mission.id }, include: missionInclude });
+        const replaySheets = await tx.firingSheet.findMany({ where: { missionId: mission.id }, orderBy: { createdAt: 'asc' } });
+        const groupId = replayOrder.massFire.groupId;
+        return {
+          replayed: true,
+          mission: replayMission,
+          groupId,
+          sheets: replaySheets.filter((sheet) => massFireGroupId(sheet.fireOrder) === groupId),
+          commands: [], staffAlerts: [], gunAlerts: [], memberCommands: [],
+        };
+      }
+
+      const [higherStation, edges] = await Promise.all([
+        tx.fireStation.findFirst({
+          where: { id: higherFireStationId, scenarioId: mission.scenarioId },
+          select: {
+            id: true,
+            scenarioId: true,
+            callSign: true,
+            unitName: true,
+            massFireUnitName: true,
+            matchedUserId: true,
+            ownerAssignments: { select: { userId: true } },
+            lowerLevelEdges: { select: { childFireStationId: true } },
+          },
+        }),
+        listScenarioEdges(tx, mission.scenarioId),
+      ]);
+      if (!higherStation) throw massFireRequestError('ไม่พบ Higher Level FDC ใน Scenario นี้', 404, 'MASS_FIRE_HIGHER_FDC_NOT_FOUND');
+      if (!higherStation.lowerLevelEdges.length) {
+        throw massFireRequestError('FDC ที่เลือกไม่มี Lower Level', 409, 'MASS_FIRE_HIGHER_FDC_REQUIRED');
+      }
+      const unitToFireName = String(higherStation.massFireUnitName || '').trim();
+      if (!unitToFireName) {
+        throw massFireRequestError('Higher Level FDC ต้องกรอกนามหน่วยยิงใน Unit Detail', 409, 'MASS_FIRE_UNIT_NAME_REQUIRED');
+      }
+      if (req.user.role !== 'ADMIN' && !stationOwnerUserIds(higherStation).includes(String(req.user.id))) {
+        throw massFireRequestError('ไม่มีสิทธิ์ออก Mass Fire จาก Higher FDC นี้', 403, 'MASS_FIRE_FORBIDDEN');
+      }
+
+      const unitIds = requestedMembers.map((member) => member.firingUnitId);
+      const pointIds = requestedMembers.map((member) => member.firingPointId);
+      if (unitIds.some((id) => !id) || new Set(unitIds).size !== 2) {
+        throw massFireRequestError('ต้องเลือก Firing Unit ต่างกัน 2 หน่วย', 409, 'MASS_FIRE_DISTINCT_UNITS_REQUIRED');
+      }
+      if (pointIds.some((id) => !id)) {
+        throw massFireRequestError('ต้องเลือก Firing Point ให้ครบทั้งสองหน่วย', 409, 'MASS_FIRE_FIRING_POINTS_REQUIRED');
+      }
+
+      const [units, points] = await Promise.all([
+        tx.firingUnit.findMany({
+          where: { id: { in: unitIds }, scenarioId: mission.scenarioId },
+          select: {
+            id: true,
+            fireStationId: true,
+            activeFiringPointId: true,
+            callSign: true,
+            unitName: true,
+            shortName: true,
+            gunCount: true,
+          },
+        }),
+        tx.firingPoint.findMany({
+          where: { id: { in: pointIds }, scenarioId: mission.scenarioId },
+          select: { id: true, name: true, easting: true, northing: true, altitude: true, azimuthOfLay: true },
+        }),
+      ]);
+      if (units.length !== 2 || points.length !== new Set(pointIds).size) {
+        throw massFireRequestError('Firing Unit หรือ Firing Point ไม่อยู่ใน Scenario นี้', 409, 'MASS_FIRE_CONTEXT_INVALID');
+      }
+      const activeUnitById = new Map(units.map((unit) => [String(unit.id), unit]));
+      const inactiveMember = requestedMembers.find((member) => (
+        String(activeUnitById.get(String(member.firingUnitId))?.activeFiringPointId || '')
+          !== String(member.firingPointId)
+      ));
+      if (inactiveMember) {
+        throw massFireRequestError(
+          'ต้อง Active Firing Point ของแต่ละหน่วยก่อนออก Mass Fire',
+          409,
+          'FIRE_ORDER_ACTIVE_FP_REQUIRED',
+        );
+      }
+      const lowerStationIds = new Set(descendantFireStationIds(higherStation.id, edges, { includeRoot: false }));
+      if (units.some((unit) => !unit.fireStationId || !lowerStationIds.has(String(unit.fireStationId)))) {
+        throw massFireRequestError('Firing Unit ต้องอยู่ใน Lower Level subtree ของ Higher FDC', 409, 'MASS_FIRE_UNIT_OUTSIDE_SUBTREE');
+      }
+      if (points.some((point) => (
+        point.easting == null || point.northing == null || point.altitude == null || point.azimuthOfLay == null
+      ))) {
+        throw massFireRequestError('Firing Point ทั้งสองต้องมีพิกัด Altitude และ AOL ครบ', 409, 'MASS_FIRE_SURVEY_DATA_INCOMPLETE');
+      }
+
+      const setupByExecution = new Map(mission.firingPointSetups.map((setup) => [
+        `${String(setup.firingUnitId || '')}:${String(setup.firingPointId || '')}`,
+        setup,
+      ]));
+      requestedMembers.forEach((member) => {
+        const snapshotControls = member?.computationSnapshot?.controls || {};
+        if (String(snapshotControls.selectedFiringUnitId || '') !== member.firingUnitId
+          || String(snapshotControls.firingPointId || '') !== member.firingPointId) {
+          throw massFireRequestError('Computation snapshot ไม่ตรงกับ Unit + FP ของ DUAL', 409, 'MASS_FIRE_SNAPSHOT_MISMATCH');
+        }
+        if (!String(snapshotControls.charge || '').trim()) {
+          throw massFireRequestError('ทั้งสองฝั่งต้องคำนวณ CHG ก่อนออก Mass Fire', 409, 'MASS_FIRE_CHARGE_REQUIRED');
+        }
+        const executionKey = `${member.firingUnitId}:${member.firingPointId}`;
+        const existingSetupOrder = getSetupIssuedFireOrder(setupByExecution.get(executionKey));
+        if (existingSetupOrder || fireOrderMatchesExecution(mission.fireOrder, member.firingUnitId, member.firingPointId)) {
+          throw massFireRequestError('Unit + FP ฝั่งหนึ่งออก Fire Order แล้ว', 409, 'MASS_FIRE_MEMBER_ALREADY_ISSUED');
+        }
+      });
+      for (const unit of units) {
+        await assertMissionFiringUnitAllowed(tx, mission, unit.id, req.user);
+      }
+
+      let targetNumber = firstPresent(mission.targetNumber, mission.cff?.targetNumber);
+      if (!targetNumber) targetNumber = await allocateNextTargetNumber(tx, mission.scenarioId);
+      const issuedAt = new Date().toISOString();
+      const groupId = randomUUID();
+      const unitById = new Map(units.map((unit) => [String(unit.id), unit]));
+      const pointById = new Map(points.map((point) => [String(point.id), point]));
+      const frozenMembers = requestedMembers.map((member, index) => {
+        const unit = unitById.get(member.firingUnitId);
+        const point = pointById.get(member.firingPointId);
+        return {
+          side: index === 0 ? 'LEFT' : 'RIGHT',
+          orderIndex: index,
+          firingUnitId: unit.id,
+          fireStationId: unit.fireStationId,
+          callSign: unit.callSign,
+          unitName: unit.unitName,
+          gunCount: unit.gunCount || 4,
+          firingPointId: point.id,
+          firingPointName: point.name,
+          charge: member.computationSnapshot.controls.charge,
+          computationSnapshot: member.computationSnapshot,
+          fireOrder: jsonObjectOrNull(member.fireOrder) || {},
+        };
+      });
+      let adjustingContext = null;
+      if (isAdjustFireMission(mission)) {
+        const requestedElement = String(requestedAdjustingContext?.adjustingElement || '').trim();
+        const requestedUnitId = String(requestedAdjustingContext?.firingUnitId || '').trim();
+        const requestedPointId = String(requestedAdjustingContext?.firingPointId || '').trim();
+        const gunNumber = Number(requestedElement.match(/#?\s*(\d+)/)?.[1]);
+        const selectedMember = frozenMembers.find((member) => (
+          String(member.firingUnitId) === requestedUnitId
+          && String(member.firingPointId) === requestedPointId
+        ));
+        if (!selectedMember || !Number.isInteger(gunNumber) || gunNumber < 1) {
+          throw massFireRequestError(
+            'ต้องเลือก Adjusting Element เพียง 1 กระบอกจากสองหน่วยยิง',
+            409,
+            'MASS_FIRE_ADJUSTING_ELEMENT_REQUIRED'
+          );
+        }
+        const mapping = await tx.gunlineDeviceMapping.findFirst({
+          where: {
+            scenarioId: mission.scenarioId,
+            firingUnitId: selectedMember.firingUnitId,
+            gunNumber,
+            active: true,
+            user: { role: 'GUN', status: 'APPROVED' },
+          },
+          include: {
+            user: { select: { id: true, username: true, displayName: true } },
+          },
+        });
+        if (!mapping) {
+          throw massFireRequestError(
+            `ปืน #${gunNumber} ของหน่วยที่เลือกยังไม่ได้ match Gun User ที่ใช้งานได้`,
+            409,
+            'MASS_FIRE_ADJUSTING_GUN_NOT_MATCHED'
+          );
+        }
+        adjustingContext = {
+          side: selectedMember.side,
+          firingUnitId: selectedMember.firingUnitId,
+          firingPointId: selectedMember.firingPointId,
+          adjustingElement: `#${gunNumber}`,
+          gunNumber,
+          gunUserId: mapping.userId,
+          gunUserLabel: String(mapping.user?.displayName || mapping.user?.username || '').trim() || `Gun ${gunNumber}`,
+        };
+      }
+      const groupMeta = {
+        groupId,
+        requestId,
+        higherFireStationId: higherStation.id,
+        unitToFireName,
+        issuedById: req.user.id,
+        issuedAt,
+        surveyConfirmation: {
+          confirmed: true,
+          confirmedById: req.user.id,
+          confirmedAt: issuedAt,
+        },
+        adjustingContext,
+        members: frozenMembers.map(({ computationSnapshot, fireOrder, ...member }) => member),
+      };
+      const memberOrders = frozenMembers.map((member, index) => ({
+        ...commonFireOrder,
+        ...member.fireOrder,
+        unitToFire: 'BATTERY',
+        unitToFireName,
+        targetNumber,
+        cffNumber: mission.cffNumber,
+        issuedAt,
+        adjustingElement: adjustingContext
+          && String(adjustingContext.firingUnitId) === String(member.firingUnitId)
+          && String(adjustingContext.firingPointId) === String(member.firingPointId)
+          ? adjustingContext.adjustingElement
+          : '',
+        computationSetup: member.computationSnapshot.controls,
+        computationSnapshot: member.computationSnapshot,
+        massFire: { ...groupMeta, role: 'MEMBER', orderIndex: index, viewFiringUnitId: member.firingUnitId },
+      }));
+
+      for (let index = 0; index < frozenMembers.length; index += 1) {
+        const member = frozenMembers[index];
+        const order = memberOrders[index];
+        const existingSetup = setupByExecution.get(`${member.firingUnitId}:${member.firingPointId}`) || null;
+        await tx.missionFiringPointSetup.upsert({
+          where: {
+            missionId_firingPointId_firingUnitId: {
+              missionId: mission.id,
+              firingPointId: member.firingPointId,
+              firingUnitId: member.firingUnitId,
+            },
+          },
+          create: {
+            scenarioId: mission.scenarioId,
+            missionId: mission.id,
+            firingPointId: member.firingPointId,
+            firingUnitId: member.firingUnitId,
+            computedData: null,
+            computationSnapshot: member.computationSnapshot,
+            controls: mergeIssuedFireOrderControls(null, order),
+          },
+          update: {
+            firingUnitId: member.firingUnitId,
+            computationSnapshot: member.computationSnapshot,
+            controls: mergeIssuedFireOrderControls(existingSetup, order),
+          },
+        });
+        await recordEntityHistory(tx, {
+          scenarioId: mission.scenarioId,
+          subjectType: 'TGT',
+          subjectId: mission.id,
+          eventType: 'TARGET_MASS_FIRE_ORDER_ISSUED',
+          sourceKey: `mission:${mission.id}:mass:${groupId}:fp:${member.firingPointId}`,
+          occurredAt: new Date(issuedAt),
+          metadata: {
+            target: { id: mission.id, label: targetNumber },
+            fp: { id: member.firingPointId, label: member.firingPointName },
+            unit: { id: member.firingUnitId, label: member.callSign || member.unitName },
+            massFireGroupId: groupId,
+          },
+        });
+      }
+
+      const updatedMission = await tx.fireMission.update({
+        where: { id: mission.id },
+        data: {
+          fireOrder: memberOrders[Math.max(0, frozenMembers.findIndex((member) => (
+            adjustingContext
+            && String(member.firingUnitId) === String(adjustingContext.firingUnitId)
+            && String(member.firingPointId) === String(adjustingContext.firingPointId)
+          )))],
+          targetNumber,
+          status: 'FIRE_ORDER_ISSUED',
+        },
+        include: missionInclude,
+      });
+      const summaryFireOrder = {
+        ...commonFireOrder,
+        unitToFire: 'BATTERY',
+        unitToFireName,
+        targetNumber,
+        cffNumber: mission.cffNumber,
+        issuedAt,
+        adjustingElement: adjustingContext?.adjustingElement || '',
+        massFire: { ...groupMeta, role: 'HIGHER' },
+      };
+      const sheetDrafts = [
+        ...frozenMembers.map((member, index) => ({
+          name: `Mass Fire ${targetNumber} · ${member.callSign || member.unitName}`,
+          fireOrder: memberOrders[index],
+          cellValues: buildMassFireWorksheetCellValues({
+            mission,
+            targetNumber,
+            unitToFireName,
+            commonFireOrder: memberOrders[index],
+            members: frozenMembers,
+            viewRole: 'MEMBER',
+            viewFiringUnitId: member.firingUnitId,
+          }),
+        })),
+        {
+          name: `Mass Fire ${targetNumber} · ${unitToFireName}`,
+          fireOrder: summaryFireOrder,
+          cellValues: buildMassFireWorksheetCellValues({
+            mission, targetNumber, unitToFireName, commonFireOrder: summaryFireOrder, members: frozenMembers, viewRole: 'HIGHER',
+          }),
+        },
+      ];
+      const sheets = [];
+      for (const sheet of sheetDrafts) {
+        const identity = getFiringSheetIdentity(mission.id, sheet.fireOrder);
+        if (!identity) {
+          throw massFireRequestError('Firing Sheet ไม่มี Unit/FP context', 409, 'MASS_FIRE_SHEET_CONTEXT_REQUIRED');
+        }
+        sheets.push(await tx.firingSheet.create({
+          data: {
+            ...identity,
+            name: sheet.name,
+            cellValues: sheet.cellValues,
+            fireOrder: sheet.fireOrder,
+            dtg: issuedAt,
+          },
+        }));
+      }
+
+      const commands = [];
+      const staffAlerts = [];
+      const gunAlerts = [];
+      const memberCommands = [];
+      for (let index = 0; index < memberOrders.length; index += 1) {
+        const order = memberOrders[index];
+        const member = frozenMembers[index];
+        const nextCommands = await createGunlineCommandsForMission(tx, mission.id, { fireOrder: order });
+        const staffAlert = await createStaffFireOrderAlert(tx, {
+          mission: updatedMission,
+          firingUnitId: member.firingUnitId,
+          firingPointId: member.firingPointId,
+          occurredAt: issuedAt,
+        });
+        const nextGunAlerts = await createGunDeliveryAlerts(tx, {
+          mission: updatedMission,
+          commands: nextCommands,
+          kind: 'FIRE_ORDER',
+          shotNumber: 1,
+          occurredAt: issuedAt,
+        });
+        commands.push(...nextCommands);
+        staffAlerts.push(staffAlert);
+        gunAlerts.push(...nextGunAlerts);
+        memberCommands.push({ member, commands: nextCommands });
+      }
+      return { mission: updatedMission, groupId, sheets, commands, staffAlerts, gunAlerts, memberCommands, replayed: false };
+    });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({
+        error: error.message,
+        code: error.code,
+        ...(error.details || {}),
+      });
+    }
+    if (error.code === 'P2034') {
+      return res.status(409).json({ error: 'Mass Fire ถูกเปลี่ยนพร้อมกัน กรุณาลองใหม่', code: 'MASS_FIRE_CONFLICT' });
+    }
+    console.error('issue mass fire order failed', error);
+    return res.status(400).json({ error: 'ออก Mass Fire ไม่ได้' });
+  }
+
+  if (!result.replayed) {
+    req.io.to(result.mission.scenarioId).emit('fireorder:issued', result.mission);
+    req.io.to(result.mission.scenarioId).emit('mass-fire-order:issued', {
+      missionId: result.mission.id,
+      groupId: result.groupId,
+      sheetIds: result.sheets.map((sheet) => sheet.id),
+    });
+    await emitCffAlertRefresh(prisma, req.io, result.mission.id, 'mass-fire-order-issued');
+    await Promise.all(result.staffAlerts.filter((item) => item?.changed).map((item) => emitOperationalAlert(req.io, prisma, item.alert)));
+    await Promise.all(result.gunAlerts.filter((item) => item?.changed).map((item) => emitOperationalAlert(req.io, prisma, item.alert)));
+    for (const item of result.memberCommands) {
+      try {
+        await emitGunIncomingAlerts(req.io, prisma, {
+          mission: result.mission,
+          commands: item.commands,
+          kind: 'FIRE_ORDER',
+          shotNumber: 1,
+          sentAt: result.mission.fireOrder?.issuedAt || new Date(),
+        });
+      } catch (alertError) {
+        console.error('emit Gun Mass Fire alert failed', alertError);
+      }
+    }
+    result.commands.forEach((command) => gunlineRoutes.broadcastGunlineCommand(command));
+    if (result.commands.length) {
+      req.io.to(result.mission.scenarioId).emit('gunline:commands:updated', {
+        missionId: result.mission.id,
+        commands: result.commands,
+      });
+    }
+  }
+  res.json({
+    mission: result.mission,
+    groupId: result.groupId,
+    replayed: result.replayed,
+    firingSheets: result.sheets,
+  });
+});
+
+// Cancel every member of an issued Mass Fire group together.
+router.delete('/:id/mass-fire-orders/:groupId', requireRole('ADMIN', 'FDO'), async (req, res) => {
+  let result;
+  try {
+    result = await runSerializableTransactionWithRetry(prisma, async (tx) => {
+      const mission = await tx.fireMission.findUnique({
+        where: { id: req.params.id },
+        include: { firingPointSetups: true, rounds: true, fireEvents: true },
+      });
+      if (!mission) throw massFireRequestError('Mission not found', 404, 'MISSION_NOT_FOUND');
+      const groupId = String(req.params.groupId || '');
+      const groupSetups = mission.firingPointSetups.filter((setup) => massFireGroupId(getSetupIssuedFireOrder(setup)) === groupId);
+      if (groupSetups.length !== 2) {
+        throw massFireRequestError('ไม่พบ Mass Fire ที่ครบสองหน่วย', 404, 'MASS_FIRE_GROUP_NOT_FOUND');
+      }
+      const higherStationId = getSetupIssuedFireOrder(groupSetups[0])?.massFire?.higherFireStationId;
+      if (req.user.role !== 'ADMIN') {
+        const station = await tx.fireStation.findUnique({
+          where: { id: higherStationId },
+          select: { id: true, matchedUserId: true, ownerAssignments: { select: { userId: true } } },
+        });
+        if (!station || !stationOwnerUserIds(station).includes(String(req.user.id))) {
+          throw massFireRequestError('ไม่มีสิทธิ์ยกเลิก Mass Fire กลุ่มนี้', 403, 'MASS_FIRE_FORBIDDEN');
+        }
+      }
+      const contexts = groupSetups.map((setup) => ({
+        firingPointId: String(setup.firingPointId),
+        firingUnitId: String(setup.firingUnitId || getFireOrderFiringUnitId(getSetupIssuedFireOrder(setup)) || ''),
+      }));
+      const protectedRounds = mission.rounds.filter((round) => contexts.some((context) => (
+        String(round.firingPointId || '') === context.firingPointId
+        && String(round.firingUnitId || '') === context.firingUnitId
+      )));
+      if (protectedRounds.length) {
+        throw massFireRequestError('ยกเลิก Mass Fire ไม่ได้เพราะมี Record of Fire แล้ว', 409, 'MASS_FIRE_HAS_RECORDS');
+      }
+      const protectedFireEvents = mission.fireEvents.filter((event) => contexts.some((context) => (
+        String(event.firingPointId || '') === context.firingPointId
+        && String(event.firingUnitId || '') === context.firingUnitId
+      )));
+      if (protectedFireEvents.length) {
+        throw massFireRequestError('ยกเลิก Mass Fire ไม่ได้เพราะมีประวัติ FIRE แล้ว', 409, 'MASS_FIRE_HAS_FIRE_EVENTS');
+      }
+      await tx.gunlineCommand.deleteMany({
+        where: {
+          missionId: mission.id,
+          OR: contexts.map((context) => ({ firingPointId: context.firingPointId, firingUnitId: context.firingUnitId })),
+        },
+      });
+      await tx.operationalAlert.deleteMany({
+        where: {
+          missionId: mission.id,
+          OR: contexts.map((context) => ({ firingPointId: context.firingPointId, firingUnitId: context.firingUnitId })),
+        },
+      });
+      for (const setup of groupSetups) {
+        await tx.missionFiringPointSetup.update({
+          where: { id: setup.id },
+          data: { controls: withoutIssuedFireOrder(setup.controls) },
+        });
+      }
+      const allSheets = await tx.firingSheet.findMany({ where: { missionId: mission.id }, select: { id: true, fireOrder: true } });
+      const groupSheetIds = allSheets.filter((sheet) => massFireGroupId(sheet.fireOrder) === groupId).map((sheet) => sheet.id);
+      if (groupSheetIds.length) await tx.firingSheet.deleteMany({ where: { id: { in: groupSheetIds } } });
+      const remainingSetups = mission.firingPointSetups.filter((setup) => !groupSetups.some((groupSetup) => groupSetup.id === setup.id));
+      const remainingOrder = remainingSetups.map((setup) => getSetupIssuedFireOrder(setup)).find(Boolean) || null;
+      const updatedMission = await tx.fireMission.update({
+        where: { id: mission.id },
+        data: { fireOrder: remainingOrder, status: remainingOrder ? 'FIRE_ORDER_ISSUED' : 'PENDING' },
+        include: missionInclude,
+      });
+      return { mission: updatedMission, deletedFiringSheetIds: groupSheetIds, groupId };
+    });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
+    console.error('cancel mass fire order failed', error);
+    return res.status(400).json({ error: 'ยกเลิก Mass Fire ไม่ได้' });
+  }
+  req.io.to(result.mission.scenarioId).emit('mass-fire-order:cancelled', {
+    missionId: result.mission.id,
+    groupId: result.groupId,
+  });
+  req.io.to(result.mission.scenarioId).emit('gunline:commands:updated', { missionId: result.mission.id, commands: [] });
+  req.io.to(result.mission.scenarioId).emit('operational-alerts:refresh', {
+    missionId: result.mission.id,
+    reason: 'mass-fire-order-cancelled',
+  });
+  await emitCffAlertRefresh(prisma, req.io, result.mission.id, 'mass-fire-order-cancelled');
+  res.json(result);
+});
+
 // Issue Fire Order (FDO only)
-router.put('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) => {
+router.put('/:id/fire-order', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
   const { fireOrder } = req.body;
   if (!fireOrder) return res.status(400).json({ error: 'fireOrder required' });
   let mission;
+  let fireOrderStaffAlert = null;
+  let fireOrderCommands = [];
+  let fireOrderGunAlerts = [];
   try {
-    mission = await prisma.$transaction(async (tx) => {
+    const issued = await runSerializableTransactionWithRetry(prisma, async (tx) => {
       const existing = await tx.fireMission.findUnique({
         where: { id: req.params.id },
         include: {
@@ -614,13 +2186,24 @@ router.put('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) => {
         throw error;
       }
       const requestedFiringPointId = getFireOrderFiringPointId(fireOrder);
-      const existingSetup = requestedFiringPointId
-        ? existing.firingPointSetups.find((setup) => String(setup.firingPointId) === String(requestedFiringPointId))
-        : null;
+      const requestedFiringUnitId = getComputationFiringUnitId(fireOrder);
+      if (!requestedFiringPointId || !requestedFiringUnitId) {
+        const error = new Error('ต้องระบุ Firing Unit และ Firing Point ก่อนออกคำสั่งยิง');
+        error.status = 409;
+        error.code = 'FIRE_ORDER_EXECUTION_CONTEXT_REQUIRED';
+        throw error;
+      }
+      let resolvedFiringUnitId = requestedFiringUnitId;
+      const existingSetup = existing.firingPointSetups.find((setup) => (
+        setupMatchesExecution(setup, requestedFiringUnitId, requestedFiringPointId)
+      )) || null;
       const setupIssuedFireOrder = getSetupIssuedFireOrder(existingSetup);
-      const legacySameFiringPointIssued = requestedFiringPointId && fireOrderMatchesFiringPoint(existing.fireOrder, requestedFiringPointId);
-      const legacyUnscopedIssued = existing.fireOrder && !requestedFiringPointId && !getFireOrderFiringPointId(existing.fireOrder);
-      if (setupIssuedFireOrder || legacySameFiringPointIssued || legacyUnscopedIssued) {
+      const legacySameExecutionIssued = fireOrderMatchesExecution(
+        existing.fireOrder,
+        requestedFiringUnitId,
+        requestedFiringPointId,
+      );
+      if (setupIssuedFireOrder || legacySameExecutionIssued) {
         const error = new Error('CFF นี้ออกคำสั่งยิงแล้ว');
         error.status = 409;
         throw error;
@@ -628,37 +2211,70 @@ router.put('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) => {
 
       let targetNumber = firstPresent(existing.targetNumber, existing.cff?.targetNumber);
       if (!targetNumber) {
-        targetNumber = `${existing.scenario.targetPrefix}${existing.scenario.missionCounter}`;
-        await tx.scenario.update({
-          where: { id: existing.scenarioId },
-          data: { missionCounter: { increment: 1 } },
-        });
+        targetNumber = await allocateNextTargetNumber(tx, existing.scenarioId);
       }
 
-      const nextFireOrder = { ...fireOrder, targetNumber };
+      const fireOrderIssuedAt = new Date().toISOString();
+      let nextFireOrder = {
+        ...fireOrder,
+        firingUnitId: requestedFiringUnitId,
+        firingPointId: requestedFiringPointId,
+        targetNumber,
+        issuedAt: fireOrderIssuedAt,
+      };
 
-      if (requestedFiringPointId) {
+      {
         const firingPoint = await tx.firingPoint.findUnique({
           where: { id: requestedFiringPointId },
-          select: { id: true, scenarioId: true, firingUnitId: true },
+          select: { id: true, scenarioId: true, firingUnitId: true, name: true },
         });
         if (!firingPoint || firingPoint.scenarioId !== existing.scenarioId) {
           const error = new Error('Firing Point ไม่อยู่ใน scenario นี้');
           error.status = 404;
           throw error;
         }
+        const firingUnit = await resolveScenarioFiringUnit(
+          tx,
+          existing.scenarioId,
+          requestedFiringUnitId,
+        );
+        if (!firingUnit) {
+          const error = new Error('หน่วยยิงไม่อยู่ใน scenario นี้');
+          error.status = 400;
+          throw error;
+        }
+        await assertMissionFiringUnitAllowed(tx, existing, firingUnit.id, req.user);
+        resolvedFiringUnitId = firingUnit.id;
+        const setupUnitStructure = await tx.firingUnit.findUnique({
+          where: { id: firingUnit.id },
+          select: {
+            activeFiringPointId: true,
+            parentFiringUnitId: true,
+            platoonUnits: { select: { id: true }, take: 1 },
+          },
+        });
+        if (String(setupUnitStructure?.activeFiringPointId || '') !== String(requestedFiringPointId)) {
+          throw Object.assign(new Error('ต้อง Active Firing Point นี้ให้หน่วยยิงก่อนออกคำสั่งยิง'), {
+            status: 409,
+            code: 'FIRE_ORDER_ACTIVE_FP_REQUIRED',
+          });
+        }
+        if (setupUnitStructure?.parentFiringUnitId || setupUnitStructure?.platoonUnits?.length) {
+          nextFireOrder = { ...nextFireOrder, unitToFire: 'BATTERY' };
+        }
         await tx.missionFiringPointSetup.upsert({
           where: {
-            missionId_firingPointId: {
+            missionId_firingPointId_firingUnitId: {
               missionId: existing.id,
               firingPointId: requestedFiringPointId,
+              firingUnitId: firingUnit.id,
             },
           },
           create: {
             scenarioId: existing.scenarioId,
             missionId: existing.id,
             firingPointId: requestedFiringPointId,
-            firingUnitId: firingPoint.firingUnitId,
+            firingUnitId: firingUnit.id,
             computedData: null,
             computationSnapshot: fireOrder.computationSnapshot || null,
             controls: mergeIssuedFireOrderControls(null, nextFireOrder),
@@ -668,7 +2284,6 @@ router.put('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) => {
             ),
           },
           update: {
-            firingUnitId: firingPoint.firingUnitId,
             ...(fireOrder.computationSnapshot ? { computationSnapshot: fireOrder.computationSnapshot } : {}),
             controls: mergeIssuedFireOrderControls(existingSetup, nextFireOrder),
             isPrecisionRegistration: Boolean(
@@ -678,9 +2293,27 @@ router.put('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) => {
             ),
           },
         });
+        const issuedAt = nextFireOrder.issuedAt ? new Date(nextFireOrder.issuedAt) : new Date();
+        await recordEntityHistory(tx, {
+          scenarioId: existing.scenarioId, subjectType: 'TGT', subjectId: existing.id,
+          eventType: 'TARGET_FIRE_ORDER_ISSUED',
+          sourceKey: `mission:${existing.id}:fp:${requestedFiringPointId}:issued:${Number.isNaN(issuedAt.getTime()) ? Date.now() : issuedAt.toISOString()}`,
+          occurredAt: Number.isNaN(issuedAt.getTime()) ? new Date() : issuedAt,
+          metadata: { target: { id: existing.id, label: targetNumber }, fp: compactEntity(firingPoint), unit: compactEntity(firingUnit) },
+        });
       }
 
-      return tx.fireMission.update({
+      const issuedUnitStructure = resolvedFiringUnitId
+        ? await tx.firingUnit.findUnique({
+            where: { id: resolvedFiringUnitId },
+            select: { parentFiringUnitId: true, platoonUnits: { select: { id: true }, take: 1 } },
+          })
+        : null;
+      if (issuedUnitStructure?.parentFiringUnitId || issuedUnitStructure?.platoonUnits?.length) {
+        nextFireOrder = { ...nextFireOrder, unitToFire: 'BATTERY' };
+      }
+
+      const updatedMission = await tx.fireMission.update({
         where: { id: req.params.id },
         data: {
           fireOrder: nextFireOrder,
@@ -689,37 +2322,109 @@ router.put('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) => {
         },
         include: missionInclude,
       });
-    }, {
-      isolationLevel: 'Serializable',
+      const sheetIdentity = getFiringSheetIdentity(existing.id, nextFireOrder);
+      if (!sheetIdentity) {
+        const error = new Error('ไม่สามารถสร้าง Firing Sheet โดยไม่มี Unit/FP context');
+        error.status = 409;
+        error.code = 'FIRING_SHEET_CONTEXT_REQUIRED';
+        throw error;
+      }
+      await tx.firingSheet.upsert({
+        where: {
+          missionId_contextKey: {
+            missionId: existing.id,
+            contextKey: sheetIdentity.contextKey,
+          },
+        },
+        create: {
+          ...sheetIdentity,
+          name: `Firing Sheet ${targetNumber}`,
+          cellValues: {},
+          fireOrder: nextFireOrder,
+          dtg: fireOrderIssuedAt,
+        },
+        update: {
+          name: `Firing Sheet ${targetNumber}`,
+          fireOrder: nextFireOrder,
+          dtg: fireOrderIssuedAt,
+        },
+      });
+      const issuedAt = nextFireOrder.issuedAt || new Date();
+      const staffAlert = await createStaffFireOrderAlert(tx, {
+        mission: updatedMission,
+        firingUnitId: resolvedFiringUnitId,
+        firingPointId: requestedFiringPointId,
+        occurredAt: issuedAt,
+      });
+      const commands = await createGunlineCommandsForMission(tx, updatedMission.id);
+      const gunAlerts = await createGunDeliveryAlerts(tx, {
+        mission: updatedMission,
+        commands,
+        kind: 'FIRE_ORDER',
+        shotNumber: 1,
+        occurredAt: issuedAt,
+      });
+      return { mission: updatedMission, staffAlert, commands, gunAlerts };
     });
+    mission = issued.mission;
+    fireOrderStaffAlert = issued.staffAlert;
+    fireOrderCommands = issued.commands;
+    fireOrderGunAlerts = issued.gunAlerts;
   } catch (error) {
-    if (error.status) return res.status(error.status).json({ error: error.message });
+    if (error.status) {
+      return res.status(error.status).json({
+        error: error.message,
+        code: error.code,
+        ...(error.details || {}),
+      });
+    }
+    if (error.code === 'P2034') {
+      return res.status(409).json({
+        error: 'มีผู้ใช้ออกหมายเลขพร้อมกัน กรุณาลองใหม่',
+        code: 'MISSION_NUMBER_CONFLICT',
+      });
+    }
     console.error('issue fire order failed', error);
     return res.status(400).json({ error: 'ออกคำสั่งยิงไม่ได้' });
   }
 
   req.io.to(mission.scenarioId).emit('fireorder:issued', mission);
+  await emitCffAlertRefresh(prisma, req.io, mission.id, 'fire-order-issued');
+  const occurredAt = mission.fireOrder?.issuedAt || new Date();
+  if (fireOrderStaffAlert?.changed) {
+    await emitOperationalAlert(req.io, prisma, fireOrderStaffAlert.alert);
+  }
+  await Promise.all(fireOrderGunAlerts
+    .filter((item) => item.changed)
+    .map((item) => emitOperationalAlert(req.io, prisma, item.alert)));
   try {
-    const commands = await createGunlineCommandsForMission(prisma, mission.id);
-    commands.forEach((command) => gunlineRoutes.broadcastGunlineCommand(command));
-    if (commands.length) {
-      req.io.to(mission.scenarioId).emit('gunline:commands:updated', {
-        missionId: mission.id,
-        commands,
-      });
-    }
-  } catch (error) {
-    console.error('create gunline commands failed', error);
+    await emitGunIncomingAlerts(req.io, prisma, {
+      mission,
+      commands: fireOrderCommands,
+      kind: 'FIRE_ORDER',
+      shotNumber: 1,
+      sentAt: occurredAt,
+    });
+  } catch (alertError) {
+    console.error('emit Gun Fire Order alert failed', alertError);
+  }
+  fireOrderCommands.forEach((command) => gunlineRoutes.broadcastGunlineCommand(command));
+  if (fireOrderCommands.length) {
+    req.io.to(mission.scenarioId).emit('gunline:commands:updated', {
+      missionId: mission.id,
+      commands: fireOrderCommands,
+    });
   }
   res.json(mission);
 });
 
-router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) => {
+router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
   const existing = await prisma.fireMission.findUnique({
     where: { id: req.params.id },
     select: {
       id: true,
       scenarioId: true,
+      destinationFireStationId: true,
       status: true,
       computedData: true,
       fireOrder: true,
@@ -728,35 +2433,120 @@ router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) =
   });
   if (!existing) return res.status(404).json({ error: 'Mission not found' });
 
-  const requestedFiringPointId = firstPresent(
+  const explicitFiringPointId = firstPresent(
     req.query?.firingPointId,
-    req.body?.firingPointId,
+    req.body?.firingPointId
+  );
+  const requestedFiringPointId = firstPresent(
+    explicitFiringPointId,
+    getFireOrderFiringPointId(existing.fireOrder),
     existing.fireOrder?.computationSnapshot?.controls?.firingPointId,
     existing.fireOrder?.computationSetup?.firingPointId,
     existing.computedData?.config?.firingPointId
   );
   const targetFiringPointId = requestedFiringPointId ? String(requestedFiringPointId) : '';
+  const explicitFiringUnitId = firstPresent(
+    req.query?.firingUnitId,
+    req.body?.firingUnitId
+  );
+  const currentOrderFiringUnitId = !explicitFiringPointId
+    && fireOrderMatchesFiringPoint(existing.fireOrder, targetFiringPointId)
+      ? getFireOrderFiringUnitId(existing.fireOrder)
+      : '';
+  const pointSetups = existing.firingPointSetups.filter((setup) => (
+    String(setup.firingPointId || '') === targetFiringPointId
+  ));
+  const canonicalPointSetups = pointSetups.filter((setup) => String(setup.firingUnitId || '').trim());
+  const targetFiringUnitId = String(
+    explicitFiringUnitId
+    || currentOrderFiringUnitId
+    || (canonicalPointSetups.length === 1 ? canonicalPointSetups[0].firingUnitId : '')
+    || ''
+  );
+  if (!targetFiringPointId || !targetFiringUnitId) {
+    return res.status(409).json({
+      error: canonicalPointSetups.length > 1
+        ? 'ต้องระบุ Firing Unit เพราะ Firing Point นี้ถูกใช้โดยหลายหน่วยยิง'
+        : 'ต้องระบุ Firing Unit และ Firing Point ที่ต้องการยกเลิก',
+      code: canonicalPointSetups.length > 1
+        ? 'FIRE_ORDER_EXECUTION_AMBIGUOUS'
+        : 'FIRE_ORDER_EXECUTION_CONTEXT_REQUIRED',
+    });
+  }
+  const requestedSetup = pointSetups.find((setup) => (
+    setupMatchesExecution(setup, targetFiringUnitId, targetFiringPointId)
+  )) || null;
+  const requestedSetupOrder = getSetupIssuedFireOrder(requestedSetup);
+  const requestedOrder = requestedSetupOrder
+    || (fireOrderMatchesExecution(existing.fireOrder, targetFiringUnitId, targetFiringPointId)
+      ? existing.fireOrder
+      : null);
+  if (!requestedOrder) {
+    return res.status(404).json({
+      error: 'ไม่พบ Fire Order ของ Unit + FP ที่ระบุ',
+      code: 'FIRE_ORDER_EXECUTION_NOT_FOUND',
+    });
+  }
+  const requestedMassFireGroupId = massFireGroupId(requestedOrder);
+  if (requestedMassFireGroupId) {
+    return res.status(409).json({
+      error: 'คำสั่งนี้เป็น Mass Fire ต้องยกเลิกทั้ง 2 หน่วยพร้อมกัน',
+      code: 'MASS_FIRE_GROUP_CANCEL_REQUIRED',
+      groupId: requestedMassFireGroupId,
+      unitToFireName: requestedOrder?.massFire?.unitToFireName || '',
+    });
+  }
+  try {
+    await assertMissionFiringUnitAllowed(prisma, existing, targetFiringUnitId, req.user);
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
   let deletedFiringPointIds = [];
   let deletedSheetIds = [];
   let deletedSetupIds = [];
   let deletedRoundIds = [];
+  let deletedFireEventIds = [];
+  let deletedGunEvidenceDispatchIds = [];
   let deletedMetRecordIds = [];
   let skippedMetRecordIds = [];
   let orphanCandidates = [];
   let deletedCounts = emptyDeletedCounts();
   let warnings = [];
 
-  const mission = await prisma.$transaction(async (tx) => {
+  let mission;
+  try {
+    mission = await prisma.$transaction(async (tx) => {
     const targetSetup = targetFiringPointId
       ? await tx.missionFiringPointSetup.findUnique({
           where: {
-            missionId_firingPointId: {
+            missionId_firingPointId_firingUnitId: {
               missionId: req.params.id,
               firingPointId: targetFiringPointId,
+              firingUnitId: targetFiringUnitId,
             },
           },
         })
       : null;
+    res.locals.unitActivity = {
+      scenarioId: existing.scenarioId,
+      missionId: existing.id,
+      firingPointId: targetFiringPointId || null,
+      unitIds: targetFiringUnitId ? [targetFiringUnitId] : [],
+    };
+    if (targetSetup) {
+      const [historyPoint, historyUnit] = await Promise.all([
+        tx.firingPoint.findUnique({ where: { id: targetSetup.firingPointId } }),
+        targetSetup.firingUnitId ? tx.firingUnit.findUnique({ where: { id: targetSetup.firingUnitId } }) : null,
+      ]);
+      await recordEntityHistory(tx, {
+        scenarioId: existing.scenarioId, subjectType: 'TGT', subjectId: existing.id,
+        eventType: 'TARGET_FIRE_ORDER_CANCELLED',
+        metadata: {
+          target: { id: existing.id, label: existing.fireOrder?.targetNumber || existing.id },
+          fp: compactEntity(historyPoint), unit: compactEntity(historyUnit),
+        },
+      });
+    }
     const allMetRecords = await tx.metCorrectionRecord.findMany({
       where: { scenarioId: existing.scenarioId },
     });
@@ -769,12 +2559,52 @@ router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) =
     });
     const missionSheets = await tx.firingSheet.findMany({
       where: { missionId: req.params.id },
-      select: { id: true, name: true, fireOrder: true },
+      select: {
+        id: true,
+        name: true,
+        fireOrder: true,
+        firingPointId: true,
+        firingUnitId: true,
+        contextKey: true,
+      },
     });
-    const missionRounds = await tx.missionRound.findMany({
-      where: { missionId: req.params.id },
-      select: { id: true },
-    });
+    const hasTargetRoundContext = Boolean(targetFiringPointId && targetFiringUnitId);
+    const missionRounds = hasTargetRoundContext
+      ? await tx.missionRound.findMany({
+          where: {
+            missionId: req.params.id,
+            firingPointId: targetFiringPointId,
+            firingUnitId: targetFiringUnitId,
+          },
+          select: { id: true },
+        })
+      : [];
+    const missionFireEvents = hasTargetRoundContext
+      ? await tx.missionFireEvent.findMany({
+          where: {
+            missionId: req.params.id,
+            firingPointId: targetFiringPointId,
+            firingUnitId: targetFiringUnitId,
+          },
+          select: { id: true },
+        })
+      : [];
+    const gunEvidenceDispatches = hasTargetRoundContext
+      ? await tx.missionRoundGunDispatch.findMany({
+          where: {
+            missionId: req.params.id,
+            firingPointId: targetFiringPointId,
+            firingUnitId: targetFiringUnitId,
+          },
+          select: { id: true },
+        })
+      : [];
+    if (missionRounds.length || missionFireEvents.length) {
+      const error = new Error('ยกเลิก Fire Order ไม่ได้เพราะมีประวัติการยิงแล้ว ให้จบภารกิจตาม workflow');
+      error.status = 409;
+      error.code = 'FIRE_ORDER_HISTORY_EXISTS';
+      throw error;
+    }
     const recordById = new Map(allMetRecords.map((record) => [String(record.id), record]));
     const candidateIds = new Set();
     const candidateReasons = new Map();
@@ -840,8 +2670,7 @@ router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) =
     const isShared = (recordId, deleteScopeIds) => {
       for (const setup of allSetups) {
         const isTargetSetup = String(setup.missionId) === String(req.params.id)
-          && targetFiringPointId
-          && String(setup.firingPointId) === targetFiringPointId;
+          && setupMatchesExecution(setup, targetFiringUnitId, targetFiringPointId);
         if (isTargetSetup) continue;
         if (jsonReferencesId(setup.computedData, recordId) || jsonReferencesId(setup.computationSnapshot, recordId) || jsonReferencesId(setup.controls, recordId)) {
           return true;
@@ -916,16 +2745,18 @@ router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) =
     const deletedSpecialBatchIds = new Set(finalDeleteMetIds
       .map((id) => recordById.get(id)?.computeMeta?.specialCorrection?.batchId)
       .filter(Boolean));
-    const sheetBelongsToTargetFiringPoint = (sheet) => {
-      if (!targetFiringPointId) return true;
-      const sheetPointId = getFireOrderFiringPointId(sheet.fireOrder);
-      if (sheetPointId) return String(sheetPointId) === targetFiringPointId;
-      const scPointId = sheet.fireOrder?.specialCorrection?.firingPointId;
-      return scPointId && String(scPointId) === targetFiringPointId;
+    const sheetBelongsToTargetExecution = (sheet) => {
+      const relationalPointId = String(sheet.firingPointId || '');
+      const relationalUnitId = String(sheet.firingUnitId || '');
+      if (relationalPointId || relationalUnitId) {
+        return relationalPointId === targetFiringPointId
+          && relationalUnitId === targetFiringUnitId;
+      }
+      return fireOrderMatchesExecution(sheet.fireOrder, targetFiringUnitId, targetFiringPointId);
     };
     const sheetIdsToDelete = missionSheets
       .filter((sheet) => {
-        if (!sheetBelongsToTargetFiringPoint(sheet)) return false;
+        if (!sheetBelongsToTargetExecution(sheet)) return false;
         const sc = sheet.fireOrder?.specialCorrection || null;
         if (!sc) return true;
         if (String(sc.missionId || '') !== String(req.params.id)) return false;
@@ -950,12 +2781,7 @@ router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) =
     }
     if (targetSetup) {
       await tx.missionFiringPointSetup.delete({
-        where: {
-          missionId_firingPointId: {
-            missionId: req.params.id,
-            firingPointId: targetFiringPointId,
-          },
-        },
+        where: { id: targetSetup.id },
       });
       deletedFiringPointIds = [targetFiringPointId];
       deletedSetupIds = [targetSetup.id];
@@ -968,36 +2794,51 @@ router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) =
       await tx.metCorrectionRecord.deleteMany({ where: { id: { in: finalDeleteMetIds } } });
       deletedMetRecordIds = finalDeleteMetIds;
     }
+    await tx.gunlineCommand.deleteMany({
+      where: {
+        missionId: req.params.id,
+        firingPointId: targetFiringPointId,
+        firingUnitId: targetFiringUnitId,
+      },
+    });
+    await tx.operationalAlert.deleteMany({
+      where: {
+        missionId: req.params.id,
+        firingPointId: targetFiringPointId,
+        firingUnitId: targetFiringUnitId,
+      },
+    });
+    if (gunEvidenceDispatches.length) {
+      deletedGunEvidenceDispatchIds = gunEvidenceDispatches.map((dispatch) => dispatch.id);
+      await tx.missionRoundGunDispatch.deleteMany({ where: { id: { in: deletedGunEvidenceDispatchIds } } });
+    }
     deletedCounts = {
       ...deletedCounts,
       firingSheets: sheetIdsToDelete.length,
       missionFiringPointSetups: deletedSetupIds.length,
       metCorrectionRecords: finalDeleteMetIds.length,
+      missionFireEvents: deletedFireEventIds.length,
+      missionRoundGunDispatches: deletedGunEvidenceDispatchIds.length,
     };
 
     const remainingIssuedFireOrders = allSetups
       .filter((setup) => (
         String(setup.missionId) === String(req.params.id)
-        && (!targetFiringPointId || String(setup.firingPointId) !== targetFiringPointId)
+        && !setupMatchesExecution(setup, targetFiringUnitId, targetFiringPointId)
       ))
       .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
       .map(getSetupIssuedFireOrder)
       .filter(Boolean);
     const currentFireOrderPointId = getFireOrderFiringPointId(existing.fireOrder);
-    const shouldReplaceCurrentFireOrder = !targetFiringPointId
-      || fireOrderMatchesFiringPoint(existing.fireOrder, targetFiringPointId)
-      || (!currentFireOrderPointId && Boolean(targetFiringPointId));
+    const shouldReplaceCurrentFireOrder = fireOrderMatchesExecution(
+      existing.fireOrder,
+      targetFiringUnitId,
+      targetFiringPointId,
+    ) || (!currentFireOrderPointId && Boolean(targetFiringPointId));
     const nextFireOrder = shouldReplaceCurrentFireOrder
       ? remainingIssuedFireOrders[0] || null
       : existing.fireOrder || null;
-    const shouldDeleteMissionRounds = shouldReplaceCurrentFireOrder && !nextFireOrder;
-    if (shouldDeleteMissionRounds && missionRounds.length) {
-      deletedRoundIds = missionRounds.map((round) => round.id);
-      await tx.missionRound.deleteMany({ where: { id: { in: deletedRoundIds } } });
-    } else if (!shouldDeleteMissionRounds && missionRounds.length) {
-      warnings.push('ไม่ลบ Record of Fire: mission ยังมี Fire Order ของ FP อื่น หรือ Active FP ไม่ใช่ Fire Order ปัจจุบัน');
-    }
-    deletedCounts.rounds = deletedRoundIds.length;
+    deletedCounts.rounds = 0;
 
     return tx.fireMission.update({
       where: { id: req.params.id },
@@ -1010,11 +2851,19 @@ router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) =
       },
       include: missionInclude,
     });
-  });
+    });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    throw error;
+  }
 
   deletedSheetIds = [...new Set(deletedSheetIds)];
   deletedSetupIds = [...new Set(deletedSetupIds)];
   deletedRoundIds = [...new Set(deletedRoundIds)];
+  deletedFireEventIds = [...new Set(deletedFireEventIds)];
+  deletedGunEvidenceDispatchIds = [...new Set(deletedGunEvidenceDispatchIds)];
   deletedMetRecordIds = [...new Set(deletedMetRecordIds)];
   skippedMetRecordIds = [...new Set(skippedMetRecordIds)];
   warnings = [...new Set(warnings)];
@@ -1024,6 +2873,8 @@ router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) =
     deletedCounts,
     deletedFiringPointIds,
     deletedRoundIds,
+    deletedFireEventIds,
+    deletedGunEvidenceDispatchIds,
     deletedSheetIds,
     deletedSetupIds,
     deletedMetRecordIds,
@@ -1060,17 +2911,47 @@ router.delete('/:id/fire-order', requireRole('ADMIN', 'FDO'), async (req, res) =
 
 // Save mission setup / computed data
 router.put('/:id/computed', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
-  const { computedData, status } = req.body;
-  const updateData = { computedData };
-  if (status) updateData.status = status;
-
-  const mission = await prisma.fireMission.update({
+  const { computedData } = req.body;
+  const mission = await prisma.fireMission.findUnique({
     where: { id: req.params.id },
-    data: updateData,
+    include: { firingPointSetups: true },
+  });
+  if (!mission) return res.status(404).json({ error: 'Mission not found' });
+  let requestedContext = normalizeMissionRoundContext(req.body || {});
+  if (!hasMissionRoundContext(requestedContext)) {
+    const matchingSetups = mission.firingPointSetups.filter((setup) => (
+      hasMissionRoundContext(setup) && sameJsonValue(setup.computedData, computedData)
+    ));
+    if (matchingSetups.length === 1) requestedContext = normalizeMissionRoundContext(matchingSetups[0]);
+  }
+  let resolved;
+  try {
+    resolved = await assertOperationalExecutionAuthority(
+      prisma,
+      mission,
+      requestedContext,
+      req.user,
+      { requireIssued: false },
+    );
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
+  const setup = await prisma.missionFiringPointSetup.update({
+    where: { id: resolved.setup.id },
+    data: { computedData: computedData && typeof computedData === 'object' ? computedData : null },
   });
 
-  req.io.to(mission.scenarioId).emit('computation:done', { missionId: mission.id, computedData, status });
-  res.json(mission);
+  req.io.to(mission.scenarioId).emit('computation:done', {
+    missionId: mission.id,
+    firingUnitId: resolved.context.firingUnitId,
+    firingPointId: resolved.context.firingPointId,
+    computedData: setup.computedData,
+  });
+  res.json({
+    ...mission,
+    computedData: setup.computedData,
+    computationContext: resolved.context,
+  });
 });
 
 router.get('/:id/special-corrections', async (req, res) => {
@@ -1083,8 +2964,18 @@ router.get('/:id/special-corrections', async (req, res) => {
     });
     if (!mission) return res.status(404).json({ error: 'Mission not found' });
 
-    const where = { missionId: mission.id };
-    if (req.query.firingPointId) where.firingPointId = String(req.query.firingPointId);
+    const requestedContext = normalizeMissionRoundContext(req.query || {});
+    const hasPartialContext = Boolean(req.query.firingPointId || req.query.firingUnitId);
+    if (hasPartialContext && !hasMissionRoundContext(requestedContext)) {
+      throw Object.assign(new Error('ต้องระบุ firingUnitId และ firingPointId พร้อมกัน'), {
+        status: 400,
+        code: 'SPECIAL_CORRECTION_CONTEXT_REQUIRED',
+      });
+    }
+    const where = {
+      missionId: mission.id,
+      ...(hasMissionRoundContext(requestedContext) ? requestedContext : {}),
+    };
     if (req.query.specialMode) where.specialMode = String(req.query.specialMode);
     if (req.query.sourceKey) where.sourceKey = String(req.query.sourceKey);
     const batches = await prisma.specialCorrectionBatch.findMany({
@@ -1092,20 +2983,28 @@ router.get('/:id/special-corrections', async (req, res) => {
       include: specialCorrectionBatchInclude,
       orderBy: { savedAt: 'desc' },
     });
-    const applicationWhere = { missionId: mission.id };
-    if (req.query.firingPointId) applicationWhere.firingPointId = String(req.query.firingPointId);
-    const applied = await prisma.specialCorrectionApplication.findFirst({
-      where: applicationWhere,
-      include: { batch: { include: specialCorrectionBatchInclude } },
-      orderBy: { appliedAt: 'desc' },
-    });
+    const applied = hasMissionRoundContext(requestedContext)
+      ? await prisma.specialCorrectionApplication.findUnique({
+          where: {
+            missionId_firingPointId_firingUnitId: {
+              missionId: mission.id,
+              firingPointId: requestedContext.firingPointId,
+              firingUnitId: requestedContext.firingUnitId,
+            },
+          },
+          include: { batch: { include: specialCorrectionBatchInclude } },
+        })
+      : null;
     res.json({
       batches: batches.map(serializeSpecialCorrectionBatch),
       applied: applied ? { ...applied, batch: serializeSpecialCorrectionBatch(applied.batch) } : null,
     });
   } catch (error) {
     console.error('special correction list failed', error);
-    res.status(500).json({ error: 'โหลด Special Correction ไม่สำเร็จ' });
+    res.status(error.status || 500).json({
+      error: error.status ? error.message : 'โหลด Special Correction ไม่สำเร็จ',
+      code: error.code,
+    });
   }
 });
 
@@ -1113,7 +3012,7 @@ router.post('/:id/special-corrections/batches', requireRole('ADMIN', 'FDO', 'COM
   try {
     const mission = await prisma.fireMission.findUnique({
       where: { id: req.params.id },
-      select: { id: true, scenarioId: true },
+      select: { id: true, scenarioId: true, destinationFireStationId: true },
     });
     if (!mission) return res.status(404).json({ error: 'Mission not found' });
 
@@ -1125,6 +3024,10 @@ router.post('/:id/special-corrections/batches', requireRole('ADMIN', 'FDO', 'COM
     if (!Array.isArray(gunResults) || !gunResults.length) {
       return res.status(400).json({ error: 'ต้องมี gun results สำหรับ Special Correction' });
     }
+    const batchContext = await assertOperationalExecutionAuthority(prisma, mission, {
+      firingUnitId: batch.firingUnitId,
+      firingPointId: batch.firingPointId,
+    }, req.user, { requireIssued: false });
     const sourceMode = normalizeSpecialCorrectionSourceMode(batch.sourceMode || source.sourceMode);
     const metSubtype = normalizeSpecialCorrectionMetSubtype(batch.metSubtype || source.metSubtype);
     const sourceKey = batch.sourceKey || buildSpecialCorrectionSourceKey({
@@ -1140,8 +3043,8 @@ router.post('/:id/special-corrections/batches', requireRole('ADMIN', 'FDO', 'COM
         data: {
           scenarioId: mission.scenarioId,
           missionId: mission.id,
-          firingPointId: batch.firingPointId || null,
-          firingUnitId: batch.firingUnitId || null,
+          firingPointId: batchContext.context.firingPointId,
+          firingUnitId: batchContext.context.firingUnitId,
           specialMode: batch.specialMode || 'converge',
           sourceMode,
           sourceKey,
@@ -1197,12 +3100,31 @@ router.post('/:id/special-corrections/batches', requireRole('ADMIN', 'FDO', 'COM
       for (const item of gunResults) {
         let firingSheetId = item.firingSheetId || null;
         if (item.firingSheet) {
+          const specialFireOrder = {
+            ...(item.firingSheet.fireOrder || {}),
+            firingUnitId: item.firingSheet.fireOrder?.firingUnitId || batchContext.context.firingUnitId,
+            firingPointId: item.firingSheet.fireOrder?.firingPointId || batchContext.context.firingPointId,
+            specialCorrection: {
+              ...(item.firingSheet.fireOrder?.specialCorrection || {}),
+              batchId: newBatch.id,
+              gunNumber: Number(item.gunNumber || item.gun),
+              firingUnitId: batchContext.context.firingUnitId,
+              firingPointId: batchContext.context.firingPointId,
+            },
+          };
+          const sheetIdentity = getFiringSheetIdentity(mission.id, specialFireOrder);
+          if (!sheetIdentity) {
+            throw Object.assign(new Error('Special Firing Sheet ไม่มี Unit/FP context'), {
+              status: 409,
+              code: 'FIRING_SHEET_CONTEXT_REQUIRED',
+            });
+          }
           const sheet = await tx.firingSheet.create({
             data: {
-              missionId: mission.id,
+              ...sheetIdentity,
               name: item.firingSheet.name,
               cellValues: item.firingSheet.cellValues || {},
-              fireOrder: item.firingSheet.fireOrder || null,
+              fireOrder: specialFireOrder,
               dtg: item.firingSheet.dtg || null,
             },
           });
@@ -1233,7 +3155,10 @@ router.post('/:id/special-corrections/batches', requireRole('ADMIN', 'FDO', 'COM
     res.status(201).json(serializeSpecialCorrectionBatch(created));
   } catch (error) {
     console.error('special correction batch save failed', error);
-    res.status(500).json({ error: error.message || 'บันทึก Special Correction ไม่สำเร็จ' });
+    res.status(error.status || 500).json({
+      error: error.message || 'บันทึก Special Correction ไม่สำเร็จ',
+      code: error.code,
+    });
   }
 });
 
@@ -1241,7 +3166,7 @@ router.put('/:id/special-corrections/apply', requireRole('ADMIN', 'FDO', 'COMPUT
   try {
     const mission = await prisma.fireMission.findUnique({
       where: { id: req.params.id },
-      select: { id: true, scenarioId: true, computedData: true },
+      select: { id: true, scenarioId: true, destinationFireStationId: true },
     });
     if (!mission) return res.status(404).json({ error: 'Mission not found' });
     const batch = await prisma.specialCorrectionBatch.findUnique({
@@ -1251,32 +3176,52 @@ router.put('/:id/special-corrections/apply', requireRole('ADMIN', 'FDO', 'COMPUT
     if (!batch || batch.missionId !== mission.id) {
       return res.status(404).json({ error: 'ไม่พบ Special Correction batch ของ CFF นี้' });
     }
-    const firingPointId = req.body?.firingPointId || batch.firingPointId || null;
-    const applied = await prisma.$transaction(async (tx) => {
-      const existing = await tx.specialCorrectionApplication.findFirst({
-        where: {
-          missionId: mission.id,
-          firingPointId,
-        },
+    const requestedContext = normalizeMissionRoundContext({
+      firingPointId: req.body?.firingPointId || batch.firingPointId,
+      firingUnitId: req.body?.firingUnitId || batch.firingUnitId,
+    });
+    if (!hasMissionRoundContext(requestedContext)
+      || String(batch.firingPointId || '') !== requestedContext.firingPointId
+      || String(batch.firingUnitId || '') !== requestedContext.firingUnitId) {
+      return res.status(409).json({
+        error: 'Special Correction batch ไม่มี canonical Unit/FP context ที่ตรงกัน',
+        code: 'SPECIAL_CORRECTION_CONTEXT_MISMATCH',
       });
+    }
+    await assertOperationalExecutionAuthority(prisma, mission, requestedContext, req.user, { requireIssued: false });
+    const applied = await prisma.$transaction(async (tx) => {
       const applicationData = {
         scenarioId: mission.scenarioId,
         missionId: mission.id,
-        firingPointId,
+        firingPointId: requestedContext.firingPointId,
+        firingUnitId: requestedContext.firingUnitId,
         batchId: batch.id,
         appliedAt: new Date(),
       };
-      const application = existing
-        ? await tx.specialCorrectionApplication.update({
-            where: { id: existing.id },
-            data: applicationData,
-          })
-        : await tx.specialCorrectionApplication.create({ data: applicationData });
-      const baseComputedData = jsonObjectOrNull(mission.computedData) || {};
-      await tx.fireMission.update({
-        where: { id: mission.id },
+      const application = await tx.specialCorrectionApplication.upsert({
+        where: {
+          missionId_firingPointId_firingUnitId: {
+            missionId: mission.id,
+            firingPointId: requestedContext.firingPointId,
+            firingUnitId: requestedContext.firingUnitId,
+          },
+        },
+        create: applicationData,
+        update: applicationData,
+      });
+      const setup = await tx.missionFiringPointSetup.findUnique({
+        where: {
+          missionId_firingPointId_firingUnitId: {
+            missionId: mission.id,
+            firingPointId: requestedContext.firingPointId,
+            firingUnitId: requestedContext.firingUnitId,
+          },
+        },
+      });
+      const baseComputedData = jsonObjectOrNull(setup?.computedData) || {};
+      await tx.missionFiringPointSetup.update({
+        where: { id: setup.id },
         data: {
-          isSpecialCorrection: true,
           computedData: {
             ...baseComputedData,
             config: {
@@ -1285,7 +3230,8 @@ router.put('/:id/special-corrections/apply', requireRole('ADMIN', 'FDO', 'COMPUT
               specialCorrectionApplied: {
                 batchId: batch.id,
                 missionId: mission.id,
-                firingPointId,
+                firingPointId: requestedContext.firingPointId,
+                firingUnitId: requestedContext.firingUnitId,
                 specialMode: batch.specialMode,
                 sourceMode: batch.sourceMode,
                 sourceKey: batch.sourceKey,
@@ -1304,7 +3250,10 @@ router.put('/:id/special-corrections/apply', requireRole('ADMIN', 'FDO', 'COMPUT
     res.json({ ...applied, batch: serializeSpecialCorrectionBatch(applied.batch) });
   } catch (error) {
     console.error('special correction apply failed', error);
-    res.status(500).json({ error: error.message || 'Apply Special Correction ไม่สำเร็จ' });
+    res.status(error.status || 500).json({
+      error: error.message || 'Apply Special Correction ไม่สำเร็จ',
+      code: error.code,
+    });
   }
 });
 
@@ -1313,6 +3262,7 @@ router.put('/:id/firing-point-setups/:firingPointId', requireRole('ADMIN', 'FDO'
     const missionId = String(req.params.id);
     const firingPointId = String(req.params.firingPointId);
     const {
+      firingUnitId,
       computedData,
       computationSnapshot,
       controls,
@@ -1324,6 +3274,7 @@ router.put('/:id/firing-point-setups/:firingPointId', requireRole('ADMIN', 'FDO'
       select: {
         id: true,
         scenarioId: true,
+        destinationFireStationId: true,
         computedData: true,
       },
     });
@@ -1336,11 +3287,29 @@ router.put('/:id/firing-point-setups/:firingPointId', requireRole('ADMIN', 'FDO'
     if (!firingPoint || firingPoint.scenarioId !== mission.scenarioId) {
       return res.status(404).json({ error: 'Firing Point ไม่อยู่ใน scenario นี้' });
     }
+    const requestedFiringUnitId = getComputationFiringUnitId({
+      firingUnitId,
+      controls,
+      computationSnapshot,
+    });
+    const firingUnit = await resolveScenarioFiringUnit(
+      prisma,
+      mission.scenarioId,
+      requestedFiringUnitId,
+    );
+    if (!firingUnit) {
+      return res.status(409).json({
+        error: 'ต้องระบุ Firing Unit ของ Fire Mission Processing โดยตรง',
+        code: 'FIRING_SETUP_UNIT_REQUIRED',
+      });
+    }
+    await assertMissionFiringUnitAllowed(prisma, mission, firingUnit.id, req.user);
     const existingSetup = await prisma.missionFiringPointSetup.findUnique({
       where: {
-        missionId_firingPointId: {
+        missionId_firingPointId_firingUnitId: {
           missionId,
           firingPointId,
+          firingUnitId: firingUnit.id,
         },
       },
     });
@@ -1365,6 +3334,7 @@ router.put('/:id/firing-point-setups/:firingPointId', requireRole('ADMIN', 'FDO'
       const existingPrecisionSetup = await prisma.missionFiringPointSetup.findFirst({
         where: {
           missionId,
+          firingUnitId: firingUnit.id,
           isPrecisionRegistration: true,
           NOT: { firingPointId },
         },
@@ -1385,23 +3355,23 @@ router.put('/:id/firing-point-setups/:firingPointId', requireRole('ADMIN', 'FDO'
 
     const setup = await prisma.missionFiringPointSetup.upsert({
       where: {
-        missionId_firingPointId: {
+        missionId_firingPointId_firingUnitId: {
           missionId,
           firingPointId,
+          firingUnitId: firingUnit.id,
         },
       },
       create: {
         scenarioId: mission.scenarioId,
         missionId,
         firingPointId,
-        firingUnitId: firingPoint.firingUnitId,
+        firingUnitId: firingUnit.id,
         computedData: computedData && typeof computedData === 'object' ? computedData : null,
         computationSnapshot: computationSnapshot && typeof computationSnapshot === 'object' ? computationSnapshot : null,
         controls: nextControls,
         isPrecisionRegistration: precisionFlag,
       },
       update: {
-        firingUnitId: firingPoint.firingUnitId,
         computedData: computedData && typeof computedData === 'object' ? computedData : null,
         computationSnapshot: computationSnapshot && typeof computationSnapshot === 'object' ? computationSnapshot : null,
         controls: nextControls,
@@ -1413,7 +3383,10 @@ router.put('/:id/firing-point-setups/:firingPointId', requireRole('ADMIN', 'FDO'
     res.json(setup);
   } catch (error) {
     console.error('mission firing point setup save failed', error);
-    res.status(400).json({ error: 'บันทึก Fire Mission Processing setup ไม่ได้' });
+    res.status(error.status || 400).json({
+      error: error.status ? error.message : 'บันทึก Fire Mission Processing setup ไม่ได้',
+      code: error.code,
+    });
   }
 });
 
@@ -1422,19 +3395,41 @@ router.delete('/:id/firing-point-setups/:firingPointId', requireRole('ADMIN', 'F
     const missionId = String(req.params.id);
     const firingPointId = String(req.params.firingPointId);
 
-    const setup = await prisma.missionFiringPointSetup.findUnique({
+    const requestedFiringUnitId = String(req.query?.firingUnitId || req.body?.firingUnitId || '');
+    const candidates = await prisma.missionFiringPointSetup.findMany({
       where: {
-        missionId_firingPointId: {
-          missionId,
-          firingPointId,
-        },
+        missionId,
+        firingPointId,
+        ...(requestedFiringUnitId ? { firingUnitId: requestedFiringUnitId } : {}),
       },
       include: {
-        mission: { select: { id: true, scenarioId: true, computedData: true } },
+        mission: {
+          select: {
+            id: true,
+            scenarioId: true,
+            destinationFireStationId: true,
+            computedData: true,
+          },
+        },
         firingPoint: { select: { id: true, name: true } },
       },
+      take: 2,
     });
+    if (!requestedFiringUnitId && candidates.length > 1) {
+      return res.status(409).json({
+        error: 'FP นี้เชื่อมหลายหน่วยยิง ต้องระบุ firingUnitId',
+        code: 'FIRING_SETUP_EXECUTION_AMBIGUOUS',
+      });
+    }
+    const setup = candidates[0] || null;
     if (!setup) return res.status(404).json({ error: 'Fire Mission Processing link not found' });
+    if (!setup.firingUnitId) {
+      return res.status(409).json({
+        error: 'Fire Mission Processing link เดิมไม่มี Unit owner ที่แน่นอน',
+        code: 'FIRING_SETUP_EXECUTION_AMBIGUOUS',
+      });
+    }
+    await assertMissionFiringUnitAllowed(prisma, setup.mission, setup.firingUnitId, req.user);
 
     if (setup.isPrecisionRegistration) {
       return res.status(409).json({
@@ -1447,12 +3442,7 @@ router.delete('/:id/firing-point-setups/:firingPointId', requireRole('ADMIN', 'F
 
     await prisma.$transaction(async (tx) => {
       await tx.missionFiringPointSetup.delete({
-        where: {
-          missionId_firingPointId: {
-            missionId,
-            firingPointId,
-          },
-        },
+        where: { id: setup.id },
       });
 
       if (setup.mission.computedData?.config?.firingPointId && String(setup.mission.computedData.config.firingPointId) === firingPointId) {
@@ -1481,6 +3471,8 @@ router.put('/:id/firing-point-setups/:firingPointId/reassign', requireRole('ADMI
     const firingPointId = String(req.params.firingPointId);
     const {
       fromFiringPointId,
+      sourceFiringUnitId,
+      firingUnitId,
       computedData,
       computationSnapshot,
       controls,
@@ -1488,7 +3480,7 @@ router.put('/:id/firing-point-setups/:firingPointId/reassign', requireRole('ADMI
 
     const mission = await prisma.fireMission.findUnique({
       where: { id: missionId },
-      select: { id: true, scenarioId: true, computedData: true },
+      select: { id: true, scenarioId: true, destinationFireStationId: true, computedData: true },
     });
     if (!mission) return res.status(404).json({ error: 'Mission not found' });
 
@@ -1499,21 +3491,59 @@ router.put('/:id/firing-point-setups/:firingPointId/reassign', requireRole('ADMI
     if (!targetFiringPoint || targetFiringPoint.scenarioId !== mission.scenarioId) {
       return res.status(404).json({ error: 'Firing Point ไม่อยู่ใน scenario นี้' });
     }
+    const requestedFiringUnitId = getComputationFiringUnitId({
+      firingUnitId,
+      controls,
+      computationSnapshot,
+    });
+    const firingUnit = await resolveScenarioFiringUnit(
+      prisma,
+      mission.scenarioId,
+      requestedFiringUnitId,
+    );
+    if (!firingUnit) {
+      return res.status(409).json({
+        error: 'ต้องระบุ Firing Unit ปลายทางของ Reassign โดยตรง',
+        code: 'FIRING_SETUP_UNIT_REQUIRED',
+      });
+    }
+    await assertMissionFiringUnitAllowed(prisma, mission, firingUnit.id, req.user);
 
-    const existingPrecisionSetup = await prisma.missionFiringPointSetup.findFirst({
+    const existingPrecisionSetups = await prisma.missionFiringPointSetup.findMany({
       where: {
         missionId,
         isPrecisionRegistration: true,
         ...(fromFiringPointId ? { firingPointId: String(fromFiringPointId) } : {}),
+        ...(sourceFiringUnitId ? { firingUnitId: String(sourceFiringUnitId) } : {}),
       },
       orderBy: { updatedAt: 'desc' },
+      take: 2,
     });
+    if (!sourceFiringUnitId && existingPrecisionSetups.length > 1) {
+      return res.status(409).json({
+        error: 'Precision Registration link ต้นทางมีหลาย Unit ต้องระบุ sourceFiringUnitId',
+        code: 'PRECISION_REGISTRATION_SOURCE_AMBIGUOUS',
+      });
+    }
+    const existingPrecisionSetup = existingPrecisionSetups[0] || null;
     if (!existingPrecisionSetup) {
       return res.status(404).json({
         error: 'ไม่พบ Precision Registration link เดิมสำหรับ Reassign',
         code: 'PRECISION_REGISTRATION_LINK_NOT_FOUND',
       });
     }
+    if (!existingPrecisionSetup.firingUnitId) {
+      return res.status(409).json({
+        error: 'Precision Registration link เดิมไม่มี Unit owner ที่แน่นอน',
+        code: 'FIRING_SETUP_EXECUTION_AMBIGUOUS',
+      });
+    }
+    await assertMissionFiringUnitAllowed(
+      prisma,
+      mission,
+      existingPrecisionSetup.firingUnitId,
+      req.user,
+    );
 
     const incomingComputedData = jsonObjectOrNull(computedData);
     const nextComputedData = withComputedFiringPoint(incomingComputedData || existingPrecisionSetup.computedData || mission.computedData, firingPointId);
@@ -1524,6 +3554,7 @@ router.put('/:id/firing-point-setups/:firingPointId/reassign', requireRole('ADMI
       await tx.missionFiringPointSetup.deleteMany({
         where: {
           missionId,
+          firingUnitId: existingPrecisionSetup.firingUnitId,
           isPrecisionRegistration: true,
           NOT: { firingPointId: existingPrecisionSetup.firingPointId },
         },
@@ -1534,20 +3565,16 @@ router.put('/:id/firing-point-setups/:firingPointId/reassign', requireRole('ADMI
           where: {
             missionId,
             firingPointId,
+            firingUnitId: firingUnit.id,
           },
         });
       }
 
       const updatedSetup = await tx.missionFiringPointSetup.update({
-        where: {
-          missionId_firingPointId: {
-            missionId,
-            firingPointId: existingPrecisionSetup.firingPointId,
-          },
-        },
+        where: { id: existingPrecisionSetup.id },
         data: {
           firingPointId,
-          firingUnitId: targetFiringPoint.firingUnitId,
+          firingUnitId: firingUnit.id,
           computedData: nextComputedData,
           computationSnapshot: nextSnapshot,
           controls: nextControls,
@@ -1572,74 +3599,1700 @@ router.put('/:id/firing-point-setups/:firingPointId/reassign', requireRole('ADMI
     res.json(setup);
   } catch (error) {
     console.error('mission firing point setup reassign failed', error);
-    res.status(400).json({ error: 'ย้าย Fire Mission Processing link ไม่ได้' });
+    res.status(error.status || 400).json({
+      error: error.status ? error.message : 'ย้าย Fire Mission Processing link ไม่ได้',
+      code: error.code,
+    });
   }
+});
+
+function normalizeManualObservation(input = {}) {
+  const shotNumber = Number(input.shotNumber);
+  if (!Number.isInteger(shotNumber) || shotNumber < 1) {
+    throw Object.assign(new Error('เลขนัดผลการตรวจไม่ถูกต้อง'), { status: 400, code: 'INVALID_OBSERVATION_SHOT' });
+  }
+  const mode = String(input.mode || '').trim().toUpperCase() === 'TIME' ? 'TIME' : 'Q';
+  const shell = String(input.shell || '').trim() || null;
+  const fuze = String(input.fuze || (mode === 'TIME' ? 'TIME' : 'Q')).trim() || null;
+
+  if (mode === 'TIME') {
+    const burstHeightType = String(input.burstHeightType || '').trim();
+    if (!['อ', 'ท'].includes(burstHeightType)) {
+      throw Object.assign(new Error(`นัด ${shotNumber} ต้องเลือกแตกอากาศหรือกระทบแตก`), { status: 400, code: 'INVALID_TIME_OBSERVATION' });
+    }
+    const numericBurst = input.burstHeightValue === '' || input.burstHeightValue == null
+      ? null
+      : Number(input.burstHeightValue);
+    if (burstHeightType === 'อ' && !Number.isFinite(numericBurst)) {
+      throw Object.assign(new Error(`นัด ${shotNumber} ต้องใส่ค่า สกต.`), { status: 400, code: 'INVALID_TIME_OBSERVATION' });
+    }
+    return {
+      shotNumber, mode, shell, fuze: 'TIME', burstHeightType,
+      burstHeightValue: burstHeightType === 'อ' ? numericBurst : null,
+      observedDeflection: null, observedDeflectionSide: null,
+    };
+  }
+
+  const numericDeflection = Number(input.observedDeflection);
+  if (!Number.isFinite(numericDeflection) || numericDeflection < 0) {
+    throw Object.assign(new Error(`นัด ${shotNumber} ต้องใส่ผลการตรวจทางทิศเป็นเลขตั้งแต่ 0 ขึ้นไป`), { status: 400, code: 'INVALID_Q_OBSERVATION' });
+  }
+  const observedDeflectionSide = numericDeflection === 0
+    ? null
+    : String(input.observedDeflectionSide || '').trim();
+  if (numericDeflection > 0 && !['ซ้าย', 'ขวา'].includes(observedDeflectionSide)) {
+    throw Object.assign(new Error(`นัด ${shotNumber} ต้องเลือกซ้ายหรือขวา`), { status: 400, code: 'INVALID_Q_OBSERVATION' });
+  }
+  return {
+    shotNumber, mode, shell, fuze,
+    observedDeflection: numericDeflection,
+    observedDeflectionSide,
+    burstHeightType: null,
+    burstHeightValue: null,
+  };
+}
+
+function observationShotNumber(round = {}) {
+  const explicit = Number(round?.corrections?.observedShotNumber);
+  if (Number.isInteger(explicit) && explicit > 0) return explicit;
+  return explicitRoundNumbers(
+    round?.ammo?.roundLabel ?? round?.corrections?.roundLabel ?? round?.roundSeq,
+  )[0] || null;
+}
+
+const OBSERVER_CORRECTION_KEYS = [
+  'correctionDeflection',
+  'correctionRangeSide',
+  'correctionRange',
+  'correctionBurst',
+  'correctionBurstDirection',
+];
+const OBSERVER_EDITABLE_CORRECTION_KEYS = [
+  'fireType',
+  'recordKind',
+  'roundLabel',
+  'shotSpan',
+  ...OBSERVER_CORRECTION_KEYS,
+];
+const OBSERVER_EDITABLE_AMMO_KEYS = ['count', 'shell', 'fuze', 'roundLabel'];
+
+function normalizeObserverCorrectionFields(corrections = {}, shotNumber = null) {
+  const rawRange = corrections.correctionRange;
+  const correctionRange = rawRange === '' || rawRange == null ? null : Number(rawRange);
+  if (correctionRange != null && (!Number.isFinite(correctionRange) || correctionRange < 0)) {
+    throw Object.assign(new Error(`ผลการแก้ทางระยะนัด ${shotNumber || '—'} ไม่ถูกต้อง`), {
+      status: 400,
+      code: 'INVALID_CORRECTION_RANGE',
+    });
+  }
+  const correctionRangeSide = correctionRange > 0
+    ? String(corrections.correctionRangeSide || '').trim()
+    : null;
+  if (correctionRange > 0 && !['เพิ่ม', 'ลด'].includes(correctionRangeSide)) {
+    throw Object.assign(new Error(`นัด ${shotNumber || '—'} ต้องเลือกเพิ่มหรือลดทางระยะ`), {
+      status: 400,
+      code: 'INVALID_CORRECTION_RANGE_SIDE',
+    });
+  }
+  return {
+    correctionDeflection: corrections.correctionDeflection || null,
+    correctionRangeSide,
+    correctionRange,
+    correctionBurst: corrections.correctionBurst || null,
+    correctionBurstDirection: corrections.correctionBurst
+      ? (corrections.correctionBurstDirection || null)
+      : null,
+  };
+}
+
+function normalizeRoundInputForTimeFuzePolicy({
+  mission,
+  scopedRounds = [],
+  corrections = {},
+  ammo = {},
+  startShot,
+}) {
+  const correctionEntries = buildCorrectionShotEntries(
+    scopedRounds.filter(isGunEvidenceCorrectionRound),
+  );
+  const initialFuze = getInitialAdjustFuze(mission);
+  const recordKind = String(corrections?.recordKind || '').trim().toLowerCase();
+  if (recordKind === 'observation') {
+    const observedShot = Number(corrections?.observedShotNumber)
+      || Math.max(1, Number(startShot) - 1);
+    const sourceFuze = getCommandFuzeForShot(
+      correctionEntries,
+      observedShot,
+      initialFuze,
+    );
+    return {
+      corrections: normalizeObservationForFuze(corrections, sourceFuze),
+      ammo: { ...ammo, fuze: sourceFuze || ammo?.fuze || null },
+    };
+  }
+
+  const sourceFuze = getPreviousCommandFuze(correctionEntries, startShot, initialFuze);
+  const nextFuze = ammo?.fuze || sourceFuze;
+  return {
+    corrections: normalizeCorrectionForFuze(corrections, sourceFuze, nextFuze),
+    ammo,
+  };
+}
+
+function normalizeObserverRecordEvidenceResult(correctionInput = {}, observationInput = {}, shotNumber = null) {
+  const corrections = jsonObjectOrNull(correctionInput.corrections) || {};
+  const ammo = jsonObjectOrNull(correctionInput.ammo) || {};
+  const observationCorrections = jsonObjectOrNull(observationInput?.corrections) || {};
+  if (String(corrections.fireType || '').trim() !== RECORD_EVIDENCE_FIRE_TYPE) {
+    throw Object.assign(new Error('จบภารกิจพร้อมบันทึกได้เฉพาะโหมดคำนวณหลักฐานกะกำหนด'), {
+      status: 400,
+      code: 'EOM_REQUIRES_RECORD_EVIDENCE',
+    });
+  }
+  return {
+    fireType: RECORD_EVIDENCE_FIRE_TYPE,
+    sourceShotNumber: Number.isInteger(Number(shotNumber)) ? Number(shotNumber) : null,
+    observedShotNumber: Number.isInteger(Number(shotNumber)) ? Number(shotNumber) - 1 : null,
+    observedDeflection: observationCorrections.observedDeflection ?? observationCorrections.observerObservedDeflection ?? null,
+    observedDeflectionSide: observationCorrections.observedDeflectionSide
+      || observationCorrections.observerObservedDeflectionSide
+      || null,
+    observedRange: observationCorrections.observedRange ?? observationCorrections.observerObservedRange ?? null,
+    observedRangeSide: observationCorrections.observedRangeSide
+      || observationCorrections.observerObservedRangeSide
+      || null,
+    observedBurst: observationCorrections.observedBurst ?? observationCorrections.observerObservedBurst ?? null,
+    observedBurstDirection: observationCorrections.observedBurstDirection
+      || observationCorrections.observerObservedBurstDirection
+      || null,
+    ...normalizeObserverCorrectionFields(corrections, shotNumber),
+    shell: String(ammo.shell || '').trim() || null,
+    fuze: String(ammo.fuze || '').trim() || null,
+  };
+}
+
+function editableObserverRecordChanged(beforeRound = {}, afterDraft = {}) {
+  return OBSERVER_EDITABLE_CORRECTION_KEYS.some((key) => (
+    JSON.stringify(beforeRound?.corrections?.[key] ?? null)
+      !== JSON.stringify(afterDraft?.corrections?.[key] ?? null)
+  )) || OBSERVER_EDITABLE_AMMO_KEYS.some((key) => (
+    JSON.stringify(beforeRound?.ammo?.[key] ?? null)
+      !== JSON.stringify(afterDraft?.ammo?.[key] ?? null)
+  ));
+}
+
+function correctionAmendmentSnapshot(round = {}) {
+  return {
+    corrections: Object.fromEntries(
+      OBSERVER_EDITABLE_CORRECTION_KEYS.map((key) => [key, round?.corrections?.[key] ?? null]),
+    ),
+    ammo: Object.fromEntries(
+      OBSERVER_EDITABLE_AMMO_KEYS.map((key) => [key, round?.ammo?.[key] ?? null]),
+    ),
+  };
+}
+
+// Save manual observations for actual FIRE-confirmed shots without mutating correction records.
+router.put('/:id/observations', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO', 'OBSERVER'), async (req, res) => {
+  const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
+  if (!access.allowed) return;
+  const rawObservations = Array.isArray(req.body?.observations) ? req.body.observations : [];
+  if (!rawObservations.length || rawObservations.length > 4) {
+    return res.status(400).json({ error: 'เลือกผลการตรวจ 1 ถึง 4 นัด', code: 'INVALID_OBSERVATION_BATCH' });
+  }
+
+  let observations;
+  try {
+    observations = rawObservations.map(normalizeManualObservation);
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message, code: error.code });
+  }
+  if (new Set(observations.map((item) => item.shotNumber)).size !== observations.length) {
+    return res.status(400).json({ error: 'มีเลขนัดซ้ำในรายการผลการตรวจ', code: 'DUPLICATE_OBSERVATION_SHOT' });
+  }
+
+  let mission;
+  let savedRounds;
+  try {
+    ({ mission, savedRounds } = await prisma.$transaction(async (tx) => {
+      const currentMission = await tx.fireMission.findUnique({
+        where: { id: req.params.id },
+        include: {
+          rounds: { orderBy: { roundSeq: 'asc' } },
+          fireEvents: { orderBy: [{ shotNumber: 'asc' }, { firedAt: 'asc' }] },
+          firingPointSetups: { orderBy: { updatedAt: 'desc' } },
+        },
+      });
+      if (!currentMission) throw Object.assign(new Error('Mission not found'), { status: 404 });
+      if (!isAdjustFireMission(currentMission)) {
+        throw Object.assign(new Error('บันทึกผลการตรวจได้เฉพาะภารกิจ ADJUST FIRE'), { status: 409, code: 'NOT_ADJUST_FIRE' });
+      }
+
+      const observerSignal = isObserverUser(req)
+        ? buildCanonicalObserverFireSignal(currentMission, req.body || {})
+        : null;
+      const context = await validateRoundWriteContext(
+        tx,
+        currentMission,
+        isObserverUser(req)
+          ? observerSignal
+          : { firingPointId: req.body?.firingPointId, firingUnitId: req.body?.firingUnitId },
+      );
+      if (isObserverUser(req)) {
+        await assertCanonicalExecutionSetup(tx, currentMission, context);
+      } else {
+        await assertOperationalExecutionAuthority(tx, currentMission, context, req.user);
+      }
+      const confirmedShots = new Set(currentMission.fireEvents
+        .filter((event) => (
+          String(event.firingPointId || '') === context.firingPointId
+          && String(event.firingUnitId || '') === context.firingUnitId
+        ))
+        .map((event) => Number(event.shotNumber)));
+      const unconfirmed = observations.find((item) => !confirmedShots.has(item.shotNumber));
+      if (unconfirmed) {
+        throw Object.assign(new Error(`นัด ${unconfirmed.shotNumber} ยังไม่ได้ยืนยัน FIRE`), {
+          status: 409,
+          code: 'SHOT_NOT_FIRED',
+        });
+      }
+
+      const scopedRounds = scopeMissionRounds(currentMission.rounds || [], context);
+      const existingByShot = new Map(scopedRounds
+        .filter((round) => String(round?.corrections?.recordKind || '').trim().toLowerCase() === 'observation')
+        .map((round) => [observationShotNumber(round), round])
+        .filter(([shotNumber]) => Number.isInteger(shotNumber)));
+      let nextRoundSeq = scopedRounds.reduce((max, round) => Math.max(max, Number(round.roundSeq) || 0), 0) + 1;
+      const result = [];
+
+      for (const observation of observations) {
+        const existing = existingByShot.get(observation.shotNumber) || null;
+        const burstHeight = observation.burstHeightType === 'อ'
+          ? `อ ${observation.burstHeightValue}`
+          : observation.burstHeightType === 'ท' ? 'ท' : null;
+        const corrections = {
+          ...(existing?.corrections || {}),
+          recordKind: 'observation',
+          observedShotNumber: observation.shotNumber,
+          fireType: existing?.corrections?.fireType || 'ปรับการยิง',
+          observedDeflection: observation.observedDeflection,
+          observedDeflectionSide: observation.observedDeflectionSide,
+          observerObservedDeflection: observation.observedDeflection,
+          observerObservedDeflectionSide: observation.observedDeflectionSide,
+          burstHeightType: observation.burstHeightType,
+          burstHeightValue: observation.burstHeightValue,
+          burstHeight,
+          correctionDeflection: null,
+          correctionRangeSide: null,
+          correctionRange: null,
+          correctionBurst: null,
+          correctionBurstDirection: null,
+          roundLabel: String(observation.shotNumber),
+        };
+        const ammo = {
+          ...(existing?.ammo || {}),
+          count: 0,
+          shell: observation.shell || existing?.ammo?.shell || null,
+          fuze: observation.fuze || existing?.ammo?.fuze || null,
+          roundLabel: String(observation.shotNumber),
+        };
+        const saved = existing
+          ? await tx.missionRound.update({ where: { id: existing.id }, data: { corrections, ammo } })
+          : await tx.missionRound.create({
+            data: {
+              missionId: currentMission.id,
+              firingPointId: context.firingPointId,
+              firingUnitId: context.firingUnitId,
+              roundSeq: nextRoundSeq++,
+              corrections,
+              computed: null,
+              ammo,
+              gunDispatchRequired: false,
+            },
+          });
+        result.push(saved);
+      }
+      return { mission: currentMission, savedRounds: result };
+    }, { isolationLevel: 'Serializable' }));
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
+    if (error.code === 'P2034') {
+      return res.status(409).json({ error: 'ผลการตรวจถูกแก้พร้อมกัน กรุณาลองใหม่', code: 'OBSERVATION_CONFLICT' });
+    }
+    throw error;
+  }
+
+  req.io.to(mission.scenarioId).emit('round:updated', {
+    missionId: mission.id,
+    round: savedRounds[0],
+    rounds: savedRounds,
+    observationBatch: true,
+  });
+  res.locals.entityChange = {
+    scenarioId: mission.scenarioId,
+    entityType: 'round',
+    entityId: savedRounds[0]?.id || mission.id,
+    action: 'updated',
+  };
+  res.json({
+    observations: isObserverUser(req) ? savedRounds.map(publicObserverRound) : savedRounds,
+  });
+});
+
+// Observer saves the paired observation N-1 and correction N atomically. Normal
+// post-FIRE edits preserve Gun/FIRE evidence. Record-Evidence EOM and no-fire both
+// rewind the selected source shot/suffix; no-fire remains a calculation-only row.
+router.put('/:id/observer-records/:correctionShot', requireRole('OBSERVER'), async (req, res) => {
+  const correctionShot = Number(req.params.correctionShot);
+  if (!Number.isInteger(correctionShot) || correctionShot < 2) {
+    return res.status(400).json({ error: 'เลขนัดผลการแก้ไม่ถูกต้อง', code: 'INVALID_CORRECTION_SHOT' });
+  }
+  const observationInput = jsonObjectOrNull(req.body?.observation);
+  const correctionInput = jsonObjectOrNull(req.body?.correction);
+  const endOfMission = req.body?.endOfMission === true;
+  const noFire = req.body?.noFire === true;
+  const requestedRoundId = String(req.body?.roundId || '').trim();
+  if (!observationInput && !correctionInput) {
+    return res.status(400).json({ error: 'ไม่มีข้อมูลผลการตรวจหรือผลการแก้', code: 'EMPTY_OBSERVER_RECORD' });
+  }
+  if ((endOfMission || noFire) && String(correctionInput?.corrections?.fireType || '').trim() !== RECORD_EVIDENCE_FIRE_TYPE) {
+    return res.status(400).json({
+      error: `${endOfMission ? 'จบภารกิจ' : 'ไม่ยิง'} พร้อมบันทึกได้เฉพาะโหมดคำนวณหลักฐานกะกำหนด`,
+      code: endOfMission ? 'EOM_REQUIRES_RECORD_EVIDENCE' : 'NO_FIRE_REQUIRES_RECORD_EVIDENCE',
+    });
+  }
+
+  const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
+  if (!access.allowed) return;
+
+  let result;
+  const observerAlertId = randomUUID();
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      const mission = await tx.fireMission.findUnique({
+        where: { id: req.params.id },
+        include: {
+          rounds: { orderBy: { roundSeq: 'asc' } },
+          fireEvents: { orderBy: { shotNumber: 'asc' } },
+          firingPointSetups: { orderBy: { updatedAt: 'desc' } },
+        },
+      });
+      if (!mission) throw Object.assign(new Error('Mission not found'), { status: 404 });
+      if (!isObserverRecordMission(mission)) {
+        throw Object.assign(new Error('บันทึก Record ได้เฉพาะภารกิจ ADJUST FIRE หรือ FIRE FOR EFFECT'), { status: 409, code: 'OBSERVER_RECORD_MODE_NOT_SUPPORTED' });
+      }
+
+      const incomingFireType = String(correctionInput?.corrections?.fireType || '').trim();
+      if (isFireForEffectMission(mission) && correctionInput && incomingFireType !== 'ยิงซ้ำ') {
+        throw Object.assign(new Error('FIRE FOR EFFECT เลือกยิงต่อได้เฉพาะ ยิงซ้ำ หรือ จบภารกิจ'), {
+          status: 409,
+          code: 'FFE_ACTION_NOT_ALLOWED',
+        });
+      }
+
+      const fireSignal = buildCanonicalObserverFireSignal(mission, req.body || {});
+      const context = await validateRoundWriteContext(tx, mission, fireSignal);
+      const scopedRounds = scopeMissionRounds(mission.rounds || [], context)
+        .sort((left, right) => Number(left.roundSeq || 0) - Number(right.roundSeq || 0));
+      const observationShot = correctionShot - 1;
+      const observationFired = mission.fireEvents.some((event) => (
+        String(event.firingPointId || '') === context.firingPointId
+        && String(event.firingUnitId || '') === context.firingUnitId
+        && Number(event.shotNumber) === observationShot
+      ));
+      if (!observationFired && !endOfMission && !noFire) {
+        throw Object.assign(new Error(`นัด ${observationShot} ยังไม่ได้ยืนยัน FIRE`), {
+          status: 409,
+          code: 'SHOT_NOT_FIRED',
+        });
+      }
+
+      const initialShotCount = getObserverInitialShotCount(mission);
+      const correctionEntries = buildCorrectionShotEntries(
+        scopedRounds.filter(isGunEvidenceCorrectionRound),
+        { initialShotNumber: initialShotCount },
+      );
+      const initialAdjustFuze = getInitialAdjustFuze(mission);
+      const observationCommandFuze = getCommandFuzeForShot(
+        correctionEntries,
+        observationShot,
+        initialAdjustFuze,
+      );
+      const previousCommandFuze = getPreviousCommandFuze(
+        correctionEntries,
+        correctionShot,
+        initialAdjustFuze,
+      );
+      const correctionEntry = correctionEntries.find((entry) => (
+        correctionShot >= Number(entry.start) && correctionShot <= Number(entry.end)
+      )) || null;
+      const existingCorrection = correctionEntry?.round || null;
+      const existingNoFireRound = scopedRounds.find((round) => (
+        round?.corrections?.noFire === true
+        && (
+          (requestedRoundId && String(round.id) === requestedRoundId)
+          || (noFire && !requestedRoundId && Number(round?.corrections?.sourceShotNumber) === correctionShot)
+        )
+      )) || null;
+      const hasNoFireAtCorrectionShot = scopedRounds.some((round) => (
+        round?.corrections?.noFire === true
+        && Number(round?.corrections?.sourceShotNumber) === correctionShot
+      ));
+      const existingObservation = scopedRounds.find((round) => (
+        String(round?.corrections?.recordKind || '').trim().toLowerCase() === 'observation'
+        && observationShotNumber(round) === observationShot
+      )) || null;
+      const incomingCompletesPendingObservations = Boolean(
+        observationInput
+        && (fireSignal.pendingObservationShots || []).length > 0
+        && (fireSignal.pendingObservationShots || []).every((shotNumber) => Number(shotNumber) === observationShot)
+        && (!fireSignal.activeGroup || observationShot >= Number(fireSignal.activeGroup.end || 0))
+      );
+      const creatingNextCorrection = Boolean(correctionInput && !existingCorrection && !existingNoFireRound);
+      if (
+        creatingNextCorrection
+        && !fireSignal.canSubmitCorrection
+        && !incomingCompletesPendingObservations
+        && !hasNoFireAtCorrectionShot
+      ) {
+        throw Object.assign(new Error('ต้องบันทึกผลการตรวจของทุกนัดในชุดยิงให้ครบก่อนเลือกการยิงต่อ'), {
+          status: 409,
+          code: 'OBSERVATIONS_INCOMPLETE',
+        });
+      }
+      let nextRoundSeq = scopedRounds.reduce((max, round) => Math.max(max, Number(round.roundSeq) || 0), 0) + 1;
+      let observationRound = existingObservation;
+      let correctionRound = existingCorrection;
+      let amendedAfterFire = false;
+      let worksheetSyncRequired = false;
+      let eomRound = null;
+      let eomRounds = [];
+      let eomCreated = false;
+      let eomUpdated = false;
+      let eomScope = 'PAIR';
+      let massFireGroupIdValue = null;
+      let affectedEomContexts = [];
+      let gunEomAlerts = [];
+      let eomRecheck = null;
+      let eomDeletedRoundIds = [];
+      let massFireDeletedRoundIds = [];
+      let recordEvidenceResult = null;
+      let updatedMission = mission;
+      let effectiveScopedRounds = [...scopedRounds];
+      const changedRounds = [];
+
+      if (endOfMission || noFire) {
+        if (endOfMission) {
+          const recordEvidenceAmmo = jsonObjectOrNull(correctionInput?.ammo) || {};
+          const normalizedRecordEvidenceInput = {
+            ...correctionInput,
+            corrections: normalizeCorrectionForFuze(
+              jsonObjectOrNull(correctionInput?.corrections) || {},
+              previousCommandFuze,
+              recordEvidenceAmmo.fuze || previousCommandFuze,
+            ),
+            ammo: recordEvidenceAmmo,
+          };
+          const recordEvidenceObservationInput = observationInput || (existingObservation ? {
+            corrections: existingObservation.corrections,
+            ammo: existingObservation.ammo,
+          } : {});
+          recordEvidenceResult = normalizeObserverRecordEvidenceResult(
+            normalizedRecordEvidenceInput,
+            {
+              ...recordEvidenceObservationInput,
+              corrections: normalizeObservationForFuze(
+                jsonObjectOrNull(recordEvidenceObservationInput?.corrections) || {},
+                observationCommandFuze,
+              ),
+            },
+            correctionShot,
+          );
+        }
+        const nextCorrectionShot = getNextCorrectionShotStart(scopedRounds, {
+          initialShotNumber: initialShotCount,
+        });
+        if (!existingCorrection && !existingNoFireRound && correctionShot !== nextCorrectionShot) {
+          throw Object.assign(new Error(`${endOfMission ? 'จบภารกิจ' : 'ไม่ยิง'} ต้องทำจาก Record ถัดไป นัด ${nextCorrectionShot}`), {
+            status: 409,
+            code: 'EOM_CORRECTION_SHOT_SEQUENCE_MISMATCH',
+          });
+        }
+        if (existingCorrection) {
+          eomRecheck = await rewindGunEvidenceSuffixState({
+            tx,
+            missionId: mission.id,
+            rounds: scopedRounds,
+            fromShotNumber: correctionShot,
+            firingPointId: context.firingPointId,
+            firingUnitId: context.firingUnitId,
+          });
+
+          const affectedCorrectionIds = correctionEntries
+            .filter((entry) => Number(entry.end) >= correctionShot)
+            .map((entry) => String(entry.round.id));
+          const deletedObservationIds = scopedRounds
+            .filter((round) => String(round?.corrections?.recordKind || '').trim().toLowerCase() === 'observation')
+            .filter((round) => Number(observationShotNumber(round) || 0) >= correctionShot)
+            .map((round) => String(round.id));
+          const prefixCount = Math.max(0, correctionShot - Number(correctionEntry.start));
+          let retainedPrefixRound = null;
+          if (prefixCount > 0) {
+            const [prefixDraft] = splitMissionRoundDraft({
+              corrections: existingCorrection.corrections || {},
+              computed: existingCorrection.computed,
+              ammo: { ...(existingCorrection.ammo || {}), count: prefixCount },
+              startShot: correctionEntry.start,
+            });
+            retainedPrefixRound = await tx.missionRound.update({
+              where: { id: existingCorrection.id },
+              data: {
+                corrections: prefixDraft.corrections,
+                computed: prefixDraft.computed,
+                ammo: prefixDraft.ammo,
+              },
+            });
+            changedRounds.push(retainedPrefixRound);
+            correctionRound = retainedPrefixRound;
+          } else {
+            correctionRound = null;
+          }
+
+          eomDeletedRoundIds = [...new Set([
+            ...affectedCorrectionIds.filter((id) => id !== String(retainedPrefixRound?.id || '')),
+            ...deletedObservationIds,
+          ])];
+          if (eomDeletedRoundIds.length) {
+            await tx.missionRound.deleteMany({ where: { id: { in: eomDeletedRoundIds } } });
+          }
+          effectiveScopedRounds = scopedRounds
+            .filter((round) => !eomDeletedRoundIds.includes(String(round.id)))
+            .map((round) => (
+              retainedPrefixRound && String(round.id) === String(retainedPrefixRound.id)
+                ? retainedPrefixRound
+                : round
+            ));
+        }
+      }
+
+      if (observationInput) {
+        const rawIncomingCorrections = jsonObjectOrNull(observationInput.corrections) || {};
+        const incomingCorrections = normalizeObservationForFuze(
+          rawIncomingCorrections,
+          observationCommandFuze,
+        );
+        const incomingAmmo = jsonObjectOrNull(observationInput.ammo) || {};
+        const nextObservationCorrections = {
+          ...(existingObservation?.corrections || {}),
+          ...incomingCorrections,
+          recordKind: 'observation',
+          observedShotNumber: observationShot,
+          correctionDeflection: null,
+          correctionRangeSide: null,
+          correctionRange: null,
+          correctionBurst: null,
+          correctionBurstDirection: null,
+          roundLabel: String(observationShot),
+        };
+        delete nextObservationCorrections.shotSpan;
+        const nextObservationAmmo = {
+          ...(existingObservation?.ammo || {}),
+          ...incomingAmmo,
+          count: 0,
+          fuze: observationCommandFuze || incomingAmmo.fuze || existingObservation?.ammo?.fuze || null,
+          roundLabel: String(observationShot),
+        };
+        observationRound = existingObservation
+          ? await tx.missionRound.update({
+            where: { id: existingObservation.id },
+            data: { corrections: nextObservationCorrections, computed: existingObservation.computed, ammo: nextObservationAmmo },
+          })
+          : await tx.missionRound.create({
+            data: {
+              missionId: mission.id,
+              firingPointId: context.firingPointId,
+              firingUnitId: context.firingUnitId,
+              roundSeq: nextRoundSeq++,
+              corrections: nextObservationCorrections,
+              computed: null,
+              ammo: nextObservationAmmo,
+              gunDispatchRequired: false,
+            },
+          });
+        changedRounds.push(observationRound);
+      }
+
+      if (correctionInput && noFire) {
+        const incomingAmmo = jsonObjectOrNull(correctionInput.ammo) || {};
+        const incomingCorrections = normalizeCorrectionForFuze(
+          jsonObjectOrNull(correctionInput.corrections) || {},
+          previousCommandFuze,
+          incomingAmmo.fuze || existingNoFireRound?.ammo?.fuze || previousCommandFuze,
+        );
+        const normalizedFields = normalizeObserverCorrectionFields(incomingCorrections, correctionShot);
+        const noFireCorrections = {
+          ...(existingNoFireRound?.corrections || {}),
+          ...incomingCorrections,
+          ...normalizedFields,
+          recordKind: 'correction',
+          noFire: true,
+          sourceShotNumber: correctionShot,
+          roundLabel: null,
+        };
+        delete noFireCorrections.shotSpan;
+        const noFireAmmo = {
+          ...(existingNoFireRound?.ammo || {}),
+          ...incomingAmmo,
+          count: 0,
+          roundLabel: null,
+        };
+        correctionRound = existingNoFireRound
+          ? await tx.missionRound.update({
+            where: { id: existingNoFireRound.id },
+            data: {
+              corrections: noFireCorrections,
+              computed: existingNoFireRound.computed,
+              ammo: noFireAmmo,
+              gunDispatchRequired: false,
+            },
+          })
+          : await tx.missionRound.create({
+            data: {
+              missionId: mission.id,
+              firingPointId: context.firingPointId,
+              firingUnitId: context.firingUnitId,
+              roundSeq: nextRoundSeq++,
+              corrections: noFireCorrections,
+              computed: null,
+              ammo: noFireAmmo,
+              gunDispatchRequired: false,
+            },
+          });
+        changedRounds.push(correctionRound);
+        worksheetSyncRequired = true;
+      }
+
+      if (correctionInput && !endOfMission && !noFire) {
+        const incomingAmmo = jsonObjectOrNull(correctionInput.ammo) || {};
+        const incomingCorrections = normalizeCorrectionForFuze(
+          jsonObjectOrNull(correctionInput.corrections) || {},
+          previousCommandFuze,
+          incomingAmmo.fuze || existingCorrection?.ammo?.fuze || previousCommandFuze,
+        );
+        const normalizedFields = normalizeObserverCorrectionFields(incomingCorrections, correctionShot);
+        if (existingCorrection) {
+          const correctionStarted = mission.fireEvents.some((event) => (
+            String(event.firingPointId || '') === context.firingPointId
+            && String(event.firingUnitId || '') === context.firingUnitId
+            && Number(event.shotNumber) >= Number(correctionEntry.start)
+            && Number(event.shotNumber) <= Number(correctionEntry.end)
+          ));
+          const [normalizedDraft] = splitMissionRoundDraft({
+            corrections: {
+              ...(existingCorrection.corrections || {}),
+              fireType: incomingCorrections.fireType
+                || existingCorrection?.corrections?.fireType
+                || 'ปรับการยิง',
+              ...normalizedFields,
+              recordKind: 'correction',
+            },
+            computed: existingCorrection.computed,
+            ammo: {
+              ...(existingCorrection.ammo || {}),
+              count: incomingAmmo.count ?? existingCorrection?.ammo?.count ?? 1,
+              shell: incomingAmmo.shell ?? existingCorrection?.ammo?.shell ?? null,
+              fuze: incomingAmmo.fuze ?? existingCorrection?.ammo?.fuze ?? null,
+            },
+            startShot: correctionEntry.start,
+          });
+          const changed = editableObserverRecordChanged(existingCorrection, normalizedDraft);
+          if (changed) {
+            const nextCorrections = {
+              ...normalizedDraft.corrections,
+            };
+            if (correctionStarted) {
+              amendedAfterFire = true;
+              nextCorrections.postFireAmendment = {
+                revision: Math.max(0, Number(existingCorrection?.corrections?.postFireAmendment?.revision) || 0) + 1,
+                amendedAt: new Date().toISOString(),
+                amendedByUserId: req.user.id,
+                amendedByRole: req.user.role,
+                previous: correctionAmendmentSnapshot(existingCorrection),
+              };
+            }
+            correctionRound = await tx.missionRound.update({
+              where: { id: existingCorrection.id },
+              data: {
+                corrections: nextCorrections,
+                computed: existingCorrection.computed,
+                ammo: normalizedDraft.ammo,
+              },
+            });
+            changedRounds.push(correctionRound);
+            worksheetSyncRequired = true;
+          }
+        } else if (existingNoFireRound) {
+          const nextCorrections = {
+            ...(existingNoFireRound.corrections || {}),
+            ...incomingCorrections,
+            ...normalizedFields,
+            recordKind: 'correction',
+          };
+          delete nextCorrections.noFire;
+          delete nextCorrections.sourceShotNumber;
+          const [draft] = splitMissionRoundDraft({
+            corrections: nextCorrections,
+            computed: existingNoFireRound.computed,
+            ammo: {
+              ...(existingNoFireRound.ammo || {}),
+              ...incomingAmmo,
+              count: incomingAmmo.count ?? 1,
+            },
+            startShot: correctionShot,
+          });
+          correctionRound = await tx.missionRound.update({
+            where: { id: existingNoFireRound.id },
+            data: {
+              corrections: draft.corrections,
+              computed: draft.computed,
+              ammo: draft.ammo,
+              gunDispatchRequired: true,
+            },
+          });
+          changedRounds.push(correctionRound);
+          worksheetSyncRequired = true;
+        } else {
+          const nextCorrectionShot = getNextCorrectionShotStart(scopedRounds, {
+            initialShotNumber: initialShotCount,
+          });
+          if (correctionShot !== nextCorrectionShot) {
+            throw Object.assign(new Error(`ผลการแก้ใหม่ต้องเริ่มที่นัด ${nextCorrectionShot}`), {
+              status: 409,
+              code: 'CORRECTION_SHOT_SEQUENCE_MISMATCH',
+            });
+          }
+          const [draft] = splitMissionRoundDraft({
+            corrections: {
+              ...incomingCorrections,
+              ...normalizedFields,
+              recordKind: 'correction',
+            },
+            computed: null,
+            ammo: incomingAmmo,
+            startShot: correctionShot,
+          });
+          correctionRound = await tx.missionRound.create({
+            data: {
+              missionId: mission.id,
+              firingPointId: context.firingPointId,
+              firingUnitId: context.firingUnitId,
+              roundSeq: nextRoundSeq++,
+              corrections: draft.corrections,
+              computed: null,
+              ammo: draft.ammo,
+            },
+          });
+          changedRounds.push(correctionRound);
+          worksheetSyncRequired = true;
+        }
+      }
+
+      if (correctionInput && !endOfMission && correctionRound) {
+        const paired = await syncMassFireRepeatPair(tx, {
+          mission,
+          previousRound: existingCorrection || existingNoFireRound,
+          sourceRound: correctionRound,
+        });
+        correctionRound = paired.sourceRound;
+        const changedSourceIndex = changedRounds.findIndex((round) => String(round?.id) === String(correctionRound?.id));
+        if (changedSourceIndex >= 0) changedRounds[changedSourceIndex] = correctionRound;
+        else if (paired.worksheetSyncRequired) changedRounds.push(correctionRound);
+        if (paired.companionRound) changedRounds.push(paired.companionRound);
+        massFireDeletedRoundIds = paired.deletedRoundIds;
+        worksheetSyncRequired = worksheetSyncRequired || paired.worksheetSyncRequired;
+      }
+
+      if (endOfMission) {
+        const finalized = await finalizeEndOfMissionInTransaction(tx, mission, context, [
+          ...effectiveScopedRounds,
+          observationRound,
+          correctionRound,
+        ].filter(Boolean), { recordEvidenceResult, excludedRoundIds: eomDeletedRoundIds });
+        updatedMission = finalized.mission;
+        eomRound = finalized.eomRound;
+        eomCreated = finalized.eomCreated;
+        eomUpdated = finalized.eomUpdated;
+        eomScope = finalized.eomScope;
+        massFireGroupIdValue = finalized.massFireGroupId;
+        affectedEomContexts = finalized.affectedEomContexts;
+        eomRounds = finalized.eomRounds;
+        if (eomCreated || eomUpdated) {
+          changedRounds.push(...finalized.changedEomResults.map((item) => item.eomRound));
+          gunEomAlerts = await createLifecycleGunEndOfMissionAlerts(tx, {
+            mission: updatedMission,
+            eomResults: finalized.changedEomResults,
+          });
+        }
+        worksheetSyncRequired = true;
+      }
+
+      if (noFire) {
+        updatedMission = await tx.fireMission.findUnique({
+          where: { id: mission.id },
+          include: missionInclude,
+        });
+      }
+
+      const alertType = observerRecordAlertType({
+        correctionInput,
+        endOfMission,
+        noFire,
+        amendedAfterFire,
+      });
+      const alertDetails = [];
+      if (observationInput) alertDetails.push(`ผลการตรวจนัด ${observationShot}`);
+      if (correctionInput) alertDetails.push(`ผลการแก้นัด ${correctionShot}`);
+      const observerAlert = alertType === 'OBSERVATION_SAVED' ? null : await createObserverMissionAlert(tx, {
+        id: observerAlertId,
+        mission: updatedMission,
+        sourceUserId: req.user.id,
+        eventType: alertType,
+        detail: alertDetails.join(' · '),
+        shotNumbers: correctionShot ? [correctionShot] : [],
+      });
+
+      return {
+        mission: updatedMission,
+        observationRound,
+        correctionRound,
+        eomRound,
+        eomRounds,
+        eomCreated,
+        eomUpdated,
+        eomScope,
+        massFireGroupId: massFireGroupIdValue,
+        affectedEomContexts,
+        eomRecheck,
+        eomDeletedRoundIds,
+        massFireDeletedRoundIds,
+        changedRounds,
+        amendedAfterFire,
+        worksheetSyncRequired,
+        observerAlert,
+        gunEomAlerts,
+      };
+    }, { isolationLevel: 'Serializable' });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
+    if (error.code === 'P2034') {
+      return res.status(409).json({ error: 'Record ถูกแก้พร้อมกัน กรุณาลองใหม่', code: 'OBSERVER_RECORD_CONFLICT' });
+    }
+    throw error;
+  }
+
+  req.io.to(result.mission.scenarioId).emit('round:updated', {
+    eventId: randomUUID(),
+    scenarioId: result.mission.scenarioId,
+    missionId: result.mission.id,
+    round: result.changedRounds[0] || result.correctionRound || result.observationRound,
+    rounds: result.changedRounds,
+    worksheetSyncRequired: result.worksheetSyncRequired,
+    amendedAfterFire: result.amendedAfterFire,
+    deletedRoundIds: [...new Set([
+      ...(result.eomDeletedRoundIds || []),
+      ...(result.massFireDeletedRoundIds || []),
+    ])],
+    deletedFireEventIds: result.eomRecheck?.invalidatedFireEventIds || [],
+    deletedDispatchIds: result.eomRecheck?.invalidatedDispatchIds || [],
+    eomScope: result.eomScope,
+    massFireGroupId: result.massFireGroupId,
+    affectedEomContexts: result.affectedEomContexts,
+  });
+  if (result.observerAlert) await emitObserverMissionAlert(prisma, req.io, result.observerAlert);
+  await Promise.all((result.gunEomAlerts || [])
+    .filter((item) => item.changed)
+    .map((item) => emitOperationalAlert(req.io, prisma, item.alert)));
+  (result.eomRecheck?.updatedCommands || []).forEach((command) => gunlineRoutes.broadcastGunlineCommand(command));
+  if (endOfMission) {
+    req.io.to(result.mission.scenarioId).emit('mission:status', {
+      missionId: result.mission.id,
+      status: result.mission.status,
+      mission: result.mission,
+      worksheetSyncRequired: true,
+      eomScope: result.eomScope,
+      massFireGroupId: result.massFireGroupId,
+      affectedEomContexts: result.affectedEomContexts,
+    });
+  }
+  res.locals.entityChange = {
+    scenarioId: result.mission.scenarioId,
+    entityType: 'round',
+    entityId: result.correctionRound?.id || result.observationRound?.id || result.mission.id,
+    action: noFire ? 'marked-no-fire' : result.amendedAfterFire ? 'amended-after-fire' : 'updated',
+  };
+  res.json({
+    observationRound: result.observationRound ? publicObserverRound(result.observationRound) : null,
+    correctionRound: result.correctionRound ? publicObserverRound(result.correctionRound) : null,
+    eomRound: result.eomRound ? publicObserverRound(result.eomRound) : null,
+    eomRounds: (result.eomRounds || []).map(publicObserverRound),
+    eomScope: result.eomScope,
+    massFireGroupId: result.massFireGroupId,
+    affectedEomContexts: result.affectedEomContexts,
+    status: result.mission.status,
+    noFire,
+    amendedAfterFire: result.amendedAfterFire,
+    worksheetSyncRequired: result.worksheetSyncRequired,
+    deletedRoundIds: result.eomDeletedRoundIds,
+    deletedFireEventIds: result.eomRecheck?.invalidatedFireEventIds || [],
+  });
 });
 
 // Add adjustment round
 router.post('/:id/rounds', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO', 'OBSERVER'), async (req, res) => {
-  const { corrections, computed, ammo } = req.body;
-  const access = await ensureObserverMissionOwnership(prisma, req, res, req.params.id);
+  const { corrections, computed, ammo, firingPointId, firingUnitId } = req.body;
+  const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
   if (!access.allowed) return;
-  const mission = await prisma.fireMission.findUnique({ where: { id: req.params.id }, select: { scenarioId: true } });
-  if (!mission) return res.status(404).json({ error: 'Mission not found' });
-  const lastRound = await prisma.missionRound.findFirst({
-    where: { missionId: req.params.id }, orderBy: { roundSeq: 'desc' },
-  });
-  const roundSeq = (lastRound?.roundSeq ?? 0) + 1;
+  let mission;
+  let rounds;
+  let observerAlert;
+  let roundCreateResult;
+  const observerAlertId = isObserverUser(req) ? randomUUID() : null;
+  try {
+    roundCreateResult = await prisma.$transaction(async (tx) => {
+      const currentMission = await tx.fireMission.findUnique({
+        where: { id: req.params.id },
+        include: {
+          rounds: { orderBy: { roundSeq: 'asc' } },
+          firingPointSetups: { orderBy: { updatedAt: 'desc' } },
+          fireEvents: {
+            include: {
+              firingUnit: { select: { id: true, callSign: true, unitName: true, shortName: true } },
+              firingPoint: { select: { id: true, name: true } },
+            },
+            orderBy: [{ shotNumber: 'desc' }, { firedAt: 'desc' }],
+          },
+        },
+      });
+      if (!currentMission) throw Object.assign(new Error('Mission not found'), { status: 404 });
+      let observerFireSignal = null;
+      if (isObserverUser(req) && isFireForEffectMission(currentMission)) {
+        throw Object.assign(new Error('FIRE FOR EFFECT ต้องบันทึกผ่านขั้นผลการตรวจและการยิงต่อ'), {
+          status: 409,
+          code: 'FFE_SEQUENTIAL_RECORD_REQUIRED',
+        });
+      }
+      if (isObserverUser(req) && isAdjustFireMission(currentMission)) {
+        observerFireSignal = buildCanonicalObserverFireSignal(currentMission, req.body || {});
+        const incomingRecordKind = String(corrections?.recordKind || '').trim().toLowerCase();
+        const savingObservation = incomingRecordKind === 'observation';
+        const allowed = savingObservation
+          ? observerFireSignal.canSubmitObservation
+          : observerFireSignal.canSubmitCorrection;
+        if (!allowed) {
+          throw Object.assign(new Error(observerFireSignal.waitingReason || 'รอสัญญาณ FIRE ก่อนบันทึกการปรับแก้'), {
+            status: 409,
+            code: 'WAITING_FOR_FIRE',
+            fireSignal: observerFireSignal,
+          });
+        }
+      }
+      const context = await validateRoundWriteContext(tx, currentMission, isObserverUser(req)
+        ? observerFireSignal
+        : { firingPointId, firingUnitId });
+      if (isObserverUser(req)) {
+        await assertCanonicalExecutionSetup(tx, currentMission, context);
+      } else {
+        await assertOperationalExecutionAuthority(tx, currentMission, context, req.user);
+      }
+      const scopedRounds = scopeMissionRounds(currentMission.rounds, context)
+        .sort((left, right) => Number(left.roundSeq || 0) - Number(right.roundSeq || 0));
+      const lastRound = scopedRounds[scopedRounds.length - 1] || null;
+      const startRoundSeq = (lastRound?.roundSeq ?? 0) + 1;
+      const startShot = getNextCorrectionShotStart(scopedRounds);
+      const normalizedInput = normalizeRoundInputForTimeFuzePolicy({
+        mission: currentMission,
+        scopedRounds,
+        corrections: corrections || {},
+        ammo: ammo || {},
+        startShot,
+      });
+      const drafts = splitMissionRoundDraft({
+        corrections: normalizedInput.corrections,
+        computed,
+        ammo: normalizedInput.ammo,
+        startShot,
+      });
+      const isEndOfMissionDraft = String(drafts[0]?.corrections?.fireType || '').trim() === END_OF_MISSION_FIRE_TYPE;
+      if (isEndOfMissionDraft) {
+        if (!['ADMIN', 'FDO', 'COMPUTER', 'OBSERVER'].includes(String(req.user?.role || '').toUpperCase())) {
+          throw Object.assign(new Error('ไม่มีสิทธิ์จบภารกิจ'), { status: 403, code: 'EOM_FORBIDDEN' });
+        }
+        const finalized = await finalizeEndOfMissionInTransaction(tx, currentMission, context, currentMission.rounds || [], {
+          triggerCorrections: drafts[0].corrections,
+          triggerAmmo: drafts[0].ammo,
+          triggerComputed: isObserverUser(req) ? null : drafts[0].computed,
+        });
+        const alerts = await createLifecycleGunEndOfMissionAlerts(tx, {
+          mission: finalized.mission,
+          eomResults: finalized.changedEomResults,
+        });
+        const alert = observerAlertId ? await createObserverMissionAlert(tx, {
+          id: observerAlertId,
+          mission: finalized.mission,
+          sourceUserId: req.user.id,
+          eventType: 'END_OF_MISSION',
+          detail: `บันทึก Record จบภารกิจ`,
+          shotNumbers: [startShot],
+        }) : null;
+        return {
+          mission: finalized.mission,
+          rounds: [
+            finalized.eomRound,
+            ...finalized.eomRounds.filter((round) => String(round.id) !== String(finalized.eomRound?.id)),
+          ].filter(Boolean),
+          observerAlert: alert,
+          gunEomAlerts: alerts,
+          eom: finalized,
+        };
+      }
+      const createdRounds = [];
+      for (let index = 0; index < drafts.length; index += 1) {
+        const draft = drafts[index];
+        createdRounds.push(await tx.missionRound.create({
+          data: {
+            missionId: req.params.id,
+            firingPointId: context.firingPointId,
+            firingUnitId: context.firingUnitId,
+            roundSeq: startRoundSeq + index,
+            corrections: draft.corrections,
+            computed: isObserverUser(req) ? undefined : draft.computed,
+            ammo: draft.ammo,
+          },
+        }));
+      }
+      let worksheetSyncRequired = false;
+      const pairedRounds = [];
+      for (let index = 0; index < createdRounds.length; index += 1) {
+        const paired = await syncMassFireRepeatPair(tx, {
+          mission: currentMission,
+          sourceRound: createdRounds[index],
+        });
+        createdRounds[index] = paired.sourceRound;
+        if (paired.companionRound) pairedRounds.push(paired.companionRound);
+        worksheetSyncRequired = worksheetSyncRequired || paired.worksheetSyncRequired;
+      }
+      createdRounds.push(...pairedRounds);
+      const alertType = observerRecordAlertType({ correctionInput: { corrections } });
+      const alert = observerAlertId && alertType !== 'OBSERVATION_SAVED' ? await createObserverMissionAlert(tx, {
+        id: observerAlertId,
+        mission: currentMission,
+        sourceUserId: req.user.id,
+        eventType: alertType,
+        detail: `บันทึก Record ${createdRounds.length} รายการ`,
+        shotNumbers: [startShot],
+      }) : null;
+      return {
+        mission: currentMission,
+        rounds: createdRounds,
+        observerAlert: alert,
+        gunEomAlerts: [],
+        eom: null,
+        worksheetSyncRequired,
+      };
+    }, { isolationLevel: 'Serializable' });
+    ({ mission, rounds, observerAlert } = roundCreateResult);
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({ error: error.message, code: error.code, fireSignal: error.fireSignal });
+    }
+    if (error.code === 'P2034' && isObserverUser(req)) {
+      return res.status(409).json({ error: 'สถานะ FIRE เปลี่ยนแล้ว กรุณาลองใหม่', code: 'FIRE_GATE_CHANGED' });
+    }
+    throw error;
+  }
 
-  const round = await prisma.missionRound.create({
-    data: { missionId: req.params.id, roundSeq, corrections, computed, ammo },
+  req.io.to(mission.scenarioId).emit('round:added', {
+    missionId: req.params.id,
+    round: rounds[0],
+    rounds,
+    worksheetSyncRequired: Boolean(roundCreateResult.worksheetSyncRequired || roundCreateResult.eom),
+    ...(roundCreateResult.eom ? {
+      worksheetSyncRequired: true,
+      eomScope: roundCreateResult.eom.eomScope,
+      massFireGroupId: roundCreateResult.eom.massFireGroupId,
+      affectedEomContexts: roundCreateResult.eom.affectedEomContexts,
+    } : {}),
   });
-
-  req.io.to(mission.scenarioId).emit('round:added', { missionId: req.params.id, round });
-  res.status(201).json(round);
+  if (observerAlert) await emitObserverMissionAlert(prisma, req.io, observerAlert);
+  await Promise.all((roundCreateResult.gunEomAlerts || [])
+    .filter((item) => item.changed)
+    .map((item) => emitOperationalAlert(req.io, prisma, item.alert)));
+  if (roundCreateResult.eom) {
+    req.io.to(mission.scenarioId).emit('mission:status', {
+      missionId: mission.id,
+      status: mission.status,
+      mission,
+      worksheetSyncRequired: true,
+      eomScope: roundCreateResult.eom.eomScope,
+      massFireGroupId: roundCreateResult.eom.massFireGroupId,
+      affectedEomContexts: roundCreateResult.eom.affectedEomContexts,
+    });
+  }
+  const publicRounds = isObserverUser(req) ? rounds.map(publicObserverRound) : rounds;
+  const responseBody = publicRounds.length === 1 ? publicRounds[0] : {
+    ...publicRounds[0],
+    createdRounds: publicRounds,
+  };
+  res.status(201).json(roundCreateResult.eom ? {
+    ...responseBody,
+    eomScope: roundCreateResult.eom.eomScope,
+    massFireGroupId: roundCreateResult.eom.massFireGroupId,
+    affectedEomContexts: roundCreateResult.eom.affectedEomContexts,
+    eomRoundIds: rounds.map((round) => round.id),
+  } : responseBody);
 });
 
 router.put('/rounds/:roundId', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO', 'OBSERVER'), async (req, res) => {
-  const { corrections, computed, ammo } = req.body;
+  const { corrections, computed, ammo, firingPointId, firingUnitId } = req.body;
   const existing = await prisma.missionRound.findUnique({
     where: { id: req.params.roundId },
-    include: { mission: { select: { id: true, scenarioId: true } } },
-  });
-  if (!existing) return res.status(404).json({ error: 'Round not found' });
-  const access = await ensureObserverMissionOwnership(prisma, req, res, existing.mission.id);
-  if (!access.allowed) return;
-
-  const round = await prisma.missionRound.update({
-    where: { id: req.params.roundId },
-    data: {
-      corrections: corrections ?? existing.corrections,
-      computed: computed ?? existing.computed,
-      ammo: ammo ?? existing.ammo,
+    include: {
+      mission: {
+        select: {
+          id: true,
+          scenarioId: true,
+          targetNumber: true,
+          cffNumber: true,
+          status: true,
+          cff: true,
+          fireOrder: true,
+          computedData: true,
+          destinationFireStationId: true,
+          rounds: { orderBy: { roundSeq: 'asc' } },
+          firingPointSetups: { orderBy: { updatedAt: 'desc' } },
+          fireEvents: { orderBy: { shotNumber: 'asc' } },
+        },
+      },
     },
   });
+  if (!existing) return res.status(404).json({ error: 'Round not found' });
+  const access = await ensureObserverMissionScenarioAccess(prisma, req, res, existing.mission.id);
+  if (!access.allowed) return;
+  const existingContext = normalizeMissionRoundContext(existing);
+  if (!hasMissionRoundContext(existingContext)) {
+    return res.status(409).json({ error: 'Record เดิมยังไม่มี Unit/FP owner', code: 'ROUND_CONTEXT_MISSING' });
+  }
+  const requestedContext = normalizeMissionRoundContext({ firingPointId, firingUnitId });
+  if (hasMissionRoundContext(requestedContext)
+    && (requestedContext.firingPointId !== existingContext.firingPointId
+      || requestedContext.firingUnitId !== existingContext.firingUnitId)) {
+    return res.status(409).json({ error: 'ไม่สามารถย้าย Record ไป Unit/FP อื่นได้', code: 'ROUND_CONTEXT_IMMUTABLE' });
+  }
+  try {
+    if (isObserverUser(req)) {
+      await assertCanonicalExecutionSetup(prisma, existing.mission, existingContext);
+    } else {
+      await assertOperationalExecutionAuthority(prisma, existing.mission, existingContext, req.user);
+    }
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
+
+  const scopedRounds = scopeMissionRounds(existing.mission.rounds || [], existingContext);
+  const currentEntry = buildCorrectionShotEntries(
+    scopedRounds.filter(isGunEvidenceCorrectionRound),
+  ).find((entry) => String(entry.round?.id) === String(existing.id));
+  const groupAlreadyStarted = currentEntry && existing.mission.fireEvents.some((event) => (
+    String(event.firingPointId || '') === existingContext.firingPointId
+    && String(event.firingUnitId || '') === existingContext.firingUnitId
+    && Number(event.shotNumber) >= currentEntry.start
+    && Number(event.shotNumber) <= currentEntry.end
+  ));
+  if (groupAlreadyStarted) {
+    return res.status(409).json({
+      error: `กลุ่มนัด ${currentEntry.label} เริ่มยิงแล้ว ไม่สามารถแก้ไขได้`,
+      code: 'SHOT_GROUP_LOCKED',
+    });
+  }
+  const startShot = currentEntry?.start
+    || Number(corrections?.observedShotNumber ?? existing?.corrections?.observedShotNumber) + 1
+    || getNextCorrectionShotStart(scopedRounds);
+  const normalizedInput = normalizeRoundInputForTimeFuzePolicy({
+    mission: existing.mission,
+    scopedRounds: scopedRounds.filter((round) => String(round.id) !== String(existing.id)),
+    corrections: corrections ?? existing.corrections,
+    ammo: ammo ?? existing.ammo,
+    startShot,
+  });
+  const drafts = splitMissionRoundDraft({
+    corrections: normalizedInput.corrections,
+    computed: isObserverUser(req) ? existing.computed : (computed ?? existing.computed),
+    ammo: normalizedInput.ammo,
+    startShot,
+  });
+  const isEndOfMissionDraft = String(drafts[0]?.corrections?.fireType || '').trim() === END_OF_MISSION_FIRE_TYPE;
+  if (isEndOfMissionDraft && !['ADMIN', 'FDO', 'COMPUTER', 'OBSERVER'].includes(String(req.user?.role || '').toUpperCase())) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์จบภารกิจ', code: 'EOM_FORBIDDEN' });
+  }
+  const observerAlertId = isObserverUser(req) ? randomUUID() : null;
+  const updateResult = await prisma.$transaction(async (tx) => {
+    if (!isEndOfMissionDraft && drafts.length > 1) {
+      await tx.missionRound.updateMany({
+        where: {
+          missionId: existing.mission.id,
+          firingPointId: existingContext.firingPointId,
+          firingUnitId: existingContext.firingUnitId,
+          roundSeq: { gt: existing.roundSeq },
+        },
+        data: { roundSeq: { increment: drafts.length - 1 } },
+      });
+    }
+    const updated = await tx.missionRound.update({
+      where: { id: req.params.roundId },
+      data: {
+        corrections: drafts[0].corrections,
+        computed: drafts[0].computed,
+        ammo: drafts[0].ammo,
+        ...(isEndOfMissionDraft ? { gunDispatchRequired: false } : {}),
+      },
+    });
+    if (isEndOfMissionDraft) {
+      const finalized = await finalizeEndOfMissionInTransaction(tx, existing.mission, existingContext, [updated], {
+        triggerCorrections: drafts[0].corrections,
+        triggerAmmo: drafts[0].ammo,
+        triggerComputed: drafts[0].computed,
+      });
+      const alerts = await createLifecycleGunEndOfMissionAlerts(tx, {
+        mission: finalized.mission,
+        eomResults: finalized.changedEomResults,
+      });
+      const alert = observerAlertId ? await createObserverMissionAlert(tx, {
+        id: observerAlertId,
+        mission: finalized.mission,
+        sourceUserId: req.user.id,
+        eventType: 'END_OF_MISSION',
+        detail: 'แก้ไข Record เป็นจบภารกิจ',
+        shotNumbers: [startShot],
+      }) : null;
+      return {
+        mission: finalized.mission,
+        rounds: [
+          finalized.eomRound,
+          ...finalized.eomRounds.filter((round) => String(round.id) !== String(finalized.eomRound?.id)),
+        ].filter(Boolean),
+        observerAlert: alert,
+        gunEomAlerts: alerts,
+        eom: finalized,
+      };
+    }
+    const result = [updated];
+    for (let index = 1; index < drafts.length; index += 1) {
+      const draft = drafts[index];
+      result.push(await tx.missionRound.create({
+        data: {
+          missionId: existing.mission.id,
+          firingPointId: existingContext.firingPointId,
+          firingUnitId: existingContext.firingUnitId,
+          roundSeq: existing.roundSeq + index,
+          corrections: draft.corrections,
+          computed: draft.computed,
+          ammo: draft.ammo,
+          gunDispatchRequired: existing.gunDispatchRequired,
+        },
+      }));
+    }
+    const paired = await syncMassFireRepeatPair(tx, {
+      mission: existing.mission,
+      previousRound: existing,
+      sourceRound: result[0],
+    });
+    result[0] = paired.sourceRound;
+    if (paired.companionRound) result.push(paired.companionRound);
+    const alertType = observerRecordAlertType({ correctionInput: { corrections } });
+    const observerAlert = observerAlertId && alertType !== 'OBSERVATION_SAVED' ? await createObserverMissionAlert(tx, {
+      id: observerAlertId,
+      mission: existing.mission,
+      sourceUserId: req.user.id,
+      eventType: alertType,
+      detail: `แก้ไข Record ${result.length} รายการ`,
+      shotNumbers: [startShot],
+    }) : null;
+    return {
+      mission: existing.mission,
+      rounds: result,
+      observerAlert,
+      gunEomAlerts: [],
+      eom: null,
+      worksheetSyncRequired: paired.worksheetSyncRequired,
+      deletedRoundIds: paired.deletedRoundIds,
+    };
+  }, { isolationLevel: 'Serializable' });
+  const { mission: updatedMission, rounds, observerAlert } = updateResult;
 
   req.io.to(existing.mission.scenarioId).emit('round:updated', {
     missionId: existing.mission.id,
-    round,
+    round: rounds[0],
+    rounds,
+    worksheetSyncRequired: Boolean(updateResult.worksheetSyncRequired || updateResult.eom),
+    deletedRoundIds: updateResult.deletedRoundIds || [],
+    ...(updateResult.eom ? {
+      worksheetSyncRequired: true,
+      eomScope: updateResult.eom.eomScope,
+      massFireGroupId: updateResult.eom.massFireGroupId,
+      affectedEomContexts: updateResult.eom.affectedEomContexts,
+    } : {}),
   });
-  res.json(round);
+  if (observerAlert) await emitObserverMissionAlert(prisma, req.io, observerAlert);
+  await Promise.all((updateResult.gunEomAlerts || [])
+    .filter((item) => item.changed)
+    .map((item) => emitOperationalAlert(req.io, prisma, item.alert)));
+  if (updateResult.eom) {
+    req.io.to(existing.mission.scenarioId).emit('mission:status', {
+      missionId: updatedMission.id,
+      status: updatedMission.status,
+      mission: updatedMission,
+      worksheetSyncRequired: true,
+      eomScope: updateResult.eom.eomScope,
+      massFireGroupId: updateResult.eom.massFireGroupId,
+      affectedEomContexts: updateResult.eom.affectedEomContexts,
+    });
+  }
+  const publicRounds = isObserverUser(req) ? rounds.map(publicObserverRound) : rounds;
+  const responseBody = publicRounds.length === 1 ? publicRounds[0] : {
+    ...publicRounds[0],
+    createdRounds: publicRounds,
+  };
+  res.json(updateResult.eom ? {
+    ...responseBody,
+    eomScope: updateResult.eom.eomScope,
+    massFireGroupId: updateResult.eom.massFireGroupId,
+    affectedEomContexts: updateResult.eom.affectedEomContexts,
+    eomRoundIds: rounds.map((round) => round.id),
+  } : responseBody);
 });
 
-router.delete('/rounds/:roundId', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO', 'OBSERVER'), async (req, res) => {
+router.delete('/rounds/:roundId', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
   const existing = await prisma.missionRound.findUnique({
     where: { id: req.params.roundId },
-    include: { mission: { select: { id: true, scenarioId: true } } },
+    include: {
+      mission: {
+        select: {
+          id: true,
+          scenarioId: true,
+          cff: true,
+          fireOrder: true,
+          destinationFireStationId: true,
+          rounds: { orderBy: { roundSeq: 'asc' } },
+          firingPointSetups: { orderBy: { updatedAt: 'desc' } },
+          fireEvents: { orderBy: { shotNumber: 'asc' } },
+        },
+      },
+    },
   });
   if (!existing) return res.status(404).json({ error: 'Round not found' });
-  const access = await ensureObserverMissionOwnership(prisma, req, res, existing.mission.id);
+  const access = await ensureObserverMissionScenarioAccess(prisma, req, res, existing.mission.id);
   if (!access.allowed) return;
 
-  await prisma.missionRound.delete({ where: { id: req.params.roundId } });
+  const roundContext = normalizeMissionRoundContext(existing);
+  if (!hasMissionRoundContext(roundContext)) {
+    return res.status(409).json({ error: 'Record เดิมยังไม่มี Unit/FP owner', code: 'ROUND_CONTEXT_MISSING' });
+  }
+  try {
+    await assertOperationalExecutionAuthority(prisma, existing.mission, roundContext, req.user);
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
+  const scopedRounds = scopeMissionRounds(existing.mission.rounds || [], roundContext);
+  const correctionEntries = buildCorrectionShotEntries(scopedRounds.filter(isGunEvidenceCorrectionRound));
+  const correctionEntry = correctionEntries.find((entry) => String(entry.round?.id) === String(existing.id)) || null;
+  const deleteObservationOnly = String(req.query.mode || '').trim().toLowerCase() === 'observation';
+  const existingRecordKind = String(existing?.corrections?.recordKind || 'combined').trim().toLowerCase();
+  const observationShotNumber = (round) => {
+    const explicit = Number(round?.corrections?.observedShotNumber);
+    if (Number.isInteger(explicit) && explicit > 0) return explicit;
+    return explicitRoundNumbers(round?.ammo?.roundLabel ?? round?.corrections?.roundLabel ?? round?.roundSeq)[0] || null;
+  };
+
+  const result = await prisma.$transaction(async (tx) => {
+    if (deleteObservationOnly) {
+      if (existingRecordKind === 'combined') {
+        const corrections = { ...(existing.corrections || {}) };
+        [
+          'observedShotNumber',
+          'burstHeightType',
+          'burstHeightValue',
+          'burstHeight',
+          'observedRangeSide',
+          'observedRange',
+          'observedDeflectionSide',
+          'observedDeflection',
+          'observedBurst',
+          'observedBurstDirection',
+          'observerObservedRangeSide',
+          'observerObservedRange',
+          'observerObservedDeflectionSide',
+          'observerObservedDeflection',
+          'observerObservedBurst',
+          'observerObservedBurstDirection',
+        ].forEach((key) => delete corrections[key]);
+        corrections.recordKind = 'correction';
+        const updatedRound = await tx.missionRound.update({
+          where: { id: existing.id },
+          data: { corrections },
+        });
+        return {
+          recheck: null,
+          rewoundFromShot: null,
+          deletedRoundIds: [],
+          deletedObservationIds: [String(existing.id)],
+          updatedRound,
+          worksheetSyncRequired: false,
+        };
+      }
+      await tx.missionRound.delete({ where: { id: req.params.roundId } });
+      return {
+        recheck: null,
+        rewoundFromShot: null,
+        deletedRoundIds: [String(req.params.roundId)],
+        deletedObservationIds: [String(req.params.roundId)],
+        worksheetSyncRequired: false,
+      };
+    }
+
+    if (!isAdjustFireMission(existing.mission) || !correctionEntry) {
+      const deletedRoundIds = expandMassFirePairedRoundIds(existing.mission, [req.params.roundId]);
+      await tx.missionRound.deleteMany({ where: { id: { in: deletedRoundIds } } });
+      return {
+        recheck: null,
+        rewoundFromShot: null,
+        deletedRoundIds,
+        deletedObservationIds: isGunEvidenceCorrectionRound(existing) ? [] : [String(req.params.roundId)],
+        worksheetSyncRequired: true,
+      };
+    }
+
+    const rewoundFromShot = correctionEntry.start;
+    const deletedCorrectionIds = correctionEntries
+      .filter((entry) => Number(entry.end) >= rewoundFromShot)
+      .map((entry) => String(entry.round.id));
+    const deletedObservationIds = scopedRounds
+      .filter((round) => !isGunEvidenceCorrectionRound(round))
+      .filter((round) => Number(observationShotNumber(round) || 0) >= rewoundFromShot)
+      .map((round) => String(round.id));
+    const deletedRoundIds = expandMassFirePairedRoundIds(existing.mission, [
+      ...deletedCorrectionIds,
+      ...deletedObservationIds,
+    ]);
+    const recheck = await rewindGunEvidenceSuffixState({
+      tx,
+      missionId: existing.mission.id,
+      rounds: scopedRounds,
+      fromShotNumber: rewoundFromShot,
+      firingPointId: roundContext.firingPointId,
+      firingUnitId: roundContext.firingUnitId,
+    });
+    if (deletedRoundIds.length) {
+      await tx.missionRound.deleteMany({ where: { id: { in: deletedRoundIds } } });
+    }
+    return {
+      recheck,
+      rewoundFromShot,
+      deletedRoundIds,
+      deletedObservationIds,
+      worksheetSyncRequired: true,
+    };
+  }, { isolationLevel: 'Serializable' });
   const payload = {
     missionId: existing.mission.id,
     roundId: req.params.roundId,
     deletedRoundId: req.params.roundId,
+    rewoundFromShot: result.rewoundFromShot,
+    deletedRoundIds: result.deletedRoundIds,
+    deletedObservationIds: result.deletedObservationIds,
+    deletedFireEventIds: result.recheck?.invalidatedFireEventIds || [],
+    deletedDispatchIds: result.recheck?.invalidatedDispatchIds || [],
+    updatedCommandIds: (result.recheck?.updatedCommands || []).map((command) => command.id),
+    worksheetSyncRequired: result.worksheetSyncRequired,
+    recheck: publicGunEvidenceRecheck(result.recheck),
+  };
+  (result.recheck?.updatedCommands || []).forEach((command) => gunlineRoutes.broadcastGunlineCommand(command));
+  if (result.recheck) {
+    req.io.to(existing.mission.scenarioId).emit('gunline:commands:updated', {
+      scenarioId: existing.mission.scenarioId,
+      missionId: existing.mission.id,
+      action: 'round-deleted-rewind',
+      invalidatedShotNumber: result.recheck.invalidatedShotNumber,
+      deletedRoundIds: result.deletedRoundIds,
+    });
+  }
+  if (result.updatedRound) {
+    req.io.to(existing.mission.scenarioId).emit('round:updated', {
+      missionId: existing.mission.id,
+      round: result.updatedRound,
+      rounds: [result.updatedRound],
+    });
+  } else {
+    req.io.to(existing.mission.scenarioId).emit('round:deleted', payload);
+  }
+  res.json({ ok: true, ...payload });
+});
+
+// Cancel the canonical EOM lifecycle. Mass Fire closes/reopens as one group;
+// ordinary Fire Orders retain the exact Mission + Unit + FP pair behavior.
+router.delete('/:id/end-of-mission', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
+  const requestedContext = normalizeMissionRoundContext({
+    firingPointId: req.query.firingPointId,
+    firingUnitId: req.query.firingUnitId,
+  });
+  const eventId = randomUUID();
+  const occurredAt = new Date();
+
+  let result;
+  try {
+    result = await runSerializableTransactionWithRetry(prisma, async (tx) => {
+      const mission = await tx.fireMission.findUnique({
+        where: { id: req.params.id },
+        include: missionInclude,
+      });
+      if (!mission) throw Object.assign(new Error('Mission not found'), { status: 404 });
+      const { context } = await assertOperationalExecutionAuthority(
+        tx,
+        mission,
+        requestedContext,
+        req.user,
+      );
+      const lifecycle = resolveEndOfMissionLifecycle(mission, context);
+      if (lifecycle.eomScope === 'GROUP' && req.user.role !== 'ADMIN') {
+        if (req.user.role !== 'FDO') {
+          throw Object.assign(new Error('การยกเลิก EOM ของ Mass Fire ทำได้เฉพาะ ADMIN หรือ FDO เจ้าของ Higher FDC'), {
+            status: 403,
+            code: 'MASS_FIRE_EOM_CANCEL_FORBIDDEN',
+          });
+        }
+        const higherStation = await tx.fireStation.findFirst({
+          where: { id: lifecycle.higherFireStationId, scenarioId: mission.scenarioId },
+          select: {
+            id: true,
+            matchedUserId: true,
+            ownerAssignments: { select: { userId: true } },
+          },
+        });
+        if (!higherStation || !stationOwnerUserIds(higherStation).includes(String(req.user.id))) {
+          throw Object.assign(new Error('ไม่มีสิทธิ์ยกเลิก EOM ของ Mass Fire กลุ่มนี้'), {
+            status: 403,
+            code: 'MASS_FIRE_EOM_CANCEL_FORBIDDEN',
+          });
+        }
+      }
+      const lifecycleContextKeys = new Set(lifecycle.contexts.map(eomContextKey));
+      const eomRounds = (mission.rounds || []).filter((round) => (
+        isEndOfMissionRound(round) && lifecycleContextKeys.has(eomContextKey(round))
+      ));
+      if (!eomRounds.length) {
+        throw Object.assign(new Error('ไม่พบสถานะ EOM ของ Unit/FP หรือ Mass Fire กลุ่มที่เลือก กรุณาโหลดข้อมูลล่าสุด'), {
+          status: 409,
+          code: 'EOM_NOT_FOUND',
+        });
+      }
+
+      const deletedRoundIds = eomRounds.map((round) => String(round.id));
+      await tx.missionRound.deleteMany({ where: { id: { in: deletedRoundIds } } });
+
+      const remainingRounds = (mission.rounds || []).filter((round) => !deletedRoundIds.includes(String(round.id)));
+      const remainingEomRounds = remainingRounds.filter(isEndOfMissionRound);
+      const hasIssuedFireOrder = Boolean(
+        jsonObjectOrNull(mission.fireOrder)
+        || (mission.firingPointSetups || []).some((setup) => getSetupIssuedFireOrder(setup))
+      );
+      const hasSetup = Boolean((mission.firingPointSetups || []).length || jsonObjectOrNull(mission.computedData));
+      const issuedContextKeys = new Set((mission.firingPointSetups || [])
+        .filter((setup) => {
+          const setupContext = normalizeMissionRoundContext(setup);
+          return hasMissionRoundContext(setupContext)
+            && fireOrderMatchesExecution(
+              getSetupIssuedFireOrder(setup),
+              setupContext.firingUnitId,
+              setupContext.firingPointId,
+            );
+        })
+        .map(eomContextKey));
+      const remainingEomKeys = new Set(remainingEomRounds.map(eomContextKey));
+      const allIssuedContextsComplete = issuedContextKeys.size > 0
+        && [...issuedContextKeys].every((key) => remainingEomKeys.has(key));
+      const status = allIssuedContextsComplete
+        ? 'END_OF_MISSION'
+        : previousMissionStatusForEom({
+            missionStatus: mission.status,
+            rounds: eomRounds,
+            hasIssuedFireOrder,
+            hasSetup,
+          });
+      const updatedMission = await tx.fireMission.update({
+        where: { id: mission.id },
+        data: { status },
+        include: missionInclude,
+      });
+      const gunEomAlerts = await createLifecycleGunEndOfMissionAlerts(tx, {
+        mission: updatedMission,
+        eomResults: lifecycle.contexts.map((lifecycleContext) => ({ context: lifecycleContext })),
+        sourceId: eventId,
+        cancelled: true,
+        occurredAt,
+      });
+
+      return {
+        mission: updatedMission,
+        context,
+        lifecycle,
+        status,
+        deletedRoundIds,
+        deletedEomRounds: eomRounds,
+        remainingEomContexts: uniqueEomContexts(remainingEomRounds),
+        gunEomAlerts,
+      };
+    });
+  } catch (error) {
+    if (error?.status) return res.status(error.status).json({ error: error.message, code: error.code });
+    if (error?.code === 'P2034') {
+      return res.status(409).json({
+        error: 'สถานะ EOM ถูกแก้พร้อมกัน กรุณาโหลดข้อมูลล่าสุด',
+        code: 'EOM_CANCEL_CONFLICT',
+      });
+    }
+    throw error;
+  }
+
+  const payload = {
+    eventId,
+    scenarioId: result.mission.scenarioId,
+    missionId: result.mission.id,
+    firingPointId: result.context.firingPointId,
+    firingUnitId: result.context.firingUnitId,
+    eomScope: result.lifecycle.eomScope,
+    massFireGroupId: result.lifecycle.massFireGroupId,
+    affectedEomContexts: result.lifecycle.contexts,
+    deletedRoundIds: result.deletedRoundIds,
+    deletedEomRounds: result.deletedEomRounds,
+    status: result.status,
+    remainingEomContexts: result.remainingEomContexts,
+    remainingEomContextCount: result.remainingEomContexts.length,
     worksheetSyncRequired: true,
   };
-  req.io.to(existing.mission.scenarioId).emit('round:deleted', payload);
-  res.json({ ok: true, ...payload });
+  req.io.to(result.mission.scenarioId).emit('round:deleted', payload);
+  req.io.to(result.mission.scenarioId).emit('mission:status', {
+    ...payload,
+    mission: result.mission,
+  });
+  await Promise.all((result.gunEomAlerts || [])
+    .filter((item) => item.changed)
+    .map((item) => emitOperationalAlert(req.io, prisma, item.alert)));
+  res.locals.entityChange = {
+    scenarioId: result.mission.scenarioId,
+    entityType: 'round',
+    entityId: result.deletedRoundIds[0] || result.mission.id,
+    action: 'eom-cancelled',
+  };
+  return res.json({ ok: true, mission: result.mission, ...payload });
 });
 
 // Update mission status (EOM, FFE, etc.)
@@ -1648,42 +5301,99 @@ router.put('/:id/status', requireRole('ADMIN', 'FDO', 'COMPUTER', 'OBSERVER'), a
   if (req.user?.role === 'OBSERVER' && status !== 'END_OF_MISSION') {
     return res.status(403).json({ error: 'Observer can set END_OF_MISSION only' });
   }
-  const access = await ensureObserverMissionOwnership(prisma, req, res, req.params.id);
+  const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
   if (!access.allowed) return;
   let mission;
+  let eomRound = null;
+  let eomRounds = [];
+  let eomCreated = false;
+  let eomUpdated = false;
+  let eomScope = null;
+  let massFireGroupIdValue = null;
+  let affectedEomContexts = [];
+  let gunEomAlerts = [];
+  let observerAlert = null;
+  const observerAlertId = isObserverUser(req) ? randomUUID() : null;
 
   if (status === 'END_OF_MISSION') {
-    mission = await prisma.$transaction(async (tx) => {
+    const finalized = await prisma.$transaction(async (tx) => {
       const existing = await tx.fireMission.findUnique({
         where: { id: req.params.id },
-        include: { scenario: true },
+        include: {
+          ...missionInclude,
+          scenario: true,
+        },
       });
-      if (!existing) throw new Error('Mission not found');
+      if (!existing) throw Object.assign(new Error('Mission not found'), { status: 404 });
 
-      const existingTargetNumber = firstPresent(existing.targetNumber, existing.cff?.targetNumber);
-
-      if (existingTargetNumber) {
-        return tx.fireMission.update({
-          where: { id: req.params.id },
-          data: { status, targetNumber: existingTargetNumber },
-          include: missionInclude,
-        });
+      if (isObserverUser(req) && isObserverRecordMission(existing)) {
+        const observerSignal = buildCanonicalObserverFireSignal(existing, req.body || {});
+        if (Number(observerSignal.latestConfirmedShot || 0) > 0 && !observerSignal.canSubmitCorrection) {
+          const hasPendingObservation = (observerSignal.pendingObservationShots || []).length > 0;
+          return {
+            blocked: true,
+            status: 409,
+            error: hasPendingObservation
+              ? 'ต้องบันทึกผลการตรวจของทุกนัดในชุดยิงให้ครบก่อนจบภารกิจ'
+              : 'ต้องรอให้ยิงครบทุกนัดในชุดยิงก่อนจบภารกิจ',
+            code: hasPendingObservation ? 'OBSERVATIONS_INCOMPLETE' : 'SHOT_GROUP_INCOMPLETE',
+          };
+        }
       }
 
-      const targetNumber = `${existing.scenario.targetPrefix}${existing.scenario.missionCounter}`;
-      await tx.scenario.update({
-        where: { id: existing.scenarioId },
-        data: { missionCounter: { increment: 1 } },
-      });
-      return tx.fireMission.update({
-        where: { id: req.params.id },
-        data: { status, targetNumber },
-        include: missionInclude,
-      });
+      const requestedContext = isObserverUser(req)
+        ? normalizeMissionRoundContext(buildCanonicalObserverFireSignal(existing, req.body || {}))
+        : normalizeMissionRoundContext(req.body || {});
+      const resolved = isObserverUser(req)
+        ? await assertCanonicalExecutionSetup(tx, existing, requestedContext)
+        : await assertOperationalExecutionAuthority(tx, existing, requestedContext, req.user);
+      const context = resolved.context;
+      const result = await finalizeEndOfMissionInTransaction(tx, existing, context, existing.rounds || []);
+      const alerts = result.eomCreated || result.eomUpdated
+        ? await createLifecycleGunEndOfMissionAlerts(tx, {
+            mission: result.mission,
+            eomResults: result.changedEomResults,
+          })
+        : [];
+      const alert = observerAlertId ? await createObserverMissionAlert(tx, {
+        id: observerAlertId,
+        mission: result.mission,
+        sourceUserId: req.user.id,
+        eventType: 'END_OF_MISSION',
+      }) : null;
+      return { ...result, observerAlert: alert, gunEomAlerts: alerts };
     }, {
       isolationLevel: 'Serializable',
     });
+    if (finalized.blocked) {
+      return res.status(finalized.status).json({ error: finalized.error, code: finalized.code });
+    }
+    mission = finalized.mission;
+    eomRound = finalized.eomRound;
+    eomRounds = finalized.eomRounds || [];
+    eomCreated = finalized.eomCreated;
+    eomUpdated = finalized.eomUpdated;
+    eomScope = finalized.eomScope;
+    massFireGroupIdValue = finalized.massFireGroupId;
+    affectedEomContexts = finalized.affectedEomContexts || [];
+    gunEomAlerts = finalized.gunEomAlerts || [];
+    observerAlert = finalized.observerAlert || null;
   } else {
+    const existing = await prisma.fireMission.findUnique({
+      where: { id: req.params.id },
+      include: missionInclude,
+    });
+    if (!existing) return res.status(404).json({ error: 'Mission not found' });
+    try {
+      await assertOperationalExecutionAuthority(
+        prisma,
+        existing,
+        normalizeMissionRoundContext(req.body || {}),
+        req.user,
+      );
+    } catch (error) {
+      return res.status(error.status || 403).json({ error: error.message, code: error.code });
+    }
     mission = await prisma.fireMission.update({
       where: { id: req.params.id },
       data: { status },
@@ -1691,8 +5401,41 @@ router.put('/:id/status', requireRole('ADMIN', 'FDO', 'COMPUTER', 'OBSERVER'), a
     });
   }
 
-  req.io.to(mission.scenarioId).emit('mission:status', { missionId: mission.id, status: mission.status, mission });
-  res.json(mission);
+  if (eomCreated || eomUpdated) {
+    req.io.to(mission.scenarioId).emit('round:updated', {
+      eventId: randomUUID(),
+      scenarioId: mission.scenarioId,
+      missionId: mission.id,
+      round: eomRound,
+      rounds: eomRounds,
+      worksheetSyncRequired: true,
+      eomScope,
+      massFireGroupId: massFireGroupIdValue,
+      affectedEomContexts,
+    });
+  }
+  req.io.to(mission.scenarioId).emit('mission:status', {
+    missionId: mission.id,
+    status: mission.status,
+    mission,
+    worksheetSyncRequired: status === 'END_OF_MISSION',
+    eomScope,
+    massFireGroupId: massFireGroupIdValue,
+    affectedEomContexts,
+  });
+  if (observerAlert) await emitObserverMissionAlert(prisma, req.io, observerAlert);
+  await Promise.all(gunEomAlerts
+    .filter((item) => item.changed)
+    .map((item) => emitOperationalAlert(req.io, prisma, item.alert)));
+  const publicMission = isObserverUser(req) ? publicObserverMission(mission) : mission;
+  res.json(status === 'END_OF_MISSION' ? {
+    ...publicMission,
+    eomScope,
+    massFireGroupId: massFireGroupIdValue,
+    affectedEomContexts,
+    eomRoundIds: eomRounds.map((round) => round.id),
+    eomRounds: isObserverUser(req) ? eomRounds.map(publicObserverRound) : eomRounds,
+  } : publicMission);
 });
 
 // ─── Firing Sheets ───────────────────────────────────────────────────────────
@@ -1700,49 +5443,963 @@ router.put('/:id/status', requireRole('ADMIN', 'FDO', 'COMPUTER', 'OBSERVER'), a
 router.get('/:id/firing-sheets', async (req, res) => {
   const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
   if (!access.allowed) return;
-  const sheets = await prisma.firingSheet.findMany({
-    where: { missionId: req.params.id },
-    orderBy: { createdAt: 'asc' },
+  const [mission, sheets] = await Promise.all([
+    prisma.fireMission.findUnique({
+      where: { id: req.params.id },
+      include: { rounds: { orderBy: [{ firedAt: 'asc' }, { roundSeq: 'asc' }] } },
+    }),
+    prisma.firingSheet.findMany({
+      where: { missionId: req.params.id },
+      orderBy: { createdAt: 'asc' },
+    }),
+  ]);
+  const projected = sheets.map((sheet) => projectMassFireRecordRows(sheet, mission || {}));
+  projected.sort((left, right) => {
+    const leftMass = left?.fireOrder?.massFire;
+    const rightMass = right?.fireOrder?.massFire;
+    if (leftMass?.groupId && leftMass.groupId === rightMass?.groupId) {
+      const order = (meta) => String(meta?.role || '').toUpperCase() === 'HIGHER'
+        ? 2
+        : Number(meta?.orderIndex || 0);
+      return order(leftMass) - order(rightMass);
+    }
+    return new Date(left.createdAt || 0).getTime() - new Date(right.createdAt || 0).getTime();
   });
-  res.json(sheets);
+  res.json(projected);
+});
+
+function publicGunEvidenceDispatch(dispatch) {
+  if (!dispatch) return null;
+  return {
+    id: dispatch.id,
+    roundId: dispatch.roundId,
+    firingSheetId: dispatch.firingSheetId,
+    firingUnitId: dispatch.firingUnitId,
+    firingPointId: dispatch.firingPointId,
+    version: dispatch.version,
+    sourceSignature: dispatch.sourceSignature,
+    payload: dispatch.payload,
+    sentAt: dispatch.sentAt,
+    sentBy: dispatch.sentBy || null,
+  };
+}
+
+function publicGunEvidenceRecheck(recheck) {
+  if (!recheck) return null;
+  return {
+    invalidatedShotNumber: recheck.invalidatedShotNumber,
+    affectedRoundIds: recheck.affectedRoundIds,
+    invalidatedFireEventIds: recheck.invalidatedFireEventIds,
+    invalidatedDispatchIds: recheck.invalidatedDispatchIds,
+    updatedCommandIds: (recheck.updatedCommands || []).map((command) => command.id),
+  };
+}
+
+function buildInitialFfePriorDispatch(mission, firingSheet) {
+  if (!isFireForEffectMission(mission)) return null;
+  const roundsPerGun = getObserverInitialShotCount(mission);
+  const [record] = buildGunlineRecordRowsFromSheet(firingSheet, {
+    warningOrder: 'FIRE FOR EFFECT',
+    roundsPerGun,
+    method: String(roundsPerGun),
+  }, []);
+  if (!record) return null;
+  return {
+    payload: {
+      initialFireForEffect: true,
+      unitToFire: mission?.fireOrder?.unitToFire || null,
+      record,
+    },
+  };
+}
+
+async function loadGunEvidenceContext(missionId, sheetId, client = prisma) {
+  const [mission, firingSheet] = await Promise.all([
+    client.fireMission.findUnique({
+      where: { id: missionId },
+      include: {
+        rounds: { orderBy: { roundSeq: 'asc' } },
+        firingPointSetups: true,
+        fireEvents: { orderBy: { firedAt: 'desc' } },
+      },
+    }),
+    client.firingSheet.findUnique({ where: { id: sheetId } }),
+  ]);
+  if (!mission) return { error: 'Mission not found', status: 404 };
+  if (!firingSheet || String(firingSheet.missionId) !== String(mission.id)) {
+    return { error: 'Firing Sheet ไม่อยู่ในภารกิจนี้', status: 404 };
+  }
+  const relationalFiringPointId = String(firingSheet.firingPointId || '');
+  const relationalFiringUnitId = String(firingSheet.firingUnitId || '');
+  if (!relationalFiringPointId || !relationalFiringUnitId) {
+    return {
+      error: 'Firing Sheet นี้ยังไม่มี canonical Unit + FP identity',
+      status: 409,
+      code: 'FIRING_SHEET_CONTEXT_REQUIRED',
+    };
+  }
+  const orderFiringPointId = String(getFireOrderFiringPointId(firingSheet.fireOrder || {}) || '');
+  const orderFiringUnitId = String(getFireOrderFiringUnitId(firingSheet.fireOrder || {}) || '');
+  if (orderFiringPointId !== relationalFiringPointId || orderFiringUnitId !== relationalFiringUnitId) {
+    return {
+      error: 'Firing Sheet identity ไม่ตรงกับ Fire Order snapshot',
+      status: 409,
+      code: 'FIRING_SHEET_CONTEXT_MISMATCH',
+    };
+  }
+  const setup = mission.firingPointSetups.find((item) => (
+    setupMatchesExecution(item, relationalFiringUnitId, relationalFiringPointId)
+  )) || null;
+  const setupOrder = getSetupIssuedFireOrder(setup);
+  if (!setup || !fireOrderMatchesExecution(setupOrder, relationalFiringUnitId, relationalFiringPointId)) {
+    return {
+      error: 'ไม่พบ Fire Order setup ที่ออกให้ Unit + FP ของ Firing Sheet นี้',
+      status: 409,
+      code: 'FIRING_SHEET_SETUP_NOT_ISSUED',
+    };
+  }
+  const expectedIdentity = getFiringSheetIdentity(mission.id, firingSheet.fireOrder || {});
+  if (!expectedIdentity || (firingSheet.contextKey && firingSheet.contextKey !== expectedIdentity.contextKey)) {
+    return {
+      error: 'Firing Sheet canonical identity ไม่ตรงกับ execution context',
+      status: 409,
+      code: 'FIRING_SHEET_IDENTITY_MISMATCH',
+    };
+  }
+  return {
+    mission,
+    firingSheet: projectMassFireRecordRows(firingSheet, mission),
+    setup,
+    executionContext: {
+      firingPointId: relationalFiringPointId,
+      firingUnitId: relationalFiringUnitId,
+    },
+  };
+}
+
+async function assertMassFireSheetDispatchAuthority(client, { mission, firingSheet, actor }) {
+  const massFire = firingSheet?.fireOrder?.massFire;
+  if (String(massFire?.role || '').toUpperCase() !== 'MEMBER') return;
+  if (String(actor?.role || '').toUpperCase() === 'ADMIN') return;
+  if (!actor?.id || !['FDO', 'COMPUTER'].includes(String(actor?.role || '').toUpperCase())) {
+    throw Object.assign(new Error('ไม่มีสิทธิ์ส่งหลักฐานของ Mass Fire member'), {
+      status: 403,
+      code: 'MASS_FIRE_EVIDENCE_FORBIDDEN',
+    });
+  }
+
+  const firingUnitId = String(firingSheet.firingUnitId || '');
+  const member = massFireMembers(firingSheet.fireOrder).find((item) => (
+    String(item?.firingUnitId || '') === String(firingUnitId || '')
+  )) || null;
+  let directFireStationId = String(member?.fireStationId || '');
+  if (!directFireStationId && firingUnitId) {
+    const unit = await client.firingUnit.findFirst({
+      where: { id: String(firingUnitId), scenarioId: mission.scenarioId },
+      select: { fireStationId: true },
+    });
+    directFireStationId = String(unit?.fireStationId || '');
+  }
+  const allowedStationIds = [...new Set([
+    String(massFire?.higherFireStationId || ''),
+    directFireStationId,
+  ].filter(Boolean))];
+  const stations = allowedStationIds.length
+    ? await client.fireStation.findMany({
+        where: { id: { in: allowedStationIds }, scenarioId: mission.scenarioId },
+        include: { ownerAssignments: { select: { userId: true } } },
+      })
+    : [];
+  if (!stations.some((station) => stationOwnerUserIds(station).includes(String(actor.id)))) {
+    throw Object.assign(new Error('ต้องเป็นเจ้าของ Higher FDC หรือ FDC ของหน่วยยิงจึงจะส่งหลักฐานได้'), {
+      status: 403,
+      code: 'MASS_FIRE_EVIDENCE_OWNERSHIP_REQUIRED',
+    });
+  }
+}
+
+async function assertFiringSheetMutationAuthority(client, { mission, firingSheet, actor }) {
+  if (firingSheet?.firingUnitId && firingSheet?.firingPointId) {
+    await assertOperationalExecutionAuthority(client, mission, {
+      firingUnitId: firingSheet.firingUnitId,
+      firingPointId: firingSheet.firingPointId,
+    }, actor);
+    await assertMassFireSheetDispatchAuthority(client, { mission, firingSheet, actor });
+    return;
+  }
+  if (String(firingSheet?.sheetKind || '').toUpperCase() === 'MASS_HIGHER') {
+    if (String(actor?.role || '').toUpperCase() === 'ADMIN') return;
+    const higherFireStationId = String(firingSheet?.fireOrder?.massFire?.higherFireStationId || '');
+    const station = higherFireStationId ? await client.fireStation.findFirst({
+      where: { id: higherFireStationId, scenarioId: mission.scenarioId },
+      include: { ownerAssignments: { select: { userId: true } } },
+    }) : null;
+    if (station && stationOwnerUserIds(station).includes(String(actor?.id || ''))) return;
+    throw Object.assign(new Error('ต้องเป็นเจ้าของ Higher FDC จึงจะแก้ไขแผ่นรวมได้'), {
+      status: 403,
+      code: 'MASS_FIRE_HIGHER_SHEET_FORBIDDEN',
+    });
+  }
+  if (String(actor?.role || '').toUpperCase() !== 'ADMIN') {
+    throw Object.assign(new Error('Firing Sheet เดิมไม่มี canonical Unit/FP owner'), {
+      status: 409,
+      code: 'FIRING_SHEET_CONTEXT_REQUIRED',
+    });
+  }
+}
+
+router.get('/:id/firing-sheets/:sheetId/gun-dispatches', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
+  const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
+  if (!access.allowed) return;
+  const context = await loadGunEvidenceContext(req.params.id, req.params.sheetId);
+  if (context.error) return res.status(context.status).json({ error: context.error, code: context.code });
+  const { mission, firingSheet, executionContext } = context;
+  try {
+    await assertFiringSheetMutationAuthority(prisma, {
+      mission,
+      firingSheet,
+      actor: req.user,
+    });
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
+  const sheetFiringPointId = executionContext.firingPointId;
+  const sheetFiringUnitId = executionContext.firingUnitId;
+  const scopedRounds = scopeMissionRounds(mission.rounds, {
+    firingPointId: sheetFiringPointId,
+    firingUnitId: sheetFiringUnitId,
+  });
+  const firingPointId = sheetFiringPointId ? String(sheetFiringPointId) : null;
+  const dispatches = firingPointId
+    ? await prisma.missionRoundGunDispatch.findMany({
+      where: {
+        missionId: mission.id,
+        firingSheetId: firingSheet.id,
+        firingPointId,
+        firingUnitId: sheetFiringUnitId,
+      },
+      include: { sentBy: { select: { id: true, displayName: true, username: true } } },
+      orderBy: [{ version: 'desc' }, { sentAt: 'desc' }],
+    })
+    : [];
+  const latestByRound = new Map();
+  dispatches.forEach((dispatch) => {
+    if (!latestByRound.has(dispatch.roundId)) latestByRound.set(dispatch.roundId, dispatch);
+  });
+  const correctionEntries = buildCorrectionShotEntries(
+    scopedRounds.filter(isGunEvidenceCorrectionRound),
+    { initialShotNumber: getObserverInitialShotCount(mission) },
+  );
+  const previousRoundById = new Map();
+  correctionEntries.forEach((entry, index) => {
+    previousRoundById.set(String(entry.round.id), correctionEntries[index - 1]?.round || null);
+  });
+  const sources = scopedRounds.map((round) => {
+    const previousRound = previousRoundById.get(String(round.id));
+    const priorDispatch = previousRound
+      ? latestByRound.get(previousRound.id) || null
+      : isRepeatFireRound(round)
+        ? buildInitialFfePriorDispatch(mission, firingSheet)
+        : null;
+    const source = buildGunEvidenceSource({
+        round,
+        rounds: scopedRounds,
+        firingSheet,
+        priorDispatch,
+      });
+    return {
+      round,
+      source: isFireForEffectMission(mission) && !isRepeatFireRound(round)
+        ? { eligible: false, reason: 'FIRE FOR EFFECT ส่งต่อได้เฉพาะ Record ยิงซ้ำ' }
+        : source,
+    };
+  });
+  const rows = sources.map(({ round, source }) => {
+    const latest = latestByRound.get(round.id) || null;
+    const fireState = source.eligible
+      ? getGunEvidenceFireState({ round, source, latestDispatch: latest, fireEvents: mission.fireEvents })
+      : { fired: false, requiresRecheck: false };
+    return {
+      roundId: round.id,
+      eligible: source.eligible,
+      code: source.code || null,
+      reason: source.reason || null,
+      computationSourceSignature: buildMassFireRoundComputationSignature(
+        round,
+        firingSheet.fireOrder || {},
+      ),
+      shotNumber: source.shotNumber || null,
+      currentSignature: source.signature || null,
+      stale: Boolean(latest && source.signature && latest.sourceSignature !== source.signature),
+      fired: fireState.fired,
+      requiresRecheck: fireState.requiresRecheck,
+      latest: publicGunEvidenceDispatch(latest),
+    };
+  });
+  return res.json({ missionId: mission.id, firingSheetId: firingSheet.id, rows });
+});
+
+const MASS_FIRE_COMPUTED_VALUE_KEYS = [
+  'newOtlDir',
+  'newChartRange',
+  'newAdjRange',
+  'newTableFRange',
+  'newChtDf',
+  'newDrift',
+  'newEl',
+  'newQe',
+  'newDf',
+  'newFsCorr',
+  'newFsToFire',
+  'hobCorr',
+  'totalSite',
+  'adjSite',
+  'adjQe',
+  'isTimeRound',
+];
+
+function normalizeMassFireComputedValues(input = {}) {
+  const values = {};
+  MASS_FIRE_COMPUTED_VALUE_KEYS.forEach((key) => {
+    const value = input?.[key];
+    if (key === 'isTimeRound') {
+      values[key] = value === true;
+      return;
+    }
+    if (value == null || value === '') {
+      values[key] = null;
+      return;
+    }
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) {
+      throw Object.assign(new Error(`ค่าคำนวณ ${key} ไม่ถูกต้อง`), {
+        status: 400,
+        code: 'INVALID_MASS_FIRE_COMPUTED_VALUE',
+      });
+    }
+    values[key] = numeric;
+  });
+  if (values.newDf == null || values.newQe == null) {
+    throw Object.assign(new Error('หลักฐานยังไม่มี DF/QE พร้อมยิง'), {
+      status: 409,
+      code: 'MASS_FIRE_COMPUTATION_INCOMPLETE',
+    });
+  }
+  return values;
+}
+
+router.put('/:id/firing-sheets/:sheetId/rounds/:roundId/computed', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const context = await loadGunEvidenceContext(req.params.id, req.params.sheetId, tx);
+      if (context.error) {
+        throw Object.assign(new Error(context.error), { status: context.status, code: context.code });
+      }
+      const { mission, firingSheet, executionContext } = context;
+      if (String(firingSheet?.fireOrder?.massFire?.role || '').toUpperCase() !== 'MEMBER') {
+        throw Object.assign(new Error('บันทึกค่าคำนวณได้เฉพาะ Firing Sheet ของหน่วยยิง'), {
+          status: 409,
+          code: 'MASS_FIRE_MEMBER_SHEET_REQUIRED',
+        });
+      }
+      await assertMassFireSheetDispatchAuthority(tx, {
+        mission,
+        firingSheet,
+        actor: req.user,
+      });
+
+      const round = (mission.rounds || []).find((item) => (
+        String(item.id) === String(req.params.roundId)
+      ));
+      if (!round) {
+        throw Object.assign(new Error('ไม่พบ Record ที่ต้องคำนวณ'), { status: 404 });
+      }
+      if (!isGunEvidenceCorrectionRound(round)
+        || round?.corrections?.noFire === true
+        || String(round?.corrections?.fireType || '').trim() === END_OF_MISSION_FIRE_TYPE) {
+        throw Object.assign(new Error('Record นี้ไม่ใช่หลักฐานยิงที่คำนวณได้'), {
+          status: 409,
+          code: 'MASS_FIRE_ROUND_NOT_COMPUTABLE',
+        });
+      }
+
+      const firingPointId = executionContext.firingPointId;
+      const firingUnitId = executionContext.firingUnitId;
+      if (!firingPointId || !firingUnitId
+        || String(round.firingPointId || '') !== firingPointId
+        || String(round.firingUnitId || '') !== firingUnitId) {
+        throw Object.assign(new Error('Record ไม่ตรงกับ Unit/FP ของ Firing Sheet'), {
+          status: 409,
+          code: 'MASS_FIRE_ROUND_CONTEXT_MISMATCH',
+        });
+      }
+
+      const expectedSignature = buildMassFireRoundComputationSignature(
+        round,
+        firingSheet.fireOrder || {},
+      );
+      if (!req.body?.sourceSignature
+        || String(req.body.sourceSignature) !== expectedSignature) {
+        throw Object.assign(new Error('ข้อมูลผลการแก้เปลี่ยนแล้ว กรุณาคำนวณใหม่'), {
+          status: 409,
+          code: 'MASS_FIRE_COMPUTATION_STALE',
+        });
+      }
+      const values = normalizeMassFireComputedValues(req.body?.computed?.values || req.body?.computed || {});
+      const computed = {
+        version: 1,
+        source: 'MASS_FIRE_MEMBER_FIRING_SHEET',
+        massFireSourceSignature: expectedSignature,
+        values,
+      };
+      const unchanged = JSON.stringify(round.computed || null) === JSON.stringify(computed);
+      const savedRound = unchanged
+        ? round
+        : await tx.missionRound.update({
+          where: { id: round.id },
+          data: { computed },
+        });
+      return { mission, firingSheet, round: savedRound, computed, unchanged };
+    });
+
+    if (!result.unchanged) {
+      req.io?.to(result.mission.scenarioId).emit('round:updated', {
+        missionId: result.mission.id,
+        round: result.round,
+        massFireComputation: true,
+      });
+      req.io?.to(result.mission.scenarioId).emit('firing-sheet:updated', {
+        scenarioId: result.mission.scenarioId,
+        missionId: result.mission.id,
+        firingSheetId: result.firingSheet.id,
+        action: 'computed',
+      });
+      res.locals.entityChange = {
+        scenarioId: result.mission.scenarioId,
+        entityType: 'round',
+        entityId: result.round.id,
+        action: 'computed',
+      };
+    }
+    return res.json({
+      roundId: result.round.id,
+      sourceSignature: result.computed.massFireSourceSignature,
+      computed: result.computed,
+      unchanged: result.unchanged,
+    });
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    throw error;
+  }
+});
+
+router.post('/:id/firing-sheets/:sheetId/rounds/:roundId/gun-dispatch', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const context = await loadGunEvidenceContext(req.params.id, req.params.sheetId, tx);
+      if (context.error) {
+        throw Object.assign(new Error(context.error), { status: context.status, code: context.code });
+      }
+      const { mission, firingSheet, executionContext } = context;
+      await assertMassFireSheetDispatchAuthority(tx, {
+        mission,
+        firingSheet,
+        actor: req.user,
+      });
+      if (String(firingSheet?.fireOrder?.massFire?.role || '').toUpperCase() !== 'MEMBER') {
+        await assertMissionFiringUnitAllowed(tx, mission, executionContext.firingUnitId, req.user);
+      }
+      const round = mission.rounds.find((item) => String(item.id) === String(req.params.roundId));
+      if (!round) throw Object.assign(new Error('ไม่พบ Record ในภารกิจนี้'), { status: 404 });
+      if (!isAdjustFireMission(mission) && !isFireForEffectMission(mission)) {
+        throw Object.assign(new Error('ส่งหลักฐานไป Gun ได้เฉพาะภารกิจ Adjust Fire หรือ Fire For Effect'), { status: 409 });
+      }
+      if (isFireForEffectMission(mission) && !isRepeatFireRound(round)) {
+        throw Object.assign(new Error('FIRE FOR EFFECT ส่งต่อได้เฉพาะ Record ยิงซ้ำ'), {
+          status: 409,
+          code: 'FFE_ACTION_NOT_ALLOWED',
+        });
+      }
+      const sheetFiringPointId = executionContext.firingPointId;
+      const sheetFiringUnitId = executionContext.firingUnitId;
+      const scopedRounds = scopeMissionRounds(mission.rounds, {
+        firingPointId: sheetFiringPointId,
+        firingUnitId: sheetFiringUnitId,
+      });
+      if (!scopedRounds.some((item) => String(item.id) === String(round.id))) {
+        throw Object.assign(new Error('Record นี้เป็นของ Unit/FP อื่น'), { status: 409 });
+      }
+      const correctionEntries = buildCorrectionShotEntries(
+        scopedRounds.filter(isGunEvidenceCorrectionRound),
+        { initialShotNumber: getObserverInitialShotCount(mission) },
+      );
+      const currentEntryIndex = correctionEntries.findIndex((entry) => String(entry.round?.id) === String(round.id));
+      const previousRound = currentEntryIndex > 0 ? correctionEntries[currentEntryIndex - 1]?.round : null;
+      let priorDispatch = isRepeatFireRound(round) && previousRound
+        ? await tx.missionRoundGunDispatch.findFirst({
+            where: {
+              missionId: mission.id,
+              roundId: previousRound.id,
+              firingPointId: String(sheetFiringPointId),
+              firingUnitId: String(sheetFiringUnitId),
+            },
+            orderBy: [{ version: 'desc' }, { sentAt: 'desc' }],
+          })
+        : null;
+      if (isRepeatFireRound(round) && !priorDispatch && !previousRound) {
+        priorDispatch = buildInitialFfePriorDispatch(mission, firingSheet);
+      }
+      const source = buildGunEvidenceSource({
+        round,
+        rounds: scopedRounds,
+        firingSheet,
+        priorDispatch,
+      });
+      if (!source.eligible) {
+        throw Object.assign(new Error(source.reason || 'หลักฐานยังไม่พร้อมส่ง'), {
+          status: 409,
+          code: source.code || 'GUN_EVIDENCE_NOT_ELIGIBLE',
+        });
+      }
+      const latestBeforeDispatch = await tx.missionRoundGunDispatch.findFirst({
+        where: {
+          roundId: round.id,
+          firingPointId: source.firingPointId,
+          firingUnitId: source.firingUnitId,
+        },
+        orderBy: [{ version: 'desc' }, { sentAt: 'desc' }],
+      });
+      const fireState = getGunEvidenceFireState({
+        round,
+        source,
+        latestDispatch: latestBeforeDispatch,
+        fireEvents: mission.fireEvents,
+      });
+      if (fireState.fired) {
+        throw Object.assign(new Error(`นัดที่ ${source.shotNumber} ยิงแล้ว ไม่สามารถส่งหลักฐานชุดเดิมซ้ำ`), { status: 409 });
+      }
+
+      const firingUnit = await tx.firingUnit.findFirst({
+        where: { id: source.firingUnitId, scenarioId: mission.scenarioId },
+        select: { id: true, gunCount: true, gunMvvs: true },
+      });
+      if (!firingUnit) throw Object.assign(new Error('ไม่พบหน่วยยิงของ Firing Sheet'), { status: 409 });
+      const repeatFromInitialFfe = priorDispatch?.payload?.initialFireForEffect === true;
+      const repeatRecipients = isRepeatFireRound(round)
+        ? priorDispatch?.payload?.recipientGunNumbers
+        : null;
+      const isFireForEffect = String(round?.corrections?.fireType || '').trim() === 'ยิงหาผล';
+      const recipientGunNumbers = repeatFromInitialFfe
+        ? getFiringUnitGunNumbers(firingUnit)
+        : Array.isArray(repeatRecipients) && repeatRecipients.length
+        ? repeatRecipients.map(Number)
+        : isFireForEffect
+          ? getFiringUnitGunNumbers(firingUnit)
+          : getGunNumbersForUnitToFire(source.fireOrder.unitToFire, firingUnit);
+      const recheck = fireState.requiresRecheck
+        ? await rewindGunEvidenceState({
+          tx,
+          missionId: mission.id,
+          rounds: scopedRounds,
+          fromShotNumber: source.shotNumber,
+          firingPointId: source.firingPointId,
+          firingUnitId: source.firingUnitId,
+        })
+        : null;
+      let commands = await tx.gunlineCommand.findMany({
+        where: {
+          missionId: mission.id,
+          firingUnitId: source.firingUnitId,
+          firingPointId: source.firingPointId,
+          gunNumber: { in: recipientGunNumbers },
+        },
+        orderBy: { gunNumber: 'asc' },
+      });
+      let available = new Set(commands.map((command) => Number(command.gunNumber)));
+      let missing = recipientGunNumbers.filter((gunNumber) => !available.has(Number(gunNumber)));
+      if (isFireForEffect && missing.length) {
+        await createGunlineCommandsForMission(tx, mission.id, {
+          gunNumbers: missing,
+          fireOrder: source.fireOrder,
+        });
+        commands = await tx.gunlineCommand.findMany({
+          where: {
+            missionId: mission.id,
+            firingUnitId: source.firingUnitId,
+            firingPointId: source.firingPointId,
+            gunNumber: { in: recipientGunNumbers },
+          },
+          orderBy: { gunNumber: 'asc' },
+        });
+        available = new Set(commands.map((command) => Number(command.gunNumber)));
+        missing = recipientGunNumbers.filter((gunNumber) => !available.has(Number(gunNumber)));
+      }
+      if (!commands.length || missing.length) {
+        throw Object.assign(new Error(`ไม่พบ Gunline command ครบตาม Unit to Fire${missing.length ? ` (ขาด G${missing.join(', G')})` : ''}`), { status: 409 });
+      }
+
+      const existing = await tx.missionRoundGunDispatch.findUnique({
+        where: {
+          roundId_firingPointId_sourceSignature: {
+            roundId: round.id,
+            firingPointId: source.firingPointId,
+            sourceSignature: source.signature,
+          },
+        },
+        include: { sentBy: { select: { id: true, displayName: true, username: true } } },
+      });
+      if (existing) return { mission, firingSheet, round, source, dispatch: existing, commands, recheck, idempotent: true };
+
+      const latest = await tx.missionRoundGunDispatch.findFirst({
+        where: {
+          roundId: round.id,
+          firingPointId: source.firingPointId,
+          firingUnitId: source.firingUnitId,
+        },
+        orderBy: { version: 'desc' },
+      });
+      const version = Number(latest?.version || 0) + 1;
+      const sentAt = new Date();
+      const payload = {
+        ...source.snapshot,
+        recipientGunNumbers,
+        sentAt: sentAt.toISOString(),
+        sentById: req.user.id,
+      };
+      const dispatch = await tx.missionRoundGunDispatch.create({
+        data: {
+          scenarioId: mission.scenarioId,
+          missionId: mission.id,
+          roundId: round.id,
+          firingSheetId: firingSheet.id,
+          firingUnitId: source.firingUnitId,
+          firingPointId: source.firingPointId,
+          version,
+          sourceSignature: source.signature,
+          payload,
+          sentById: req.user.id,
+          sentAt,
+        },
+        include: { sentBy: { select: { id: true, displayName: true, username: true } } },
+      });
+      const evidenceEntry = {
+        dispatchId: dispatch.id,
+        version,
+        sourceSignature: source.signature,
+        sentAt: sentAt.toISOString(),
+        record: source.record,
+      };
+      const updatedCommands = [];
+      for (const command of commands) {
+        const commandData = command.commandData || {};
+        let nextCommandData = {
+          ...commandData,
+          gunEvidenceRows: {
+            ...(commandData.gunEvidenceRows || {}),
+            [round.id]: evidenceEntry,
+          },
+        };
+        nextCommandData = withGunlineEvidenceRecord(nextCommandData, evidenceEntry);
+        for (let shotNumber = source.shotSpan.start; shotNumber <= source.shotSpan.end; shotNumber += 1) {
+          nextCommandData = withGunlineShotStatus(
+            nextCommandData,
+            shotNumber,
+            'NOT_READY',
+            sentAt,
+            { resetProgress: true, requiredRounds: 1, completedRounds: 0 },
+          );
+          nextCommandData.shotStatuses[String(shotNumber)] = {
+            ...nextCommandData.shotStatuses[String(shotNumber)],
+            groupStartShot: source.shotSpan.start,
+            groupEndShot: source.shotSpan.end,
+            groupShotCount: source.shotSpan.count,
+          };
+        }
+        updatedCommands.push(await tx.gunlineCommand.update({
+          where: { id: command.id },
+          data: {
+            status: 'NOT_READY',
+            readyAt: null,
+            commandData: nextCommandData,
+          },
+        }));
+      }
+      const [staffAlert, gunAlerts] = await Promise.all([
+        createStaffEvidenceAlert(tx, {
+          mission,
+          commands: updatedCommands,
+          dispatchId: dispatch.id,
+          shotNumber: source.shotNumber,
+          isUpdated: version > 1 || Boolean(recheck),
+          occurredAt: dispatch.sentAt,
+        }),
+        createGunDeliveryAlerts(tx, {
+          mission,
+          commands: updatedCommands,
+          kind: 'EVIDENCE',
+          shotNumber: source.shotNumber,
+          dispatchId: dispatch.id,
+          isUpdated: version > 1 || Boolean(recheck),
+          occurredAt: dispatch.sentAt,
+        }),
+      ]);
+      return {
+        mission,
+        firingSheet,
+        round,
+        source,
+        dispatch,
+        commands: updatedCommands,
+        recheck,
+        staffAlert,
+        gunAlerts,
+        idempotent: false,
+      };
+    }, { isolationLevel: 'Serializable' });
+
+    const visibleCommands = result.commands.map((command) => ({
+      ...command,
+      commandData: mergeGunlinePresentationData(command.commandData || {}, result.firingSheet, result.mission.rounds),
+    }));
+    if (!result.idempotent) {
+      const persistedAlerts = [result.staffAlert, ...(result.gunAlerts || [])]
+        .filter((item) => item?.changed);
+      await Promise.all(persistedAlerts.map((item) => emitOperationalAlert(req.io, prisma, item.alert)));
+      try {
+        await emitGunIncomingAlerts(req.io, prisma, {
+          mission: result.mission,
+          commands: result.commands,
+          kind: 'EVIDENCE',
+          shotNumber: result.source.shotNumber,
+          dispatchId: result.dispatch.id,
+          isUpdated: Number(result.dispatch.version || 1) > 1 || Boolean(result.recheck),
+          sentAt: result.dispatch.sentAt,
+        });
+      } catch (alertError) {
+        console.error('emit Gun evidence alert failed', alertError);
+      }
+    }
+    const finalCommandIds = new Set(result.commands.map((command) => command.id));
+    (result.recheck?.updatedCommands || [])
+      .filter((command) => !finalCommandIds.has(command.id))
+      .forEach((command) => gunlineRoutes.broadcastGunlineCommand(command));
+    visibleCommands.forEach((command) => gunlineRoutes.broadcastGunlineCommand(command));
+    req.io.to(result.mission.scenarioId).emit('gunline:commands:updated', {
+      scenarioId: result.mission.scenarioId,
+      missionId: result.mission.id,
+      firingUnitId: result.source.firingUnitId,
+      firingPointId: result.source.firingPointId,
+      action: result.recheck ? 'evidence-rechecked' : result.idempotent ? 'evidence-already-sent' : 'evidence-dispatched',
+      shotNumber: result.source.shotNumber,
+      shotSpan: result.source.shotSpan,
+      commands: visibleCommands,
+    });
+    res.locals.entityChange = {
+      scenarioId: result.mission.scenarioId,
+      entityType: 'mission-round-gun-dispatch',
+      entityId: result.dispatch.id,
+      action: result.idempotent ? 'unchanged' : 'created',
+    };
+    return res.status(result.idempotent ? 200 : 201).json({
+      ok: true,
+      idempotent: result.idempotent,
+      shotNumber: result.source.shotNumber,
+      shotSpan: result.source.shotSpan,
+      groupRemainingShots: result.source.shotSpan.count,
+      dispatch: publicGunEvidenceDispatch(result.dispatch),
+      recipientGunNumbers: result.dispatch.payload?.recipientGunNumbers || [],
+      recheck: publicGunEvidenceRecheck(result.recheck),
+    });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
+    if (error.code === 'P2002') return res.status(409).json({ error: 'หลักฐานชุดนี้ถูกส่งแล้ว กรุณา refresh' });
+    console.error('dispatch gun evidence failed', error);
+    return res.status(400).json({ error: 'ส่งหลักฐานไป Gun ไม่สำเร็จ' });
+  }
 });
 
 router.post('/:id/firing-sheets', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
   const { name, cellValues, fireOrder, dtg } = req.body;
   if (!name || !cellValues) return res.status(400).json({ error: 'name and cellValues required' });
-  const existingSheet = await prisma.firingSheet.findFirst({
-    where: { missionId: req.params.id, name },
+  const normalizedCellValues = patchFiringSheetMils(cellValues).cellValues;
+  const mission = await prisma.fireMission.findUnique({
+    where: { id: req.params.id },
+    include: { firingPointSetups: true },
   });
+  if (!mission) return res.status(404).json({ error: 'Mission not found' });
+  const identity = getFiringSheetIdentity(req.params.id, fireOrder || {});
+  if (!identity) {
+    return res.status(409).json({
+      error: 'Firing Sheet ใหม่ต้องมี canonical Unit/FP หรือ Mass Fire context',
+      code: 'FIRING_SHEET_CONTEXT_REQUIRED',
+    });
+  }
+  if (identity?.firingUnitId && identity?.firingPointId) {
+    const setup = mission.firingPointSetups.find((item) => (
+      setupMatchesExecution(item, identity.firingUnitId, identity.firingPointId)
+    ));
+    if (!setup || !fireOrderMatchesExecution(
+      getSetupIssuedFireOrder(setup),
+      identity.firingUnitId,
+      identity.firingPointId,
+    )) {
+      return res.status(409).json({
+        error: 'ไม่พบ Fire Order setup ของ Unit + FP ที่จะบันทึก Firing Sheet',
+        code: 'FIRING_SHEET_SETUP_NOT_ISSUED',
+      });
+    }
+  }
+  try {
+    await assertFiringSheetMutationAuthority(prisma, {
+      mission,
+      firingSheet: { ...identity, fireOrder: fireOrder || null },
+      actor: req.user,
+    });
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
+  const existingSheet = identity?.contextKey
+    ? await prisma.firingSheet.findUnique({
+        where: {
+          missionId_contextKey: {
+            missionId: req.params.id,
+            contextKey: identity.contextKey,
+          },
+        },
+      })
+    : await prisma.firingSheet.findFirst({
+        where: { missionId: req.params.id, name, contextKey: null },
+      });
   let sheet;
   if (existingSheet) {
+    if (identity?.contextKey && existingSheet.contextKey !== identity.contextKey) {
+      return res.status(409).json({
+        error: 'Firing Sheet identity ไม่ตรงกับ execution context',
+        code: 'FIRING_SHEET_IDENTITY_MISMATCH',
+      });
+    }
     sheet = await prisma.firingSheet.update({
       where: { id: existingSheet.id },
-      data: { cellValues, fireOrder: fireOrder || null, dtg: dtg || null },
+      data: {
+        name,
+        cellValues: normalizedCellValues,
+        dtg: dtg || null,
+        ...(!existingSheet.contextKey ? { fireOrder: fireOrder || null, ...(identity || {}) } : {}),
+      },
     });
   } else {
     sheet = await prisma.firingSheet.create({
-      data: { missionId: req.params.id, name, cellValues, fireOrder: fireOrder || null, dtg: dtg || null },
+      data: {
+        ...(identity || { missionId: req.params.id, sheetKind: 'LEGACY' }),
+        name,
+        cellValues: normalizedCellValues,
+        fireOrder: fireOrder || null,
+        dtg: dtg || null,
+      },
     });
   }
+  res.locals.entityChange = {
+    scenarioId: mission.scenarioId,
+    entityType: 'firing-sheet',
+    entityId: sheet.id,
+    action: existingSheet ? 'updated' : 'created',
+  };
+  req.io?.to(mission.scenarioId).emit('firing-sheet:updated', {
+    scenarioId: mission.scenarioId,
+    missionId: req.params.id,
+    firingSheetId: sheet.id,
+    action: existingSheet ? 'updated' : 'created',
+  });
   res.status(201).json(sheet);
 });
 
 router.put('/firing-sheets/:sheetId', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
   const { name, cellValues, fireOrder, dtg } = req.body;
+  const normalizedCellValues = cellValues == null ? null : patchFiringSheetMils(cellValues).cellValues;
+  const existing = await prisma.firingSheet.findUnique({
+    where: { id: req.params.sheetId },
+    include: {
+      mission: {
+        include: { firingPointSetups: true },
+      },
+    },
+  });
+  if (!existing) return res.status(404).json({ error: 'Firing Sheet not found' });
+  try {
+    await assertFiringSheetMutationAuthority(prisma, {
+      mission: existing.mission,
+      firingSheet: existing,
+      actor: req.user,
+    });
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
+  if (existing.contextKey && fireOrder !== undefined && !sameJsonValue(fireOrder, existing.fireOrder)) {
+    return res.status(409).json({
+      error: 'Fire Order snapshot และ Unit/FP identity ของ Firing Sheet เป็นค่าถาวร',
+      code: 'FIRING_SHEET_FIRE_ORDER_IMMUTABLE',
+    });
+  }
   const sheet = await prisma.firingSheet.update({
     where: { id: req.params.sheetId },
     data: {
       ...(name != null ? { name } : {}),
-      ...(cellValues != null ? { cellValues } : {}),
-      ...(fireOrder !== undefined ? { fireOrder } : {}),
+      ...(normalizedCellValues != null ? { cellValues: normalizedCellValues } : {}),
+      ...(!existing.contextKey && fireOrder !== undefined ? {
+        fireOrder,
+        ...(getFiringSheetIdentity(existing.missionId, fireOrder || {}) || {}),
+      } : {}),
       ...(dtg !== undefined ? { dtg } : {}),
     },
+  });
+  res.locals.entityChange = {
+    scenarioId: existing.mission.scenarioId,
+    entityType: 'firing-sheet',
+    entityId: sheet.id,
+    action: 'updated',
+  };
+  req.io?.to(existing.mission.scenarioId).emit('firing-sheet:updated', {
+    scenarioId: existing.mission.scenarioId,
+    missionId: existing.missionId,
+    firingSheetId: sheet.id,
+    action: 'updated',
   });
   res.json(sheet);
 });
 
 router.delete('/firing-sheets/:sheetId', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
+  const existing = await prisma.firingSheet.findUnique({
+    where: { id: req.params.sheetId },
+    include: {
+      mission: { include: { firingPointSetups: true } },
+      gunEvidenceDispatches: { select: { id: true }, take: 1 },
+    },
+  });
+  if (!existing) return res.status(404).json({ error: 'Firing Sheet not found' });
+  try {
+    await assertFiringSheetMutationAuthority(prisma, {
+      mission: existing.mission,
+      firingSheet: existing,
+      actor: req.user,
+    });
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
+  if (existing.gunEvidenceDispatches.length) {
+    return res.status(409).json({
+      error: 'Firing Sheet นี้ส่งหลักฐานแล้ว ไม่สามารถลบประวัติการยิงได้',
+      code: 'FIRING_SHEET_HISTORY_EXISTS',
+    });
+  }
   await prisma.firingSheet.delete({ where: { id: req.params.sheetId } });
+  res.locals.entityChange = {
+    scenarioId: existing.mission.scenarioId,
+    entityType: 'firing-sheet',
+    entityId: existing.id,
+    action: 'deleted',
+  };
   res.json({ ok: true });
 });
 

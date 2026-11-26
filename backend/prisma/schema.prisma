@@ -10,11 +10,19 @@ datasource db {
 enum Role {
   ADMIN
   FDO
+  COMMANDER
   COMPUTER
   HCO
   GUN
   XO
   OBSERVER
+}
+
+enum AccountStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
 }
 
 enum MissionStatus {
@@ -27,20 +35,44 @@ enum MissionStatus {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  username     String   @unique
-  passwordHash String   @map("password_hash")
-  role         Role
-  displayName  String   @map("display_name")
-  createdAt    DateTime @default(now()) @map("created_at")
+  id            String        @id @default(uuid())
+  username      String        @unique
+  passwordHash  String        @map("password_hash")
+  role          Role
+  requestedRole Role?         @map("requested_role")
+  status        AccountStatus @default(APPROVED)
+  displayName   String        @map("display_name")
+  reviewNote    String?       @map("review_note")
+  reviewedAt    DateTime?     @map("reviewed_at")
+  reviewedById  String?       @map("reviewed_by")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at")
 
-  createdMissions       FireMission[]
-  gunlineDeviceMappings GunlineDeviceMapping[]
-  xoUserMappings        XoUserMapping[]
-  observerUserMappings  ObserverUserMapping[]
-  authSessions          AuthSession[]
-  auditLogs             AuditLog[]
+  createdMissions                   FireMission[]
+  gunlineDeviceMappings             GunlineDeviceMapping[]
+  xoUserMappings                    XoUserMapping[]
+  observerUserMappings              ObserverUserMapping[]
+  chartVisibilityPreferences        ChartVisibilityPreference[]
+  authSessions                      AuthSession[]
+  auditLogs                         AuditLog[]
+  confirmedFireEvents               MissionFireEvent[]
+  sentGunEvidenceDispatches         MissionRoundGunDispatch[]
+  matchedFireStations               FireStation[]                         @relation("FireStationMatchedUser")
+  fireStationOwnerships             FireStationOwner[]
+  cffAlertAcknowledgements          CffAlertAcknowledgement[]
+  observerMissionAlerts             ObserverMissionAlert[]                @relation("ObserverMissionAlertSource")
+  observerAlertAcknowledgements     ObserverMissionAlertAcknowledgement[]
+  observerFireAlertAcknowledgements ObserverFireAlertAcknowledgement[]
+  operationalAlertAcknowledgements  OperationalAlertAcknowledgement[]
+  fdcAlertStationAcknowledgements   FdcAlertStationAcknowledgement[]      @relation("FdcAlertAcknowledgedByUser")
+  unitActivityLogEvents             UnitActivityLogEvent[]
+  fdcWorkspaceStates                FdcWorkspaceState[]                   @relation("FdcWorkspaceUser")
+  reviewedBy                        User?                                 @relation("UserAccountReviews", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedUsers                     User[]                                @relation("UserAccountReviews")
 
+  @@index([status])
+  @@index([requestedRole])
+  @@index([reviewedById])
   @@map("users")
 }
 
@@ -53,51 +85,136 @@ model Scenario {
   gunAltitude    Float    @map("gun_altitude")
   targetPrefix   String   @default("AA") @map("target_prefix")
   missionCounter Int      @default(1000) @map("mission_counter")
+  cffCounter     Int      @default(0) @map("cff_counter")
   sop            Json?    @map("sop")
   safetyConfig   Json?    @map("safety_config")
   createdAt      DateTime @default(now()) @map("created_at")
 
-  positions                     Position[]
-  missions                      FireMission[]
-  metMessages                   MetMessage[]
-  fireStations                  FireStation[]
-  observers                     Observer[]
-  firingUnits                   FiringUnit[]
-  firingPoints                  FiringPoint[]
-  registrationCorrections       RegistrationCorrection[]
-  metCorrectionRecords          MetCorrectionRecord[]
-  safetyBlockExecutions         SafetyBlockExecution[]
-  missionFiringPointSetups      MissionFiringPointSetup[]
-  specialCorrectionBatches      SpecialCorrectionBatch[]
-  specialCorrectionApplications SpecialCorrectionApplication[]
-  gunlineDeviceMappings         GunlineDeviceMapping[]
-  xoUserMappings                XoUserMapping[]
-  observerUserMappings          ObserverUserMapping[]
-  gunlineCommands               GunlineCommand[]
+  positions                       Position[]
+  missions                        FireMission[]
+  metMessages                     MetMessage[]
+  fireStations                    FireStation[]
+  observers                       Observer[]
+  firingUnits                     FiringUnit[]
+  firingPoints                    FiringPoint[]
+  registrationCorrections         RegistrationCorrection[]
+  metCorrectionRecords            MetCorrectionRecord[]
+  safetyBlockExecutions           SafetyBlockExecution[]
+  missionFiringPointSetups        MissionFiringPointSetup[]
+  specialCorrectionBatches        SpecialCorrectionBatch[]
+  specialCorrectionApplications   SpecialCorrectionApplication[]
+  gunlineDeviceMappings           GunlineDeviceMapping[]
+  xoUserMappings                  XoUserMapping[]
+  observerUserMappings            ObserverUserMapping[]
+  gunlineCommands                 GunlineCommand[]
+  missionFireEvents               MissionFireEvent[]
+  entityHistoryEvents             EntityHistoryEvent[]
+  chartVisibilityPreferences      ChartVisibilityPreference[]
+  observerMissionAlerts           ObserverMissionAlert[]
+  observerFireAlerts              ObserverFireAlert[]
+  operationalAlerts               OperationalAlert[]
+  unitActivityLogEvents           UnitActivityLogEvent[]
+  fdcHierarchyEdges               FdcHierarchyEdge[]
+  fdcWorkspaceStates              FdcWorkspaceState[]
+  fireStationOwners               FireStationOwner[]
+  fdcAlertStationAcknowledgements FdcAlertStationAcknowledgement[]
 
   @@map("scenarios")
 }
 
-// ปลายทาง (FDC / หน่วยรับคำขอยิง) แยกตาม Scenario
-model FireStation {
-  id         String   @id @default(uuid())
-  scenarioId String   @map("scenario_id")
-  callSign   String   @map("call_sign") // เช่น K38, FALCON
-  unitName   String   @map("unit_name") // เช่น FDC กองพัน 1
-  easting    Float?
-  northing   Float?
-  altitude   Float?
-  createdAt  DateTime @default(now()) @map("created_at")
+model EntityHistoryEvent {
+  id          String   @id @default(uuid())
+  scenarioId  String   @map("scenario_id")
+  subjectType String   @map("subject_type")
+  subjectId   String   @map("subject_id")
+  eventType   String   @map("event_type")
+  occurredAt  DateTime @default(now()) @map("occurred_at")
+  sourceKey   String   @unique @map("source_key")
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at")
 
   scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
 
+  @@index([scenarioId, subjectType, subjectId, occurredAt])
+  @@index([scenarioId, occurredAt])
+  @@map("entity_history_events")
+}
+
+// ปลายทาง (FDC / หน่วยรับคำขอยิง) แยกตาม Scenario
+model FireStation {
+  id               String   @id @default(uuid())
+  scenarioId       String   @map("scenario_id")
+  matchedUserId    String?  @map("matched_user_id")
+  callSign         String   @map("call_sign") // เช่น K38, FALCON
+  unitName         String   @map("unit_name") // เช่น FDC กองพัน 1
+  massFireUnitName String?  @map("mass_fire_unit_name")
+  easting          Float?
+  northing         Float?
+  altitude         Float?
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  scenario                   Scenario                         @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  matchedUser                User?                            @relation("FireStationMatchedUser", fields: [matchedUserId], references: [id], onDelete: SetNull)
+  ownerAssignments           FireStationOwner[]
+  firingUnits                FiringUnit[]                     @relation("FireStationFiringUnits")
+  lowerLevelEdges            FdcHierarchyEdge[]               @relation("FdcHierarchyParentStation")
+  higherLevelEdges           FdcHierarchyEdge[]               @relation("FdcHierarchyChildStation")
+  destinationMissions        FireMission[]                    @relation("FireMissionDestination")
+  observerMissionAlerts      ObserverMissionAlert[]
+  alertAcknowledgements      FdcAlertStationAcknowledgement[] @relation("FdcAlertDeliveryStation")
+  proxyAlertAcknowledgements FdcAlertStationAcknowledgement[] @relation("FdcAlertActorStation")
+
+  @@index([matchedUserId])
   @@map("fire_stations")
+}
+
+// Scenario-scoped many-to-many owner assignment for an FDC station. A User
+// may own multiple FDCs in the same Scenario and one FDC may have many owners.
+model FireStationOwner {
+  id            String   @id @default(uuid())
+  scenarioId    String   @map("scenario_id")
+  fireStationId String   @map("fire_station_id")
+  userId        String   @map("user_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  scenario    Scenario    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  fireStation FireStation @relation(fields: [fireStationId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([fireStationId, userId])
+  @@index([scenarioId, fireStationId])
+  @@index([userId])
+  @@map("fire_station_owners")
+}
+
+// Scenario-scoped FDC chain of command. A child station has at most one
+// higher-level station; Match to User remains a separate ownership concern.
+model FdcHierarchyEdge {
+  id                  String   @id @default(uuid())
+  scenarioId          String   @map("scenario_id")
+  parentFireStationId String   @map("parent_fire_station_id")
+  childFireStationId  String   @map("child_fire_station_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at")
+
+  scenario      Scenario    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  parentStation FireStation @relation("FdcHierarchyParentStation", fields: [parentFireStationId], references: [id], onDelete: Cascade)
+  childStation  FireStation @relation("FdcHierarchyChildStation", fields: [childFireStationId], references: [id], onDelete: Cascade)
+
+  @@unique([scenarioId, childFireStationId])
+  @@index([scenarioId, parentFireStationId])
+  @@index([parentFireStationId])
+  @@index([childFireStationId])
+  @@map("fdc_hierarchy_edges")
 }
 
 // หน่วยยิง (Firing Unit / Battery) แยกตาม Scenario
 model FiringUnit {
   id                  String   @id @default(uuid())
   scenarioId          String   @map("scenario_id")
+  fireStationId       String?  @map("fire_station_id")
+  parentFiringUnitId  String?  @map("parent_firing_unit_id")
+  platoonKey          String?  @map("platoon_key")
   callSign            String   @map("call_sign") // เช่น BRAVO, ALPHA
   unitName            String   @map("unit_name") // เช่น แบตเตอรี่ ข, ร้อย บ.
   shortName           String?  @map("short_name") // นามหน่วยแบบย่อสำหรับกำกับบน chart
@@ -113,15 +230,27 @@ model FiringUnit {
   createdAt           DateTime @default(now()) @map("created_at")
 
   scenario                 Scenario                 @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  fireStation              FireStation?             @relation("FireStationFiringUnits", fields: [fireStationId], references: [id], onDelete: SetNull)
+  parentFiringUnit         FiringUnit?               @relation("FiringUnitPlatoons", fields: [parentFiringUnitId], references: [id], onDelete: Restrict)
+  platoonUnits             FiringUnit[]              @relation("FiringUnitPlatoons")
   firingPoints             FiringPoint[]            @relation("FiringUnitPoints")
   activeFiringPoint        FiringPoint?             @relation("ActiveFiringPoint", fields: [activeFiringPointId], references: [id], onDelete: SetNull)
   specialCorrectionBatches SpecialCorrectionBatch[]
+  specialCorrectionApplications SpecialCorrectionApplication[]
   gunlineDeviceMappings    GunlineDeviceMapping[]
   xoUserMappings           XoUserMapping[]
   gunlineCommands          GunlineCommand[]
+  missionFireEvents        MissionFireEvent[]
+  missionRounds            MissionRound[]
+  missionSetups            MissionFiringPointSetup[]
+  firingSheets             FiringSheet[]
+  operationalAlerts        OperationalAlert[]
 
   @@index([scenarioId])
+  @@index([fireStationId])
+  @@index([parentFiringUnitId])
   @@index([activeFiringPointId])
+  @@unique([parentFiringUnitId, platoonKey])
   @@map("firing_units")
 }
 
@@ -129,6 +258,7 @@ model FiringPoint {
   id           String   @id @default(uuid())
   scenarioId   String   @map("scenario_id")
   firingUnitId String   @map("firing_unit_id")
+  sortOrder    Int      @default(0) @map("sort_order")
   name         String
   easting      Float
   northing     Float
@@ -146,45 +276,77 @@ model FiringPoint {
   specialCorrectionBatches      SpecialCorrectionBatch[]
   specialCorrectionApplications SpecialCorrectionApplication[]
   gunlineCommands               GunlineCommand[]
+  missionFireEvents             MissionFireEvent[]
+  missionRounds                 MissionRound[]
+  firingSheets                  FiringSheet[]
+  operationalAlerts             OperationalAlert[]
 
   @@index([scenarioId])
+  @@index([scenarioId, sortOrder])
   @@index([firingUnitId])
   @@map("firing_points")
 }
 
 // ผู้สังเกตการณ์ (Observer) แยกตาม Scenario
 model Observer {
-  id         String   @id @default(uuid())
-  scenarioId String   @map("scenario_id")
-  callSign   String   @map("call_sign") // เช่น C19, ALPHA 1
-  name       String // ชื่อ/ตำแหน่ง
-  shortName  String?  @map("short_name") // ตำแหน่งย่อสำหรับกำกับบน chart
-  easting    Float? // พิกัดที่อยู่ตนเอง
-  northing   Float?
-  altitude   Float?
-  createdAt  DateTime @default(now()) @map("created_at")
+  id               String   @id @default(uuid())
+  scenarioId       String   @map("scenario_id")
+  sortOrder        Int      @default(0) @map("sort_order")
+  callSign         String   @map("call_sign") // เช่น C19, ALPHA 1
+  name             String // ชื่อ/ตำแหน่ง
+  shortName        String?  @map("short_name") // ตำแหน่งย่อสำหรับกำกับบน chart
+  easting          Float? // mirror ของพิกัด ACTIVE เพื่อ compatibility กับ consumers เดิม
+  northing         Float?
+  altitude         Float?
+  activePositionId String?  @unique @map("active_position_id")
+  createdAt        DateTime @default(now()) @map("created_at")
 
-  scenario             Scenario              @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  observerUserMappings ObserverUserMapping[]
+  scenario                   Scenario                    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  positions                  ObserverPosition[]          @relation("ObserverPositions")
+  activePosition             ObserverPosition?           @relation("ObserverActivePosition", fields: [activePositionId], references: [id], onDelete: SetNull)
+  observerUserMappings       ObserverUserMapping[]
+  chartVisibilityPreferences ChartVisibilityPreference[]
+  observerFireAlerts         ObserverFireAlert[]
 
+  @@index([activePositionId])
+  @@index([scenarioId, sortOrder])
   @@map("observers")
 }
 
+model ObserverPosition {
+  id         String   @id @default(uuid())
+  observerId String   @map("observer_id")
+  label      String
+  easting    Float
+  northing   Float
+  altitude   Float?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  observer          Observer  @relation("ObserverPositions", fields: [observerId], references: [id], onDelete: Cascade)
+  activeForObserver Observer? @relation("ObserverActivePosition")
+
+  @@index([observerId])
+  @@map("observer_positions")
+}
+
 model Position {
-  id           String   @id @default(uuid())
-  scenarioId   String   @map("scenario_id")
+  id           String    @id @default(uuid())
+  scenarioId   String    @map("scenario_id")
   type         String // GP, OP, KP (known point)
   easting      Float
   northing     Float
   altitude     Float
   label        String
-  targetNumber String?  @map("target_number")
+  targetNumber String?   @map("target_number")
   fuze         String?
   charge       String?
-  highAngle    Boolean? @map("high_angle")
-  visible      Boolean  @default(true)
+  highAngle    Boolean?  @map("high_angle")
+  visible      Boolean   @default(true)
+  createdAt    DateTime? @default(now()) @map("created_at")
 
-  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  scenario                   Scenario                    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  chartVisibilityPreferences ChartVisibilityPreference[]
 
   @@map("positions")
 }
@@ -213,30 +375,188 @@ model MetMessage {
 }
 
 model FireMission {
-  id                  String        @id @default(uuid())
-  scenarioId          String        @map("scenario_id")
-  targetNumber        String?       @map("target_number")
-  cffNumber           Int           @default(0) @map("cff_number")
-  status              MissionStatus @default(PENDING)
-  cff                 Json? // Call for Fire data
-  fireOrder           Json?         @map("fire_order")
-  computedData        Json?         @map("computed_data")
-  isSpecialCorrection Boolean       @default(false) @map("is_special_correction")
-  createdById         String        @map("created_by")
-  createdAt           DateTime      @default(now()) @map("created_at")
-  updatedAt           DateTime      @updatedAt @map("updated_at")
+  id                       String        @id @default(uuid())
+  scenarioId               String        @map("scenario_id")
+  targetNumber             String?       @map("target_number")
+  cffNumber                Int           @default(0) @map("cff_number")
+  status                   MissionStatus @default(PENDING)
+  cff                      Json? // Call for Fire data
+  fireOrder                Json?         @map("fire_order")
+  computedData             Json?         @map("computed_data")
+  isSpecialCorrection      Boolean       @default(false) @map("is_special_correction")
+  createdById              String        @map("created_by")
+  destinationFireStationId String?       @map("destination_fire_station_id")
+  createdAt                DateTime      @default(now()) @map("created_at")
+  updatedAt                DateTime      @updatedAt @map("updated_at")
 
-  scenario                      Scenario                       @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  createdBy                     User                           @relation(fields: [createdById], references: [id])
-  rounds                        MissionRound[]
-  firingSheets                  FiringSheet[]
-  sourceRegistrationCorrections RegistrationCorrection[]
-  firingPointSetups             MissionFiringPointSetup[]
-  specialCorrectionBatches      SpecialCorrectionBatch[]
-  specialCorrectionApplications SpecialCorrectionApplication[]
-  gunlineCommands               GunlineCommand[]
+  scenario                       Scenario                         @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  createdBy                      User                             @relation(fields: [createdById], references: [id])
+  destinationFireStation         FireStation?                     @relation("FireMissionDestination", fields: [destinationFireStationId], references: [id], onDelete: SetNull)
+  rounds                         MissionRound[]
+  firingSheets                   FiringSheet[]
+  sourceRegistrationCorrections  RegistrationCorrection[]
+  firingPointSetups              MissionFiringPointSetup[]
+  specialCorrectionBatches       SpecialCorrectionBatch[]
+  specialCorrectionApplications  SpecialCorrectionApplication[]
+  gunlineCommands                GunlineCommand[]
+  fireEvents                     MissionFireEvent[]
+  chartVisibilityPreferences     ChartVisibilityPreference[]
+  cffAlertAcknowledgements       CffAlertAcknowledgement[]
+  observerMissionAlerts          ObserverMissionAlert[]
+  observerFireAlerts             ObserverFireAlert[]
+  operationalAlerts              OperationalAlert[]
+  FdcAlertStationAcknowledgement FdcAlertStationAcknowledgement[]
 
+  @@unique([scenarioId, cffNumber])
+  @@index([destinationFireStationId])
   @@map("fire_missions")
+}
+
+model CffAlertAcknowledgement {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  missionId      String   @map("mission_id")
+  acknowledgedAt DateTime @default(now()) @map("acknowledged_at")
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mission FireMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, missionId])
+  @@index([missionId])
+  @@map("cff_alert_acknowledgements")
+}
+
+model ObserverMissionAlert {
+  id            String   @id @default(uuid())
+  scenarioId    String   @map("scenario_id")
+  missionId     String   @map("mission_id")
+  fireStationId String?  @map("fire_station_id")
+  sourceUserId  String?  @map("source_user_id")
+  eventType     String   @map("event_type")
+  payload       Json
+  occurredAt    DateTime @default(now()) @map("occurred_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  scenario         Scenario                              @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  mission          FireMission                           @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  fireStation      FireStation?                          @relation(fields: [fireStationId], references: [id], onDelete: SetNull)
+  sourceUser       User?                                 @relation("ObserverMissionAlertSource", fields: [sourceUserId], references: [id], onDelete: SetNull)
+  acknowledgements ObserverMissionAlertAcknowledgement[]
+
+  @@index([scenarioId, occurredAt])
+  @@index([missionId, occurredAt])
+  @@index([fireStationId, occurredAt])
+  @@map("observer_mission_alerts")
+}
+
+model ObserverMissionAlertAcknowledgement {
+  id             String   @id @default(uuid())
+  alertId        String   @map("alert_id")
+  userId         String   @map("user_id")
+  acknowledgedAt DateTime @default(now()) @map("acknowledged_at")
+
+  alert ObserverMissionAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  user  User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([alertId, userId])
+  @@index([userId, acknowledgedAt])
+  @@map("observer_mission_alert_acknowledgements")
+}
+
+model OperationalAlert {
+  id            String   @id @default(uuid())
+  sourceKey     String   @unique @map("source_key")
+  scenarioId    String   @map("scenario_id")
+  missionId     String?  @map("mission_id")
+  firingUnitId  String?  @map("firing_unit_id")
+  firingPointId String?  @map("firing_point_id")
+  gunNumber     Int?     @map("gun_number")
+  audience      String
+  eventType     String   @map("event_type")
+  revision      Int      @default(1)
+  payload       Json
+  occurredAt    DateTime @default(now()) @map("occurred_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  scenario         Scenario                          @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  mission          FireMission?                      @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  firingUnit       FiringUnit?                       @relation(fields: [firingUnitId], references: [id], onDelete: Cascade)
+  firingPoint      FiringPoint?                      @relation(fields: [firingPointId], references: [id], onDelete: SetNull)
+  acknowledgements OperationalAlertAcknowledgement[]
+
+  @@index([scenarioId, audience, occurredAt])
+  @@index([firingUnitId, occurredAt])
+  @@index([missionId, occurredAt])
+  @@map("operational_alerts")
+}
+
+model OperationalAlertAcknowledgement {
+  id                   String   @id @default(uuid())
+  alertId              String   @map("alert_id")
+  userId               String   @map("user_id")
+  acknowledgedRevision Int      @default(1) @map("acknowledged_revision")
+  acknowledgedAt       DateTime @default(now()) @map("acknowledged_at")
+
+  alert OperationalAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([alertId, userId])
+  @@index([userId, acknowledgedAt])
+  @@map("operational_alert_acknowledgements")
+}
+
+// One acknowledgement per FDC station delivery. This keeps all owners of the
+// same station in sync and records who acknowledged on behalf of that station.
+model FdcAlertStationAcknowledgement {
+  id                          String   @id @default(uuid())
+  source                      String
+  alertId                     String   @map("alert_id")
+  missionId                   String   @map("mission_id")
+  scenarioId                  String   @map("scenario_id")
+  fireStationId               String   @map("fire_station_id")
+  acknowledgedRevision        Int      @default(1) @map("acknowledged_revision")
+  deliveryMode                String   @map("delivery_mode")
+  acknowledgedByUserId        String   @map("acknowledged_by_user_id")
+  acknowledgedByFireStationId String?  @map("acknowledged_by_fire_station_id")
+  acknowledgedAt              DateTime @default(now()) @map("acknowledged_at")
+  createdAt                   DateTime @default(now()) @map("created_at")
+  updatedAt                   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  mission                   FireMission  @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  scenario                  Scenario     @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  fireStation               FireStation  @relation("FdcAlertDeliveryStation", fields: [fireStationId], references: [id], onDelete: Cascade)
+  acknowledgedByUser        User         @relation("FdcAlertAcknowledgedByUser", fields: [acknowledgedByUserId], references: [id], onDelete: Cascade)
+  acknowledgedByFireStation FireStation? @relation("FdcAlertActorStation", fields: [acknowledgedByFireStationId], references: [id], onDelete: SetNull)
+
+  @@unique([source, alertId, fireStationId])
+  @@index([scenarioId, fireStationId, acknowledgedAt])
+  @@index([missionId])
+  @@index([acknowledgedByUserId, acknowledgedAt])
+  @@map("fdc_alert_station_acknowledgements")
+}
+
+model ChartVisibilityPreference {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  scenarioId String   @map("scenario_id")
+  missionId  String?  @map("mission_id")
+  positionId String?  @map("position_id")
+  observerId String?  @map("observer_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenario Scenario     @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  mission  FireMission? @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  position Position?    @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  observer Observer?    @relation(fields: [observerId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, missionId])
+  @@unique([userId, positionId])
+  @@unique([userId, observerId])
+  @@index([userId, scenarioId])
+  @@map("chart_visibility_preferences")
 }
 
 model GunlineDeviceMapping {
@@ -314,6 +634,27 @@ model AuthSession {
   @@map("auth_sessions")
 }
 
+model FdcWorkspaceState {
+  id              String   @id @default(uuid())
+  scenarioId      String   @map("scenario_id")
+  userId          String   @map("user_id")
+  sourceSessionId String?  @map("source_session_id")
+  sourceMode      String   @map("source_mode")
+  sourceSide      String?  @map("source_side")
+  revision        Int      @default(1)
+  state           Json
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  user     User     @relation("FdcWorkspaceUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([scenarioId, userId])
+  @@index([scenarioId, updatedAt])
+  @@index([userId])
+  @@map("fdc_workspace_states")
+}
+
 model AuditLog {
   id         String   @id @default(uuid())
   userId     String?  @map("user_id")
@@ -335,6 +676,51 @@ model AuditLog {
   @@index([scenarioId])
   @@index([action])
   @@map("audit_logs")
+}
+
+model UnitActivityLogEvent {
+  id               String   @id @default(uuid())
+  sourceKey        String   @unique @map("source_key")
+  scenarioId       String   @map("scenario_id")
+  actorUserId      String?  @map("actor_user_id")
+  actorName        String?  @map("actor_name")
+  actorRole        String?  @map("actor_role")
+  actionCode       String   @map("action_code")
+  actionLabel      String   @map("action_label")
+  entityType       String?  @map("entity_type")
+  entityId         String?  @map("entity_id")
+  missionId        String?  @map("mission_id")
+  firingPointId    String?  @map("firing_point_id")
+  firingPointLabel String?  @map("firing_point_label")
+  targetLabel      String?  @map("target_label")
+  observerId       String?  @map("observer_id")
+  observerLabel    String?  @map("observer_label")
+  context          Json?
+  searchText       String   @map("search_text")
+  occurredAt       DateTime @default(now()) @map("occurred_at")
+
+  scenario   Scenario                   @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  actor      User?                      @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  unitScopes UnitActivityLogUnitScope[]
+
+  @@index([scenarioId, occurredAt])
+  @@index([scenarioId, actionCode, occurredAt])
+  @@index([missionId, occurredAt])
+  @@index([observerId, occurredAt])
+  @@map("unit_activity_log_events")
+}
+
+model UnitActivityLogUnitScope {
+  id           String @id @default(uuid())
+  eventId      String @map("event_id")
+  firingUnitId String @map("firing_unit_id")
+  unitLabel    String @map("unit_label")
+
+  event UnitActivityLogEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, firingUnitId])
+  @@index([firingUnitId, eventId])
+  @@map("unit_activity_log_unit_scopes")
 }
 
 model GunlineCommand {
@@ -365,19 +751,92 @@ model GunlineCommand {
   @@map("gunline_commands")
 }
 
+model MissionFireEvent {
+  id            String   @id @default(uuid())
+  scenarioId    String   @map("scenario_id")
+  missionId     String   @map("mission_id")
+  firingUnitId  String   @map("firing_unit_id")
+  firingPointId String   @map("firing_point_id")
+  shotNumber    Int      @map("shot_number")
+  source        String
+  confirmedById String?  @map("confirmed_by_id")
+  firedAt       DateTime @default(now()) @map("fired_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  scenario          Scenario           @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  mission           FireMission        @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  firingUnit        FiringUnit         @relation(fields: [firingUnitId], references: [id], onDelete: Cascade)
+  firingPoint       FiringPoint        @relation(fields: [firingPointId], references: [id], onDelete: Cascade)
+  confirmedBy       User?              @relation(fields: [confirmedById], references: [id], onDelete: SetNull)
+  observerFireAlert ObserverFireAlert?
+
+  @@unique([missionId, firingPointId, firingUnitId, shotNumber])
+  @@index([scenarioId, missionId])
+  @@index([firingUnitId, firingPointId])
+  @@map("mission_fire_events")
+}
+
+model ObserverFireAlert {
+  id          String   @id @default(uuid())
+  fireEventId String   @unique @map("fire_event_id")
+  scenarioId  String   @map("scenario_id")
+  missionId   String   @map("mission_id")
+  observerId  String   @map("observer_id")
+  shotNumber  Int      @map("shot_number")
+  targetLabel String   @map("target_label")
+  source      String
+  firedAt     DateTime @map("fired_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  fireEvent        MissionFireEvent                   @relation(fields: [fireEventId], references: [id], onDelete: Cascade)
+  scenario         Scenario                           @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  mission          FireMission                        @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  observer         Observer                           @relation(fields: [observerId], references: [id], onDelete: Cascade)
+  acknowledgements ObserverFireAlertAcknowledgement[]
+
+  @@index([scenarioId, observerId, firedAt])
+  @@index([missionId, firedAt])
+  @@map("observer_fire_alerts")
+}
+
+model ObserverFireAlertAcknowledgement {
+  id             String   @id @default(uuid())
+  alertId        String   @map("alert_id")
+  userId         String   @map("user_id")
+  acknowledgedAt DateTime @default(now()) @map("acknowledged_at")
+
+  alert ObserverFireAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  user  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([alertId, userId])
+  @@index([userId, acknowledgedAt])
+  @@map("observer_fire_alert_acknowledgements")
+}
+
 model FiringSheet {
-  id         String   @id @default(uuid())
-  missionId  String   @map("mission_id")
-  name       String
-  cellValues Json     @map("cell_values")
-  fireOrder  Json?    @map("fire_order")
-  dtg        String?
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+  id              String   @id @default(uuid())
+  missionId       String   @map("mission_id")
+  firingUnitId    String?  @map("firing_unit_id")
+  firingPointId   String?  @map("firing_point_id")
+  contextKey      String?  @map("context_key")
+  sheetKind       String   @default("LEGACY") @map("sheet_kind")
+  massFireGroupId String?  @map("mass_fire_group_id")
+  name            String
+  cellValues      Json     @map("cell_values")
+  fireOrder       Json?    @map("fire_order")
+  dtg             String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
 
-  mission FireMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  mission               FireMission               @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  firingUnit            FiringUnit?               @relation(fields: [firingUnitId], references: [id], onDelete: Restrict)
+  firingPoint           FiringPoint?              @relation(fields: [firingPointId], references: [id], onDelete: Restrict)
+  gunEvidenceDispatches MissionRoundGunDispatch[]
 
+  @@unique([missionId, contextKey])
   @@index([missionId])
+  @@index([missionId, firingUnitId, firingPointId])
+  @@index([massFireGroupId])
   @@map("firing_sheets")
 }
 
@@ -560,16 +1019,19 @@ model SpecialCorrectionApplication {
   scenarioId    String   @map("scenario_id")
   missionId     String   @map("mission_id")
   firingPointId String?  @map("firing_point_id")
+  firingUnitId  String?  @map("firing_unit_id")
   batchId       String   @map("batch_id")
   appliedAt     DateTime @default(now()) @map("applied_at")
 
   scenario    Scenario               @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
   mission     FireMission            @relation(fields: [missionId], references: [id], onDelete: Cascade)
   firingPoint FiringPoint?           @relation(fields: [firingPointId], references: [id], onDelete: SetNull)
+  firingUnit  FiringUnit?            @relation(fields: [firingUnitId], references: [id], onDelete: SetNull)
   batch       SpecialCorrectionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
 
-  @@unique([missionId, firingPointId])
+  @@unique([missionId, firingPointId, firingUnitId])
   @@index([scenarioId])
+  @@index([firingUnitId, firingPointId])
   @@index([batchId])
   @@map("tb_spc_correction_applications")
 }
@@ -590,8 +1052,9 @@ model MissionFiringPointSetup {
   scenario    Scenario    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
   mission     FireMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
   firingPoint FiringPoint @relation(fields: [firingPointId], references: [id], onDelete: Cascade)
+  firingUnit  FiringUnit? @relation(fields: [firingUnitId], references: [id], onDelete: SetNull)
 
-  @@unique([missionId, firingPointId])
+  @@unique([missionId, firingPointId, firingUnitId])
   @@index([scenarioId])
   @@index([scenarioId, missionId])
   @@index([scenarioId, firingPointId])
@@ -599,15 +1062,48 @@ model MissionFiringPointSetup {
 }
 
 model MissionRound {
-  id          String   @id @default(uuid())
-  missionId   String   @map("mission_id")
-  roundSeq    Int      @map("round_seq")
-  corrections Json?
-  computed    Json?
-  ammo        Json?
-  firedAt     DateTime @default(now()) @map("fired_at")
+  id                  String   @id @default(uuid())
+  missionId           String   @map("mission_id")
+  firingUnitId        String?  @map("firing_unit_id")
+  firingPointId       String?  @map("firing_point_id")
+  roundSeq            Int      @map("round_seq")
+  corrections         Json?
+  computed            Json?
+  ammo                Json?
+  gunDispatchRequired Boolean  @default(true) @map("gun_dispatch_required")
+  firedAt             DateTime @default(now()) @map("fired_at")
 
-  mission FireMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  mission               FireMission               @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  firingUnit            FiringUnit?               @relation(fields: [firingUnitId], references: [id], onDelete: SetNull)
+  firingPoint           FiringPoint?              @relation(fields: [firingPointId], references: [id], onDelete: SetNull)
+  gunEvidenceDispatches MissionRoundGunDispatch[]
 
+  @@unique([missionId, firingPointId, firingUnitId, roundSeq])
+  @@index([firingUnitId, firingPointId])
   @@map("mission_rounds")
+}
+
+model MissionRoundGunDispatch {
+  id              String   @id @default(uuid())
+  scenarioId      String   @map("scenario_id")
+  missionId       String   @map("mission_id")
+  roundId         String   @map("round_id")
+  firingSheetId   String?  @map("firing_sheet_id")
+  firingUnitId    String   @map("firing_unit_id")
+  firingPointId   String   @map("firing_point_id")
+  version         Int
+  sourceSignature String   @map("source_signature")
+  payload         Json
+  sentById        String?  @map("sent_by_id")
+  sentAt          DateTime @default(now()) @map("sent_at")
+
+  round       MissionRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  firingSheet FiringSheet? @relation(fields: [firingSheetId], references: [id], onDelete: SetNull)
+  sentBy      User?        @relation(fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@unique([roundId, firingPointId, sourceSignature])
+  @@index([missionId, firingPointId, sentAt])
+  @@index([firingSheetId])
+  @@index([scenarioId])
+  @@map("mission_round_gun_dispatches")
 }

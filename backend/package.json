@@ -9,8 +9,17 @@
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
     "db:seed": "node prisma/seed.js",
+    "test": "node --test test/*.test.js",
     "db:migrate-chart-scale": "node scripts/migrate-chart-scale.js",
-    "db:backfill-special-corrections": "node scripts/backfill-special-corrections.js"
+    "db:backfill-special-corrections": "node scripts/backfill-special-corrections.js",
+    "db:backfill-round-context": "node scripts/backfill-mission-round-context.js",
+    "db:backfill-repeat-fire-ammo": "node scripts/backfill-repeat-fire-ammo.js",
+    "db:backfill-firing-sheet-unit-labels": "node scripts/backfill-firing-sheet-unit-labels.js",
+    "db:backfill-firing-sheet-mils": "node scripts/backfill-firing-sheet-mils.js",
+    "db:backfill-mass-fire-eom": "node scripts/backfill-mass-fire-eom.js",
+    "db:backfill-mass-fire-repeat-pairs": "node scripts/backfill-mass-fire-repeat-pairs.js",
+    "db:backfill-gunline-initial-evidence": "node scripts/backfill-gunline-initial-evidence.js",
+    "db:regroup-multi-shot-rounds": "node scripts/regroup-multi-shot-rounds.js"
   },
   "dependencies": {
     "@prisma/client": "^5.14.0",

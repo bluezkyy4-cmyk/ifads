@@ -53,6 +53,7 @@ function handleProxyError(error, _req, res) {
 const backendProxy = {
   target: BACKEND_TARGET,
   changeOrigin: true,
+  xfwd: true,
   configure(proxy) {
     proxy.on('error', handleProxyError);
   },
@@ -62,8 +63,9 @@ export default defineConfig({
   plugins: [react()],
   customLogger: viteLogger,
   server: {
-    port: 5173,
-    allowedHosts: ['.ngrok-free.app'],
+    port: 4702,
+    strictPort: true,
+    allowedHosts: ['.ngrok-free.app', 'artillery7.ddns.net'],
     proxy: {
       '/api': backendProxy,
       '/socket.io': {

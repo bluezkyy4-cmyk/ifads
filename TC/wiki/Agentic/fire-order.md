@@ -20,19 +20,24 @@ Standing rule สำหรับ `Fire Order`, `Message to Observer (MTO)`, `Fir
 ## Core Rules (สรุป)
 
 - **10 Fire Order elements** เป็น line ตามลำดับ doctrine → [[shared/element-discipline|Element Discipline]]
-- **Element 1** ใช้ [[shared/unit-to-fire-mapping|Unit to Fire Mapping]] กลาง bind active `FiringPoint` ตอน issue
+- **Element 1** ใช้ [[shared/unit-to-fire-mapping|Unit to Fire Mapping]] กลาง bind active `FiringPoint`; draft ใหม่ default canonical `BATTERY` เสมอและห้าม SOP ทับ, DDL แสดงชื่อ Firing Unit จริงแต่ payload ยังเป็น `BATTERY`
+- เมื่อเลือก source Firing Unit ที่มี child platoons หรือเลือก child `มว.1/มว.2` โดยตรง Element 1 fix เป็น `BATTERY`: source คือทั้งกองร้อย ส่วน child คือทุกปืนจริงในหมวดนั้น; ห้ามแบ่ง `1ST_PLT/2ND_PLT` ซ้ำภายใน child.
+- Firing Sheet command cells 67/77/118 ต้องแสดงชื่อ `BATTERY` จาก issued Unit snapshot เดียวกัน; ห้าม fallback เป็น `ร้อย.472` เมื่อ snapshot ระบุ Unit อื่น
 - **Element 2** adjust-only, non-adjust แสดง N/A เฉดเทา ห้าม persist → [[shared/element-discipline|Element Discipline]]
 - **Element 2 rounds/fuze**: `Rounds in adj` เป็น positive integer และ worksheet แสดงเลขวงกลม; `Fuze (adj)` ใช้ตัวเลือก `ช.ไว`, `ช.เวลา`, `ช.วีที` เหมือน Element 9
+- **Element 2 Adjusting Element**: DDL แสดงเฉพาะ active Gun User assignment ของ Unit นั้นเป็น `#N DisplayName`; default ปืนเลขต่ำสุด, payload เก็บ `#N`, และ block Adjust Fire ถ้าไม่มี assignment
 - **Element 4 Distribution** DDL แสดงไทยเรียง `กรวยปกติ`, `กรวยปิด`, `กรวยเปิด`, `กรวยพิเศษ`; payload ยังเป็น `PARALLEL`, `CONVERGED`, `OPEN`, `SPECIAL`
 - **Element 5** checkbox หลายรายการ; Hub `Special Correction` ON ต้อง lock `ตัวแก้พิเศษ`, `curve === "1"` ต้อง lock `มุมยิงใหญ่`
 - **Element 5 mils**: `มุมภาค`, `ยิงกวาด`, `ยิงเป็นเขต`, `ยิงกวาดเป็นเขต` ต้องมี input integer `mils`; `กวาด/เขต/กวาดเขต` เลือกได้ครั้งละหนึ่งรายการ
-- **Element 6** input เป็นตัวเลขจำนวนรอบยิงเท่านั้น; UI/display เติม `ROUND(S)` ด้านหลังเอง
+- **Element 6** input เป็นตัวเลขจำนวนรอบยิงต่อปืน; draft ใหม่ default `1` และห้าม SOP ทับ; UI/display เติม `ROUND(S)`. ยอดรวมระดับ Unit คำนวณแยกด้วย `gunCount` และไม่ใช้เป็น Gun shot count
 - **Element 7 Projectile** ใช้ mapping กลาง: DDL แสดงไทยเต็ม เช่น `ระเบิด (HE)` แต่ payload เก็บ canonical; worksheet/command compact ใช้ไทยย่อ เช่น `รบ.`
-- **Element 8 Lot/Charge** หน้า Issue Fire Order และ SOP แยก DDL `งวดงาน` + `ส่วนบรรจุ`; payload ยังรวมเป็น `lotChgEffect` เช่น `งวดงาน ก บจ. 4`
+- **Element 2/8 Lot/Charge** Issue modal แยก input `งวดงาน` default `ก` กับ read-only `ส่วนบรรจุ` จาก computation CHG; payload ยังรวมเป็น `lotChgAdj` / `lotChgEffect` เช่น `งวดงาน ก บจ. 7`; SOP editor คง DDL เดิม
 - **Element 9 Fuze** หน้า Issue Fire Order และ SOP เหลือ 3 ตัวเลือก: `ช.ไว`, `ช.เวลา`, `ช.วีที`
 - **Elements 6-9** ห้าม merge เป็น `6-9 Fire for Effect`
-- **Element 10** assign target number ตอน issue → [[shared/target-number|Target Number]]
+- **Element 10** assign target number แบบ atomic ตอน issue, ไม่แสดงเลขคาดการณ์ และแสดง success modal หลัง commit → [[shared/target-number|Target Number]]
 - หลังออก Fire Order → [[shared/issue-snapshot|Issue Snapshot]] เป็น source-of-truth, mission status `FIRE_ORDER_ISSUED`
+- หลังออก Initial Fire Order สำเร็จ → สร้าง persistent staff alert scoped ด้วย exact `Scenario + Unit + FP` สำหรับ HUB/DUAL Command Alert Deck โดยไม่แทน Gun delivery alert เดิม
+- Role COMPUTER ออก/ยกเลิก Fire Order และทำ workflow ปฏิบัติการอื่นได้เท่ากับ FDO บน HUB/CLASSIC; COMPUTER เข้า DUAL ไม่ได้
 - **Special Correction snapshot**: ถ้า Special Correction มี applied batch ต้อง freeze `computationSnapshot.specialCorrectionFireData` พร้อม `batchId`, `primaryGunNumber`, และ Fire Data รายปืน; Firing Sheet ใช้ snapshot นี้ ไม่ recompute
 - หลังออก Fire Order แล้ว Special Correction Fire Data เป็น immutable evidence ของคู่ `CFF + Firing Point`; `PRIMARY COMPUTATION`, Firing Sheet, และ issued Fire Data modal ต้องอ่าน snapshot นี้เท่านั้น ไม่ตาม DDL/source toggle/candidate compute ใหม่
 
@@ -66,3 +71,27 @@ Standing rule สำหรับ `Fire Order`, `Message to Observer (MTO)`, `Fir
 - [[shared/issue-snapshot|Issue Snapshot]]
 - [[shared/target-number|Target Number]]
 - [[shared/unit-to-fire-mapping|Unit to Fire Mapping]]
+
+## Destination FDC — Firing Unit Gate
+
+- การ issue Fire Order ใหม่ต้องมี Firing Unit ที่อยู่ใน operational scope ของ Destination FDC: direct assignment ของสถานีนั้นหรือของ Lower Level station ใดใน subtree. Backend ต้องตรวจแม้ payload แบบ legacy ไม่มี Firing Point.
+- ถ้า Destination FDC ไม่มี mapping, ไม่มี Destination FDC หรือ Unit อยู่นอก scope ให้ block issue โดยไม่เปลี่ยน CFF/alert state.
+- Fire Order ที่ออกแล้ว freeze Unit/FP ใน issued setup/snapshot ตามเดิม; การแก้หรือลบ mapping ภายหลังห้ามลบหรือ rewrite Fire Order, Firing Sheet และ Record of Fire เดิม.
+
+## DUAL Mass Fire — System Contract
+
+> Implementation contract; doctrine ยังคงยึด Ch.5/Ch.9 และ Five Requirements
+
+- Higher FDC ที่มี Lower Level ต้องกำหนด `นามหน่วยยิง` เพื่อเป็น Unit To Fire กลางของ Mass Fire.
+- Issue ได้เฉพาะ LEFT/RIGHT CONTROL ที่เลือก Target เดียวกัน, Unit/FP ต่างกัน, อยู่ใน Lower Level subtree เดียวกัน และมี CHG snapshot ครบ พร้อม explicit Common Survey / Common Azimuth confirmation.
+- Backend ตรวจ FP grid/altitude/AOL และ commit Fire Order สองชุด, Gun commands, alerts และ Firing Sheets สามแผ่นแบบ atomic โดยเรียง LEFT แล้ว RIGHT.
+- `ADJUST FIRE` ใช้ Element 2 DDL รวม active Gun User assignments ของ LEFT/RIGHT และเลือกได้เพียง 1 กระบอก. Backend revalidate exact Unit+FP+gun, เก็บ `massFire.adjustingContext` และใส่ `adjustingElement` เฉพาะ member ที่เลือก; อีก member standby จนมี Record `ยิงหาผล` แล้วจึงใช้ทุกกระบอกของทั้งสองหน่วย.
+- Issued group แบบ legacy ที่ไม่มี `adjustingContext` คง behavior เดิมและห้าม backfill ด้วยการเดา.
+- Cancel เป็น group operation เท่านั้น และ block เมื่อสมาชิกใดมี Record of Fire แล้ว.
+- Higher Firing Sheet รวม frozen computation evidence ของสมาชิกทั้งสองหน่วยในแถว LEFT/RIGHT ของตนเอง พร้อม cumulative ammo ภาพรวม; field ที่ member snapshot ไม่มีต้องคงว่าง.
+
+## Exact-context Issue Contract (2026-11-26)
+
+- Normal issue ต้องมี exact `missionId + firingUnitId + firingPointId`; request/snapshot/setup ต้องตรงกันและอยู่ Scenario เดียวกัน.
+- Backend สร้าง canonical sheet identity, issued setup, Gun commands และ Initial Fire Order evidence ใน transaction เดียว. Client แก้ presentation cells ได้แต่ห้ามเปลี่ยน frozen context/kind/key.
+- Shot 1 evidence ไม่ครบต้อง rollback; re-issue ห้ามยืม sheet/draft จาก Unit อื่น. Authorization มาจาก Owner FDC/ancestor subtree ไม่ใช่ WATCH หรือ Destination.

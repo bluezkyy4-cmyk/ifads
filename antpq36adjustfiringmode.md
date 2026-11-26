@@ -34,6 +34,7 @@ Read this file first when work touches:
 - Repository grid coordinates represent 10-meter grid units for range math. Target/burst delta must be converted by `delta x 10m`.
 - Missing target grid, active FP/firing point, or GTL geometry must produce warnings and block save for plottable TPQ rows. Never guess tactical geometry.
 - `ยิงซ้ำ` and `จบภารกิจ` are lifecycle rows. They may be saved in `MissionRound`, but must not create TPQ burst points on Chart Preview.
+- A saved TPQ correction with `ammo.count=N` stays one `MissionRound`/Firing Sheet row with one shared `shotSpan`; Gun performs separate READY/FIRE for every actual shot while each shot keeps a separate observation-only record.
 - Saving a `จบภารกิจ` row from the table or footer must set mission status to `END_OF_MISSION`.
 
 ## Backend Contract
@@ -42,7 +43,8 @@ Read this file first when work touches:
 - API:
   - `GET /api/missions/:id/tpq36-adjust-firing` returns saved TPQ projection.
   - `POST /api/missions/:id/tpq36-adjust-firing/preview` accepts `{ draftRows }` and returns the same projection shape without persistence.
-- Use existing `MissionRound`; v1 must not add Prisma migration/table.
+- Use existing `MissionRound`; do not add an AN/TPQ-36-specific table. Shared Record ownership uses `MissionRound.firingPointId + firingUnitId`.
+- TPQ projection/save requires the selected exact `firingPointId + firingUnitId`; a new pair starts its own record/FIRE gate sequence and returning to the pair restores its prior rows.
 - Saved row payload must persist through existing `/api/missions/:id/rounds`.
 - Store TPQ metadata in JSON:
   - `corrections.adjustSource = "AN_TPQ_36"`

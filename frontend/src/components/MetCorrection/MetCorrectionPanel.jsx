@@ -12,6 +12,7 @@ import DtgText from '../common/DtgText';
 import { buildMetGroups, parseMetGroups } from './metMessageGroups';
 import { CHARGES, expandScenarioGridCoord, formatFiringUnitName, formatFuzeLabel, missionDisplayName, pol } from '../../utils/military';
 import { buildMetCorrectionRecord, computeLiveSiteDataFromTableG, computeMetCorrection } from './metCorrectionEngine';
+import { computeBatteryMvv, firingUnitGunMvvValues } from '../../utils/firingUnitGuns';
 
 // Zone ZZ '03' = 1000 m — default ballistic met line for artillery
 const DEFAULT_MET_LINE = '03';
@@ -440,19 +441,15 @@ function packedLineGroups(zone = {}) {
 
 function BatteryMvvSummary({ unit }) {
   if (!unit) return null;
-  const mvvs = Array.isArray(unit.gunMvvs) ? unit.gunMvvs : [];
-  const valid = mvvs
-    .map(item => (item && typeof item === 'object' ? item.mvv : item))
-    .filter(value => value !== '' && value != null && Number.isFinite(Number(value)))
-    .map(Number);
-  const avg = valid.length > 0 ? valid.reduce((s, v) => s + Number(v), 0) / valid.length : null;
+  const values = firingUnitGunMvvValues(unit);
+  const avg = computeBatteryMvv(unit.gunMvvs, unit.gunCount);
   return (
     <div className="mt-1 p-1 border border-fdc-grid/40 text-xs">
       <div className="text-fdc-muted font-bold mb-0.5" style={{ fontSize: 'var(--font-size-micro)' }}>MVV ของปืนแต่ละกระบอก</div>
       <div className="flex flex-wrap gap-1">
-        {valid.length === 0 ? (
+        {values.length === 0 ? (
           <span className="text-fdc-muted">ไม่มีข้อมูล MVV</span>
-        ) : valid.map((v, i) => (
+        ) : values.map((v, i) => (
           <span key={i} className="text-fdc-lime font-numeric font-bold text-xs">
             ปืน {i + 1}: {v.toFixed(2)} m/s
           </span>
@@ -1006,13 +1003,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
   }
 
   function getAvgMvv(unit) {
-    const mvvs = Array.isArray(unit?.gunMvvs) ? unit.gunMvvs : [];
-    const valid = mvvs
-      .map(item => (item && typeof item === 'object' ? item.mvv : item))
-      .filter(value => value !== '' && value != null && Number.isFinite(Number(value)))
-      .map(Number);
-    if (valid.length === 0) return null;
-    return valid.reduce((s, v) => s + v, 0) / valid.length;
+    return computeBatteryMvv(unit?.gunMvvs, unit?.gunCount);
   }
 
   function buildMetRecord(nextResult = computeResult, nextMeta = computeMeta) {

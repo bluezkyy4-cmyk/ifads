@@ -24,24 +24,6 @@ Unless the user explicitly instructs otherwise:
 - Do **not** modify or use as default source: `frontend/`, `backend/`, `Firing Table/`, `.claude/`, or any sibling outside `TC/`.
 - **Override Rule:** an explicit user request for work outside `TC/` overrides this boundary for that task only.
 
-## Folder Governance — Start at Root
-
-- Read root `FOLDER.md`, then each ancestor/target `FOLDER.md` before changes. Each maintained project folder must have its own `FOLDER.md` with scope, inherited/local rules, and update history; create it with every new folder.
-- Record direct file changes in that folder's history and session changes in `TC/wiki/log.md`. Keep existing README content and historical records.
-- Exempt immutable `TC/raw/`, Git internals, dependencies/vendor/installed skills, generated build/cache/runtime output, and local tool configuration; their parent documents the boundary. Do not recurse through symlinks.
-- Proposal files: `proposals/*.docx` directly at repository root, with versions in filenames and no nested project/version folders. Supporting archives belong in `TC/wiki/qa/`. Apply `TC/wiki/Agentic/docx-formatting-rules.md` to document editing there.
-- Folder governance is project-wide per the user's 2026-11-03 instruction; it does not authorize unrelated source-code or content changes. Full schema: `TC/wiki/Agentic/schema.md`.
-
-## Mandatory Agent Coordination
-
-Every substantive task goes through the main-thread Coordinator, which must delegate to the relevant real agents before execution. Read `agents/WORKFLOW.md` and the matching role instructions in `agents/`. Do not spawn a second Coordinator or let children delegate recursively.
-
-- Create/reuse a task ID in `agents/tasks.json`; record baseline, ownership, scope, actual agent IDs, evidence, independent reviews and Proposal impact. The Coordinator alone writes the shared registry/history.
-- Maximum 3 concurrent helpers plus Coordinator (or lower runtime cap). One writer per file; reviews are independent. Queue dependent work and reuse idle helpers with an explicit role handoff.
-- If delegation or checks are unavailable, report that honestly; never claim a multi-agent or visual check that did not run.
-- Accepted changes with Proposal content impact trigger evidence → writing → innovation review → candidate DOCX → visual/content review → new version publication automatically within the authorized session. Preserve source hashes, saved-source checks, original versions and one publication per accepted batch.
-- Project-managed exceptions: `agents/`, `.codex/config.toml`, `.codex/FOLDER.md`, `.codex/agents/`; other local settings remain excluded. Keep their FOLDER.md history and the central wiki log current.
-
 ## Standing-Rule Triggers (read the named file FIRST before related work)
 
 | When work touches… | Read first | Wiki mirror |
@@ -62,6 +44,7 @@ Every substantive task goes through the main-thread Coordinator, which must dele
 | Rounding (use Round Half to Even; never half-up unless asked) | `ROUNDING_RULE.md` | `TC/wiki/Agentic/rounding-rule.md` |
 | Safety UI / corridor geometry / diagram | `SafetyRule.md` + append `TC/wiki/Agentic/safety/changelog.md` | `TC/wiki/Agentic/safety/safety-rule.md` |
 | DTG date/time formatting | `DTG.md` | `TC/wiki/Agentic/dtg.md` |
+| Alert / notification / toast / realtime acknowledgement / pending queue | `alert.md` | `TC/wiki/Agentic/alert.md` |
 | Frontend reactivity / cascading / cell glow | `TC/wiki/Agentic/schema.md` (Frontend SOP) | — |
 
 ## FDO Standing Orders

@@ -7,6 +7,33 @@ tags: [agentic, safety, changelog]
 > Migrated from root `SafetyRule.md` (2026-05-28). Append-only; newest entries at top.
 > Rule sections live at [[safety-rule|Safety Rule (mirror)]] / root `SafetyRule.md`.
 
+## 2026-11-23 | dual-mass-fire-gate | two-unit atomic issue
+- Added explicit Common Survey / Common Azimuth confirmation before two-unit Mass Fire and server validation for each FP grid, altitude, AOL and CHG snapshot.
+- Kept Safety-T, danger-close, ammunition compatibility, corridor geometry and canonical `scenario.safetyConfig` unchanged; confirmation is an additional issue gate, not a replacement safety computation.
+- Made cancellation group-atomic and blocked it after any member has Record of Fire evidence.
+
+## 2026-11-22 | dual-compact-six-row-stack | Gunline and Log density
+- Reallocated each wide DUAL side to `Context 10% / FP-Observer 15% / CFF-TGT 15% / Primary 25% / Gunline 15% / Log-Safety 20%` and added exact-context Gunline Status before the final display toggle.
+- Kept CONTROL Gunline operations under existing ADMIN/FDO permissions and made MIRROR status read-only; no Safety formula, snapshot, signature, corridor geometry, API, or persisted Safety shape changed.
+- Moved embedded Log search/refresh into the final card header while hidden Safety-T auto-execution and canonical persistence continue unchanged.
+
+## 2026-11-18 | dual-log-safety-toggle | side-scoped operational log
+- Added independent `LOG`/`SAFETY-T` display toggles to the LEFT and RIGHT final cards, defaulting each side to Log without persisting that UI mode.
+- Scoped each embedded Log to its side's selected Firing Unit, with four compact fields in-card and all seven fields in the same expanded panel instance.
+- Kept Safety-T auto-execution, snapshot/signature refresh, verdict context, and canonical persistence active while Log is visible.
+
+## 2026-11-12 | hub-dual-safety-panel-expansion | display-only expanded surface
+- Added the shared rightmost expand/minimize interaction to normal HUB and DUAL Safety-T panels using the same mounted panel instance.
+- Kept Safety computation, corridor geometry, execution signatures, canonical scenario configuration, snapshots, polling, and DUAL side context unchanged.
+
+## 2026-11-10 | safety-four-digit-grid-input | shared corner input rule
+- Applied the shared four-digit, right-padded military-grid input rule to manual Safety corner and pre-occupation coordinates.
+- Kept generated corridor geometry and computed decimal coordinate paths unchanged.
+
+## 2026-11-10 | hub-unit-selector-safety-context | explicit Unit + shared FP
+- Made the normal HUB Firing Unit DDL authoritative for Safety activation and execution.
+- Shared Firing Points can be activated by any Unit in the same scenario; legacy FP ownership no longer switches the HUB Unit or supplies a mismatched current snapshot.
+
 ## 2026-11-09 | dual-safety-simultaneous-reactivity | independent side auto-execute
 - Added side-local auto-execute outside Detail for both DUAL Safety-T cards, keyed by each side's Unit, shared FP, CHG, RK/signature context.
 - Allowed both current side verdicts to pulse simultaneously; Chart focus no longer gates Safety refresh.

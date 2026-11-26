@@ -79,7 +79,7 @@ const NAV_ITEMS = [
   { id: 'cff',          icon: 'cff',           label: 'CALL FOR FIRE', modal: 'cff' },
   { id: 'registration', icon: 'registration',  label: 'REGISTRATION',  modal: 'registration' },
   { id: 'met',          icon: 'met',           label: 'MET CORRECTION',modal: 'met' },
-  { id: 'fireorder',    icon: 'fireorder',     label: 'FIRE ORDER',    modal: 'fireorder', roles: ['ADMIN', 'FDO'] },
+  { id: 'fireorder',    icon: 'fireorder',     label: 'FIRE ORDER',    modal: 'fireorder', roles: ['ADMIN', 'FDO', 'COMPUTER'] },
   { id: 'sheet',        icon: 'sheet',         label: 'FIRING SHEET',  modal: 'sheet' },
   { id: 'table',        icon: 'table',         label: 'FIRING TABLE',  modal: 'table' },
 ];

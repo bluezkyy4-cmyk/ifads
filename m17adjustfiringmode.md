@@ -38,7 +38,7 @@ Read this file first when work touches:
 - M17 record modal active-frame emphasis is panel-based and must include each active panel's Header Strip: `OTL` mode clearly highlights Panel 1 and Panel 2 in green; `GTL` mode clearly highlights Panel 2 and Panel 3 in red. The highlight must be panel glow/background emphasis, not nested cards.
 - Panel 1 and Panel 3 table header cells and grid lines must follow the active-frame glow color so table borders contrast with the selected OTL/GTL behavior.
 - Use Round Half to Even for OT Factor and correction values that are FDC rounding outputs.
-- Saved rounds plus draft rows may be shown in preview, but persistence must go through `MissionRound`; do not add a new table or migration for v1.
+- Saved rounds plus draft rows may be shown in preview, but persistence must go through `MissionRound`; do not add an M17-specific table. Shared Record ownership uses `MissionRound.firingPointId + firingUnitId`.
 - `ยิงซ้ำ` and `จบภารกิจ` are lifecycle rows, not impact points. They may appear in the adjustment record and mission status, but they must not plot as burst/impact points on M17.
 - M17 OTL plot offsets must follow the correction command exactly as a row delta: `ซ้าย` plots left of OTL, `ขวา` plots right of OTL, `เพิ่ม` plots forward along OTL, and `ลด` plots back along OTL.
 - M17 adjustment points are center-based. Every plottable row plots its OTL correction directly from the target center; later rows do not inherit or accumulate offset from previous plotted points. `ยิงซ้ำ`, `จบภารกิจ`, and other non-plottable rows do not create a point.
@@ -87,7 +87,7 @@ Read this file first when work touches:
   - `GET /api/missions/:id/m17-adjust-firing` returns the saved canonical projection.
   - `POST /api/missions/:id/m17-adjust-firing/preview` accepts `draftRows` and returns the same projection shape without persistence.
 - Use existing socket events only: `round:added`, `round:updated`, `round:deleted`, and `mission:status`.
-- v1 must not add a Prisma migration. Use existing JSON fields and `MissionRound` lifecycle.
+- Do not add an M17-specific Prisma table. Use existing JSON fields and the shared `MissionRound` lifecycle/context owner.
 - CH RG/QE table calculation must use `computedData.weaponType`, `computedData.charge`, `computedData.curve`, center-based adjusted target geometry, active FP grid, and matching Table F/G. If any prerequisite is missing, return `—` plus warnings.
 - Panel 3 DF must not be recomputed from adjusted target geometry. Treat initial evidence `CHT DF` as the base CHT DF, then accumulate row by row: `DF_n = normalize(DF_(n-1) + signed Cell 003_n)`. Store `firingSolution.deflectionSource = "M17_ACCUMULATED_CHT_DF_PLUS_CELL003"`.
 - Panel 3 GTL correction display must reproject the row's center-based OTL correction into GTL using backend frame math. `ลด` must carry Drop/D semantics in backend metadata. If GTL is unavailable, return `—` values plus row warning; never let the frontend infer GTL correction.
@@ -111,8 +111,10 @@ Read this file first when work touches:
 
 ## Persistence Rule
 
+- M17 projection and save requests require the selected `firingPointId + firingUnitId`; only rows owned by that exact pair participate in the board, record numbering, and FIRE gate. A new pair starts at record 1; returning to the same pair restores its saved rows.
 - Draft preview is read-only against the database.
 - Saving an adjustment row still creates or updates `MissionRound`.
+- A saved M17 correction with `ammo.count=N` stays one `MissionRound`/Firing Sheet row with one shared `shotSpan`; Gun performs separate READY/FIRE for every actual shot while each shot keeps a separate observation-only record.
 - Saved CFF Summary rows are linked canonical M17 rows; manual M17 rows remain draft until saved through `MissionRound`.
 - Exporting Panel 3 to Firing Sheet persists only a `FiringSheet.cellValues` snapshot. Saved and draft Panel 3 rows can both be exported as worksheet evidence, but draft rows remain drafts until explicitly saved through `MissionRound`.
 - EOM still sets mission status to `END_OF_MISSION` and records canonical `corrections.fireType = "จบภารกิจ"`.

@@ -1,7 +1,7 @@
 import React from 'react';
 import DtgText from '../common/DtgText';
 
-export default function StatusBar({ metRecord, lastComputedAt, wsConnected, connectionState }) {
+export default function StatusBar({ metRecord, lastComputedAt, wsConnected, connectionState, onlineUsers = [] }) {
   const metMode = metRecord?.mode === 'concurrent' ? 'CONC' : metRecord?.mode === 'metVE' ? 'MET+VE' : 'SUB';
   const state = connectionState || (wsConnected ? 'online' : 'offline');
   const online = state === 'online';
@@ -16,6 +16,28 @@ export default function StatusBar({ metRecord, lastComputedAt, wsConnected, conn
           style={online || state === 'connecting' ? undefined : { animation: 'none' }}
         />
         <span className="hud-status-bar-label">{label}</span>
+      </div>
+
+      <div className="hud-status-bar-sep" />
+
+      {/* Scenario presence */}
+      <div className="hud-status-bar-presence" aria-live="polite" aria-label={`ผู้ใช้ออนไลน์ ${onlineUsers.length} คน`}>
+        <span className="hud-status-bar-label">USERS</span>
+        <div className="hud-status-bar-presence-list">
+          {onlineUsers.length > 0 ? onlineUsers.map((user) => (
+            <span
+              key={`${user.username}:${user.sessionId || ''}`}
+              className="hud-presence-user"
+              data-role={user.role || 'USER'}
+              title={`${user.username || 'Unknown'} · ${user.role || 'USER'}`}
+            >
+              <span className="hud-presence-user-name">{user.username || 'Unknown'}</span>
+              <span className="hud-presence-user-role">{user.role || 'USER'}</span>
+            </span>
+          )) : (
+            <span className="hud-status-bar-value text-fdc-muted">—</span>
+          )}
+        </div>
       </div>
 
       <div className="hud-status-bar-sep" />
