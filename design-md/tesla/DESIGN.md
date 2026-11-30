@@ -44,7 +44,7 @@ Typography recently transitioned from Gotham to Universal Sans — a custom fami
 - **Pale Silver** (`#D0D1D2`): Subtle UI borders and delineation (rgb 208, 209, 210)
 
 ### Semantic & Accent
-- Tesla's marketing site avoids semantic color coding (no green/red/yellow status indicators). Error, success, and warning states follow standard browser defaults in form contexts
+- Tesla's marketing site avoids semantic color coding (no green/red/neon yellow status indicators). Error, success, and warning states follow standard browser defaults in form contexts
 - The blue CTA (`#3E6AE1`) serves as the sole interactive color signal
 
 ### Gradient System

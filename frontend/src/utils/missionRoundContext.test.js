@@ -27,3 +27,35 @@ test('separates records for a different firing point or firing unit', () => {
     [rounds[2]],
   );
 });
+
+test('treats the same target at a different firing point as a distinct execution record', () => {
+  const sameTargetRounds = [
+    {
+      id: 'aa1050-unit473-fp473',
+      targetNumber: 'AA1050',
+      firingUnitId: 'unit-473-mortar-2',
+      firingPointId: 'fp-473',
+    },
+    {
+      id: 'aa1050-unit473-fp472',
+      targetNumber: 'AA1050',
+      firingUnitId: 'unit-473-mortar-2',
+      firingPointId: 'fp-472',
+    },
+  ];
+
+  assert.deepEqual(
+    scopeMissionRounds(sameTargetRounds, {
+      firingUnitId: 'unit-473-mortar-2',
+      firingPointId: 'fp-473',
+    }).map((round) => round.id),
+    ['aa1050-unit473-fp473'],
+  );
+  assert.deepEqual(
+    scopeMissionRounds(sameTargetRounds, {
+      firingUnitId: 'unit-473-mortar-2',
+      firingPointId: 'fp-472',
+    }).map((round) => round.id),
+    ['aa1050-unit473-fp472'],
+  );
+});

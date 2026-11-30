@@ -97,18 +97,8 @@ export function resolveDualOperationalAlertSides(alert = {}, {
 
 export function shouldCenterDualOperationalAlert(alert = {}, {
   scenarioId,
-  contexts = {},
 } = {}) {
   if (!alert?.scenarioId || String(alert.scenarioId) !== String(scenarioId || '')) return false;
   const scope = String(alert?.scope || '').toUpperCase();
-  if (!['GROUP', 'MULTI_UNIT'].includes(scope)) return false;
-  const selectedStationIds = new Set(['left', 'right']
-    .map((side) => String(contexts?.[side]?.fireStationId || '').trim())
-    .filter(Boolean));
-  if (!selectedStationIds.size) return false;
-  return [
-    alert?.actionFireStationId,
-    alert?.destinationFireStationId,
-    alert?.deliveryFireStationId,
-  ].some((value) => selectedStationIds.has(String(value || '').trim()));
+  return ['GROUP', 'MULTI_UNIT'].includes(scope);
 }

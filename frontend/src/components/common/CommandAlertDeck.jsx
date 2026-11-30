@@ -16,6 +16,7 @@ import {
 } from '../../utils/commandAlertDeck';
 import { alertRecipientText, alertSenderText } from '../../utils/alertSender';
 import { alertDisplayTitle } from '../../utils/alertPresentation';
+import ExecutionTargetLabel from './ExecutionTargetLabel';
 
 const MAX_LAYERS = 3;
 
@@ -120,7 +121,7 @@ export default function CommandAlertDeck({
                 </span>
                 <strong className="command-alert-title">{title}</strong>
                 <span className="command-alert-identity">
-                  <b className="font-numeric">{target}</b>
+                  <b className="font-numeric"><ExecutionTargetLabel value={target} /></b>
                 </span>
                 <span className="command-alert-recipient">{recipient}</span>
                 <span className="command-alert-sender">{sender}</span>

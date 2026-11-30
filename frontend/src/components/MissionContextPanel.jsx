@@ -7,7 +7,7 @@ function InfoRow({ label, value }) {
     <div className="py-1.5 border-b border-fdc-grid/40 last:border-0">
       <div className="text-value font-bold tracking-widest text-fdc-muted uppercase"
         style={{ fontFamily: 'var(--font-family-heading)' }}>{label}</div>
-      <div className="text-xs text-fdc-text font-numeric mt-0.5 truncate">{value}</div>
+      <div className="text-xs text-fdc-neon-yellow font-numeric mt-0.5 truncate">{value}</div>
     </div>
   );
 }
@@ -46,7 +46,7 @@ export default function MissionContextPanel({ activeMission, onStartAdjustment }
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-fdc-border flex-shrink-0">
         <span
-          className="text-value font-bold tracking-widest text-fdc-yellow uppercase"
+          className="text-value font-bold tracking-widest text-fdc-neon-yellow uppercase"
           style={{ fontFamily: 'var(--font-family-heading)' }}
         >
           Mission Status
@@ -63,7 +63,7 @@ export default function MissionContextPanel({ activeMission, onStartAdjustment }
             {/* Target number + status */}
             <div className="flex items-center justify-between mb-3">
               <span
-                className="text-sm font-bold text-fdc-amber"
+                className="text-sm font-bold text-fdc-neon-yellow"
                 style={{ fontFamily: 'var(--font-family-heading)' }}
               >
                 {missionDisplayName(activeMission)}
@@ -104,7 +104,7 @@ export default function MissionContextPanel({ activeMission, onStartAdjustment }
                         className="text-micro font-bold tracking-widest text-fdc-muted uppercase"
                         style={{ fontFamily: 'var(--font-family-heading)' }}
                       >{label}</span>
-                      <span className="text-sm font-bold text-fdc-amber font-numeric mt-0.5">
+                      <span className="text-sm font-bold text-fdc-neon-yellow font-numeric mt-0.5">
                         {value ?? '—'}
                       </span>
                     </div>
@@ -126,7 +126,7 @@ export default function MissionContextPanel({ activeMission, onStartAdjustment }
           type="button"
           disabled={!activeMission}
           onClick={() => activeMission && onStartAdjustment?.(activeMission)}
-          className="w-full rounded border border-fdc-olive/60 bg-fdc-olive/10 px-2 py-2 text-detail font-bold uppercase tracking-widest text-fdc-text transition-colors hover:border-fdc-olive hover:bg-fdc-olive/20 disabled:cursor-not-allowed disabled:opacity-30"
+          className="w-full rounded border border-fdc-olive/60 bg-fdc-olive/10 px-2 py-2 text-detail font-bold uppercase tracking-widest text-fdc-neon-yellow transition-colors hover:border-fdc-olive hover:bg-fdc-olive/20 disabled:cursor-not-allowed disabled:opacity-30"
           style={{ fontFamily: 'var(--font-family-heading)' }}
         >
           บันทึกผลการยิง

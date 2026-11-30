@@ -20,6 +20,10 @@ const {
   FIRE_STATION_OWNER_INCLUDE,
   serializeFireStation,
 } = require('../services/fdcHierarchy');
+const {
+  listEntityNodeDismissals,
+  setEntityNodeDismissal,
+} = require('../services/entityNodeDismissals');
 
 const router = express.Router();
 
@@ -174,6 +178,42 @@ router.put('/:id/chart-visibility', async (req, res) => {
   };
   const payload = { scenarioId: req.params.id, entityType, entityId, hidden };
   req.io.toUser?.(req.user.id).emit('chart-visibility:updated', payload);
+  res.json(payload);
+});
+
+router.get('/:id/entity-node-dismissals', requireRole('ADMIN', 'FDO', 'COMPUTER', 'COMMANDER'), async (req, res) => {
+  if (!await canAccessScenario(prisma, req.user, req.params.id)) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์ดู Scenario' });
+  }
+  const nodeKeys = await listEntityNodeDismissals(prisma, req.user.id, req.params.id);
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ nodeKeys });
+});
+
+router.put('/:id/entity-node-dismissals', requireRole('ADMIN', 'FDO', 'COMPUTER', 'COMMANDER'), async (req, res) => {
+  if (!await canAccessScenario(prisma, req.user, req.params.id)) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์ดู Scenario' });
+  }
+  let payload;
+  try {
+    payload = await setEntityNodeDismissal(prisma, {
+      userId: req.user.id,
+      scenarioId: req.params.id,
+      nodeKey: req.body?.nodeKey,
+      dismissed: req.body?.dismissed,
+    });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
+    throw error;
+  }
+  res.locals.suppressScenarioBroadcast = true;
+  res.locals.entityChange = {
+    scenarioId: req.params.id,
+    entityType: 'entity-node-dismissal',
+    entityId: payload.nodeKey,
+    action: payload.dismissed ? 'hidden' : 'shown',
+  };
+  req.io.toUser?.(req.user.id).emit('entity-node-dismissals:updated', payload);
   res.json(payload);
 });
 

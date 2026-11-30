@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyEntityNodeDismissals,
   buildEntityRelationshipModel,
   findTargetAssociationForHistoryEvent,
   formatGrid,
@@ -366,6 +367,63 @@ test('projects a missing observer as an orphan source for the composite Target/C
   assert.ok(model.nodes.some((node) => node.id === 'tgt:m4' && node.orphan));
   assert.ok(model.edges.some((edge) => edge.from === 'observer:orphan:missing-observer' && edge.to === 'tgt:m4'));
   assert.equal(model.counts.ORPHAN, 2);
+});
+
+test('dismisses only the selected orphan node and its incident relationships', () => {
+  const model = buildEntityRelationshipModel(baseScenario(), [{
+    id: 'm-dismiss',
+    cffNumber: 11,
+    cff: { observer: { id: 'ob1' } },
+    firingPointSetups: [issuedSetup('s-dismiss', 'missing-fp', 'missing-unit')],
+  }]);
+  const dismissed = applyEntityNodeDismissals(model, ['fp:orphan:missing-fp']);
+  assert.equal(dismissed.nodes.some((node) => node.id === 'fp:orphan:missing-fp'), false);
+  assert.ok(dismissed.nodes.some((node) => node.id === 'tgt:m-dismiss' && node.orphan));
+  assert.equal(dismissed.edges.some((edge) => edge.from === 'fp:orphan:missing-fp' || edge.to === 'fp:orphan:missing-fp'), false);
+  assert.equal(dismissed.counts.ORPHAN, 1);
+});
+
+test('dismissal never hides a healthy node and expires when an orphan is repaired', () => {
+  const healthy = buildEntityRelationshipModel(baseScenario(), []);
+  const ignoredHealthyDismissal = applyEntityNodeDismissals(healthy, ['fp:fp1']);
+  assert.ok(ignoredHealthyDismissal.nodes.some((node) => node.id === 'fp:fp1'));
+
+  const brokenScenario = baseScenario();
+  brokenScenario.firingUnits[0].activeFiringPointId = 'missing-active-fp';
+  const broken = buildEntityRelationshipModel(brokenScenario, []);
+  const hidden = applyEntityNodeDismissals(broken, ['fp:orphan:missing-active-fp']);
+  assert.equal(hidden.nodes.some((node) => node.id === 'fp:orphan:missing-active-fp'), false);
+
+  const repairedScenario = baseScenario();
+  repairedScenario.firingPoints.push({
+    id: 'missing-active-fp', firingUnitId: 'u1', name: 'Repaired FP', easting: 1, northing: 2, altitude: 3,
+  });
+  repairedScenario.firingUnits[0].activeFiringPointId = 'missing-active-fp';
+  const repaired = applyEntityNodeDismissals(
+    buildEntityRelationshipModel(repairedScenario, []),
+    ['fp:orphan:missing-active-fp'],
+  );
+  assert.ok(repaired.nodes.some((node) => node.id === 'fp:missing-active-fp' && !node.orphan));
+
+  const mission = {
+    id: 'm-repair',
+    cffNumber: 12,
+    cff: { observer: { id: 'repair-observer' } },
+    firingPointSetups: [issuedSetup('s-repair', 'fp1', 'u1')],
+  };
+  const brokenTarget = applyEntityNodeDismissals(
+    buildEntityRelationshipModel(baseScenario(), [mission]),
+    ['tgt:m-repair'],
+  );
+  assert.equal(brokenTarget.nodes.some((node) => node.id === 'tgt:m-repair'), false);
+
+  const repairedTargetScenario = baseScenario();
+  repairedTargetScenario.observers.push({ id: 'repair-observer', callSign: 'R1' });
+  const repairedTarget = applyEntityNodeDismissals(
+    buildEntityRelationshipModel(repairedTargetScenario, [mission]),
+    ['tgt:m-repair'],
+  );
+  assert.ok(repairedTarget.nodes.some((node) => node.id === 'tgt:m-repair' && !node.orphan));
 });
 
 test('marks nodes new for exactly five minutes from server createdAt', () => {

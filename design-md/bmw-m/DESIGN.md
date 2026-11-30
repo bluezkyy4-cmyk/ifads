@@ -23,7 +23,8 @@ colors:
   bmw-blue: "#1c69d4"
   electric-blue: "#0653b6"
   carbon-gray: "#2b2b2b"
-  warning: "#f4b400"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   success: "#0fa336"
 
 typography:
@@ -286,7 +287,7 @@ Type voice runs **BMW Type Next Latin** in two cuts: regular for display + nav l
 - **Muted** (`{colors.muted}` — #7e7e7e): Footer links, breadcrumbs, captions.
 
 ### Semantic
-- **Warning** (`{colors.warning}` — #f4b400): Used very sparingly on technical-warning callouts.
+- **Warning** (`{colors.neon-yellow}` — #FFD400): Used very sparingly on technical-warning callouts.
 - **Success** (`{colors.success}` — #0fa336): Order-confirmation states (rare on marketing surfaces).
 
 ## Typography

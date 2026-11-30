@@ -170,19 +170,19 @@ export default function Modal({
         onClick={dismissOnPanelClick ? onClose : undefined}
         style={{
           border: '1px solid rgba(42,61,28,0.65)',
-          boxShadow: '0 0 40px rgba(74,99,32,0.20), 0 0 0 1px rgba(196,151,42,0.10), inset 0 0 60px rgba(0,0,0,0.25)',
+          boxShadow: '0 0 40px rgba(74,99,32,0.20), 0 0 0 1px #FFD400, inset 0 0 60px rgba(0,0,0,0.25)',
           ...panelStyle,
         }}
       >
         {/* Corner brackets */}
         <div style={{ position:'absolute', top:-1, left:-1, width:16, height:16,
-          borderTop:'2px solid #C4972A', borderLeft:'2px solid #C4972A', pointerEvents:'none', zIndex:3 }} />
+          borderTop:'2px solid #FFD400', borderLeft:'2px solid #FFD400', pointerEvents:'none', zIndex:3 }} />
         <div style={{ position:'absolute', top:-1, right:-1, width:16, height:16,
-          borderTop:'2px solid #C4972A', borderRight:'2px solid #C4972A', pointerEvents:'none', zIndex:3 }} />
+          borderTop:'2px solid #FFD400', borderRight:'2px solid #FFD400', pointerEvents:'none', zIndex:3 }} />
         <div style={{ position:'absolute', bottom:-1, left:-1, width:16, height:16,
-          borderBottom:'2px solid #C4972A', borderLeft:'2px solid #C4972A', pointerEvents:'none', zIndex:3 }} />
+          borderBottom:'2px solid #FFD400', borderLeft:'2px solid #FFD400', pointerEvents:'none', zIndex:3 }} />
         <div style={{ position:'absolute', bottom:-1, right:-1, width:16, height:16,
-          borderBottom:'2px solid #C4972A', borderRight:'2px solid #C4972A', pointerEvents:'none', zIndex:3 }} />
+          borderBottom:'2px solid #FFD400', borderRight:'2px solid #FFD400', pointerEvents:'none', zIndex:3 }} />
 
         {/* Scanline */}
         <div style={{
@@ -193,11 +193,11 @@ export default function Modal({
         {/* Header */}
         <div
           className="hud-modal-header relative z-[1] flex items-center justify-between px-4 py-2.5 flex-shrink-0"
-          style={{ borderBottom: '1px solid rgba(196,151,42,0.25)', background: 'rgba(0,0,0,0.20)' }}
+          style={{ borderBottom: '1px solid #FFD400', background: 'rgba(0,0,0,0.20)' }}
         >
           <div id={accessible ? titleId : undefined} className="hud-modal-header-title min-w-0 flex-1">
             {headerContent || (
-              <span className="font-condensed text-label tracking-widest uppercase text-fdc-yellow">
+              <span className="font-condensed text-label tracking-widest uppercase text-fdc-neon-yellow">
                 ▶ {title}
               </span>
             )}
@@ -211,7 +211,7 @@ export default function Modal({
                 event.stopPropagation();
                 onClose?.();
               }}
-              className={`text-fdc-muted hover:text-fdc-amber text-base leading-none px-1 transition-colors ${accessible ? 'min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-amber' : ''}`.trim()}
+              className={`text-fdc-muted hover:text-fdc-neon-yellow text-base leading-none px-1 transition-colors ${accessible ? 'min-h-11 min-w-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-neon-yellow' : ''}`.trim()}
               aria-label="Close"
             >
               ✕

@@ -128,7 +128,7 @@ test('group and multi-unit alerts stay in the DUAL center deck', () => {
   });
 });
 
-test('group alerts for an unselected FDC do not enter the DUAL center deck', () => {
+test('authorized group alerts enter the DUAL center deck even when Higher FDC is not selected on a side', () => {
   const routing = {
     scenarioId: 's1',
     contexts: {
@@ -138,7 +138,7 @@ test('group alerts for an unselected FDC do not enter the DUAL center deck', () 
   };
   assert.equal(shouldCenterDualOperationalAlert({
     scenarioId: 's1', scope: 'GROUP', actionFireStationId: 'fdc-unselected',
-  }, routing), false);
+  }, routing), true);
   assert.equal(shouldCenterDualOperationalAlert({
     scenarioId: 's2', scope: 'GROUP', actionFireStationId: 'fdc-left',
   }, routing), false);
@@ -161,4 +161,28 @@ test('DUAL Unit state uses exact Unit and FP before a shared delivery station', 
     },
   });
   assert.deepEqual(sides, ['right']);
+});
+
+test('DUAL Unit and FP routing uses the selected workspace in both CONTROL and MIRROR', () => {
+  const routing = {
+    scenarioId: 's1',
+    contexts: {
+      left: {
+        workspaceMode: 'control',
+        unitId: 'u-control',
+        firingPointId: 'fp-control',
+      },
+      right: {
+        workspaceMode: 'mirror',
+        unitId: 'u-mirror',
+        firingPointId: 'fp-mirror',
+      },
+    },
+  };
+  assert.deepEqual(resolveDualOperationalAlertSides({
+    scenarioId: 's1', firingUnitId: 'u-control', firingPointId: 'fp-control',
+  }, routing), ['left']);
+  assert.deepEqual(resolveDualOperationalAlertSides({
+    scenarioId: 's1', firingUnitId: 'u-mirror', firingPointId: 'fp-mirror',
+  }, routing), ['right']);
 });

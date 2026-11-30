@@ -34,7 +34,7 @@ test('DUAL keeps every non-active firing point gray even when a unit color exist
   assert.equal(resolveDualFiringPointPlotColor({
     isActive: false,
     colorOverride: '',
-    fallbackColor: '#ffb380',
+    fallbackColor: '#FFD400',
   }), DIMMED_FIRING_POINT_COLOR);
 });
 
@@ -42,6 +42,6 @@ test('DUAL keeps the side color for an active firing point', () => {
   assert.equal(resolveDualFiringPointPlotColor({
     isActive: true,
     colorOverride: '#38bdf8',
-    fallbackColor: '#ffb380',
+    fallbackColor: '#FFD400',
   }), '#38bdf8');
 });

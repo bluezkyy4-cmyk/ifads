@@ -337,14 +337,34 @@ function publicFireEvent(event) {
   };
 }
 
-function buildObserverFireSignal(mission = {}) {
-  const fireOrder = mission.fireOrder || null;
-  const firingPointId = getFireOrderFiringPointId(fireOrder);
-  const firingUnitId = getFireOrderFiringUnitId(fireOrder);
+function buildObserverFireSignal(mission = {}, requestedContext = null) {
+  const requestedFiringUnitId = String(requestedContext?.firingUnitId || '');
+  const requestedFiringPointId = String(requestedContext?.firingPointId || '');
+  const rootFireOrder = mission.fireOrder || null;
+  let resolved = requestedFiringUnitId && requestedFiringPointId
+    ? resolveFireActionContext(mission, requestedFiringUnitId, requestedFiringPointId)
+    : {
+        fireOrder: rootFireOrder,
+        firingUnitId: getFireOrderFiringUnitId(rootFireOrder),
+        firingPointId: getFireOrderFiringPointId(rootFireOrder),
+      };
+  if (!resolved.fireOrder && rootFireOrder
+    && getFireOrderFiringUnitId(rootFireOrder) === requestedFiringUnitId
+    && getFireOrderFiringPointId(rootFireOrder) === requestedFiringPointId) {
+    resolved = {
+      fireOrder: rootFireOrder,
+      firingUnitId: requestedFiringUnitId,
+      firingPointId: requestedFiringPointId,
+    };
+  }
+  const fireOrder = resolved.fireOrder || null;
+  const firingPointId = String(resolved.firingPointId || requestedFiringPointId || '');
+  const firingUnitId = String(resolved.firingUnitId || requestedFiringUnitId || '');
   const hasExactContext = Boolean(fireOrder && firingPointId && firingUnitId);
   const context = { firingPointId, firingUnitId };
   const scopedRounds = hasExactContext ? scopeMissionRounds(mission.rounds || [], context) : [];
-  const initialShotCount = getObserverInitialShotCount(mission);
+  const contextualMission = fireOrder === rootFireOrder ? mission : { ...mission, fireOrder };
+  const initialShotCount = getObserverInitialShotCount(contextualMission);
   const initialGroupEntry = { start: 1, end: initialShotCount, count: initialShotCount };
   const correctionEntries = buildCorrectionShotEntries(
     scopedRounds.filter(isCorrectionRound),
@@ -376,7 +396,7 @@ function buildObserverFireSignal(mission = {}) {
     .find((event) => !observedShots.has(Number(event.shotNumber))) || null;
   const latestEvent = matchingEvents[0] || null;
   const requiredShotNumber = pendingObservationEvent?.shotNumber || ((Number(latestEvent?.shotNumber) || 0) + 1);
-  const recordMission = isObserverRecordMission(mission);
+  const recordMission = isObserverRecordMission(contextualMission);
   const canSubmitObservation = Boolean(hasExactContext && recordMission && pendingObservationEvent);
   const canSubmitCorrection = Boolean(
     hasExactContext

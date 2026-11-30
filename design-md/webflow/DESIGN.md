@@ -2,13 +2,13 @@
 
 ## 1. Visual Theme & Atmosphere
 
-Webflow's website is a visually rich, tool-forward platform that communicates "design without code" through clean white surfaces, the signature Webflow Blue (`#146ef5`), and a rich secondary color palette (purple, pink, green, orange, yellow, red). The custom WF Visual Sans Variable font creates a confident, precise typographic system with weight 600 for display and 500 for body.
+Webflow's website is a visually rich, tool-forward platform that communicates "design without code" through clean white surfaces, the signature Webflow Blue (`#146ef5`), and a rich secondary color palette (purple, pink, green, neon yellow, neon yellow, red). The custom WF Visual Sans Variable font creates a confident, precise typographic system with weight 600 for display and 500 for body.
 
 **Key Characteristics:**
 - White canvas with near-black (`#080808`) text
 - Webflow Blue (`#146ef5`) as primary brand + interactive color
 - WF Visual Sans Variable — custom variable font with weight 500–600
-- Rich secondary palette: purple `#7a3dff`, pink `#ed52cb`, green `#00d722`, orange `#ff6b00`, yellow `#ffae13`, red `#ee1d36`
+- Rich secondary palette: purple `#7a3dff`, pink `#ed52cb`, green `#00d722`, neon yellow `#FFD400`, neon yellow `#FFD400`, red `#ee1d36`
 - Conservative 4px–8px border-radius — sharp, not rounded
 - Multi-layer shadow stacks (5-layer cascading shadows)
 - Uppercase labels: 10px–15px, weight 500–600, wide letter-spacing (0.6px–1.5px)
@@ -27,8 +27,8 @@ Webflow's website is a visually rich, tool-forward platform that communicates "d
 - **Purple** (`#7a3dff`): `--_color---secondary--purple`
 - **Pink** (`#ed52cb`): `--_color---secondary--pink`
 - **Green** (`#00d722`): `--_color---secondary--green`
-- **Orange** (`#ff6b00`): `--_color---secondary--orange`
-- **Yellow** (`#ffae13`): `--_color---secondary--yellow`
+- **neon yellow** (`#FFD400`): `--_color---secondary--neon-yellow`
+- **neon yellow** (`#FFD400`): `--_color---secondary--neon-yellow`
 - **Red** (`#ee1d36`): `--_color---secondary--red`
 
 ### Neutral

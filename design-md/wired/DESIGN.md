@@ -215,7 +215,7 @@ None. No gradients, no glow, no halos, no scrim overlays beyond the standard pho
 - **Don't** add `box-shadow` to anything. Ever. WIRED doesn't ship shadows.
 - **Don't** round corners on rectangular containers — `border-radius: 0` is law.
 - **Don't** mix typefaces inside one role: WiredDisplay never sets body, BreveText never sets buttons.
-- **Don't** use color outside grayscale + `#057dbc`. No orange CTAs, no green success pills.
+- **Don't** use color outside grayscale + `#057dbc`. No neon yellow CTAs, no green success pills.
 - **Don't** use Apercu in lowercase for kickers — that's WiredMono's job, and it must be UPPERCASE.
 - **Don't** use gradients, blurs, glassmorphism, or atmospheric effects — they break the printerly contract.
 - **Don't** rely on hover lift effects. WIRED's hover is a color swap on text, nothing more.

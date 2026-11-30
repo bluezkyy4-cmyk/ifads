@@ -56,6 +56,9 @@ Standing rule สำหรับงาน `Delete Record`, cleanup, DB bloat aud
 ## Runtime Binding
 
 - ใช้ปุ่ม action เดิมเป็น binding surface; v1 ไม่เพิ่มปุ่ม cleanup ใหม่
+- Entity Detail `CLEAR NODE` เป็นข้อยกเว้นแบบ projection-only สำหรับ node `ORPHAN` ที่เลือก: บันทึก preference ตาม `userId + scenarioId + nodeKey`, ซ่อนเฉพาะ node และเส้น visual ที่แตะ node นั้น และห้ามลบ/แก้ canonical Unit, FP, TGT/CFF, Observer, setup, Fire Order หรือ history
+- ใช้ได้กับ `ADMIN/FDO/COMPUTER/COMMANDER`, sync แบบ realtime เฉพาะ session ของ user เดียวกัน และมี `UNDO` 5 วินาที; preference มีผลเฉพาะตอน node ยังเป็น `ORPHAN` ดังนั้นเมื่อซ่อม reference แล้ว node ปกติต้องกลับมาเอง
+- `DELETE /stations/:id/firing-units/:firingUnitId` เป็นการถอด assignment ไม่ใช่การลบ entity: ล้างเฉพาะ `fireStationId` ของ Firing Unit ที่เลือก หลังตรวจสิทธิ์ exact station และ optimistic `expectedFiringUnitIds`. ห้ามลบ canonical Firing Unit หรือ mission/worksheet/history; ห้ามทำให้ leaf FDC ว่าง เว้นแต่ Lower Level ยังส่ง effective Firing Unit ขึ้นมาได้
 - `DELETE /missions/rounds/:roundId` ส่ง `worksheetSyncRequired: true`; frontend reload mission/sheets แล้วให้ worksheet builder เดิม rebuild normal Firing Sheet
 - Response ของ round delete ส่ง `rewoundFromShot` กับ deleted round/observation/event/dispatch ids และ updated command ids; correction ใหม่เริ่มต่อจากนัดสุดท้ายที่ยังเหลือ.
 - round delete ไม่ overwrite Special/M17 snapshot sheets อัตโนมัติ

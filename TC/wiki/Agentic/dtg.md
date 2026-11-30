@@ -25,9 +25,9 @@ DTG (Date Time Group) ในโปรแกรม FDC ใช้รูปแบ�
 
 เมื่อ UI ไม่ใช่ native `<option>` และแยกสีได้:
 
-- `DD` = สีขาวนวล `#F5F7E8`
-- `TTTT` = amber `#FFD84D`
-- `MMYY` = สีขาวนวล `#F5F7E8`
+- `DD` = สีขาวนวล `#FFD400`
+- `TTTT` = neon yellow `#FFD400`
+- `MMYY` = สีขาวนวล `#FFD400`
 - ตัวเลขวางติดกัน ไม่มีช่องว่างระหว่าง segment
 - native `<option>` แสดง string เดียวไม่มี prefix: `1314000569`
 

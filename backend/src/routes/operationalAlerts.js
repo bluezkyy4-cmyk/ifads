@@ -3,6 +3,7 @@ const prisma = require('../db/prisma');
 const { authenticate } = require('../middleware/auth');
 const {
   canReceiveOperationalAlert,
+  isAcknowledgementOnlyStaffAlert,
   listPendingOperationalAlerts,
   operationalAlertRouting,
 } = require('../services/operationalAlerts');
@@ -29,7 +30,10 @@ router.get('/pending', async (req, res) => {
 router.post('/:id/acknowledge', async (req, res) => {
   const alert = await prisma.operationalAlert.findUnique({
     where: { id: String(req.params.id) },
-    include: { mission: { select: { destinationFireStationId: true } } },
+    include: {
+      firingUnit: { select: { fireStationId: true } },
+      mission: { select: { destinationFireStationId: true } },
+    },
   });
   if (!alert) return res.status(404).json({ error: 'ไม่พบรายการแจ้งเตือน' });
   const requestedRevision = Number(req.body?.revision);
@@ -39,6 +43,23 @@ router.post('/:id/acknowledge', async (req, res) => {
   if (alert.audience === 'STAFF') {
     if (alert?.payload?.active === false || String(alert.eventType || '').toUpperCase() === 'GUN_READY_PROGRESS') {
       return res.status(409).json({ error: 'รายการแจ้งเตือนนี้ไม่ใช่สถานะปัจจุบัน' });
+    }
+    if (isAcknowledgementOnlyStaffAlert(alert)) {
+      if (!(await canReceiveOperationalAlert(prisma, req.user, alert))) {
+        return res.status(403).json({ error: 'บัญชีนี้ไม่ใช่ผู้รับแจ้งเตือน' });
+      }
+      const acknowledgement = await prisma.operationalAlertAcknowledgement.upsert({
+        where: { alertId_userId: { alertId: alert.id, userId: req.user.id } },
+        update: { acknowledgedRevision: revision, acknowledgedAt: new Date() },
+        create: { alertId: alert.id, userId: req.user.id, acknowledgedRevision: revision },
+      });
+      res.locals.suppressScenarioBroadcast = true;
+      req.io.toUser?.(req.user.id)?.emit('operational-alert:acknowledged', {
+        alertId: alert.id,
+        revision,
+        acknowledgedAt: acknowledgement.acknowledgedAt,
+      });
+      return res.json({ acknowledged: true, alertId: alert.id, revision });
     }
     const routing = operationalAlertRouting(alert);
     const stationAcknowledgement = await acknowledgeStationDelivery(prisma, {

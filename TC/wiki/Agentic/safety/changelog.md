@@ -545,7 +545,7 @@ tags: [agentic, safety, changelog]
 
 ## 2026-05-16 | safety-formation-visible-chg-fuze | compact visible controls
 - Tightened the Safety Formation line so `CHG` and `Fuze` controls remain visible in the narrow Safety Zone panel.
-- Changed Formation numeric values to amber contrast styling.
+- Changed Formation numeric values to neon yellow contrast styling.
 
 ## 2026-05-16 | safety-formation-line | inline formation metadata
 - Replaced the Safety Zone firing point metadata with a single-line Formation header.
@@ -581,7 +581,7 @@ tags: [agentic, safety, changelog]
 - Colored `MIN RG` and `MAX RG` tokens differently inside Corridor Data rows.
 
 ## 2026-05-16 | corridor-altitude-color-split | min max alt colors
-- Colored Corridor Data `MIN ALT` values lime and `MAX ALT` values amber for faster scanning.
+- Colored Corridor Data `MIN ALT` values lime and `MAX ALT` values neon yellow for faster scanning.
 
 ## 2026-05-16 | compact-corridor-range-text | remove from-to-is wording
 - Shortened Corridor Data range-line text to `AZ #### - AZ #### MIN/MAX RG ####`.

@@ -116,3 +116,9 @@ Cell120 actualAmmoCount = adjustRounds * 1
 - Mass Fire legacy ที่ไม่มี `massFire.adjustingContext` ใช้กฎเดิมเพื่อรักษา Record/Firing Sheet ที่ออกแล้ว.
 - Higher initial count ใช้ Cell 158/174 และ ammo type ใช้ 159/175; Cell 121 แสดงยอดแยก เช่น `⑥ / ⑥`. Lower แสดงเฉพาะ count/history ของตนเอง.
 - EOM และ lifecycle-only companion มี `ammo.count=0` และห้ามเพิ่มยอด; ammo boundary สุดท้ายคำนวณแยก Unit และ Shell+Fuze.
+
+## Fire Order Execution Boundary (`#N`) — 2026-11-27
+
+- Ammo ledger ต้อง scope ด้วย `Mission + Firing Unit + Firing Point + executionId`. การออก Fire Order ใหม่ `#N+1` เริ่ม running total ของ execution ใหม่จากศูนย์และห้าม carry จำนวนจาก `#N` ก่อนหน้า.
+- Gunline, Firing Sheet และ summary ที่เลือก `#N` ต้องนับเฉพาะ confirmed FIRE/rounds ของ execution นั้น. Target Number, Unit และ FP เหมือนกันไม่อนุญาตให้รวมยอดหาก `executionId` ต่างกัน.
+- Aggregate ระดับภารกิจหรือ inventory ในอนาคตอาจรวมหลาย executions ได้เฉพาะเมื่อแสดง breakdown ต่อ `#N` และ Shell+Fuze ชัดเจน; ห้ามใช้ aggregate กลับไปเปิด READY/FIRE หรือ evidence ของ execution ใด execution หนึ่ง.

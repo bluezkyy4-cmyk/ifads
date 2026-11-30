@@ -6,6 +6,7 @@ export function normalizeMissionRoundContext(context = {}) {
   return {
     firingUnitId: contextId(context.firingUnitId),
     firingPointId: contextId(context.firingPointId),
+    executionId: contextId(context.executionId),
     firingUnitLabel: String(context.firingUnitLabel || '').trim(),
     firingPointLabel: String(context.firingPointLabel || '').trim(),
   };
@@ -19,7 +20,7 @@ export function hasMissionRoundContext(context = {}) {
 export function missionRoundContextKey(context = {}) {
   const normalized = normalizeMissionRoundContext(context);
   return hasMissionRoundContext(normalized)
-    ? `${normalized.firingUnitId}:${normalized.firingPointId}`
+    ? `${normalized.firingUnitId}:${normalized.firingPointId}${normalized.executionId ? `:${normalized.executionId}` : ''}`
     : '';
 }
 
@@ -27,7 +28,8 @@ export function roundMatchesMissionContext(round = {}, context = {}) {
   const normalized = normalizeMissionRoundContext(context);
   if (!hasMissionRoundContext(normalized)) return false;
   return contextId(round.firingUnitId) === normalized.firingUnitId
-    && contextId(round.firingPointId) === normalized.firingPointId;
+    && contextId(round.firingPointId) === normalized.firingPointId
+    && (!normalized.executionId || contextId(round.executionId) === normalized.executionId);
 }
 
 export function scopeMissionRounds(rounds = [], context = {}) {

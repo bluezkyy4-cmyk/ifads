@@ -22,7 +22,7 @@ function AmmoSummary({ missions }) {
     <div className="mt-2">
       <div className="text-xs text-fdc-muted mb-1">กระสุนรวม:</div>
       {totals.map(([k, v]) => (
-        <div key={k} className="text-xs font-numeric"><span className="text-fdc-text">{v} RD</span> {k}</div>
+        <div key={k} className="text-xs font-numeric"><span className="text-fdc-neon-yellow">{v} RD</span> {k}</div>
       ))}
     </div>
   );
@@ -51,7 +51,7 @@ function MissionRecord({ mission }) {
     <div className="panel mb-4 break-inside-avoid">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-fdc-olive/30 pb-2 mb-2">
-        <div className="font-bold text-fdc-text text-base">{missionDisplayName(mission)}</div>
+        <div className="font-bold text-fdc-neon-yellow text-base">{missionDisplayName(mission)}</div>
         <span className={st.css}>{st.en}</span>
         <div className="text-xs text-fdc-muted">{cff?.dtg || '—'}</div>
       </div>
@@ -106,7 +106,7 @@ function MissionRecord({ mission }) {
             ].map(([k, v, inactive]) => (
               <div key={k} className={`${inactive ? 'bg-black text-gray-500 ring-1 ring-black' : 'bg-gray-900'} rounded px-2 py-1`}>
                 <div className="text-fdc-muted">{k}</div>
-                <div className="font-bold font-numeric text-fdc-text">{v}</div>
+                <div className="font-bold font-numeric text-fdc-neon-yellow">{v}</div>
               </div>
             ))}
           </div>
@@ -133,8 +133,8 @@ function MissionRecord({ mission }) {
               {mission.rounds.map(r => (
                 <tr key={r.id} className="border-t border-gray-800">
                   <td className="py-0.5 text-fdc-muted">{r.roundSeq}</td>
-                  <td className="text-fdc-text">{r.computed?.deflection ?? '—'}</td>
-                  <td className="text-fdc-text">{r.computed?.qe ?? '—'}</td>
+                  <td className="text-fdc-neon-yellow">{r.computed?.deflection ?? '—'}</td>
+                  <td className="text-fdc-neon-yellow">{r.computed?.qe ?? '—'}</td>
                   <td className="text-fdc-muted">
                     {r.corrections ? `DEV:${r.corrections.deviation ?? 0} RG:${r.corrections.range ?? 0}` : '—'}
                   </td>

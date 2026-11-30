@@ -68,6 +68,7 @@ function CommanderEntitySurface() {
           <EntityRelationshipViewer
             scenario={scenario}
             missions={missions}
+            socket={socket}
             canEdit
             lastServerEvent={lastServerEvent}
             onRefresh={() => loadScenario({ source: 'entity-inline-edit' }, { immediate: true })}

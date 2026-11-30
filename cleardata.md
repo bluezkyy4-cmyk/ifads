@@ -243,6 +243,9 @@ limit 50;
 ## Runtime Binding Rules
 
 - Existing action buttons are the binding surface; do not add duplicate cleanup buttons for v1.
+- Entity Detail `CLEAR NODE` is a projection-only exception for a selected `ORPHAN` node. It writes one `userId + scenarioId + nodeKey` dismissal preference, removes only that node and its incident visual relationships, and must never delete or mutate Unit, FP, TGT/CFF, Observer, setup, Fire Order, or history data.
+- Entity dismissal is available to Entity roles `ADMIN/FDO/COMPUTER/COMMANDER`, syncs to the same user's live sessions, and offers a five-second `UNDO` toast. A dismissed key applies only while the projection remains `ORPHAN`; once its canonical reference is repaired, the healthy node must reappear automatically.
+- `DELETE /stations/:id/firing-units/:firingUnitId` is assignment detach, not entity cleanup: clear only the selected Firing Unit's `fireStationId` binding after exact station authority and optimistic `expectedFiringUnitIds` checks. Never delete the canonical Firing Unit or mission/worksheet/history artifacts; refuse an empty leaf FDC unless a Lower Level station still supplies an effective Firing Unit.
 - Route HUB `TGT LIST` CFF-derived delete to pair-level Fire Order cancel with an explicit confirmation that the current FP order is removed while the CFF remains. Keep HUB `CFF LIST` and Firing Chart CFF delete bound to full CFF cleanup; keep manual target delete bound to the Position endpoint.
 - `DELETE /missions/rounds/:roundId` returns `worksheetSyncRequired: true`; frontend must reload mission/sheets and trigger normal worksheet rebuild from the existing worksheet builder.
 - Round-delete response ส่ง `rewoundFromShot`, deleted round/observation/event/dispatch ids และ updated command ids; Gun suffix ที่ถูกย้อนหายจาก command และ correction ใหม่ต้องเริ่มที่ `rewoundFromShot`.

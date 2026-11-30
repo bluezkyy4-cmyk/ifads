@@ -3,19 +3,19 @@ import { Activity, ClipboardList, Moon, Network, ScrollText, Sun, Table2, Target
 import { canUseDual } from '../../utils/roleCapabilities';
 
 const ROLE_COLOR = {
-  ADMIN: 'text-fdc-amber',
+  ADMIN: 'text-fdc-neon-yellow',
   FDO: 'text-blue-400',
   COMPUTER: 'text-fdc-lime',
   HCO: 'text-purple-400',
-  GUN: 'text-orange-300',
+  GUN: 'text-fdc-neon-yellow',
   OBSERVER: 'text-cyan-300',
 };
 const ROLE_BG = {
-  ADMIN: 'bg-fdc-yellow/10 border-fdc-yellow/40',
+  ADMIN: 'bg-fdc-neon-yellow border-fdc-neon-yellow',
   FDO: 'bg-blue-900/20 border-blue-700/40',
   COMPUTER: 'bg-fdc-olive/20 border-fdc-olive/50',
   HCO: 'bg-purple-900/20 border-purple-700/40',
-  GUN: 'bg-orange-900/20 border-orange-700/40',
+  GUN: 'bg-fdc-neon-yellow border-fdc-neon-yellow',
   OBSERVER: 'bg-cyan-900/20 border-cyan-700/40',
 };
 
@@ -49,12 +49,12 @@ export default function AppHeader({
       {/* Logo */}
       <div className="hud-header-logo flex-shrink-0">
         <svg width="18" height="18" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="32" cy="32" r="29" stroke="#C4972A" strokeWidth="1.5" opacity="0.7"/>
+          <circle cx="32" cy="32" r="29" stroke="#FFD400" strokeWidth="1.5" opacity="0.7"/>
           <circle cx="32" cy="32" r="18" stroke="#4A6320" strokeWidth="1" opacity="0.5"/>
           <line x1="32" y1="3" x2="32" y2="61" stroke="#4A6320" strokeWidth="0.8" opacity="0.5"/>
           <line x1="3" y1="32" x2="61" y2="32" stroke="#4A6320" strokeWidth="0.8" opacity="0.5"/>
-          <circle cx="32" cy="32" r="4" fill="#C4972A"/>
-          <line x1="32" y1="14" x2="32" y2="28" stroke="#C4972A" strokeWidth="1.5"/>
+          <circle cx="32" cy="32" r="4" fill="#FFD400"/>
+          <line x1="32" y1="14" x2="32" y2="28" stroke="#FFD400" strokeWidth="1.5"/>
         </svg>
         FDC
       </div>

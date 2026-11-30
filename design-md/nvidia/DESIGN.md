@@ -25,10 +25,9 @@ colors:
   blue-700: "#0046a4"
   error: "#e52020"
   error-deep: "#650b0b"
-  warning: "#df6500"
-  warning-bright: "#ef9100"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   success-deep: "#3f8500"
-  accent-yellow-pale: "#feeeb2"
   accent-purple: "#952fc6"
   accent-purple-deep: "#4d1368"
   accent-purple-pale: "#f9d4ff"
@@ -350,8 +349,8 @@ The black-canvas hero and footer chapters are the system's "headline moments" �
 ### Semantic
 - **Error** (`{colors.error}` — `#e52020`): validation messages, destructive confirmation.
 - **Error Deep** (`{colors.error-deep}` — `#650b0b`): pressed state for error buttons; hover-pressed validation icons.
-- **Warning** (`{colors.warning}` — `#df6500`): caution callouts, deprecated documentation banners.
-- **Warning Bright** (`{colors.warning-bright}` — `#ef9100`): inverse warning on dark canvas.
+- **Warning** (`{colors.neon-yellow}` — `#FFD400`): caution callouts, deprecated documentation banners.
+- **Warning Bright** (`{colors.neon-yellow}` — `#FFD400`): inverse warning on dark canvas.
 - **Success Deep** (`{colors.success-deep}` — `#3f8500`): positive confirmation where NVIDIA Green's saturation would clash.
 - **Link Blue** (`{colors.link-blue}` — `#0046a4`): inline anchor link color on light canvas — the only blue in the system, reserved for prose-embedded hyperlinks.
 
@@ -359,7 +358,7 @@ The black-canvas hero and footer chapters are the system's "headline moments" �
 - **Accent Purple** (`{colors.accent-purple}` — `#952fc6`): research / scientific computing editorial accent.
 - **Accent Purple Deep** (`{colors.accent-purple-deep}` — `#4d1368`): paired dark for purple lockups.
 - **Accent Purple Pale** (`{colors.accent-purple-pale}` — `#f9d4ff`): wash background for editorial callouts.
-- **Accent Yellow Pale** (`{colors.accent-yellow-pale}` — `#feeeb2`): documentation tip / soft callout fill.
+- **Accent neon yellow Pale** (`{colors.neon-yellow}` — `#FFD400`): documentation tip / soft callout fill.
 
 ## Typography
 

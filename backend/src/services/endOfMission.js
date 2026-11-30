@@ -12,10 +12,12 @@ function jsonObjectOrNull(value) {
 }
 
 function normalizeEomContext(value = {}) {
-  return {
+  const context = {
     firingPointId: String(value?.firingPointId || '').trim(),
     firingUnitId: String(value?.firingUnitId || '').trim(),
   };
+  const executionId = String(value?.executionId || '').trim();
+  return executionId ? { ...context, executionId } : context;
 }
 
 function hasEomContext(value = {}) {
@@ -25,7 +27,9 @@ function hasEomContext(value = {}) {
 
 function eomContextKey(value = {}) {
   const context = normalizeEomContext(value);
-  return hasEomContext(context) ? `${context.firingUnitId}:${context.firingPointId}` : '';
+  return hasEomContext(context)
+    ? `${context.firingUnitId}:${context.firingPointId}${context.executionId ? `:${context.executionId}` : ''}`
+    : '';
 }
 
 function setupIssuedFireOrder(setup = {}) {
@@ -65,7 +69,13 @@ function resolveEndOfMissionLifecycle(mission = {}, requestedContext = {}) {
   const exactOrder = setupIssuedFireOrder(matchingSetup);
   const issuedOrder = exactOrder;
   const massFire = jsonObjectOrNull(issuedOrder?.massFire);
-  if (!massFire) return pairLifecycle(context);
+  if (!massFire) {
+    return pairLifecycle({
+      ...context,
+      executionId: context.executionId
+        || String(matchingSetup?.activeFireOrderExecutionId || issuedOrder?.executionId || '').trim(),
+    });
+  }
 
   const groupId = String(massFire.groupId || '').trim();
   const higherFireStationId = String(massFire.higherFireStationId || '').trim();

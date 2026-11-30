@@ -30,9 +30,8 @@ colors:
   hairline: "rgba(255,255,255,0.06)"
   hairline-strong: "rgba(255,255,255,0.14)"
   divider-soft: "rgba(255,255,255,0.04)"
-  accent-orange: "#ff801f"
-  accent-orange-glow: "rgba(255,89,0,0.22)"
-  accent-yellow: "#ffc53d"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   accent-blue: "#3b9eff"
   accent-blue-glow: "rgba(0,117,255,0.34)"
   accent-green: "#11ff99"
@@ -280,8 +279,8 @@ marketing prose and **Inter** for UI labels, while code blocks render in
 light dots. Surface depth is built almost entirely from translucent white —
 6% borders, 14% strong borders, 4% dividers — over a deep `{colors.surface-deep}`
 layer that sits just below the canvas black. There are no gradients painted
-across full bands, just **soft atmospheric glows** (orange, blue, green, red,
-yellow) anchored at the top of select sections, all at low opacity.
+across full bands, just **soft atmospheric glows** (neon yellow, blue, green, red,
+neon yellow) anchored at the top of select sections, all at low opacity.
 
 Page rhythm cycles in a single dark register: hero stripe → atmospheric
 section → code window section → email mockup section → pricing or feature
@@ -292,7 +291,7 @@ canvas, framed like print insets in a black-bordered magazine page.
 **Key Characteristics:**
 - Pure black canvas (`{colors.canvas}` — `#000000`) on every public page; off-white text (`{colors.ink}` — `#fcfdff`) carries the full read.
 - A serif-led type system: **Domaine Display** at 76–96px for hero headlines, **ABC Favorit** for marketing body, **Inter** for UI, **Geist Mono** for code.
-- Six accent glow colours used only as low-opacity atmospheric washes (`{colors.accent-orange}`, `{colors.accent-blue}`, `{colors.accent-green}`, `{colors.accent-red}`, `{colors.accent-yellow}`) — never as buttons or solid surfaces.
+- Six accent glow colours used only as low-opacity atmospheric washes (`{colors.neon-yellow}`, `{colors.accent-blue}`, `{colors.accent-green}`, `{colors.accent-red}`, `{colors.neon-yellow}`) — never as buttons or solid surfaces.
 - Strict container vocabulary: `{rounded.lg}` (12px) for feature cards, code wells, and email mockups; `{rounded.md}` (8px) for buttons; `{rounded.full}` for pills and avatars.
 - Translucent white borders (`{colors.hairline}` 6% / `{colors.hairline-strong}` 14%) replace shadows entirely — the system has no traditional drop-shadow elevation language.
 - `{component.button-primary}` is a small white rectangle with black text — counterintuitive contrast that becomes the page's brightest pixel and works as a single visual anchor.
@@ -324,8 +323,8 @@ canvas, framed like print insets in a black-bordered magazine page.
 - **On-Light Mute** (`{colors.on-light-mute}` — `rgba(0,0,51,0.7)`): secondary text inside email mockups.
 
 ### Semantic
-- **Accent Orange** (`{colors.accent-orange}` — `#ff801f`) + glow (`{colors.accent-orange-glow}` — `rgba(255,89,0,0.22)`): atmospheric warm wash anchored to "Email reimagined" / customer story sections. Solid orange never appears as a button or surface — only the glow.
-- **Accent Yellow** (`{colors.accent-yellow}` — `#ffc53d`): used in inline highlight strokes and "first-class developer experience" key callouts.
+- **Accent neon yellow** (`{colors.neon-yellow}` — `#FFD400`) + glow (`{colors.neon-yellow}` — `#FFD400`): atmospheric warm wash anchored to "Email reimagined" / customer story sections. Solid neon yellow never appears as a button or surface — only the glow.
+- **Accent neon yellow** (`{colors.neon-yellow}` — `#FFD400`): used in inline highlight strokes and "first-class developer experience" key callouts.
 - **Accent Blue** (`{colors.accent-blue}` — `#3b9eff`) + glow (`{colors.accent-blue-glow}` — `rgba(0,117,255,0.34)`): inline link colour and the cool atmospheric wash on the "Integrate this weekend" section.
 - **Accent Green** (`{colors.accent-green}` — `#11ff99`) + glow (`{colors.accent-green-glow}` — `rgba(34,255,153,0.18)`): success status dots and the "delivery confirmed" feature glow.
 - **Accent Red** (`{colors.accent-red}` — `#ff2047`) + glow (`{colors.accent-red-glow}` — `rgba(255,32,71,0.34)`): inline error red and the "reach humans, not spam folders" attention wash.
@@ -406,9 +405,9 @@ When Domaine Display is unavailable, clamp `lineHeight` to 1.0 explicitly and ap
 The system has **no traditional drop shadow language**. Every surface either gets a translucent-white hairline border or sits inside an atmospheric glow. The dark canvas absorbs shadow naturally; surfaces register depth via temperature and luminance shifts rather than blur.
 
 ### Decorative Depth
-- **Atmospheric section glows** — six accent colours each with a paired glow token (orange, yellow, blue, green, red, plus a deep slate for "everything in your context"). Each section opens with a single radial wash anchored at the top edge of the section, falling off to canvas black within ~600px vertical distance. Never two glows in the same section.
+- **Atmospheric section glows** — six accent colours each with a paired glow token (neon yellow, neon yellow, blue, green, red, plus a deep slate for "everything in your context"). Each section opens with a single radial wash anchored at the top edge of the section, falling off to canvas black within ~600px vertical distance. Never two glows in the same section.
 - **Email card insets** — the "Beyond experience" mockup band lifts a single white email card off the black canvas, giving it the only true light-on-dark contrast in the system. The card uses no shadow; the contrast itself is the elevation.
-- **Code window traffic lights** — `{component.code-window}` shells include a row of three coloured dots (red `{colors.accent-red}`, yellow `{colors.accent-yellow}`, green `{colors.accent-green}`) at the top — the only place all three semantic colours appear together as solid surfaces.
+- **Code window traffic lights** — `{component.code-window}` shells include a row of three coloured dots (red `{colors.accent-red}`, neon yellow `{colors.neon-yellow}`, green `{colors.accent-green}`) at the top — the only place all three semantic colours appear together as solid surfaces.
 
 ## Shapes
 
@@ -470,7 +469,7 @@ The system has **no traditional drop shadow language**. Every surface either get
 
 **`code-window`** — code well
 - Background `{colors.surface-deep}`, text `{colors.body}`, type `{typography.code-md}`, 1px `{colors.hairline-strong}`, `rounded: {rounded.lg}`, padding `{spacing.xl}` (24px).
-- Includes a 3-dot traffic-light row at top using `{colors.accent-red}` / `{colors.accent-yellow}` / `{colors.accent-green}` for chrome, plus a tab strip below it.
+- Includes a 3-dot traffic-light row at top using `{colors.accent-red}` / `{colors.neon-yellow}` / `{colors.accent-green}` for chrome, plus a tab strip below it.
 
 **`code-tab`** — code language tab
 - Background `{colors.surface-card}`, text `{colors.charcoal}`, type `{typography.code-md}`, `rounded: {rounded.sm}`, padding `6px 12px`.
@@ -530,7 +529,7 @@ The system has **no traditional drop shadow language**. Every surface either get
 
 ### Don't
 - Don't use a near-black canvas. The brand sits on `#000000`, not `#0a0a0a`.
-- Don't apply solid colour to atmospheric accent tokens. `{colors.accent-orange}` is for inline highlights only — its glow form is for backdrops.
+- Don't apply solid colour to atmospheric accent tokens. `{colors.neon-yellow}` is for inline highlights only — its glow form is for backdrops.
 - Don't add drop shadows to feature cards or code wells. Translucent white borders carry depth on this canvas.
 - Don't bump body weight to 600 for emphasis. Use family change (Inter → ABC Favorit → Domaine Display) instead.
 - Don't render code outside `{component.code-window}` — even small inline code uses Geist Mono and a `{colors.surface-card}` background.

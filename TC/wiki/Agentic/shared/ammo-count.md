@@ -71,3 +71,9 @@ Adjust initial: Cell120 actualAmmoCount = adjustRounds * 1 adjusting piece
 - Legacy group ที่ไม่มี `adjustingContext` คงกฎเดิม. Running total ของ LEFT/RIGHT แยกกันโดยห้ามสะสมข้าม Unit.
 - Higher initial count ใช้ Cell 158/174, ammo type 159/175 และ Cell 121 แสดงยอดแยก เช่น `⑥ / ⑥`.
 - Lower sheet แสดงเฉพาะยอดและ history ของ Unit ตนเอง. EOM/companion count 0 ไม่เพิ่มยอด และ boundary คำนวณแยก Unit+Shell+Fuze.
+
+## Fire Order Execution Boundary (`#N`) — 2026-11-27
+
+- Ammo ledger scope คือ `Mission + Firing Unit + Firing Point + executionId`; `#N+1` เริ่ม running total ใหม่และไม่ carry ยอดจาก execution ก่อนหน้า.
+- Gunline/Firing Sheet/summary ของ `#N` นับเฉพาะ confirmed FIRE/rounds ของ execution นั้น. Target, Unit และ FP เหมือนกันแต่ `executionId` ต่างกันห้าม merge.
+- Aggregate หลาย executions ต้องแสดง breakdown ต่อ `#N` และ Shell+Fuze และห้ามนำ aggregate ไปใช้เป็น evidence หรือ READY/FIRE gate.

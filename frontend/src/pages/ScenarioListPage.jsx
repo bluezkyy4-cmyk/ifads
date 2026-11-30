@@ -8,14 +8,14 @@ import DtgText from '../components/common/DtgText';
 import GridCoordinateInput from '../components/common/GridCoordinateInput';
 import AdminMemberModal from '../components/admin/AdminMemberModal';
 
-const ROLE_COLOR = { ADMIN: 'text-fdc-amber', FDO: 'text-blue-400', COMMANDER: 'text-lime-200', COMPUTER: 'text-fdc-lime', HCO: 'text-purple-400', GUN: 'text-orange-300', OBSERVER: 'text-cyan-300' };
+const ROLE_COLOR = { ADMIN: 'text-fdc-neon-yellow', FDO: 'text-blue-400', COMMANDER: 'text-lime-200', COMPUTER: 'text-fdc-lime', HCO: 'text-purple-400', GUN: 'text-fdc-neon-yellow', OBSERVER: 'text-cyan-300' };
 const ROLE_BG    = {
-  ADMIN:    'bg-fdc-yellow/10 border-fdc-yellow/40',
+  ADMIN:    'bg-fdc-neon-yellow border-fdc-neon-yellow',
   FDO:      'bg-blue-900/20 border-blue-700/40',
   COMMANDER:'bg-lime-900/20 border-lime-500/50',
   COMPUTER: 'bg-fdc-olive/20 border-fdc-olive/50',
   HCO:      'bg-purple-900/20 border-purple-700/40',
-  GUN:      'bg-orange-900/20 border-orange-700/40',
+  GUN:      'bg-fdc-neon-yellow border-fdc-neon-yellow',
   OBSERVER: 'bg-cyan-900/20 border-cyan-700/40',
 };
 
@@ -63,11 +63,11 @@ export default function ScenarioListPage() {
             <circle cx="32" cy="32" r="30" stroke="#4A6320" strokeWidth="1.5" opacity="0.5"/>
             <rect x="14" y="29" width="28" height="6" rx="1" fill="#628030"/>
             <rect x="38" y="27" width="10" height="10" rx="1" fill="#4A6320"/>
-            <circle cx="22" cy="38" r="6" stroke="#C4972A" strokeWidth="1.5" fill="none"/>
-            <circle cx="22" cy="38" r="2" fill="#C4972A" opacity="0.6"/>
+            <circle cx="22" cy="38" r="6" stroke="#FFD400" strokeWidth="1.5" fill="none"/>
+            <circle cx="22" cy="38" r="2" fill="#FFD400" opacity="0.6"/>
           </svg>
           <div>
-            <div className="text-fdc-yellow font-bold tracking-widest text-sm" style={{ fontFamily: 'var(--font-family-heading)' }}>
+            <div className="text-fdc-neon-yellow font-bold tracking-widest text-sm" style={{ fontFamily: 'var(--font-family-heading)' }}>
               FDC SYSTEM
             </div>
             <div className="text-fdc-muted text-xs tracking-wider">ระบบอำนวยการยิงปืนใหญ่</div>
@@ -94,7 +94,7 @@ export default function ScenarioListPage() {
           <button
             onClick={toggle}
             title={theme === 'night' ? 'Day Mode' : 'Night Mode'}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-fdc-border hover:border-fdc-yellow/60 transition-colors text-xs font-bold text-fdc-muted hover:text-fdc-yellow"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border border-fdc-border hover:border-fdc-neon-yellow transition-colors text-xs font-bold text-fdc-muted hover:text-fdc-neon-yellow"
             style={{ fontFamily: 'var(--font-family-heading)' }}
           >
             {theme === 'night' ? '☀ DAY' : '◑ NIGHT'}
@@ -126,7 +126,7 @@ export default function ScenarioListPage() {
           {/* Section Header */}
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold tracking-widest uppercase text-fdc-yellow"
+              <h2 className="text-sm font-bold tracking-widest uppercase text-fdc-neon-yellow"
                 style={{ fontFamily: 'var(--font-family-heading)' }}
               >
                 ▶ {commanderMode ? 'COMMANDER ENTITY SCENARIOS' : 'Scenarios / ภารกิจฝึก'}
@@ -142,7 +142,7 @@ export default function ScenarioListPage() {
 
           {/* Create Form */}
           {showCreate && (
-            <form onSubmit={createScenario} className="panel space-y-3 border-l-2 border-l-fdc-yellow">
+            <form onSubmit={createScenario} className="panel space-y-3 border-l-2 border-l-fdc-neon-yellow">
               <div className="panel-header">สร้าง Scenario ใหม่</div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
@@ -198,7 +198,7 @@ export default function ScenarioListPage() {
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-fdc-text group-hover:text-fdc-amber text-sm transition-colors truncate"
+                      <div className="font-bold text-fdc-neon-yellow group-hover:text-fdc-neon-yellow text-sm transition-colors truncate"
                         style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}
                       >
                         {s.name}
@@ -214,7 +214,7 @@ export default function ScenarioListPage() {
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <div className="text-fdc-amber font-bold text-sm">{s._count?.missions ?? 0} ภารกิจ</div>
+                      <div className="text-fdc-neon-yellow font-bold text-sm">{s._count?.missions ?? 0} ภารกิจ</div>
                       <div className="text-xs text-fdc-muted"><DtgText value={s.createdAt} /></div>
                     </div>
                   </div>

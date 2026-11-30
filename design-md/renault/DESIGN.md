@@ -4,17 +4,17 @@ name: Renault
 description: |
   Renault's web presence pairs the freshly-modernised Renault diamond
   (the 2021 flat-line rhombus mark) with a stark black-and-white canvas, a
-  signature Sunlight Yellow accent, and the proprietary NouvelR display
+  signature Sunlight neon yellow accent, and the proprietary NouvelR display
   typeface. The system reads as confident, photography-first automotive — large
   hero cars on neutral or atmospheric backdrops, square-edged or barely-rounded
   containers, and a small disciplined palette where every coloured element is
   intentional. Tile grids, full-bleed banners, and a recurring "configurator"
-  surface (white card, yellow accent dots, neutral product chrome) carry the
+  surface (white card, neon yellow accent dots, neutral product chrome) carry the
   mass-market dealership tone without crossing into luxury.
 
 colors:
-  primary: "#ffed00"
-  primary-deep: "#e6d200"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   on-primary: "#000000"
   ink: "#000000"
   body: "#222222"
@@ -32,10 +32,8 @@ colors:
   hairline: "#f2f2f2"
   hairline-strong: "#000000"
   divider-dark: "rgba(255,255,255,0.16)"
-  badge-new: "#ffed00"
   link: "#0000ee"
   error: "#be6464"
-  warning: "#f0ad4e"
   success: "#8dc572"
   info: "#337ab7"
 
@@ -152,15 +150,15 @@ spacing:
 
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.button-md}"
     rounded: "{rounded.xs}"
     padding: 14px 24px
     height: 48px
   button-primary-pressed:
-    backgroundColor: "{colors.primary-deep}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.button-md}"
     rounded: "{rounded.xs}"
   button-secondary-dark:
@@ -217,9 +215,9 @@ components:
     typography: "{typography.heading-lg}"
     rounded: "{rounded.none}"
     padding: 32px
-  promo-tile-yellow:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+  promo-tile-neon-yellow:
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.heading-lg}"
     rounded: "{rounded.none}"
     padding: 32px
@@ -239,8 +237,8 @@ components:
     rounded: "{rounded.full}"
     size: 56px
   badge-new:
-    backgroundColor: "{colors.badge-new}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.button-md}"
     rounded: "{rounded.full}"
     padding: 6px 14px
@@ -268,7 +266,7 @@ components:
 
 Renault's Turkish marketing surfaces are unapologetically high-contrast: a
 white canvas for browsing, a black canvas for product storytelling, and a
-single Sunlight Yellow accent (`{colors.primary}` — `#ffed00`) reserved for
+single Sunlight neon yellow accent (`{colors.neon-yellow}` — `#FFD400`) reserved for
 the most consequential actions. The brand's modernised flat diamond logo sets
 the tone — geometric, confident, slightly industrial — and the system follows
 suit. Square corners dominate, hairline borders are rare, and elevation is
@@ -284,23 +282,23 @@ Page rhythm cycles between three surface modes: a **white catalogue mode** for
 listings and configurators (`{colors.canvas}` with hairline-thin
 `{colors.hairline}` dividers), a **black storytelling mode** for hero
 sections, lifestyle imagery, and the lower half of campaign pages, and brief
-**yellow accent moments** (`{colors.primary}` tiles, "NEW" badges, R5-coded
-yellow paint shots) that punctuate the otherwise neutral palette.
+**neon yellow accent moments** (`{colors.neon-yellow}` tiles, "NEW" badges, R5-coded
+neon yellow paint shots) that punctuate the otherwise neutral palette.
 
 **Key Characteristics:**
 - Two-tone canvas system — `{colors.canvas}` (white) for browsing, `{colors.surface-dark}` (black) for storytelling — switched in full-bleed bands rather than subtle gradations.
-- A single brand accent — `{colors.primary}` Sunlight Yellow — used scarcely on primary CTAs, "NEW" badges, R5 hero photography, and configurator dot indicators.
+- A single brand accent — `{colors.neon-yellow}` Sunlight neon yellow — used scarcely on primary CTAs, "NEW" badges, R5 hero photography, and configurator dot indicators.
 - **NouvelR everywhere**, with `{typography.display-xl}` headlines at 56px / weight 700 / `lineHeight: 0.95` so condensed multi-line headlines stack cleanly.
 - Square geometry: `{rounded.xs}` (2px) on buttons, `{rounded.none}` on tiles and product cards, `{rounded.pill}` reserved exclusively for sub-nav chips and decorative badges.
 - Photography-first product tiles — vehicle photos full-bleed inside otherwise neutral cards, with copy stacked beneath rather than overlaid.
-- Page-level rhythm cycles white → black → yellow accent → black, with the wordmark and footer always closing on `{colors.surface-dark}`.
+- Page-level rhythm cycles white → black → neon yellow accent → black, with the wordmark and footer always closing on `{colors.surface-dark}`.
 
 ## Colors
 
 ### Brand & Accent
-- **Sunlight Yellow** (`{colors.primary}` — `#ffed00`): the brand accent. Reserved for primary CTAs, "NEW" / "yeni" badges, configurator dot indicators, and full-bleed promotional tiles. Never decorative.
-- **Sunlight Yellow Pressed** (`{colors.primary-deep}` — `#e6d200`): the active/pressed state of `{colors.primary}` buttons and tiles.
-- **On-Primary** (`{colors.on-primary}` — `#000000`): label colour on top of `{colors.primary}` surfaces. Yellow always pairs with black text — never white.
+- **Sunlight neon yellow** (`{colors.neon-yellow}` — `#FFD400`): the brand accent. Reserved for primary CTAs, "NEW" / "yeni" badges, configurator dot indicators, and full-bleed promotional tiles. Never decorative.
+- **Sunlight neon yellow Pressed** (`{colors.neon-yellow}` — `#FFD400`): the active/pressed state of `{colors.neon-yellow}` buttons and tiles.
+- **On-Primary** (`{colors.on-primary}` — `#000000`): label colour on top of `{colors.neon-yellow}` surfaces. neon yellow always pairs with black text — never white.
 
 ### Surface
 - **Canvas** (`{colors.canvas}` — `#ffffff`): the default page background and card surface.
@@ -323,7 +321,7 @@ yellow paint shots) that punctuate the otherwise neutral palette.
 
 ### Semantic
 - **Error** (`{colors.error}` — `#be6464`): muted desaturated red used for inline form errors. Notably warmer than typical pure-red error states.
-- **Warning** (`{colors.warning}` — `#f0ad4e`): amber alert.
+- **Warning** (`{colors.neon-yellow}` — `#FFD400`): neon yellow alert.
 - **Success** (`{colors.success}` — `#8dc572`): muted green confirmation.
 - **Info** (`{colors.info}` — `#337ab7`): a desaturated mid-blue used in informational chips.
 - **Link** (`{colors.link}` — `#0000ee`): the unstyled-anchor default kept for fallback inline text links — production links inherit `{colors.ink}` and rely on underline/weight rather than colour.
@@ -411,7 +409,7 @@ surfaces. When they appear, they are very subtle (~10% opacity, 2–4px blur)
 and used on floating elements like the configurator's sticky summary bar.
 
 ### Decorative Depth
-- The R5 hero band uses an atmospheric mesh-gradient backdrop — purple-to-pink-to-yellow glow behind the car silhouette — that acts as the only true atmospheric depth in the system. Everywhere else, depth is structural (colour-blocking + outlines), not atmospheric.
+- The R5 hero band uses an atmospheric mesh-gradient backdrop — purple-to-pink-to-neon-yellow glow behind the car silhouette — that acts as the only true atmospheric depth in the system. Everywhere else, depth is structural (colour-blocking + outlines), not atmospheric.
 - E-TECH electric powertrain pages use a luminous magenta-to-violet gradient behind cutaway diagrams, reserved for the electric sub-brand.
 
 ## Shapes
@@ -421,7 +419,7 @@ and used on floating elements like the configurator's sticky summary bar.
 | Token | Value | Use |
 |---|---|---|
 | `{rounded.none}` | 0px | Tiles, vehicle cards, dividers, banner bands, full-bleed images. |
-| `{rounded.xs}` | 2px | Default buttons (primary yellow, secondary black, outline). |
+| `{rounded.xs}` | 2px | Default buttons (primary neon yellow, secondary black, outline). |
 | `{rounded.sm}` | 3px | Tab panels, small chips. |
 | `{rounded.md}` | 4px | Form labels, inline tags. |
 | `{rounded.pill}` | 46px | Sub-nav pills, "yeni" / "NEW" badges, decorative carousel chips. |
@@ -436,14 +434,14 @@ and used on floating elements like the configurator's sticky summary bar.
 
 ### Buttons
 
-**`button-primary`** — yellow CTA
-- Background `{colors.primary}`, label `{colors.on-primary}`, type `{typography.button-md}`, padding `14px 24px`, `rounded: {rounded.xs}`.
+**`button-primary`** — neon yellow CTA
+- Background `{colors.neon-yellow}`, label `{colors.on-primary}`, type `{typography.button-md}`, padding `14px 24px`, `rounded: {rounded.xs}`.
 - The single most important action on a page (e.g. "Hemen randevu al", "Hesapla", "Konfigüratörü başlat").
-- Pressed state lives in `button-primary-pressed` (background `{colors.primary-deep}`).
+- Pressed state lives in `button-primary-pressed` (background `{colors.neon-yellow}`).
 
 **`button-secondary-dark`** — solid black CTA
 - Background `{colors.surface-dark}`, label `{colors.on-dark}`, type `{typography.button-md}`, `rounded: {rounded.xs}`.
-- Equal-weight secondary action paired with `{component.button-primary}`, or the primary action when used on a yellow tile background.
+- Equal-weight secondary action paired with `{component.button-primary}`, or the primary action when used on a neon yellow tile background.
 
 **`button-outline-dark`** — outlined CTA on light
 - Background `{colors.canvas}`, label `{colors.ink}`, 1px solid `{colors.hairline-strong}`, type `{typography.button-md}`, `rounded: {rounded.xs}`.
@@ -471,9 +469,9 @@ and used on floating elements like the configurator's sticky summary bar.
 - Background `{colors.surface-dark}`, text `{colors.on-dark}`, type `{typography.heading-lg}`, padding `{spacing.xxl}`, `rounded: {rounded.none}`.
 - Lifestyle / commercial-vehicle storytelling tiles ("ticari araç satış kampanyaları").
 
-**`promo-tile-yellow`** — accent promo tile
-- Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.heading-lg}`, padding `{spacing.xxl}`, `rounded: {rounded.none}`.
-- The single "PARLAK SARI" / "Sunlight Yellow" attention tile that anchors a campaign band. Reserved — usually one per page maximum.
+**`promo-tile-neon-yellow`** — accent promo tile
+- Background `{colors.neon-yellow}`, text `{colors.on-primary}`, type `{typography.heading-lg}`, padding `{spacing.xxl}`, `rounded: {rounded.none}`.
+- The single "PARLAK SARI" / "Sunlight neon yellow" attention tile that anchors a campaign band. Reserved — usually one per page maximum.
 
 **`vehicle-card`** — car listing card
 - Background `{colors.canvas}`, full-bleed product photography on top, text below, `rounded: {rounded.none}`, no outer border.
@@ -514,7 +512,7 @@ and used on floating elements like the configurator's sticky summary bar.
 ### Signature Components
 
 **`badge-new`** — "yeni" badge
-- Background `{colors.primary}`, label `{colors.on-primary}`, type `{typography.button-md}`, `rounded: {rounded.full}`, padding `6px 14px`.
+- Background `{colors.neon-yellow}`, label `{colors.on-primary}`, type `{typography.button-md}`, `rounded: {rounded.full}`, padding `6px 14px`.
 - Anchored on the bottom-left of new vehicle cards.
 
 **`footer`** — global footer
@@ -524,8 +522,8 @@ and used on floating elements like the configurator's sticky summary bar.
 ## Do's and Don'ts
 
 ### Do
-- Reserve `{colors.primary}` exclusively for primary CTAs, "yeni"/"NEW" badges, and at most one accent promo tile per band — `{component.promo-tile-yellow}` is intentionally rare.
-- Pair `{colors.primary}` only with `{colors.on-primary}` text. Yellow + white is forbidden.
+- Reserve `{colors.neon-yellow}` exclusively for primary CTAs, "yeni"/"NEW" badges, and at most one accent promo tile per band — `{component.promo-tile-neon-yellow}` is intentionally rare.
+- Pair `{colors.neon-yellow}` only with `{colors.on-primary}` text. neon yellow + white is forbidden.
 - Set everything in **NouvelR** — no secondary serif, no script, no decorative italic.
 - Hold display headlines at `{typography.display-xl}` weight 700 with `lineHeight: 0.95` so they stack tightly on multi-line wraps.
 - Use `{rounded.xs}` (2px) on every standard button — the near-flat corner is part of the brand.
@@ -534,10 +532,10 @@ and used on floating elements like the configurator's sticky summary bar.
 - Use `{component.sub-nav-pill}` (`{rounded.pill}`) only for sub-nav and small filter rows — never for primary CTAs.
 
 ### Don't
-- Don't introduce a secondary accent colour. Yellow is the only brand accent; semantic colours (`{colors.error}`, `{colors.success}`, `{colors.warning}`) are functional, not decorative.
+- Don't introduce a secondary accent colour. neon yellow is the only brand accent; semantic colours (`{colors.error}`, `{colors.success}`, `{colors.neon-yellow}`) are functional, not decorative.
 - Don't round vehicle cards or promo tiles. Square-cornered photography is core to the brand expression.
 - Don't soften body weights to 500 or 600 — the system relies on the 400 / 700 contrast.
-- Don't apply `{colors.primary}` to body text or large surfaces beyond the single accent tile per band.
+- Don't apply `{colors.neon-yellow}` to body text or large surfaces beyond the single accent tile per band.
 - Don't add atmospheric gradient washes outside the dedicated R5 / E-TECH hero contexts.
 - Don't pair light grey text on white. Body text steps through `{colors.body}`, `{colors.charcoal}`, `{colors.mute}` — `{colors.ash}` and `{colors.stone}` are reserved for placeholders and disabled states.
 - Don't add drop shadows to vehicle cards or promo tiles — the system is shadow-free at the catalogue level.
@@ -574,16 +572,16 @@ and used on floating elements like the configurator's sticky summary bar.
 
 ## Iteration Guide
 
-1. Focus on ONE component at a time. Most components share `{rounded.xs}`, `{colors.canvas}` / `{colors.surface-dark}`, and NouvelR — only the role-specific tokens (`{colors.primary}`, `{component.promo-tile-yellow}`) shift between variants.
-2. Reference component names and tokens directly (`{colors.primary}`, `{component.button-primary-pressed}`, `{rounded.pill}`) — do not paraphrase.
+1. Focus on ONE component at a time. Most components share `{rounded.xs}`, `{colors.canvas}` / `{colors.surface-dark}`, and NouvelR — only the role-specific tokens (`{colors.neon-yellow}`, `{component.promo-tile-neon-yellow}`) shift between variants.
+2. Reference component names and tokens directly (`{colors.neon-yellow}`, `{component.button-primary-pressed}`, `{rounded.pill}`) — do not paraphrase.
 3. Run `npx @google/design.md lint DESIGN.md` after edits; the orphaned-tokens warning will catch unused entries before they ship.
 4. Add new variants as separate entries (`-pressed`, `-disabled`, `-outline`) — do not bury them in prose.
 5. Default body type to `{typography.body-md}`; reach for `{typography.subtitle}` only on hero subtitles and lead paragraphs.
-6. Keep `{colors.primary}` scarce — if more than one yellow element appears per viewport, ask whether one of them should drop to `{colors.surface-dark}` or `{colors.canvas}` instead.
+6. Keep `{colors.neon-yellow}` scarce — if more than one neon yellow element appears per viewport, ask whether one of them should drop to `{colors.surface-dark}` or `{colors.canvas}` instead.
 
 ## Known Gaps
 
-- Active/pressed visual states are not consistently observable in static surfaces; `button-primary-pressed` documents the extracted darkened-yellow value, but no other component has a pressed variant promoted to the YAML.
+- Active/pressed visual states are not consistently observable in static surfaces; `button-primary-pressed` documents the extracted darkened-neon-yellow value, but no other component has a pressed variant promoted to the YAML.
 - Drop-shadow values exist in the extracted tokens but are rarely surfaced visually; only the configurator's sticky summary bar uses them on the captured pages.
 - The MyRenault application surfaces (logged-in product) are out of scope for this extraction — only the public marketing canvas is documented.
 - Form-field focus styling is not extracted; the system likely relies on a thicker bottom border at `{colors.ink}`, but this is not visually confirmed on the captured pages.

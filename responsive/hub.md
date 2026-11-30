@@ -39,8 +39,8 @@ Central rule: [Responsive Web Rule — Display Surface Lock](../TC/wiki/Agentic/
 
 ## CFF Inbox Attention
 
-- Operational HUB and DUAL `CFF LIST` rows awaiting their first Fire Order show a compact `NEW CFF` tag inside the existing identity cell plus a system-yellow row pulse; Observer mode, TGT LIST, and Classic are excluded.
-- The tag does not add a table column or page-level horizontal overflow. Night/day themes retain readable contrast; `prefers-reduced-motion` replaces the pulse with a static yellow border/glow while preserving the text tag.
+- Operational HUB and DUAL `CFF LIST` rows awaiting their first Fire Order show a compact `NEW CFF` tag inside the existing identity cell plus a system-neon-yellow row pulse; Observer mode, TGT LIST, and Classic are excluded.
+- The tag does not add a table column or page-level horizontal overflow. Night/day themes retain readable contrast; `prefers-reduced-motion` replaces the pulse with a static neon yellow border/glow while preserving the text tag.
 
 ## Scenario Header And Status Footer
 

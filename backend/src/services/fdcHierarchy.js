@@ -336,6 +336,27 @@ async function assertFiringUnitAllowedForMissionAuthority(client, {
   return unit;
 }
 
+function assertMassFireFiringUnitsInHigherSubtree({
+  higherFireStationId,
+  firingUnits = [],
+  edges = [],
+}) {
+  const higherId = String(higherFireStationId || '').trim();
+  const lowerStationIds = new Set(descendantFireStationIds(higherId, edges, { includeRoot: false }));
+  const units = Array.isArray(firingUnits) ? firingUnits : [];
+  if (!higherId || units.some((unit) => {
+    const unitStationId = String(unit?.fireStationId || '').trim();
+    return !unitStationId || !lowerStationIds.has(unitStationId);
+  })) {
+    throw fdcHierarchyError(
+      'Firing Unit ต้องอยู่ใน Lower Level subtree ของ Higher FDC',
+      409,
+      'MASS_FIRE_UNIT_OUTSIDE_SUBTREE'
+    );
+  }
+  return true;
+}
+
 function buildStationChildrenMap(edges = []) {
   const children = new Map();
   (Array.isArray(edges) ? edges : []).forEach((edge) => {
@@ -628,6 +649,7 @@ module.exports = {
   assertFdcRoleChangeAllowed,
   assertFireStationOperationalAuthority,
   assertFiringUnitAllowedForMissionAuthority,
+  assertMassFireFiringUnitsInHigherSubtree,
   buildStationChildrenMap,
   canFdoChangeStationParent,
   descendantFireStationIds,

@@ -279,6 +279,61 @@ function memberInitialRecordRow(member = {}, count = 0, ammoType = '', memberInd
   };
 }
 
+function specialCorrectionRows(member = {}) {
+  return (Array.isArray(member?.computationSnapshot?.specialCorrectionFireData?.rows)
+    ? member.computationSnapshot.specialCorrectionFireData.rows
+    : [])
+    .map((row) => ({ ...row, gun: Number(row?.gun ?? row?.gunNumber) }))
+    .filter((row) => Number.isInteger(row.gun) && row.gun > 0)
+    .sort((left, right) => left.gun - right.gun);
+}
+
+function writeSpecialCorrectionCalculation(cells = {}, row = {}) {
+  if (row.chartDeflection != null) cells[6] = worksheetNumber(row.chartDeflection);
+  if (row.totalDfCorrection != null) cells[7] = worksheetNumber(row.totalDfCorrection, 1);
+  if (row.deflection != null) cells[8] = worksheetNumber(row.deflection);
+  if (row.range != null) cells[9] = worksheetRange(row.range);
+  if (row.site != null) cells[11] = worksheetNumber(row.site, 1);
+  if (row.elevation != null) cells[12] = worksheetNumber(row.elevation, 1);
+  if (row.qe != null) cells[13] = worksheetNumber(row.qe);
+  return normalizeRecordRowMils(cells);
+}
+
+function specialCorrectionInitialRows(member = {}, totalCount = 0, ammoType = '', memberIndex = 0) {
+  const rows = specialCorrectionRows(member);
+  if (!rows.length) return [];
+  const allGuns = totalCount > 0 && totalCount % rows.length === 0;
+  const roundsPerGun = allGuns ? totalCount / rows.length : 0;
+  const adjustingGun = Number(text(member?.fireOrder?.adjustingElement).match(/#?\s*(\d+)/)?.[1]);
+  const label = memberLabel(member);
+  const charge = getMemberCharge(member);
+  const primaryGunNumber = Number(member?.computationSnapshot?.specialCorrectionFireData?.primaryGunNumber);
+  return rows.map((row, rowIndex) => {
+    const cells = writeSpecialCorrectionCalculation({}, row);
+    cells[4] = [label, `#${row.gun}`, charge ? `บจ. ${charge}` : ''].filter(Boolean).join(' · ');
+    const count = allGuns
+      ? roundsPerGun * (rowIndex + 1)
+      : row.gun === adjustingGun
+        ? totalCount
+        : 0;
+    cells[14] = formatCircledNumber(count);
+    if (ammoType) cells[15] = ammoType;
+    return {
+      key: `initial-special:${text(member.firingUnitId)}:${text(member.firingPointId)}:gun:${row.gun}`,
+      stageKey: 'initial-special',
+      kind: 'INITIAL',
+      memberIndex,
+      firingUnitId: text(member.firingUnitId),
+      firingPointId: text(member.firingPointId),
+      gunNumber: row.gun,
+      primaryGun: row.gun === primaryGunNumber,
+      specialCorrection: true,
+      roundId: null,
+      cells,
+    };
+  });
+}
+
 function recordRowFromStoredCells(cellValues = {}, rowIndex = 0, member = {}, memberIndex = 0) {
   const base = MASS_FIRE_RECORD_START_CELL + (rowIndex * MASS_FIRE_RECORD_STRIDE);
   const cells = {};
@@ -530,11 +585,18 @@ function projectMassFireRecordRows(sheet = {}, mission = {}) {
       memberIndex,
       cells: {
         ...(row.cells || {}),
-        14: formatCircledNumber(memberAmmoCount(mission, fireOrder, member)),
+        14: row.specialCorrection
+          ? row.cells?.[14]
+          : formatCircledNumber(memberAmmoCount(mission, fireOrder, member)),
       },
     };
   });
-  const initialByContext = new Map(initialRows.map((row) => [`${row.firingUnitId}:${row.firingPointId}`, row]));
+  const initialByContext = new Map();
+  initialRows.forEach((row) => {
+    const key = `${row.firingUnitId}:${row.firingPointId}`;
+    if (!initialByContext.has(key)) initialByContext.set(key, []);
+    initialByContext.get(key).push(row);
+  });
   const initialCounts = members.map((member) => {
     const numeric = memberAmmoCount(mission, fireOrder, member);
     return { raw: formatCircledNumber(numeric), numeric };
@@ -559,9 +621,18 @@ function projectMassFireRecordRows(sheet = {}, mission = {}) {
   });
 
   const runningCounts = initialCounts.map((count) => count.numeric);
-  const latestRows = members.map((member) => initialByContext.get(memberContextKey(member)) || null);
-  const memberRows = members.map((member, index) => [latestRows[index]].filter(Boolean));
-  const summaryRows = members.map((member, index) => initialByContext.get(memberContextKey(member)) || memberInitialRecordRow(member, runningCounts[index], massFireAmmoType(fireOrder), index));
+  const memberInitialRows = members.map((member, index) => {
+    const rows = initialByContext.get(memberContextKey(member)) || [];
+    return rows.length ? rows : [memberInitialRecordRow(member, runningCounts[index], massFireAmmoType(fireOrder), index)];
+  });
+  const latestRows = memberInitialRows.map((rows) => rows.find((row) => row.primaryGun) || rows[rows.length - 1] || null);
+  const memberRows = memberInitialRows.map((rows) => [...rows]);
+  const hasSpecialInitialRows = memberInitialRows.some((rows) => rows.some((row) => row.specialCorrection));
+  const summaryRows = hasSpecialInitialRows
+    ? memberInitialRows.flatMap((rows, index) => (
+      index < memberInitialRows.length - 1 ? [...rows, separatorRecordRow('special-unit', index)] : rows
+    ))
+    : memberInitialRows.flat();
   if (stages.length) summaryRows.push(separatorRecordRow('initial', 0));
 
   stages.forEach((stage, stageIndex) => {
@@ -698,6 +769,17 @@ function writeMemberPrimaryCalculation(cells, member = {}, commonFireOrder = {})
   const snapshot = member?.computationSnapshot || {};
   const values = snapshot.values || {};
   const controls = snapshot.controls || {};
+  const specialRows = specialCorrectionRows(member);
+  const primaryGunNumber = Number(snapshot?.specialCorrectionFireData?.primaryGunNumber);
+  const specialPrimary = specialRows.find((row) => row.gun === primaryGunNumber) || specialRows[0] || null;
+  if (specialPrimary) {
+    if (specialPrimary.site != null) cells[73] = worksheetNumber(specialPrimary.site, 1);
+    if (specialPrimary.elevation != null) cells[83] = worksheetNumber(specialPrimary.elevation, 1);
+    if (specialPrimary.range != null) cells[87] = worksheetRange(specialPrimary.range);
+    if (specialPrimary.chartDeflection != null) cells[89] = worksheetNumber(specialPrimary.chartDeflection);
+    if (specialPrimary.qe != null) cells[91] = worksheetNumber(specialPrimary.qe);
+    if (specialPrimary.deflection != null) cells[106] = worksheetNumber(specialPrimary.deflection);
+  }
   const chartDeflection = firstPresent(values.chartDeflection, values.chtDf);
   const deflection = firstPresent(values.deflectionToFire, values.deflection);
   const range = firstPresent(
@@ -707,16 +789,16 @@ function writeMemberPrimaryCalculation(cells, member = {}, commonFireOrder = {})
     values.adjustedRange,
     values.chartRange
   );
-  if (values.site != null) cells[73] = worksheetNumber(values.site, 1);
-  if (values.elevation != null) cells[83] = worksheetNumber(values.elevation, 1);
-  if (range != null) cells[87] = worksheetNumber(range);
-  if (chartDeflection != null) cells[89] = worksheetNumber(chartDeflection);
-  if (values.qe != null) cells[91] = worksheetNumber(values.qe);
+  if (!specialPrimary && values.site != null) cells[73] = worksheetNumber(values.site, 1);
+  if (!specialPrimary && values.elevation != null) cells[83] = worksheetNumber(values.elevation, 1);
+  if (!specialPrimary && range != null) cells[87] = worksheetNumber(range);
+  if (!specialPrimary && chartDeflection != null) cells[89] = worksheetNumber(chartDeflection);
+  if (!specialPrimary && values.qe != null) cells[91] = worksheetNumber(values.qe);
   cells[96] = formatProjectile(firstPresent(commonFireOrder.projectileEffect, commonFireOrder.projectileAdj, controls.shell));
   cells[100] = getMemberCharge(member);
   cells[102] = formatFuze(firstPresent(commonFireOrder.fuzeEffect, commonFireOrder.fuzeAdj, controls.fuze));
   if (values.adjustedFuzeSetting != null) cells[104] = worksheetNumber(values.adjustedFuzeSetting, 1);
-  if (deflection != null) cells[106] = worksheetNumber(deflection);
+  if (!specialPrimary && deflection != null) cells[106] = worksheetNumber(deflection);
 }
 
 function formatGridCoordinate(value) {
@@ -766,9 +848,20 @@ function buildMassFireWorksheetCellValues({
     if (ownMember) writeMemberPrimaryCalculation(cells, ownMember, commonFireOrder);
   }
 
-  const initialRows = orderedMembers.map((member, index) => memberInitialRecordRow(member, memberCounts[index], ammoType, index));
+  const memberInitialRows = orderedMembers.map((member, index) => {
+    const specialRows = specialCorrectionInitialRows(member, memberCounts[index], ammoType, index);
+    return specialRows.length
+      ? specialRows
+      : [memberInitialRecordRow(member, memberCounts[index], ammoType, index)];
+  });
   const viewMemberIndex = Math.max(0, orderedMembers.findIndex((member) => String(member.firingUnitId) === String(viewFiringUnitId)));
-  const visibleInitialRows = viewRole === 'HIGHER' ? initialRows : [initialRows[viewMemberIndex]];
+  const visibleInitialRows = viewRole === 'HIGHER'
+    ? memberInitialRows.flatMap((rows, index) => (
+      index < memberInitialRows.length - 1 && rows.some((row) => row.specialCorrection)
+        ? [...rows, separatorRecordRow('special-unit', index)]
+        : rows
+    ))
+    : memberInitialRows[viewMemberIndex];
   Object.assign(cells, applyRecordRowsToNumericCells({}, visibleInitialRows));
   cells[MASS_FIRE_RECORD_ROWS_KEY] = {
     version: 2,

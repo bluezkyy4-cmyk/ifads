@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { RadioTower, Target } from 'lucide-react';
 import { alertRecipientText, alertSenderText } from '../../utils/alertSender';
 import { alertDisplayTitle } from '../../utils/alertPresentation';
+import ExecutionTargetLabel from './ExecutionTargetLabel';
 
 const FIRE_ALERT_DURATION_MS = 5000;
 const FIRE_ALERT_DISMISS_MS = 150;
@@ -77,14 +78,14 @@ export default function FireAlertOverlay({ socket, shouldDisplay, variant = 'def
       {variant === 'observer' ? (
         <button type="button" className={`fdc-fire-alert-copy is-observer ${deliveryClass}`} onClick={dismissAlert}>
           <span className="fdc-fire-alert-heading"><strong>{title}</strong>{alert.deliveryMode ? <span className="fdc-fire-alert-delivery"><DeliveryIcon aria-hidden="true" />{deliveryLabel}</span> : null}</span>
-          <span className="fdc-fire-alert-target font-numeric">{alert.targetNumber || 'NO TARGET'}</span>
+          <ExecutionTargetLabel value={alert.targetNumber || 'NO TARGET'} className="fdc-fire-alert-target font-numeric" />
           <span className="fdc-fire-alert-party is-recipient">{recipient}</span>
           <span className="fdc-fire-alert-party is-sender">{sender}</span>
         </button>
       ) : (
         <button type="button" className={`fdc-fire-alert-copy ${deliveryClass}`} onClick={dismissAlert}>
           <span className="fdc-fire-alert-heading"><strong>{title}</strong>{alert.deliveryMode ? <span className="fdc-fire-alert-delivery"><DeliveryIcon aria-hidden="true" />{deliveryLabel}</span> : null}</span>
-          <span className="fdc-fire-alert-target font-numeric">{alert.targetNumber || 'NO TARGET'}</span>
+          <ExecutionTargetLabel value={alert.targetNumber || 'NO TARGET'} className="fdc-fire-alert-target font-numeric" />
           <span className="fdc-fire-alert-party is-recipient">{recipient}</span>
           <span className="fdc-fire-alert-party is-sender">{sender}</span>
         </button>

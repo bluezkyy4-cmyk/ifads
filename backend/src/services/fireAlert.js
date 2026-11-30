@@ -1,6 +1,6 @@
 const { randomUUID } = require('crypto');
 const { getEligibleCommands } = require('./fireConfirmation');
-const { fireStationAlertSender, firingUnitAlertSender } = require('./alertSender');
+const { buildAlertSender, fireStationAlertSender, firingUnitAlertSender } = require('./alertSender');
 const { emitPersonalizedAlert } = require('./fdcAlertDelivery');
 
 function firstPresent(...values) {
@@ -59,6 +59,7 @@ function buildFireAlert({
     observerId: getMissionObserverId(mission),
     shotNumber: normalizedShotNumber,
     targetNumber: String(firstPresent(
+      scopedCommands[0]?.commandData?.targetDisplayLabel,
       mission?.targetNumber,
       mission?.cff?.targetNumber,
       mission?.cffNumber ? `CFF #${mission.cffNumber}` : null,
@@ -124,7 +125,12 @@ async function emitFireAlert(io, client, alert) {
     alert.firingUnitId && client?.firingUnit?.findUnique
       ? client.firingUnit.findUnique({
           where: { id: String(alert.firingUnitId) },
-          select: { callSign: true, unitName: true },
+          select: {
+            callSign: true,
+            unitName: true,
+            fireStationId: true,
+            fireStation: { select: { callSign: true, unitName: true } },
+          },
         })
       : null,
     alert.missionId && client?.fireMission?.findUnique
@@ -146,15 +152,23 @@ async function emitFireAlert(io, client, alert) {
     ),
     sender: alert.sender || firingUnitAlertSender(firingUnit),
   };
+  const actionFireStationId = String(firingUnit?.fireStationId || '').trim() || null;
+  const staffAlert = {
+    ...publicAlert,
+    recipient: fireStationAlertSender(firingUnit?.fireStation)
+      || buildAlertSender('UNASSIGNED FDC', 'ไม่ระบุ'),
+  };
   await emitPersonalizedAlert(client, io, {
     eventName: 'mission:fire-alert',
     scenarioId: alert.scenarioId,
-    actionFireStationId: mission?.destinationFireStationId,
+    actionFireStationId,
     payload: {
-      ...publicAlert,
-      destinationFireStationId: mission?.destinationFireStationId || null,
+      ...staffAlert,
+      destinationFireStationId: actionFireStationId,
     },
     globalRoles: ['ADMIN', 'COMMANDER', 'HCO'],
+    deliveryModeOverride: 'WATCH',
+    dedupePerUser: true,
   });
   const userIds = new Set([
     ...recipients.gunUserIds,

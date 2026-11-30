@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { layoutM17Labels } from '../../utils/m17PlotLayout';
 
 // Position box near (hpCx, hpCy), avoiding guide segments and plotted points.
 // lines = [[x1,y1,x2,y2], ...], pointBlockers = [{ cx, cy, r }, ...]
@@ -59,16 +60,16 @@ const C = {
   gun: '#69ff7a',
   gunPrimary: '#c8ff5a',
   gunHot: '#ff2d2d',
-  gunHotPrimary: '#ff7a4a',
+  gunHotPrimary: '#FFD400',
   gunFill: 'rgba(105,255,122,0.18)',
   gunPrimaryFill: 'rgba(200,255,90,0.2)',
   gunHotFill: 'rgba(255,45,45,0.18)',
-  gunHotPrimaryFill: 'rgba(255,122,74,0.2)',
-  target: '#d04a18',
-  targetFill: 'rgba(208,74,24,0.15)',
-  aimpoint: '#f5b642',
-  aimpointFill: 'rgba(245,182,66,0.16)',
-  aimpointLine: '#d89b2d',
+  gunHotPrimaryFill: '#FFD400',
+  target: '#FFD400',
+  targetFill: '#FFD400',
+  aimpoint: '#FFD400',
+  aimpointFill: '#FFD400',
+  aimpointLine: '#FFD400',
   targetAttitude: '#ff2d2d',
   adjustHover: '#ffffff',
   tooltipBg: '#08120c',
@@ -76,7 +77,7 @@ const C = {
   tooltipBorder: '#8aaa70',
   tooltipMuted: '#8aaa70',
   tooltipLateral: '#67e8f9',
-  tooltipRange: '#f5b642',
+  tooltipRange: '#FFD400',
   text: '#5a8060',
   textBright: '#8aaa70',
   border: '#1e3e28',
@@ -88,10 +89,10 @@ const FRAME_STYLE = {
     rail: '#BEF264',
     railGlow: 'rgba(190,242,100,0.56)',
     point: '#D9FF75',
-    pointStroke: '#F3FFB7',
+    pointStroke: '#FFD400',
     pointFill: 'rgba(190,242,100,0.13)',
     pointFillStrong: 'rgba(190,242,100,0.22)',
-    label: '#E9FF9F',
+    label: '#FFD400',
   },
   gtl: {
     rail: '#F87171',
@@ -171,11 +172,25 @@ export default function M17Board({
   showFrameRail = false,
   frameRailMeters = 100,
   frameRails = null,
+  onZoomChange = null,
+  minZoom = 0.6,
+  maxZoom = 3,
+  showIndexMarker = true,
+  showIndexLabel = true,
+  showFrameRailLabels = true,
+  showActiveRailAngleLabel = false,
+  gunLabelBadge = false,
+  deconflictLabels = false,
+  adjustLinkColor = null,
+  adjustLinkGlow = false,
+  inactivePairOpacity = 0.15,
 }) {
   const uid = useMemo(() => Math.random().toString(36).slice(2), []);
   const [hoverAdjustIndex, setHoverAdjustIndex] = useState(null);
   const [hoverGunIndex, setHoverGunIndex] = useState(null);
   const [hoverBurstIndex, setHoverBurstIndex] = useState(null);
+  const [hoverPairKey, setHoverPairKey] = useState(null);
+  const [focusedRailKey, setFocusedRailKey] = useState(null);
   const [dragBurst, setDragBurst] = useState(null);
   const activeFrameStyle = getFrameStyle(plotColorMode);
   const plottedPointColor = activeFrameStyle?.point || C.targetAttitude;
@@ -194,24 +209,32 @@ export default function M17Board({
         const style = getFrameStyle(mode);
         if (!style) return null;
         return {
-          key: `${mode}-${index}`,
+          key: rail?.id || `${mode}-${index}`,
           mode,
           label: rail?.label || mode.toUpperCase(),
+          angleMils: Number.isFinite(Number(rail?.angleMils)) ? normalizeDeltaMils(rail.angleMils) : null,
           deltaMils: normalizeDeltaMils(rail?.deltaMils),
           meters: Math.max(1, Number(rail?.meters) || railMeters),
-          style,
+          style: {
+            ...style,
+            ...(rail?.color ? { rail: rail.color, point: rail.color, label: rail.color } : {}),
+            ...(rail?.glowColor ? { railGlow: rail.glowColor } : {}),
+          },
           active: Boolean(rail?.active),
+          onActivate: typeof rail?.onActivate === 'function' ? rail.onActivate : null,
         };
       })
       .filter(Boolean);
   }, [activeFrameStyle, frameRails, plotColorMode, railMeters, showFrameRail]);
   const maxFrameRailMeters = visibleFrameRails.reduce((max, rail) => Math.max(max, rail.meters), 0);
+  const activeFrameRail = visibleFrameRails.find((rail) => rail.active) || null;
 
   // All points in board frame: bx = right-of-index, by = along-index (front)
   const gunPts = useMemo(() => (guns || []).map(g => ({
     ...g,
     bx: -(g.lateralOffset || 0),
     by: g.rangeOffset || 0,
+    pairKey: String(g.pairKey ?? g.plotKey ?? g.dragId ?? g.gun),
   })), [guns]);
 
   const aimPts = useMemo(() => (aimpoints || []).map((p, index) => ({
@@ -221,6 +244,7 @@ export default function M17Board({
     label: p.label ?? p.gun ?? index + 1,
     radius: Number(p.radius) || 0,
     visible: p.visible !== false,
+    pairKey: String(p.pairKey ?? p.dragId ?? p.gun ?? index + 1),
   })), [aimpoints]);
   const burstPts = useMemo(() => (bursts || []).map((p, index) => ({
     ...p,
@@ -229,7 +253,12 @@ export default function M17Board({
     label: p.label ?? p.gun ?? index + 1,
     radius: Number(p.radius) || 0,
     visible: p.visible !== false,
+    pairKey: String(p.pairKey ?? p.dragId ?? p.gun ?? index + 1),
   })), [bursts]);
+
+  const aimPointByPairKey = useMemo(() => new Map(
+    aimPts.map((point) => [point.pairKey, point])
+  ), [aimPts]);
 
   const hasTarget = targetAlong != null && targetRight != null;
 
@@ -272,6 +301,100 @@ export default function M17Board({
 
   // Canvas conversion: board (bx, by) → canvas (cx, cy)
   const tc = (bx, by) => ({ cx: CX + bx * scale, cy: CY - by * scale });
+  const labelPlacements = useMemo(() => {
+    const labels = [
+      ...gunPts.map((point) => ({
+        id: `gun:${point.pairKey}`,
+        pairKey: point.pairKey,
+        text: point.plotLabel ?? point.label ?? point.gun,
+        anchorX: CX + point.bx * scale,
+        anchorY: CY - point.by * scale,
+        ...(gunLabelBadge ? { width: 16, height: 16 } : {}),
+      })),
+      ...aimPts.filter((point) => point.visible).map((point) => ({
+        id: `aim:${point.pairKey}`,
+        pairKey: point.pairKey,
+        text: point.label,
+        anchorX: CX + point.bx * scale,
+        anchorY: CY - point.by * scale,
+      })),
+      ...burstPts.filter((point) => point.visible).map((point) => ({
+        id: `burst:${point.pairKey}`,
+        pairKey: point.pairKey,
+        text: point.label,
+        anchorX: CX + point.bx * scale,
+        anchorY: CY - point.by * scale,
+      })),
+    ];
+    const placed = deconflictLabels ? layoutM17Labels(labels) : labels.map((label) => ({
+      ...label,
+      x: label.anchorX,
+      y: label.anchorY + 12,
+      displaced: false,
+    }));
+    return new Map(placed.map((label) => [label.id, label]));
+  }, [aimPts, burstPts, deconflictLabels, gunLabelBadge, gunPts, scale]);
+  const pairOpacity = (pairKey) => (
+    hoverPairKey == null || String(pairKey) === String(hoverPairKey)
+      ? 1
+      : inactivePairOpacity
+  );
+  const enterPair = (pairKey) => setHoverPairKey(String(pairKey));
+  const leavePair = (pairKey) => setHoverPairKey((current) => (
+    String(current) === String(pairKey) ? null : current
+  ));
+  const renderPointLabel = ({ id, pairKey, text, color, fontSize = 9, badge = false }) => {
+    const placement = labelPlacements.get(id);
+    if (!placement) return null;
+    return (
+      <g
+        onMouseEnter={() => enterPair(pairKey)}
+        onMouseLeave={() => leavePair(pairKey)}
+      >
+        {placement.displaced && (
+          <line
+            x1={placement.anchorX}
+            y1={placement.anchorY}
+            x2={placement.x}
+            y2={placement.y - (badge ? 7.4 : 3)}
+            stroke={color}
+            strokeWidth={0.55}
+            opacity={0.72}
+            pointerEvents="none"
+          />
+        )}
+        {badge && (
+          <circle
+            cx={placement.x}
+            cy={placement.y}
+            r={7.4}
+            fill="rgba(1,5,2,0.94)"
+            stroke={color}
+            strokeWidth={1.15}
+            pointerEvents="none"
+          />
+        )}
+        <rect
+          x={placement.x - Math.max(7, String(text ?? '').length * 3.2)}
+          y={placement.y - 7}
+          width={Math.max(14, String(text ?? '').length * 6.4)}
+          height={13}
+          fill="rgba(255,255,255,0.001)"
+        />
+        <text
+          x={placement.x}
+          y={placement.y}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill={color}
+          fontSize={fontSize}
+          fontWeight="bold"
+          fontFamily="var(--font-family-numeric)"
+          pointerEvents="none"
+        >{text}</text>
+      </g>
+    );
+  };
   const snapFrame = (bx, by) => {
     const snap = Math.max(1, Number(snapMeters) || 5);
     return {
@@ -287,6 +410,17 @@ export default function M17Board({
     const y = ((event.clientY - rect.top) / rect.height) * SZ;
     return snapFrame((x - CX) / scale, (CY - y) / scale);
   };
+  const handleWheel = (event) => {
+    if (typeof onZoomChange !== 'function') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const lower = Math.min(Number(minZoom) || 0.6, Number(maxZoom) || 3);
+    const upper = Math.max(Number(minZoom) || 0.6, Number(maxZoom) || 3);
+    const current = Math.min(upper, Math.max(lower, Number(zoomLevel) || 1));
+    const factor = event.deltaY < 0 ? 1.12 : (1 / 1.12);
+    const next = Math.min(upper, Math.max(lower, Number((current * factor).toFixed(3))));
+    if (next !== current) onZoomChange(next);
+  };
   const emitBurst = (gun, frame) => {
     if (!gun || !frame || typeof onBurstChange !== 'function') return;
     onBurstChange(gun, {
@@ -294,8 +428,9 @@ export default function M17Board({
       lateral: Math.round(-frame.bx),
     });
   };
-  const startBurstDrag = (event, gun) => {
-    if (!editableBurstMode || !gun) return;
+  const startBurstDrag = (event, point) => {
+    const gun = point && typeof point === 'object' ? (point.dragId ?? point.gun) : point;
+    if (!editableBurstMode || !gun || point?.interactive === false) return;
     if (event.button !== 2 && event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -352,6 +487,8 @@ export default function M17Board({
     <svg
       viewBox={`0 0 ${SZ} ${SZ}`}
       className="h-full w-full select-none"
+      aria-label="M17 plotting board"
+      onWheel={handleWheel}
       onContextMenu={(event) => {
         if (editableBurstMode) event.preventDefault();
       }}
@@ -458,10 +595,37 @@ export default function M17Board({
           const endMeters = Math.min(rail.meters, Math.max(1, edgeMeters - 1));
           const start = tc(unitRight * edgeMeters, unitAlong * edgeMeters);
           const end = tc(unitRight * endMeters, unitAlong * endMeters);
-          const glowOpacity = rail.active ? 0.46 : 0.10;
-          const railOpacity = rail.active ? 1 : 0.26;
+          const emphasized = rail.active || focusedRailKey === rail.key;
+          const glowOpacity = emphasized ? 0.46 : 0.10;
+          const railOpacity = emphasized ? 1 : 0.26;
           return (
-            <g key={rail.key}>
+            <g
+              key={rail.key}
+              role={rail.onActivate ? 'button' : undefined}
+              tabIndex={rail.onActivate ? 0 : undefined}
+              aria-pressed={rail.onActivate ? rail.active : undefined}
+              aria-label={rail.onActivate ? `เลือกแกน ${rail.label}` : undefined}
+              onClick={rail.onActivate || undefined}
+              onFocus={rail.onActivate ? () => setFocusedRailKey(rail.key) : undefined}
+              onBlur={rail.onActivate ? () => setFocusedRailKey((current) => (current === rail.key ? null : current)) : undefined}
+              onKeyDown={rail.onActivate ? (event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                rail.onActivate();
+              } : undefined}
+              style={rail.onActivate ? { cursor: 'pointer', outline: 'none' } : undefined}
+            >
+              {rail.onActivate && (
+                <line
+                  x1={start.cx}
+                  y1={start.cy}
+                  x2={end.cx}
+                  y2={end.cy}
+                  stroke="rgba(255,255,255,0.001)"
+                  strokeWidth={14}
+                  strokeLinecap="round"
+                />
+              )}
               <line
                 x1={start.cx}
                 y1={start.cy}
@@ -478,10 +642,24 @@ export default function M17Board({
                 x2={end.cx}
                 y2={end.cy}
                 stroke={rail.style.rail}
-                strokeWidth={rail.active ? 2 : 1.55}
+                strokeWidth={emphasized ? 2 : 1.55}
                 strokeLinecap="round"
                 opacity={railOpacity}
               />
+              {showFrameRailLabels && (
+                <text
+                  x={end.cx + unitRight * 10}
+                  y={end.cy - unitAlong * 10}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fill={rail.style.label}
+                  fontSize="8"
+                  fontWeight="bold"
+                  fontFamily="var(--font-family-numeric)"
+                  opacity={emphasized ? 1 : 0.72}
+                  pointerEvents="none"
+                >{rail.label}</text>
+              )}
             </g>
           );
         })}
@@ -550,26 +728,39 @@ export default function M17Board({
               stroke={C.targetLine}
               strokeWidth={0.8}
               strokeDasharray="3 4"
+              opacity={pairOpacity(g.pairKey)}
             />
           );
         })}
 
         {/* Linear adjust vectors: current plotted burst (2) to desired aimpoint (3) */}
         {showAdjustLinks && gunPts.map((g, i) => {
-          const ap = aimPts[i];
+          const ap = aimPointByPairKey.get(g.pairKey) || aimPts[i];
           if (!ap) return null;
           const gp = tc(g.bx, g.by);
           const tp = tc(ap.bx, ap.by);
+          const linkColor = g.adjustLinkColor || ap.adjustLinkColor || adjustLinkColor || C.aimpoint;
           return (
-            <g key={`adj-${i}`}>
+            <g key={`adj-${g.pairKey || i}`} opacity={pairOpacity(g.pairKey)}>
+              {adjustLinkGlow && (
+                <line
+                  x1={gp.cx}
+                  y1={gp.cy}
+                  x2={tp.cx}
+                  y2={tp.cy}
+                  stroke={linkColor}
+                  strokeWidth={3.4}
+                  opacity={0.22}
+                />
+              )}
               <line
                 x1={gp.cx}
                 y1={gp.cy}
                 x2={tp.cx}
                 y2={tp.cy}
-                stroke={C.aimpoint}
-                strokeWidth={0.55}
-                opacity={0.55}
+                stroke={linkColor}
+                strokeWidth={adjustLinkGlow ? 1.05 : 0.55}
+                opacity={adjustLinkGlow ? 1 : 0.55}
               />
             </g>
           );
@@ -580,31 +771,36 @@ export default function M17Board({
           if (!p.visible) return null;
           const { cx, cy } = tc(p.bx, p.by);
           const r = 1.6;
+          const pointColor = p.color || C.aimpoint;
+          const pointStroke = p.strokeColor || pointColor;
+          const radiusFill = p.radiusFill || C.aimpointFill;
+          const radiusStroke = p.radiusStroke || pointColor;
           return (
-            <g key={`ap-${i}`}>
+            <g
+              key={`ap-${p.pairKey || i}`}
+              opacity={pairOpacity(p.pairKey)}
+              onMouseEnter={() => enterPair(p.pairKey)}
+              onMouseLeave={() => leavePair(p.pairKey)}
+            >
               {p.radius > 0 && (
                 <circle
                   cx={cx}
                   cy={cy}
                   r={p.radius * scale}
-                  fill={C.aimpointFill}
-                  stroke={C.aimpointLine}
+                  fill={radiusFill}
+                  stroke={radiusStroke}
                   strokeWidth={0.6}
                   strokeDasharray="2 3"
                   opacity={0.8}
                 />
               )}
-              <circle cx={cx} cy={cy} r={r} fill={C.aimpoint} stroke={C.aimpointLine} strokeWidth={0.8} />
-              <text
-                x={cx}
-                y={cy + 13}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fill={C.aimpoint}
-                fontSize="9"
-                fontWeight="bold"
-                fontFamily="var(--font-family-numeric)"
-              >{p.label}</text>
+              <circle cx={cx} cy={cy} r={r} fill={pointColor} stroke={pointStroke} strokeWidth={0.8} />
+              {renderPointLabel({
+                id: `aim:${p.pairKey}`,
+                pairKey: p.pairKey,
+                text: p.label,
+                color: p.labelColor || pointColor,
+              })}
             </g>
           );
         })}
@@ -614,14 +810,24 @@ export default function M17Board({
           if (!p.visible) return null;
           const { cx, cy } = tc(p.bx, p.by);
           const r = 2.2;
-          const enter = () => setHoverBurstIndex(i);
-          const leave = () => setHoverBurstIndex((current) => (current === i ? null : current));
+          const pointColor = p.color || plottedPointColor;
+          const pointStroke = p.strokeColor || plottedPointStroke;
+          const labelColor = p.labelColor || activeFrameStyle?.label || C.targetAttitude;
+          const enter = () => {
+            setHoverBurstIndex(i);
+            enterPair(p.pairKey);
+          };
+          const leave = () => {
+            setHoverBurstIndex((current) => (current === i ? null : current));
+            leavePair(p.pairKey);
+          };
           return (
             <g
-              key={`burst-${i}`}
-              onMouseDown={(event) => startBurstDrag(event, p.gun)}
+              key={`burst-${p.pairKey || i}`}
+              onMouseDown={(event) => startBurstDrag(event, p)}
               onMouseEnter={enter}
               onMouseLeave={leave}
+              opacity={pairOpacity(p.pairKey)}
             >
               {p.radius > 0 && (
                 <circle
@@ -629,23 +835,19 @@ export default function M17Board({
                   cy={cy}
                   r={p.radius * scale}
                   fill={plottedPointFill}
-                  stroke={plottedPointColor}
+                  stroke={pointColor}
                   strokeWidth={0.65}
                   strokeDasharray="2 3"
                 />
               )}
-              <circle cx={cx} cy={cy} r={r} fill={plottedPointColor} stroke={plottedPointStroke} strokeWidth={0.75} />
+              <circle cx={cx} cy={cy} r={r} fill={pointColor} stroke={pointStroke} strokeWidth={0.75} />
               <circle cx={cx} cy={cy} r={8} fill="rgba(255,255,255,0.001)" />
-              <text
-                x={cx}
-                y={cy + 13}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fill={activeFrameStyle?.label || C.targetAttitude}
-                fontSize="9"
-                fontWeight="bold"
-                fontFamily="var(--font-family-numeric)"
-              >{p.label}</text>
+              {renderPointLabel({
+                id: `burst:${p.pairKey}`,
+                pairKey: p.pairKey,
+                text: p.label,
+                color: labelColor,
+              })}
             </g>
           );
         })}
@@ -655,14 +857,25 @@ export default function M17Board({
           const { cx, cy } = tc(g.bx, g.by);
           const isPri = g.isPrimaryGun;
           const r = isPri ? 1.5 : 1.2;
-          const col = isPri ? C.gunPrimary : C.gun;
+          const col = g.color || (isPri ? C.gunPrimary : C.gun);
+          const label = g.plotLabel ?? g.label ?? g.gun;
           return (
-            <g key={i} onMouseDown={(event) => startBurstDrag(event, g.gun)}>
+            <g
+              key={g.plotKey || i}
+              onMouseDown={(event) => startBurstDrag(event, g)}
+              onMouseEnter={() => enterPair(g.pairKey)}
+              onMouseLeave={() => leavePair(g.pairKey)}
+              opacity={pairOpacity(g.pairKey)}
+            >
               <circle cx={cx} cy={cy} r={r} fill={col} stroke={col} strokeWidth={0.8} />
-              <text x={cx} y={cy + 12}
-                textAnchor="middle" dominantBaseline="middle"
-                fill={col} fontSize="9" fontWeight="bold" fontFamily="var(--font-family-numeric)"
-              >{g.gun}</text>
+              {renderPointLabel({
+                id: `gun:${g.pairKey}`,
+                pairKey: g.pairKey,
+                text: label,
+                color: col,
+                fontSize: gunLabelBadge ? 8.5 : 9,
+                badge: gunLabelBadge,
+              })}
             </g>
           );
         })}
@@ -732,7 +945,7 @@ export default function M17Board({
 
       {showAdjustLinks && hoverAdjustIndex != null && (() => {
         const g = gunPts[hoverAdjustIndex];
-        const ap = aimPts[hoverAdjustIndex];
+        const ap = g ? (aimPointByPairKey.get(g.pairKey) || aimPts[hoverAdjustIndex]) : null;
         if (!g || !ap) return null;
         const gp = tc(g.bx, g.by);
         const tp = tc(ap.bx, ap.by);
@@ -769,12 +982,18 @@ export default function M17Board({
       })()}
 
       {showAdjustLinks && gunPts.map((g, i) => {
-        const ap = aimPts[i];
+        const ap = aimPointByPairKey.get(g.pairKey) || aimPts[i];
         if (!ap) return null;
         const gp = tc(g.bx, g.by);
         const tp = tc(ap.bx, ap.by);
-        const enter = () => setHoverAdjustIndex(i);
-        const leave = () => setHoverAdjustIndex((current) => (current === i ? null : current));
+        const enter = () => {
+          setHoverAdjustIndex(i);
+          enterPair(g.pairKey);
+        };
+        const leave = () => {
+          setHoverAdjustIndex((current) => (current === i ? null : current));
+          leavePair(g.pairKey);
+        };
         return (
           <g key={`adj-hit-${i}`}>
             <line
@@ -795,7 +1014,7 @@ export default function M17Board({
               fill="rgba(255,255,255,0.001)"
               onMouseEnter={enter}
               onMouseLeave={leave}
-              onMouseDown={(event) => startBurstDrag(event, g.gun)}
+              onMouseDown={(event) => startBurstDrag(event, g)}
             />
             <circle
               cx={tp.cx}
@@ -819,7 +1038,7 @@ export default function M17Board({
             cy={gp.cy}
             r={12}
             fill="rgba(255,255,255,0.001)"
-            onMouseDown={(event) => startBurstDrag(event, g.gun)}
+            onMouseDown={(event) => startBurstDrag(event, g)}
           />
         );
       })}
@@ -860,8 +1079,14 @@ export default function M17Board({
 
       {!showAdjustLinks && gunPts.map((g, i) => {
         const gp = tc(g.bx, g.by);
-        const enter = () => setHoverGunIndex(i);
-        const leave = () => setHoverGunIndex((current) => (current === i ? null : current));
+        const enter = () => {
+          setHoverGunIndex(i);
+          enterPair(g.pairKey);
+        };
+        const leave = () => {
+          setHoverGunIndex((current) => (current === i ? null : current));
+          leavePair(g.pairKey);
+        };
         return (
           <circle
             key={`gun-hit-${i}`}
@@ -878,19 +1103,36 @@ export default function M17Board({
       {/* Disk border */}
       <circle cx={CX} cy={CY} r={DISK_R} fill="none" stroke={C.border} strokeWidth={1} />
 
+      {showActiveRailAngleLabel && activeFrameRail?.angleMils != null && (
+        <text
+          x={CX}
+          y={12}
+          textAnchor="middle"
+          fill={activeFrameRail.style.label}
+          fontSize="11"
+          fontWeight="bold"
+          fontFamily="var(--font-family-numeric)"
+          pointerEvents="none"
+        >{formatMils4(activeFrameRail.angleMils)}</text>
+      )}
+
       {/* Plotting index marker at top of disk */}
-      <line
-        x1={CX} y1={CY - DISK_R + 24}
-        x2={CX} y2={CY - DISK_R + 6}
-        stroke={activeFrameStyle ? frameRailColor : (hotPlot ? C.gunHot : '#4a9a5a')} strokeWidth={2}
-      />
+      {showIndexMarker && (
+        <line
+          x1={CX} y1={CY - DISK_R + 24}
+          x2={CX} y2={CY - DISK_R + 6}
+          stroke={activeFrameStyle ? frameRailColor : (hotPlot ? C.gunHot : '#4a9a5a')} strokeWidth={2}
+        />
+      )}
 
       {/* Plotting index mil value */}
-      <text x={CX} y={12}
-        textAnchor="middle"
-        fill={C.textBright} fontSize="11" fontFamily="var(--font-family-numeric)">
-        {`${indexLabel} ${formatMils4(indexMils)}`}
-      </text>
+      {showIndexLabel && (
+        <text x={CX} y={12}
+          textAnchor="middle"
+          fill={C.textBright} fontSize="11" fontFamily="var(--font-family-numeric)">
+          {`${indexLabel} ${formatMils4(indexMils)}`}
+        </text>
+      )}
 
       {showGridSpacingLabel && (
         <text x={CX} y={SZ - 10}

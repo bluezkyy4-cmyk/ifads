@@ -4,7 +4,7 @@ name: Revolut
 description: |
   Revolut's marketing surfaces pair a stark black canvas with the brand's
   cobalt-violet (`#494fdf`) and a wide accent palette of deep, fully-saturated
-  product colours — teal, light-blue, deep pink, light-green, warning orange.
+  product colours — teal, light-blue, deep pink, light-green, warning neon-yellow.
   The system reads as fintech-meets-product-brochure: oversized 80px–136px
   Aeonik Pro display headlines, generous whitespace, photography-led hero
   bands, and full-width product mockups (cards, phones, terminals) shown as
@@ -41,12 +41,11 @@ colors:
   accent-light-blue: "#007bc2"
   accent-light-green: "#428619"
   accent-green-text: "#006400"
-  accent-yellow: "#b09000"
-  accent-warning: "#ec7e00"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   accent-pink: "#e61e49"
   accent-danger: "#e23b4a"
   accent-deep-red: "#8b0000"
-  accent-brown: "#936d62"
   link: "#376cd5"
 
 typography:
@@ -321,14 +320,14 @@ violet — but it appears scarcely on marketing surfaces. The actual primary
 CTA on the hero is the **white pill on black** ("Choose your subscription"),
 and the cobalt violet is reserved for featured plan cards, secondary CTAs in
 white sections, and the brand glyph itself. A wide secondary palette of deep
-teal, light-blue, deep-pink, light-green, warning orange, and yellow appears
+teal, light-blue, deep-pink, light-green, warning neon yellow, and neon yellow appears
 inside product mockups and feature illustrations — never as button surfaces.
 
 **Key Characteristics:**
 - Two-mode canvas system — `{colors.canvas-dark}` (true black) for storytelling, `{colors.canvas-light}` (white) for browsing — switched in full-bleed bands.
 - Display typography is **Aeonik Pro 500** at sizes 20–136px with tight `lineHeight: 1.0` and large negative letter-spacing on display sizes.
 - The actual primary CTA is `{component.button-primary}` — a **white pill with black text**, sitting on the dark canvas as the brightest pixel. Cobalt-violet `{colors.primary}` is reserved for featured plan cards and secondary CTAs.
-- Eight saturated accent colours live inside product mockups and illustrations only, never as button surfaces — teal, light-blue, deep-pink, light-green, warning orange, yellow, brown, danger red.
+- Eight saturated accent colours live inside product mockups and illustrations only, never as button surfaces — teal, light-blue, deep-pink, light-green, warning neon yellow, neon yellow, neon yellow, danger red.
 - All buttons are pill-shaped (`{rounded.full}`); content cards use `{rounded.lg}` (20px); inputs and small chips use `{rounded.md}` (12px).
 - Photography is product-led — phone mockups, card mockups, terminal mockups — shown full-bleed inside dark sections with no caption overlay.
 
@@ -368,12 +367,12 @@ inside product mockups and feature illustrations — never as button surfaces.
 - **Accent Blue Link** (`{colors.accent-blue-link}` — `#376cd5`): default inline link colour on white surfaces.
 - **Accent Light Green** (`{colors.accent-light-green}` — `#428619`): success / positive product callouts.
 - **Accent Green Text** (`{colors.accent-green-text}` — `#006400`): inline success text.
-- **Accent Yellow** (`{colors.accent-yellow}` — `#b09000`): caution / pending state in product mockups.
-- **Accent Warning** (`{colors.accent-warning}` — `#ec7e00`): full-saturation orange used in warning illustrations.
+- **Accent neon yellow** (`{colors.neon-yellow}` — `#FFD400`): caution / pending state in product mockups.
+- **Accent Warning** (`{colors.neon-yellow}` — `#FFD400`): full-saturation neon yellow used in warning illustrations.
 - **Accent Pink** (`{colors.accent-pink}` — `#e61e49`): deep pink — used inside product photography and category iconography.
 - **Accent Danger** (`{colors.accent-danger}` — `#e23b4a`): destructive / error state.
 - **Accent Deep Red** (`{colors.accent-deep-red}` — `#8b0000`): inline error text.
-- **Accent Brown** (`{colors.accent-brown}` — `#936d62`): a single warm-neutral used in metals tier card chrome.
+- **Accent neon yellow** (`{colors.neon-yellow}` — `#FFD400`): a single warm-neutral used in metals tier card chrome.
 - **Link** (`{colors.link}` — `#376cd5`): default inline link colour. Same as `{colors.accent-blue-link}`.
 
 ## Typography
@@ -452,7 +451,7 @@ The system has **no traditional drop-shadow language**. Surfaces register depth 
 ### Decorative Depth
 - **Product mockup hero bands** — the home page features a phone mockup full-bleed against `{colors.canvas-dark}`, with the device's own glow providing the only atmospheric depth. No additional gradients, no shadows.
 - **Featured plan card** — the cobalt-violet `{component.plan-card-featured}` sits inside the otherwise dark planning grid as a single saturated colour block, marking the recommended tier visually.
-- **Card metals tier** — the brand uses `{colors.accent-brown}` and a deep gradient on metals card mockups to signal premium without resorting to gold-on-black metallic effects.
+- **Card metals tier** — the brand uses `{colors.neon-yellow}` and a deep gradient on metals card mockups to signal premium without resorting to neon-yellow-on-black metallic effects.
 
 ## Shapes
 
@@ -632,5 +631,5 @@ The system has **no traditional drop-shadow language**. Surfaces register depth 
 
 - Pressed/active visual states are documented for `button-primary-pressed` only; other components rely on focus-ring (browser default) for interactive feedback.
 - Logged-in app surfaces (transactions, transfers, account settings) are out of scope — only the public marketing canvas is documented.
-- The wide accent palette (`{colors.accent-teal}` through `{colors.accent-brown}`) is captured from the extracted token set, but exact usage inside product illustrations varies per market and product line; document per-illustration rather than as system buttons.
+- The wide accent palette (`{colors.accent-teal}` through `{colors.neon-yellow}`) is captured from the extracted token set, but exact usage inside product illustrations varies per market and product line; document per-illustration rather than as system buttons.
 - Mobile-app screenshot art direction (phone bezels, status bars) is product-photography territory and not standardised as design tokens.

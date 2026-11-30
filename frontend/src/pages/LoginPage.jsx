@@ -180,7 +180,7 @@ export default function LoginPage() {
 
       <button
         onClick={toggle}
-        className="fixed right-4 top-4 z-10 flex min-h-11 items-center gap-2 rounded-sm border border-fdc-border px-3 text-label font-bold text-fdc-muted transition-colors hover:border-fdc-yellow/60 hover:text-fdc-yellow"
+        className="fixed right-4 top-4 z-10 flex min-h-11 items-center gap-2 rounded-sm border border-fdc-border px-3 text-label font-bold text-fdc-muted transition-colors hover:border-fdc-neon-yellow hover:text-fdc-neon-yellow"
         aria-label={theme === 'night' ? 'เปลี่ยนเป็นธีมกลางวัน' : 'เปลี่ยนเป็นธีมกลางคืน'}
       >
         {theme === 'night' ? <Sun size={17} /> : <Moon size={17} />}
@@ -189,10 +189,10 @@ export default function LoginPage() {
 
       <main className="relative z-10 w-full max-w-md space-y-5">
         <header className="space-y-2 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-fdc-olive/60 text-fdc-yellow">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-fdc-olive/60 text-fdc-neon-yellow">
             <span className="text-h1 font-bold">FDC</span>
           </div>
-          <h1 className="text-h2 font-bold tracking-widest text-fdc-yellow">FDC SYSTEM</h1>
+          <h1 className="text-h2 font-bold tracking-widest text-fdc-neon-yellow">FDC SYSTEM</h1>
           <p className="text-body text-fdc-muted">ระบบอำนวยการยิงปืนใหญ่</p>
         </header>
 
@@ -201,7 +201,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className={`flex min-h-12 items-center justify-center gap-2 border-r border-fdc-border px-3 text-button font-bold ${mode === 'login' ? 'bg-fdc-olive/25 text-fdc-yellow' : 'text-fdc-muted hover:text-fdc-text'}`}
+              className={`flex min-h-12 items-center justify-center gap-2 border-r border-fdc-border px-3 text-button font-bold ${mode === 'login' ? 'bg-fdc-olive/25 text-fdc-neon-yellow' : 'text-fdc-muted hover:text-fdc-neon-yellow'}`}
               aria-pressed={mode === 'login'}
             >
               <LogIn size={18} /> LOGIN
@@ -209,7 +209,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => switchMode('register')}
-              className={`flex min-h-12 items-center justify-center gap-2 px-3 text-button font-bold ${mode === 'register' ? 'bg-fdc-olive/25 text-fdc-yellow' : 'text-fdc-muted hover:text-fdc-text'}`}
+              className={`flex min-h-12 items-center justify-center gap-2 px-3 text-button font-bold ${mode === 'register' ? 'bg-fdc-olive/25 text-fdc-neon-yellow' : 'text-fdc-muted hover:text-fdc-neon-yellow'}`}
               aria-pressed={mode === 'register'}
             >
               <UserPlus size={18} /> REGISTER
@@ -219,7 +219,7 @@ export default function LoginPage() {
           <div className="space-y-4 p-4 sm:p-5">
             {accountMessage && (
               <div
-                className={`border px-3 py-3 text-body ${accountMessage.type === 'pending' ? 'border-fdc-yellow/60 bg-fdc-yellow/10 text-fdc-amber' : 'border-red-500/60 bg-red-950/30 text-red-200'}`}
+                className={`border px-3 py-3 text-body ${accountMessage.type === 'pending' ? 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow' : 'border-red-500/60 bg-red-950/30 text-red-200'}`}
                 role="status"
                 aria-live="polite"
               >

@@ -80,7 +80,7 @@ This file is the root-level rule record for Safety UI, Safety corridor geometry,
 - Hub `Firing Chart Preview` utility tools must use the same zoomed/panned safety-preview frame as the visible chart; POL and add-point coordinates must not use a separate normal-chart fit.
 - Hub `Firing Chart Preview` POL comment boxes must avoid covering the measured line and measured objects where practical.
 - POL evidence labels in Hub chart tools are `Direction`, `Deflection`, and `Chart Range`; chart-range evidence must use `Range` terminology.
-- POL evidence values use distinct high-contrast colors by evidence type: direction cyan, deflection lime, and chart range amber.
+- POL evidence values use distinct high-contrast colors by evidence type: direction cyan, deflection lime, and chart range neon-yellow.
 - Hovering an FP row in the Hub `FIRING POINT` panel must highlight/blink that FP crosshair in `Firing Chart Preview`; this is a panel-to-chart identification aid only.
 - Hovering a CFF row in the Hub `MISSION QUEUE / ACTIVE` panel must highlight/blink that CFF target crosshair in `Firing Chart Preview`, matching the FP panel-to-chart identification behavior. Blink uses the plot's own main color alternating with its drop-shade opacity, not an external white ring. During CFF blink, show full target annotations; otherwise non-selected CFF targets show only Target Number.
 - Hub `Conduct Safety Area` opens a 90% viewport modal from the `Safety - T` header beside `Detail`; it is the Hub entry point for selecting four safety corners, and completing four points saves `safetyConfig.corners` and `safetyConfig.diagram`.
@@ -131,7 +131,7 @@ This file is the root-level rule record for Safety UI, Safety corridor geometry,
 - Standalone Classic Safety may keep the formation line in its top Information/Chart header because there is no surrounding `▶ SAFETY` modal header.
 - The `CHG` dropdown is sourced from the available charge list and persists the selected value to `safetyConfig.formationCharge`.
 - Safety Formation must not show `Fuze` controls in this panel.
-- Safety Formation numeric values (`Alt`, `Grid`, and `AOL`) must use a contrasting numeric color, currently amber, so they separate from location/status text.
+- Safety Formation numeric values (`Alt`, `Grid`, and `AOL`) must use a contrasting numeric color, currently neon yellow, so they separate from location/status text.
 - Safety Information must show an `Execute` button above `Reset`; Execute computes and saves the filled Safety Block values for the active firing point.
 - Safety Block Execute is a Post-Occupation calculation when Primary Computation uses a correction: `+ CORR = 0` and Cell 4 `x K` uses the RK currently shown/selected in Primary Computation.
 - Safety must not independently choose the latest registration correction; if Primary Computation has no correction RK, Cell 4 defaults to `1.0000`.
@@ -158,10 +158,10 @@ This file is the root-level rule record for Safety UI, Safety corridor geometry,
 - Per-box side AZ labels are chart-true from the GTL sketch: negative `atan2(d,r)` offsets subtract from AOF, positive offsets add to AOF. Left/right displayed direction follows the drawn GTL diagram shape and the chart-true ratio of lateral offset to range.
 - Per-box side DF labels move opposite AZ using firing-unit deflection as the base: lower AZ produces higher DF, higher AZ produces lower DF.
 - Corridor Data may include text fire-line summaries in the compact format `AZ #### - AZ #### MIN RG ####` or `AZ #### - AZ #### MAX RG ####`.
-- Corridor Data must color `MIN RG` and `MAX RG` tokens differently; current convention is MIN RG lime and MAX RG amber.
+- Corridor Data must color `MIN RG` and `MAX RG` tokens differently; current convention is MIN RG lime and MAX RG neon-yellow.
 - Corridor Data range-line rows include `MIN ALT` and `MAX ALT` columns. Until altitude computation is implemented, display deterministic dummy `MIN ALT` values in the `2xx` range and `MAX ALT` values in the `3xx` range.
 - Corridor Data altitude values are keyed by range value; rows with the same RG must show the same `MIN ALT` and `MAX ALT` because they represent the same range.
-- Corridor Data `MIN ALT` and `MAX ALT` values must use different colors; current convention is MIN ALT lime and MAX ALT amber.
+- Corridor Data `MIN ALT` and `MAX ALT` values must use different colors; current convention is MIN ALT lime and MAX ALT neon-yellow.
 - Corridor Data must mark the altitude value to use on each range line with a visible ring, not color alone: `MIN RG` rows ring `MAX ALT`; `MAX RG` rows ring `MIN ALT`.
 - Safety diagram range labels must use the same selected altitude rule and the same RG-keyed altitude value as Corridor Data: `MIN RG` displays `MAX ALT`; `MAX RG` displays `MIN ALT`.
 - Safety diagram side labels may show the drift correction stack under AZ/DF after Safety Block Execute: left of AOF uses the minimum positive Table F drift from executed block rows, right of AOF uses the maximum Table F drift, displayed only as the four-line stack `AZ ####`, `DF ####`, `+ L#`, `= ####`.

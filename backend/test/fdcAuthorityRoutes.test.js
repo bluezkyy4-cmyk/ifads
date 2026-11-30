@@ -116,6 +116,22 @@ test('station delete route rejects an unmapped FDO before deleting the station',
   assert.equal(transactionCalls, 0);
 });
 
+test('Firing Unit detach route rejects a sibling Lower FDO before changing assignments', async () => {
+  transactionCalls = 0;
+  const handler = routeHandler(stationsRouter, '/stations/:id/firing-units/:firingUnitId', 'delete');
+  const req = requestFor({ id: 'fdo-left', role: 'FDO', status: 'APPROVED' }, {
+    params: { id: 'fdc-right', firingUnitId: 'unit-right' },
+    body: { expectedFiringUnitIds: ['unit-right'] },
+  });
+  const res = responseRecorder();
+
+  await handler(req, res);
+
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.code, 'FDC_OPERATION_OUT_OF_SCOPE');
+  assert.equal(transactionCalls, 0);
+});
+
 test('single FIRE route applies the same DUAL FDC authority guard as READY and HOLD', async () => {
   transactionCalls = 0;
   const handler = routeHandler(gunlineRouter, '/status/fire', 'post');

@@ -16,18 +16,24 @@ function stationName(station) {
   return unitName ? callSign + ' · ' + unitName : callSign;
 }
 
-function ownerSummary(station) {
+function ownerDetail(station) {
   const owners = getFireStationOwners(station);
   if (!owners.length) return 'UNASSIGNED';
-  if (owners.length === 1) {
-    const owner = owners[0];
-    return (owner.role || 'OWNER') + ' · ' + (owner.displayName || owner.username || 'Unknown user');
-  }
-  return owners.length + ' OWNERS';
+  return owners.map((owner) => (
+    (owner.role || 'OWNER') + ' · ' + (owner.displayName || owner.username || 'Unknown user')
+  )).join(', ');
+}
+
+function firingUnitDetail(station) {
+  const units = Array.isArray(station?.firingUnits) ? station.firingUnits : [];
+  if (!units.length) return 'NO FIRING UNIT';
+  return units.map((unit) => (
+    [unit.callSign, unit.unitName || unit.shortName].filter(Boolean).join(' · ') || unit.id
+  )).join(', ');
 }
 
 function stationLineLabel(station) {
-  return stationName(station) + ' · ' + ownerSummary(station);
+  return stationName(station) + ' · ' + ownerDetail(station) + ' · ' + firingUnitDetail(station);
 }
 
 function LowerLevelChooser({
@@ -108,6 +114,8 @@ function HierarchyStationRow({
     && canManageHierarchyParent(actor, currentParentId, edges, stations);
   const choosing = chooserStationId === stationId;
   const fullLabel = stationLineLabel(station);
+  const ownersLabel = ownerDetail(station);
+  const firingUnitsLabel = firingUnitDetail(station);
 
   return (
     <li
@@ -121,7 +129,14 @@ function HierarchyStationRow({
         <span className="fdc-station-subtree-identity" aria-label={fullLabel}>
           <strong>{station.callSign || 'FDC'}</strong>
           <span>· {station.unitName || 'Fire Direction Center'}</span>
-          <small>· {ownerSummary(station)}</small>
+        </span>
+        <span className="fdc-station-subtree-meta is-owner" title={ownersLabel}>
+          <small>ผู้ดูแล</small>
+          <span>{ownersLabel}</span>
+        </span>
+        <span className="fdc-station-subtree-meta is-unit" title={firingUnitsLabel}>
+          <small>หน่วยยิง</small>
+          <span>{firingUnitsLabel}</span>
         </span>
         <span className="fdc-station-subtree-actions">
           {canManageChildren && (

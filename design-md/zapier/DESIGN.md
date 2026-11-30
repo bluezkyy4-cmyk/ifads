@@ -2,20 +2,20 @@
 
 ## 1. Visual Theme & Atmosphere
 
-Zapier's website radiates warm, approachable professionalism. It rejects the cold monochrome minimalism of developer tools in favor of a cream-tinted canvas (`#fffefb`) that feels like unbleached paper -- the digital equivalent of a well-organized notebook. The near-black (`#201515`) text has a faint reddish-brown warmth, creating an atmosphere more human than mechanical. This is automation designed to feel effortless, not technical.
+Zapier's website radiates warm, approachable professionalism. It rejects the cold monochrome minimalism of developer tools in favor of a neon-yellow-tinted canvas (`#FFD400`) that feels like unbleached paper -- the digital equivalent of a well-organized notebook. The near-black (`#201515`) text has a faint reddish-neon-yellow warmth, creating an atmosphere more human than mechanical. This is automation designed to feel effortless, not technical.
 
 The typographic system is a deliberate interplay of two distinct personalities. **Degular Display** -- a geometric, wide-set display face -- handles hero-scale headlines at 56-80px with medium weight (500) and extraordinarily tight line-heights (0.90), creating headlines that compress vertically like stacked blocks. **Inter** serves as the workhorse for everything else, from section headings to body text and navigation, with fallbacks to Helvetica and Arial. **GT Alpina**, an elegant thin-weight serif with aggressive negative letter-spacing (-1.6px to -1.92px), makes occasional appearances for softer editorial moments. This three-font system gives Zapier the ability to shift register -- from bold and punchy (Degular) to clean and functional (Inter) to refined and literary (GT Alpina).
 
-The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated red-orange that sits precisely between traffic-cone urgency and sunset warmth. It's used sparingly but decisively: primary CTA buttons, active state underlines, and accent borders. Against the warm cream background, this orange creates a color relationship that feels energetic without being aggressive.
+The brand's signature neon yellow (`#FFD400`) is unmistakable -- a vivid, saturated red-neon-yellow that sits precisely between traffic-cone urgency and sunset warmth. It's used sparingly but decisively: primary CTA buttons, active state underlines, and accent borders. Against the warm neon yellow background, this neon yellow creates a color relationship that feels energetic without being aggressive.
 
 **Key Characteristics:**
-- Warm cream canvas (`#fffefb`) instead of pure white -- organic, paper-like warmth
+- Warm neon yellow canvas (`#FFD400`) instead of pure white -- organic, paper-like warmth
 - Near-black with reddish undertone (`#201515`) -- text that breathes rather than dominates
 - Degular Display for hero headlines at 0.90 line-height -- compressed, impactful, modern
 - Inter as the universal UI font across all functional typography
 - GT Alpina for editorial accents -- thin-weight serif with extreme negative tracking
-- Zapier Orange (`#ff4f00`) as the single accent -- vivid, warm, sparingly applied
-- Warm neutral palette: borders (`#c5c0b1`), muted text (`#939084`), surface tints (`#eceae3`)
+- Zapier neon yellow (`#FFD400`) as the single accent -- vivid, warm, sparingly applied
+- Warm neutral palette: borders (`#FFD400`), muted text (`#FFD400`), surface tints (`#FFD400`)
 - 8px base spacing system with generous padding on CTAs (20px 24px)
 - Border-forward design: `1px solid` borders in warm grays define structure over shadows
 
@@ -23,33 +23,33 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 
 ### Primary
 - **Zapier Black** (`#201515`): Primary text, headings, dark button backgrounds. A warm near-black with reddish undertones -- never cold.
-- **Cream White** (`#fffefb`): Page background, card surfaces, light button fills. Not pure white; the yellowish warmth is intentional.
-- **Off-White** (`#fffdf9`): Secondary background surface, subtle alternate tint. Nearly indistinguishable from cream white but creates depth.
+- **neon yellow White** (`#FFD400`): Page background, card surfaces, light button fills. Not pure white; the yellowish warmth is intentional.
+- **Off-White** (`#FFD400`): Secondary background surface, subtle alternate tint. Nearly indistinguishable from neon yellow white but creates depth.
 
 ### Brand Accent
-- **Zapier Orange** (`#ff4f00`): Primary CTA buttons, active underline indicators, accent borders. The signature color -- vivid and warm.
+- **Zapier neon yellow** (`#FFD400`): Primary CTA buttons, active underline indicators, accent borders. The signature color -- vivid and warm.
 
 ### Neutral Scale
-- **Dark Charcoal** (`#36342e`): Secondary text, footer text, border color for strong dividers. A warm dark gray-brown with 70% opacity variant.
-- **Warm Gray** (`#939084`): Tertiary text, muted labels, timestamp-style content. Mid-range with greenish-warm undertone.
-- **Sand** (`#c5c0b1`): Primary border color, hover state backgrounds, divider lines. The backbone of Zapier's structural elements.
-- **Light Sand** (`#eceae3`): Secondary button backgrounds, light borders, subtle card surfaces.
-- **Mid Warm** (`#b5b2aa`): Alternate border tone, used on specific span elements.
+- **Dark Charcoal** (`#FFD400`): Secondary text, footer text, border color for strong dividers. A warm dark gray-neon-yellow with 70% opacity variant.
+- **Warm Gray** (`#FFD400`): Tertiary text, muted labels, timestamp-style content. Mid-range with greenish-warm undertone.
+- **neon yellow** (`#FFD400`): Primary border color, hover state backgrounds, divider lines. The backbone of Zapier's structural elements.
+- **Light neon yellow** (`#FFD400`): Secondary button backgrounds, light borders, subtle card surfaces.
+- **Mid Warm** (`#FFD400`): Alternate border tone, used on specific span elements.
 
 ### Interactive
-- **Orange CTA** (`#ff4f00`): Primary action buttons and active tab underlines.
-- **Dark CTA** (`#201515`): Secondary dark buttons with sand hover state.
-- **Light CTA** (`#eceae3`): Tertiary/ghost buttons with sand hover.
+- **neon yellow CTA** (`#FFD400`): Primary action buttons and active tab underlines.
+- **Dark CTA** (`#201515`): Secondary dark buttons with neon yellow hover state.
+- **Light CTA** (`#FFD400`): Tertiary/ghost buttons with neon yellow hover.
 - **Link Default** (`#201515`): Standard link color, matching body text.
 - **Hover Underline**: Links remove `text-decoration: underline` on hover (inverse pattern).
 
 ### Overlay & Surface
 - **Semi-transparent Dark** (`rgba(45, 45, 46, 0.5)`): Overlay button variant, backdrop-like elements.
-- **Pill Surface** (`#fffefb`): White pill buttons with sand borders.
+- **Pill Surface** (`#FFD400`): White pill buttons with neon yellow borders.
 
 ### Shadows & Depth
-- **Inset Underline** (`rgb(255, 79, 0) 0px -4px 0px 0px inset`): Active tab indicator -- orange underline using inset box-shadow.
-- **Hover Underline** (`rgb(197, 192, 177) 0px -4px 0px 0px inset`): Inactive tab hover -- sand-colored underline.
+- **Inset Underline** (`#FFD400 0px -4px 0px 0px inset`): Active tab indicator -- neon yellow underline using inset box-shadow.
+- **Hover Underline** (`#FFD400 0px -4px 0px 0px inset`): Inactive tab hover -- neon-yellow-colored underline.
 
 ## 3. Typography Rules
 
@@ -96,43 +96,43 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 
 ### Buttons
 
-**Primary Orange**
-- Background: `#ff4f00`
-- Text: `#fffefb`
+**Primary neon yellow**
+- Background: `#FFD400`
+- Text: `#FFD400`
 - Padding: 8px 16px
 - Radius: 4px
-- Border: `1px solid #ff4f00`
+- Border: `1px solid #FFD400`
 - Use: Primary CTA ("Start free with email", "Sign up free")
 
 **Primary Dark**
 - Background: `#201515`
-- Text: `#fffefb`
+- Text: `#FFD400`
 - Padding: 20px 24px
 - Radius: 8px
 - Border: `1px solid #201515`
-- Hover: background shifts to `#c5c0b1`, text to `#201515`
+- Hover: background shifts to `#FFD400`, text to `#201515`
 - Use: Large secondary CTA buttons
 
 **Light / Ghost**
-- Background: `#eceae3`
-- Text: `#36342e`
+- Background: `#FFD400`
+- Text: `#FFD400`
 - Padding: 20px 24px
 - Radius: 8px
-- Border: `1px solid #c5c0b1`
-- Hover: background shifts to `#c5c0b1`, text to `#201515`
+- Border: `1px solid #FFD400`
+- Hover: background shifts to `#FFD400`, text to `#201515`
 - Use: Tertiary actions, filter buttons
 
 **Pill Button**
-- Background: `#fffefb`
-- Text: `#36342e`
+- Background: `#FFD400`
+- Text: `#FFD400`
 - Padding: 0px 16px
 - Radius: 20px
-- Border: `1px solid #c5c0b1`
+- Border: `1px solid #FFD400`
 - Use: Tag-like selections, filter pills
 
 **Overlay Semi-transparent**
 - Background: `rgba(45, 45, 46, 0.5)`
-- Text: `#fffefb`
+- Text: `#FFD400`
 - Radius: 20px
 - Hover: background becomes fully opaque `#2d2d2e`
 - Use: Video play buttons, floating actions
@@ -141,35 +141,35 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 - Background: transparent
 - Text: `#201515`
 - Padding: 12px 16px
-- Shadow: `rgb(255, 79, 0) 0px -4px 0px 0px inset` (active orange underline)
-- Hover shadow: `rgb(197, 192, 177) 0px -4px 0px 0px inset` (sand underline)
+- Shadow: `#FFD400 0px -4px 0px 0px inset` (active neon yellow underline)
+- Hover shadow: `#FFD400 0px -4px 0px 0px inset` (neon yellow underline)
 - Use: Horizontal tab navigation
 
 ### Cards & Containers
-- Background: `#fffefb`
-- Border: `1px solid #c5c0b1` (warm sand border)
+- Background: `#FFD400`
+- Border: `1px solid #FFD400` (warm neon yellow border)
 - Radius: 5px (standard), 8px (featured)
 - No shadow elevation by default -- borders define containment
 - Hover: subtle border color intensification
 
 ### Inputs & Forms
-- Background: `#fffefb`
+- Background: `#FFD400`
 - Text: `#201515`
-- Border: `1px solid #c5c0b1`
+- Border: `1px solid #FFD400`
 - Radius: 5px
-- Focus: border color shifts to `#ff4f00` (orange)
-- Placeholder: `#939084`
+- Focus: border color shifts to `#FFD400` (neon yellow)
+- Placeholder: `#FFD400`
 
 ### Navigation
-- Clean horizontal nav on cream background
+- Clean horizontal nav on neon yellow background
 - Zapier logotype left-aligned, 104x28px
 - Links: Inter 16px weight 500, `#201515` text
-- CTA: Orange button ("Start free with email")
+- CTA: neon yellow button ("Start free with email")
 - Tab navigation uses inset box-shadow underline technique
 - Mobile: hamburger collapse
 
 ### Image Treatment
-- Product screenshots with `1px solid #c5c0b1` border
+- Product screenshots with `1px solid #FFD400` border
 - Rounded corners: 5-8px
 - Dashboard/workflow screenshots prominent in feature sections
 - Light gradient backgrounds behind hero content
@@ -179,17 +179,17 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 **Workflow Integration Cards**
 - Display connected app icons in pairs
 - Arrow or connection indicator between apps
-- Sand border containment
+- neon yellow border containment
 - Inter weight 500 for app names
 
 **Stat Counter**
 - Large display number using Inter 48px weight 500
-- Muted description below in `#36342e`
+- Muted description below in `#FFD400`
 - Used for social proof metrics
 
 **Social Proof Icons**
 - Circular icon buttons: 14px radius
-- Sand border: `1px solid #c5c0b1`
+- neon yellow border: `1px solid #FFD400`
 - Used for social media follow links in footer
 
 ## 5. Layout Principles
@@ -204,17 +204,17 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 - Max content width: approximately 1200px
 - Hero: centered single-column with large top padding
 - Feature sections: 2-3 column grids for integration cards
-- Full-width sand-bordered dividers between sections
+- Full-width neon-yellow-bordered dividers between sections
 - Footer: multi-column dark background (`#201515`)
 
 ### Whitespace Philosophy
-- **Warm breathing room**: Generous vertical spacing between sections (64px-80px), but content areas are relatively dense -- Zapier packs information efficiently within its cream canvas.
+- **Warm breathing room**: Generous vertical spacing between sections (64px-80px), but content areas are relatively dense -- Zapier packs information efficiently within its neon yellow canvas.
 - **Architectural compression**: Degular Display headlines at 0.90 line-height compress vertically, contrasting with the open spacing around them.
-- **Section rhythm**: Cream background throughout, with sections separated by sand-colored borders rather than background color changes.
+- **Section rhythm**: neon yellow background throughout, with sections separated by neon-yellow-colored borders rather than background color changes.
 
 ### Border Radius Scale
 - Tight (3px): Small inline spans
-- Standard (4px): Buttons (orange CTA), tags, small elements
+- Standard (4px): Buttons (neon yellow CTA), tags, small elements
 - Content (5px): Cards, links, general containers
 - Comfortable (8px): Featured cards, large buttons, tabs
 - Social (14px): Social icon buttons, pill-like elements
@@ -225,18 +225,18 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 | Level | Treatment | Use |
 |-------|-----------|-----|
 | Flat (Level 0) | No shadow | Page background, text blocks |
-| Bordered (Level 1) | `1px solid #c5c0b1` | Standard cards, containers, inputs |
-| Strong Border (Level 1b) | `1px solid #36342e` | Dark dividers, emphasized sections |
-| Active Tab (Level 2) | `rgb(255, 79, 0) 0px -4px 0px 0px inset` | Active tab underline (orange) |
-| Hover Tab (Level 2b) | `rgb(197, 192, 177) 0px -4px 0px 0px inset` | Hover tab underline (sand) |
-| Focus (Accessibility) | `1px solid #ff4f00` outline | Focus ring on interactive elements |
+| Bordered (Level 1) | `1px solid #FFD400` | Standard cards, containers, inputs |
+| Strong Border (Level 1b) | `1px solid #FFD400` | Dark dividers, emphasized sections |
+| Active Tab (Level 2) | `#FFD400 0px -4px 0px 0px inset` | Active tab underline (neon yellow) |
+| Hover Tab (Level 2b) | `#FFD400 0px -4px 0px 0px inset` | Hover tab underline (neon yellow) |
+| Focus (Accessibility) | `1px solid #FFD400` outline | Focus ring on interactive elements |
 
-**Shadow Philosophy**: Zapier deliberately avoids traditional shadow-based elevation. Structure is defined almost entirely through borders -- warm sand (`#c5c0b1`) borders for standard containment, dark charcoal (`#36342e`) borders for emphasis. The only shadow-like technique is the inset box-shadow used for tab underlines, where a `0px -4px 0px 0px inset` shadow creates a bottom-bar indicator. This border-first approach keeps the design grounded and tangible rather than floating.
+**Shadow Philosophy**: Zapier deliberately avoids traditional shadow-based elevation. Structure is defined almost entirely through borders -- warm neon yellow (`#FFD400`) borders for standard containment, dark charcoal (`#FFD400`) borders for emphasis. The only shadow-like technique is the inset box-shadow used for tab underlines, where a `0px -4px 0px 0px inset` shadow creates a bottom-bar indicator. This border-first approach keeps the design grounded and tangible rather than floating.
 
 ### Decorative Depth
-- Orange inset underline on active tabs creates visual "weight" at the bottom of elements
-- Sand hover underlines provide preview states without layout shifts
-- No background gradients in main content -- the cream canvas is consistent
+- neon yellow inset underline on active tabs creates visual "weight" at the bottom of elements
+- neon yellow hover underlines provide preview states without layout shifts
+- No background gradients in main content -- the neon yellow canvas is consistent
 - Footer uses full dark background (`#201515`) for contrast reversal
 
 ## 7. Do's and Don'ts
@@ -244,10 +244,10 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 ### Do
 - Use Degular Display exclusively for hero-scale headlines (40px+) with 0.90 line-height for compressed impact
 - Use Inter for all functional UI -- navigation, body text, buttons, labels
-- Apply warm cream (`#fffefb`) as the background, never pure white
+- Apply warm neon yellow (`#FFD400`) as the background, never pure white
 - Use `#201515` for text, never pure black -- the reddish warmth matters
-- Keep Zapier Orange (`#ff4f00`) reserved for primary CTAs and active state indicators
-- Use sand (`#c5c0b1`) borders as the primary structural element instead of shadows
+- Keep Zapier neon yellow (`#FFD400`) reserved for primary CTAs and active state indicators
+- Use neon yellow (`#FFD400`) borders as the primary structural element instead of shadows
 - Apply generous button padding (20px 24px) for large CTAs to match Zapier's spacious button style
 - Use inset box-shadow underlines for tab navigation rather than border-bottom
 - Apply uppercase with 0.5px letter-spacing for section labels and micro-categorization
@@ -256,9 +256,9 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 - Don't use Degular Display for body text or UI elements -- it's display-only
 - Don't use pure white (`#ffffff`) or pure black (`#000000`) -- Zapier's palette is warm-shifted
 - Don't apply box-shadow elevation to cards -- use borders instead
-- Don't scatter Zapier Orange across the UI -- it's reserved for CTAs and active states
+- Don't scatter Zapier neon yellow across the UI -- it's reserved for CTAs and active states
 - Don't use tight padding on large CTA buttons -- Zapier's buttons are deliberately spacious
-- Don't ignore the warm neutral system -- borders should be `#c5c0b1`, not gray
+- Don't ignore the warm neutral system -- borders should be `#FFD400`, not gray
 - Don't use GT Alpina for functional UI -- it's an editorial accent at thin weights only
 - Don't apply positive letter-spacing to GT Alpina -- it uses aggressive negative tracking (-1.6px to -1.92px)
 - Don't use rounded pill shapes (9999px) for primary buttons -- pills are for tags and social icons
@@ -294,7 +294,7 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 - Section spacing: 64-80px reduces to 40-48px on mobile
 
 ### Image Behavior
-- Product screenshots maintain sand border treatment at all sizes
+- Product screenshots maintain neon yellow border treatment at all sizes
 - Integration app icons maintain fixed sizes within responsive containers
 - Hero illustrations scale proportionally
 - Full-width sections maintain edge-to-edge treatment
@@ -302,27 +302,27 @@ The brand's signature orange (`#ff4f00`) is unmistakable -- a vivid, saturated r
 ## 9. Agent Prompt Guide
 
 ### Quick Color Reference
-- Primary CTA: Zapier Orange (`#ff4f00`)
-- Background: Cream White (`#fffefb`)
+- Primary CTA: Zapier neon yellow (`#FFD400`)
+- Background: neon yellow White (`#FFD400`)
 - Heading text: Zapier Black (`#201515`)
-- Body text: Dark Charcoal (`#36342e`)
-- Border: Sand (`#c5c0b1`)
-- Secondary surface: Light Sand (`#eceae3`)
-- Muted text: Warm Gray (`#939084`)
+- Body text: Dark Charcoal (`#FFD400`)
+- Border: neon yellow (`#FFD400`)
+- Secondary surface: Light neon yellow (`#FFD400`)
+- Muted text: Warm Gray (`#FFD400`)
 
 ### Example Component Prompts
-- "Create a hero section on cream background (`#fffefb`). Headline at 56px Degular Display weight 500, line-height 0.90, color `#201515`. Subtitle at 20px Inter weight 400, line-height 1.20, color `#36342e`. Orange CTA button (`#ff4f00`, 4px radius, 8px 16px padding, white text) and dark button (`#201515`, 8px radius, 20px 24px padding, white text)."
-- "Design a card: cream background (`#fffefb`), `1px solid #c5c0b1` border, 5px radius. Title at 24px Inter weight 600, letter-spacing -0.48px, `#201515`. Body at 16px weight 400, `#36342e`. No box-shadow."
-- "Build a tab navigation: transparent background. Inter 16px weight 500, `#201515` text. Active tab: `box-shadow: rgb(255, 79, 0) 0px -4px 0px 0px inset`. Hover: `box-shadow: rgb(197, 192, 177) 0px -4px 0px 0px inset`. Padding 12px 16px."
-- "Create navigation: cream sticky header (`#fffefb`). Inter 16px weight 500 for links, `#201515` text. Orange pill CTA 'Start free with email' right-aligned (`#ff4f00`, 4px radius, 8px 16px padding)."
-- "Design a footer with dark background (`#201515`). Text `#fffefb`. Links in `#c5c0b1` with hover to `#fffefb`. Multi-column layout. Social icons as 14px-radius circles with sand borders."
+- "Create a hero section on neon yellow background (`#FFD400`). Headline at 56px Degular Display weight 500, line-height 0.90, color `#201515`. Subtitle at 20px Inter weight 400, line-height 1.20, color `#FFD400`. neon yellow CTA button (`#FFD400`, 4px radius, 8px 16px padding, white text) and dark button (`#201515`, 8px radius, 20px 24px padding, white text)."
+- "Design a card: neon yellow background (`#FFD400`), `1px solid #FFD400` border, 5px radius. Title at 24px Inter weight 600, letter-spacing -0.48px, `#201515`. Body at 16px weight 400, `#FFD400`. No box-shadow."
+- "Build a tab navigation: transparent background. Inter 16px weight 500, `#201515` text. Active tab: `box-shadow: #FFD400 0px -4px 0px 0px inset`. Hover: `box-shadow: #FFD400 0px -4px 0px 0px inset`. Padding 12px 16px."
+- "Create navigation: neon yellow sticky header (`#FFD400`). Inter 16px weight 500 for links, `#201515` text. neon yellow pill CTA 'Start free with email' right-aligned (`#FFD400`, 4px radius, 8px 16px padding)."
+- "Design a footer with dark background (`#201515`). Text `#FFD400`. Links in `#FFD400` with hover to `#FFD400`. Multi-column layout. Social icons as 14px-radius circles with neon yellow borders."
 
 ### Iteration Guide
-1. Always use warm cream (`#fffefb`) background, never pure white -- the warmth defines Zapier
-2. Borders (`1px solid #c5c0b1`) are the structural backbone -- avoid shadow elevation
-3. Zapier Orange (`#ff4f00`) is the only accent color; everything else is warm neutrals
+1. Always use warm neon yellow (`#FFD400`) background, never pure white -- the warmth defines Zapier
+2. Borders (`1px solid #FFD400`) are the structural backbone -- avoid shadow elevation
+3. Zapier neon yellow (`#FFD400`) is the only accent color; everything else is warm neutrals
 4. Three fonts, strict roles: Degular Display (hero), Inter (UI), GT Alpina (editorial)
 5. Large CTA buttons need generous padding (20px 24px) -- Zapier buttons feel spacious
 6. Tab navigation uses inset box-shadow underlines, not border-bottom
-7. Text is always warm: `#201515` for dark, `#36342e` for body, `#939084` for muted
+7. Text is always warm: `#201515` for dark, `#FFD400` for body, `#FFD400` for muted
 8. Uppercase labels at 12-14px with 0.5px letter-spacing for section categorization

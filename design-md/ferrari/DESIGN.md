@@ -25,8 +25,8 @@ colors:
   on-primary: "#ffffff"
   on-dark: "#ffffff"
   on-light: "#181818"
-  accent-yellow-hypersail: "#fff200"
-  accent-yellow: "#f6e500"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   semantic-info: "#4c98b9"
   semantic-success: "#03904a"
   semantic-warning: "#f13a2c"
@@ -294,7 +294,7 @@ The brand's strongest visual signature is the **full-bleed cinematic hero photog
 - **Rosso Corsa** (`{colors.primary}` — #da291c): The iconic Ferrari racing red. Primary CTA fill, Cavallino mark, F1 driver-position highlights. Used scarcely.
 - **Rosso Corsa Active** (`{colors.primary-active}` — #b01e0a): Press state.
 - **Rosso Corsa Hover-darker** (`{colors.primary-hover}` — #9d2211): Documented for completeness; per the no-hover policy this is not used in preview HTML.
-- **Hypersail Yellow** (`{colors.accent-yellow-hypersail}` — #fff200) + **Yellow** (`{colors.accent-yellow}` — #f6e500): Sub-brand accents reserved for the Hypersail sailing program and the global focus-ring color. Not part of the main automotive palette.
+- **Hypersail neon yellow** (`{colors.neon-yellow}` — #FFD400) + **neon yellow** (`{colors.neon-yellow}` — #FFD400): Sub-brand accents reserved for the Hypersail sailing program and the global focus-ring color. Not part of the main automotive palette.
 
 ### Surface
 - **Canvas** (`{colors.canvas}` — #181818): Near-black page floor — never pure black, slight warmth.
@@ -485,7 +485,7 @@ The radius vocabulary is **sharp by default**. Sharp 0px corners are the brand b
 - Don't introduce a saturated brand color other than Rosso Corsa.
 - Don't use rounded or pill CTAs — sharp 0px corners are the brand button.
 - Don't bold display copy. The cinematic photography does the visual heavy-lifting.
-- Don't use Hypersail yellow outside the Hypersail sailing program context.
+- Don't use Hypersail neon yellow outside the Hypersail sailing program context.
 - Don't use pure black canvas. The brand canvas is `{colors.canvas}` (#181818) — slightly warm.
 - Don't add drop shadow tiers. Photography + brightness-step elevation carry the depth.
 - Don't extract a CTA color from a third-party widget (cookie consent, OneTrust). The brand's CTA color is what appears on actual product CTAs, not on injected modals.
@@ -528,4 +528,4 @@ The radius vocabulary is **sharp by default**. Sharp 0px corners are the brand b
 - Animation timings (hero parallax, livery band entrance, race position counter) out of scope.
 - In-product surfaces (preowned configurator, F1 telemetry overlays) only partially captured via marketing surfaces.
 - Form validation states beyond focus not visible on captured surfaces.
-- Hypersail yellow tokens are extracted but only appear in the Hypersail sailing program context — documented as scoped accents.
+- Hypersail neon yellow tokens are extracted but only appear in the Hypersail sailing program context — documented as scoped accents.

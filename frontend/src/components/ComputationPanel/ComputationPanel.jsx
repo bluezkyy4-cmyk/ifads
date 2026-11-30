@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Check, LockKeyhole, RefreshCw, Send } from 'lucide-react';
+import { Check, LockKeyhole, PencilLine, RefreshCw, Send } from 'lucide-react';
 import api from '../../utils/api';
 import { useScenario } from '../../context/ScenarioContext';
 import { useAuth } from '../../context/AuthContext';
@@ -36,6 +36,8 @@ import {
 } from '../../utils/fireOrderContext';
 import Modal from '../common/Modal';
 import FireOrderPanel from '../FireOrder/FireOrderPanel';
+import ObserverMessageComposer from '../FiringSheet/ObserverMessageComposer';
+import { formatObserverMessageSummary } from '../../utils/observerMessages';
 import { buildLazyZDiagramSvg } from './LazyZDiagram';
 import { CORRECTION_MODE_MET_TO_TARGET, CORRECTION_MODE_MET_VE } from '../../hooks/useMissionComputation';
 import { resolveRoundFiringGunCount } from '../../utils/repeatFireAmmo';
@@ -295,7 +297,7 @@ const WORKSHEET_FOOTER_TARGET_NUMBER_CELL = 361;
 const M17_WORKSHEET_RECORD_START_CELL = WORKSHEET_RECORD_START_CELL;
 const M17_WORKSHEET_RECORD_STRIDE = 16;
 const SPECIAL_CORRECTION_WORKSHEET_FIRE_DATA_START_CELL = 148;
-const SPECIAL_CORRECTION_WORKSHEET_FIRE_DATA_STRIDE = 32;
+const SPECIAL_CORRECTION_WORKSHEET_FIRE_DATA_STRIDE = 16;
 
 function isPreCell119LegacyWorksheetCellValues(cellValues = {}) {
   if (!cellValues || typeof cellValues !== 'object') return false;
@@ -426,7 +428,7 @@ function normalizeSpecialCorrectionFireDataRows(snapshot = {}) {
 
 function getSpecialCorrectionReservedWorksheetRows(snapshot = {}) {
   const rowCount = normalizeSpecialCorrectionFireDataRows(snapshot).length;
-  return rowCount > 0 ? Math.min(13, rowCount * 2) : 0;
+  return rowCount > 0 ? Math.min(13, rowCount) : 0;
 }
 
 function formatSpecialWorksheetMaybeDecimal(value, decimals = 1) {
@@ -901,7 +903,7 @@ function ValueField({
       className={`group relative flex min-w-0 flex-col items-center rounded px-2 py-2 text-center transition-all ${
         isSource ? 'bg-fdc-dark/60 ring-1 ring-fdc-olive/20' : ''
       } ${
-        isTarget ? 'bg-fdc-dark/70 ring-1 ring-fdc-text/50 shadow-[0_0_0_1px_rgba(214,196,145,0.18)]' : ''
+        isTarget ? 'bg-fdc-dark/70 ring-1 ring-fdc-neon-yellow shadow-[0_0_0_1px_#FFD400]' : ''
       }`}
       onMouseEnter={() => {
         if (formulaLines.length > 0 && fieldId) onActivate();
@@ -913,14 +915,14 @@ function ValueField({
       <div className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-widest text-fdc-muted">
         <span>{label}</span>
       </div>
-      <div className={`mt-1.5 min-h-[32px] text-center text-xl font-bold ${mono ? 'font-numeric' : ''} ${accent || isTarget ? 'text-fdc-text' : 'text-gray-200'}`}>
+      <div className={`mt-1.5 min-h-[32px] text-center text-xl font-bold ${mono ? 'font-numeric' : ''} ${accent || isTarget ? 'text-fdc-neon-yellow' : 'text-gray-200'}`}>
         {value === '' || value == null ? '—' : value}
       </div>
       {formulaLines.length > 0 ? (
         <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden min-w-[220px] max-w-[300px] -translate-x-1/2 rounded border border-gray-600 bg-fdc-black px-3 py-2 shadow-lg group-hover:block">
           <div className="truncate text-xs leading-snug text-gray-200">{formulaLines[0]}</div>
           {formulaLines[1] ? (
-            <div className="mt-1 truncate text-xs font-semibold leading-snug text-fdc-text">{formulaLines[1]}</div>
+            <div className="mt-1 truncate text-xs font-semibold leading-snug text-fdc-neon-yellow">{formulaLines[1]}</div>
           ) : null}
         </div>
       ) : null}
@@ -948,16 +950,16 @@ function ComputationSection({ title, children, className = '' }) {
   );
 }
 
-function ComputationCell({ tag, value, source = '', mono = true, accent = false, highlight = false, textGlow = false, control = null, inactive = false }) {
+function ComputationCell({ tag, value, source = '', mono = true, accent = false, highlight = false, textGlow = false, control = null, inactive = false, className = '' }) {
   return (
     <div
       className={`computation-cell flex min-w-0 flex-col items-center justify-center rounded-sm px-1.5 py-1.5 text-center ${
         highlight ? 'computation-cell-glow' : ''
-      } ${inactive ? 'computation-cell-inactive' : ''}`}
+      } ${inactive ? 'computation-cell-inactive' : ''} ${className}`.trim()}
     >
       <div className="computation-cell-label truncate font-bold uppercase text-fdc-muted">{tag}</div>
       {control || (
-        <div className={`computation-cell-value mt-0.5 truncate font-bold ${mono ? 'font-numeric' : ''} ${accent || highlight || textGlow ? 'text-fdc-text' : 'text-gray-200'} ${textGlow ? 'computation-text-glow' : ''}`}>
+        <div className={`computation-cell-value mt-0.5 truncate font-bold ${mono ? 'font-numeric' : ''} ${accent || highlight || textGlow ? 'text-fdc-neon-yellow' : 'text-gray-200'} ${textGlow ? 'computation-text-glow' : ''}`}>
           {value === '' || value == null ? '—' : value}
         </div>
       )}
@@ -974,7 +976,7 @@ function TaggedValue({ tag, value, mono = true, accent = false }) {
       <div className="text-xs font-bold uppercase tracking-wider text-fdc-muted">
         {tag}
       </div>
-      <div className={`mt-1.5 min-h-[32px] text-center text-xl font-bold ${mono ? 'font-numeric' : ''} ${accent ? 'text-fdc-text' : 'text-gray-200'}`}>
+      <div className={`mt-1.5 min-h-[32px] text-center text-xl font-bold ${mono ? 'font-numeric' : ''} ${accent ? 'text-fdc-neon-yellow' : 'text-gray-200'}`}>
         {value === '' || value == null ? '—' : value}
       </div>
     </div>
@@ -1022,7 +1024,7 @@ function PrecisionCell({ index, label, value, unit, sourceCell = null }) {
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <SourceCellBadge cell={sourceCell} />
-        <span className="whitespace-nowrap font-numeric text-h2 font-bold leading-none text-fdc-text">{value ?? '—'}</span>
+        <span className="whitespace-nowrap font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow">{value ?? '—'}</span>
         <span className="whitespace-nowrap text-input leading-none text-gray-500">{unit}</span>
       </div>
     </div>
@@ -1070,19 +1072,19 @@ function LazyZDiagram({ data }) {
   return (
     <div className="-mt-2">
       <svg viewBox="0 0 1070 452" className="mx-auto h-[270px] w-full">
-        <text x={x2} y={y1} textAnchor="middle" dominantBaseline="middle" fill="#d6c491" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x2} y={y1} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(rangeAtAdjEl)}
         </text>
-        <text x={x1} y={y2} textAnchor="middle" dominantBaseline="middle" fill="#d6c491" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x1} y={y2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(chtRg)}
         </text>
-        <text x={x2} y={y2} textAnchor="middle" dominantBaseline="middle" fill="#d6c491" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x2} y={y2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(adjEl)}
         </text>
-        <text x={x3} y={y2} textAnchor="middle" dominantBaseline="middle" fill="#d6c491" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x3} y={y2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(firstTi)}
         </text>
-        <text x={x2} y={y3} textAnchor="middle" dominantBaseline="middle" fill="#d6c491" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x2} y={y3} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(tiAtAdjEl)}
         </text>
 
@@ -1135,6 +1137,9 @@ export default function ComputationPanel({
   onOpenFiringSheet = null,
   metRecords = [],
   readOnly = false,
+  observerMessage = null,
+  allowObserverMessage = false,
+  onObserverMessageSent = null,
   previewSnapshot = null,
   missionOverride = null,
   currentFiringUnitId = '',
@@ -1181,6 +1186,8 @@ export default function ComputationPanel({
   const [gunEvidenceLoadState, setGunEvidenceLoadState] = useState('idle');
   const [gunEvidenceLoadError, setGunEvidenceLoadError] = useState('');
   const [dispatchingEvidenceRoundId, setDispatchingEvidenceRoundId] = useState('');
+  const [showObserverMessageComposer, setShowObserverMessageComposer] = useState(false);
+  const [activeObserverMessage, setActiveObserverMessage] = useState(observerMessage);
   const normalizedM17WorksheetEvidenceRows = useMemo(
     () => normalizeM17WorksheetEvidenceRows(m17WorksheetEvidenceRows),
     [m17WorksheetEvidenceRows],
@@ -1195,6 +1202,18 @@ export default function ComputationPanel({
   const normalizedUserRole = String(user?.role || '').toUpperCase();
   const canViewGunEvidence = ['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(normalizedUserRole);
   const canDispatchGunEvidence = !readOnly && ['ADMIN', 'FDO', 'COMPUTER'].includes(normalizedUserRole);
+  const canComposeObserverMessage = Boolean(
+    worksheetOnly
+    && allowObserverMessage
+    && activeMission?.id
+    && firingSheetId
+    && ['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(normalizedUserRole)
+  );
+
+  useEffect(() => {
+    setActiveObserverMessage(observerMessage || null);
+    setShowObserverMessageComposer(false);
+  }, [firingSheetId, observerMessage]);
   const gunEvidenceRefreshSignature = useMemo(() => JSON.stringify({
     firingSheetId,
     sheetCellValues,
@@ -2184,12 +2203,14 @@ export default function ComputationPanel({
       const payload = {
         name,
         cellValues: { ...buildWorksheetValueByCellNumber(sheetFireOrder), [WORKSHEET_FOOTER_DTG_CELL]: sheetDtg },
-        fireOrder: { ...sheetFireOrder, autoWorksheet: true },
         dtg: sheetDtg,
       };
       const { data } = existingSheet?.id
         ? await api.put(`/missions/firing-sheets/${existingSheet.id}`, payload)
-        : await api.post(`/missions/${activeMission.id}/firing-sheets`, payload);
+        : await api.post(`/missions/${activeMission.id}/firing-sheets`, {
+            ...payload,
+            fireOrder: sheetFireOrder,
+          });
       toast.success(existingSheet?.id ? `อัปเดต Worksheet "${name}" แล้ว` : `สร้าง Worksheet "${name}" แล้ว`);
       await onSheetCreated?.();
       onOpenFiringSheet?.(data.id);
@@ -2267,14 +2288,19 @@ export default function ComputationPanel({
   }
 
   const massFireMemberWorksheet = worksheetOnly && isMassFireMemberOrder(activeMission?.fireOrder);
+  const exactWorksheetContext = Boolean(
+    activeMission?.fireOrder
+    && firingContext.firingUnitId
+    && firingContext.firingPointId
+  );
   const firingSheetCorrectionRounds = useMemo(() => {
     const correctionRounds = (activeMission?.rounds || []).filter(isFiringSheetCorrectionRound);
-    if (!massFireMemberWorksheet) return correctionRounds;
+    if (!exactWorksheetContext) return correctionRounds;
     return correctionRounds.filter((round) => (
       String(round?.firingUnitId || '') === String(firingContext.firingUnitId || '')
       && String(round?.firingPointId || '') === String(firingContext.firingPointId || '')
     ));
-  }, [activeMission?.rounds, firingContext.firingPointId, firingContext.firingUnitId, massFireMemberWorksheet]);
+  }, [activeMission?.rounds, exactWorksheetContext, firingContext.firingPointId, firingContext.firingUnitId]);
 
   const otlTrack = useMemo(() => {
     const rounds = firingSheetCorrectionRounds;
@@ -3614,7 +3640,12 @@ export default function ComputationPanel({
       ? worksheetValueByCellNumber
       : normalizeLegacyWorksheetCellValues(sheetCellValues);
     const baseValues = { ...((sourceValues) || {}) };
-    if (worksheetOnly && preserveSavedWorksheetCells && sheetCellValues != null) return baseValues;
+    if (
+      worksheetOnly
+      && preserveSavedWorksheetCells
+      && sheetCellValues != null
+      && Object.keys(baseValues).length > 0
+    ) return baseValues;
     overlaySpecialCorrectionWorksheetFireDataRows(baseValues, getSpecialCorrectionFireDataSnapshot(activeMission?.fireOrder || {}), {
       fireOrder: activeMission?.fireOrder || {},
       currentProjectile: selectedShell || activeMission?.cff?.projectile || '',
@@ -3643,7 +3674,7 @@ export default function ComputationPanel({
     // Mass Fire sheets are created atomically as one Higher summary and two
     // frozen member views; a normal auto-sync would erase their group rows.
     if (activeMission.fireOrder?.massFire?.groupId) return;
-    const fireOrder = { ...(activeMission.fireOrder || {}), autoWorksheet: true };
+    const fireOrder = activeMission.fireOrder || {};
     const fireOrderFiringPointId = getFireOrderFiringPointId(fireOrder);
     const fireOrderFiringUnitId = getFireOrderFiringUnitId({
       computationSnapshot: fireOrder?.computationSnapshot || null,
@@ -3677,7 +3708,6 @@ export default function ComputationPanel({
           await api.put(`/missions/firing-sheets/${autoSheet.id}`, {
             name: autoSheet.name || 'Auto Worksheet',
             cellValues,
-            fireOrder,
             dtg,
           }, { headers: { 'X-FDC-Background-Sync': 'worksheet' } });
         } else {
@@ -3754,12 +3784,16 @@ export default function ComputationPanel({
     const sourceComment = virtualCell ? null : worksheetCellSourceMap[cellNumber] || worksheetCellDetailMap[cellNumber];
     const hasComment = Boolean(sourceComment) && Boolean(value || worksheetCellDetailMap[cellNumber]);
     const stateClassName = !virtualCell && cellNumber === WORKSHEET_INITIAL_AMMO_CELL && worksheetImmediateEomBoundary ? 'worksheet-ammo-type-end' : '';
+    const isObserverMessageCell = !virtualCell
+      && worksheetOnly
+      && cellNumber === 110
+      && (allowObserverMessage || Boolean(activeObserverMessage));
     const badge = badgeOverride ?? cellNumber;
 
     return (
       <div
         key={keyName || `worksheet-${badge}-${row}-${col}-${label}`}
-        className={`worksheet-cell ${virtualCell ? 'worksheet-cell-virtual' : `worksheet-cell-${cellNumber}`} ${className} ${stateClassName} ${!virtualCell && isActiveWorksheetLocCell(cellNumber) ? 'worksheet-loc-active' : ''} ${!virtualCell && isActiveWorksheetLocFrameStart(cellNumber) ? 'worksheet-loc-frame-start' : ''} ${!virtualCell && isActiveWorksheetLocFrameEnd(cellNumber) ? 'worksheet-loc-frame-end' : ''}`.trim()}
+        className={`worksheet-cell ${virtualCell ? 'worksheet-cell-virtual' : `worksheet-cell-${cellNumber}`} ${className} ${stateClassName} ${isObserverMessageCell ? `worksheet-observer-message-cell ${activeObserverMessage ? 'is-sent' : 'is-pending'}` : ''} ${!virtualCell && isActiveWorksheetLocCell(cellNumber) ? 'worksheet-loc-active' : ''} ${!virtualCell && isActiveWorksheetLocFrameStart(cellNumber) ? 'worksheet-loc-frame-start' : ''} ${!virtualCell && isActiveWorksheetLocFrameEnd(cellNumber) ? 'worksheet-loc-frame-end' : ''}`.trim()}
         style={{ gridColumn: col, gridRow: row }}
         title={sourceComment || undefined}
         onMouseEnter={hasComment ? (e) => setWorksheetTooltip({ text: sourceComment, x: e.clientX, y: e.clientY }) : undefined}
@@ -3777,12 +3811,30 @@ export default function ComputationPanel({
             />
           </label>
         ) : null}
-        {label ? (
+        {isObserverMessageCell ? (
+          <button
+            type="button"
+            className="worksheet-observer-message-trigger"
+            disabled={!canComposeObserverMessage}
+            onClick={() => setShowObserverMessageComposer(true)}
+            aria-label={activeObserverMessage ? 'แก้ไขและส่งข่าวถึงผู้ตรวจการณ์อีกครั้ง' : 'เขียนข่าวถึงผู้ตรวจการณ์'}
+            title={activeObserverMessage ? 'ส่งข่าวถึงผู้ตรวจการณ์แล้ว' : 'ยังไม่ได้ส่งข่าวถึงผู้ตรวจการณ์'}
+          >
+            <PencilLine aria-hidden="true" />
+            <span>{activeObserverMessage ? formatObserverMessageSummary({
+              ...activeObserverMessage,
+              unitToFireName: activeObserverMessage.unitToFireName
+                || activeMission?.fireOrder?.massFire?.unitToFireName
+                || activeMission?.fireOrder?.unitToFireName
+                || '',
+            }) : 'เขียนข่าว'}</span>
+          </button>
+        ) : label ? (
           <span className="worksheet-label-text" style={getWorksheetLabelStyle(row, col, label, className)}>
             {label}
           </span>
         ) : null}
-        {value ? (
+        {!isObserverMessageCell && value ? (
           <span className={`worksheet-value-text ${virtualCell ? '' : `worksheet-value-cell-${cellNumber}`} ${label ? 'worksheet-value-with-label' : ''}`}>
             {value}
           </span>
@@ -4042,26 +4094,13 @@ export default function ComputationPanel({
               ? `ส่งหลักฐานนัดที่ ${state.shotNumber} แล้ว`
               : `ส่งหลักฐานนัดที่ ${state.shotNumber}`;
       const Icon = retry ? RefreshCw : !eligible || fired ? LockKeyhole : requiresRecheck || (sent && stale) ? RefreshCw : sent ? Check : Send;
-      const compactLabel = retry
-        ? 'ลองใหม่'
-        : busy
-          ? 'กำลังส่ง'
-          : !eligible
-            ? (readOnly ? 'ดูอย่างเดียว' : state.reason || 'ยังส่งไม่ได้')
-            : fired
-              ? `ยิงแล้ว ${state.shotNumber || ''}`.trim()
-              : requiresRecheck || (sent && stale)
-                ? `ตรวจ/ส่ง ${state.shotNumber || ''}`.trim()
-                : sent
-                  ? `ส่งแล้ว ${state.shotNumber || ''}`.trim()
-                  : `ส่ง นัด ${state.shotNumber || '—'}`;
-      return [{ roundId, rowIndex, state, busy, eligible, sent, stale, fired, requiresRecheck, retry, label, compactLabel, Icon }];
+      return [{ roundId, rowIndex, state, busy, eligible, sent, stale, fired, requiresRecheck, retry, label, Icon }];
     })
     : [];
   const showWorksheetDispatchSurface = worksheetDispatchActions.length > 0;
 
   const renderWorksheetDispatchButton = (action, mobile = false) => {
-    const { roundId, busy, eligible, sent, stale, fired, requiresRecheck, retry, label, compactLabel, Icon } = action;
+    const { roundId, busy, eligible, sent, stale, fired, requiresRecheck, retry, label, Icon } = action;
     const disabled = retry
       ? busy
       : !eligible || busy || fired || (sent && !stale && !requiresRecheck);
@@ -4076,7 +4115,7 @@ export default function ComputationPanel({
         aria-label={label}
       >
         <Icon aria-hidden="true" />
-        <span className={mobile ? '' : 'worksheet-dispatch-label'}>{mobile ? label : compactLabel}</span>
+        {mobile ? <span>{label}</span> : null}
       </button>
     );
   };
@@ -4155,40 +4194,63 @@ export default function ComputationPanel({
 
   if (worksheetOnly) {
     return (
-      <div className={`worksheet-screen h-full overflow-hidden ${worksheetDispatchActions.length ? 'has-dispatch-actions' : ''}`}>
-        <div
-          className={`worksheet-grid ${showWorksheetDispatchSurface ? 'has-dispatch-column' : ''} ${showWorksheetCellNumbers ? '' : 'worksheet-cell-numbers-hidden'}`.trim()}
-          aria-label="Blank firing worksheet layout"
-        >
-          {numberedWorksheetCells.map(({ row, col, label, className, cellNumber }) => (
-            worksheetGridCell({ row, col, label, className, cellNumber })
-          ))}
-          {massFireRecordRows ? renderMassFireRecordRows() : renderWorksheetRecordRows()}
-          {numberedWorksheetFooterCells.map(({ row, col, label, className, cellNumber }) => (
-            worksheetGridCell({ row, col, label, className, cellNumber })
-          ))}
-          {showWorksheetDispatchSurface ? Array.from({ length: 27 }, (_, rowIndex) => {
-            const row = rowIndex + 1;
-            if (massFireRecordRows && row >= 14 && row <= 26) return null;
-            const action = worksheetDispatchActionByRow.get(row);
-            return (
-              <div
-                key={`worksheet-dispatch-cell-${row}`}
-                className={`worksheet-dispatch-cell ${action ? 'has-action' : ''}`}
-                style={{ gridColumn: 'U / ACTION_END', gridRow: row }}
-                aria-hidden={action ? undefined : 'true'}
-              >
-                {action ? renderWorksheetDispatchButton(action) : null}
-              </div>
-            );
-          }) : null}
-        </div>
-        {worksheetDispatchActions.length ? (
-          <div className="worksheet-dispatch-mobile-dock" aria-label="ส่งหลักฐานไป Gun">
-            {worksheetDispatchActions.map((action) => renderWorksheetDispatchButton(action, true))}
+      <>
+        <div className={`worksheet-screen h-full overflow-hidden ${worksheetDispatchActions.length ? 'has-dispatch-actions' : ''}`}>
+          <div
+            className={`worksheet-grid ${showWorksheetDispatchSurface ? 'has-dispatch-column' : ''} ${showWorksheetCellNumbers ? '' : 'worksheet-cell-numbers-hidden'}`.trim()}
+            aria-label="Blank firing worksheet layout"
+          >
+            {numberedWorksheetCells.map(({ row, col, label, className, cellNumber }) => (
+              worksheetGridCell({ row, col, label, className, cellNumber })
+            ))}
+            {massFireRecordRows ? renderMassFireRecordRows() : renderWorksheetRecordRows()}
+            {numberedWorksheetFooterCells.map(({ row, col, label, className, cellNumber }) => (
+              worksheetGridCell({ row, col, label, className, cellNumber })
+            ))}
+            {showWorksheetDispatchSurface ? Array.from({ length: 27 }, (_, rowIndex) => {
+              const row = rowIndex + 1;
+              if (massFireRecordRows && row >= 14 && row <= 26) return null;
+              const action = worksheetDispatchActionByRow.get(row);
+              return (
+                <div
+                  key={`worksheet-dispatch-cell-${row}`}
+                  className={`worksheet-dispatch-cell ${action ? 'has-action' : ''}`}
+                  style={{ gridColumn: 'U / ACTION_END', gridRow: row }}
+                  aria-hidden={action ? undefined : 'true'}
+                >
+                  {action ? renderWorksheetDispatchButton(action) : null}
+                </div>
+              );
+            }) : null}
           </div>
-        ) : null}
-      </div>
+          {worksheetDispatchActions.length ? (
+            <div className="worksheet-dispatch-mobile-dock" aria-label="ส่งหลักฐานไป Gun">
+              {worksheetDispatchActions.map((action) => renderWorksheetDispatchButton(action, true))}
+            </div>
+          ) : null}
+        </div>
+        <ObserverMessageComposer
+          open={showObserverMessageComposer}
+          onClose={() => setShowObserverMessageComposer(false)}
+          onSent={async (message) => {
+            setActiveObserverMessage(message);
+            await onObserverMessageSent?.(message);
+          }}
+          missionId={activeMission?.id || ''}
+          firingSheetId={firingSheetId || ''}
+          firingUnits={scenario?.firingUnits || []}
+          initialFiringUnitId={activeObserverMessage?.firingUnits?.[0]?.id || firingContext.firingUnitId || ''}
+          massFireMembers={activeMission?.fireOrder?.massFire?.members || []}
+          massFireUnitName={activeMission?.fireOrder?.massFire?.unitToFireName || activeMission?.fireOrder?.unitToFireName || ''}
+          targetNumber={activeMissionTargetNumber || activeMissionLabel}
+          defaultRounds={parseRoundCount(
+            activeMission?.fireOrder?.methodOfFireEffect
+            || activeMission?.fireOrder?.adjustRounds,
+            1,
+          )}
+          initialMessage={activeObserverMessage}
+        />
+      </>
     );
   }
 
@@ -4232,7 +4294,7 @@ export default function ComputationPanel({
                   ].map(([tag, val]) => (
                     <div key={tag} className="flex min-w-0 flex-col items-center px-1 py-1 text-center">
                       <span className="record-fire-summary-label text-xs font-bold uppercase tracking-wider text-fdc-muted">{tag}</span>
-                      <span className="record-fire-summary-value mt-2 whitespace-nowrap font-numeric text-xl font-bold text-fdc-text">{val ?? '—'}</span>
+                      <span className="record-fire-summary-value mt-2 whitespace-nowrap font-numeric text-xl font-bold text-fdc-neon-yellow">{val ?? '—'}</span>
                     </div>
                   ))}
                 </div>
@@ -4285,7 +4347,7 @@ export default function ComputationPanel({
                       <th className="px-2 py-2">แก้ระยะ</th>
                       <th className="px-2 py-2">สูงกระสุน</th>
                       <th className="border-l border-gray-700 px-2 py-2">CHT RG</th>
-                      {!recordOfFireUsesChartRangeOnly ? <th className="px-2 py-2 text-fdc-text/70">ADJ RG</th> : null}
+                      {!recordOfFireUsesChartRangeOnly ? <th className="px-2 py-2 text-fdc-neon-yellow">ADJ RG</th> : null}
                       <th className="px-2 py-2">FS Corr</th>
                       <th className="px-2 py-2">TI</th>
                       <th className="px-2 py-2">DRIFT</th>
@@ -4313,37 +4375,37 @@ export default function ComputationPanel({
                       return (
                         <tr key={round?.id || `round-computation-inline-${index}`} className={`border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02] ${isEOMRecord ? 'bg-red-950/20' : ''}`}>
                           <td className="px-2 py-3">
-                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-text">
+                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-neon-yellow">
                               {roundLabel}
                             </span>
                           </td>
                           <td className="px-2 py-3 text-left">
-                            <div className="text-sm font-semibold text-fdc-text">
+                            <div className="text-sm font-semibold text-fdc-neon-yellow">
                               {recordEvidenceResult ? 'บันทึกหลักฐานกะกำหนด จภ.' : corrections.fireType || '—'}
                             </div>
                             <div className="text-xs font-numeric text-fdc-muted">{ammo.shell || '—'}/{ammo.fuze || '—'}</div>
                           </td>
-                          <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-text">
+                          <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
                             {formatWorksheetCorrectionValue(corrections.correctionDeflection)}
                           </td>
-                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-text">
+                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
                             {formatCorrectionRange(corrections.correctionRangeSide, corrections.correctionRange)}
                           </td>
-                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-text">
+                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
                             {formatWorksheetCorrectionValue(corrections.correctionBurst)}
                           </td>
                           <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base text-blue-300/80">
                             {newChartRange != null ? `${expressRange10m(newChartRange)} m` : '—'}
                           </td>
                           {!recordOfFireUsesChartRangeOnly ? (
-                            <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-text/90">
+                            <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
                               {newAdjRange != null ? `${expressRange10m(newAdjRange)} m` : '—'}
                             </td>
                           ) : null}
-                          <td className="px-2 py-3 font-numeric text-base text-amber-300/80">
+                          <td className="px-2 py-3 font-numeric text-base text-fdc-neon-yellow">
                             {newFsCorr != null ? formatFixed(newFsCorr, 1) : '—'}
                           </td>
-                          <td className="px-2 py-3 font-numeric text-base text-amber-300/90">
+                          <td className="px-2 py-3 font-numeric text-base text-fdc-neon-yellow">
                             {rowUsesTimeFuze && newFsToFire != null ? formatFixed(newFsToFire, 1) : '—'}
                           </td>
                           <td className="px-2 py-3 font-numeric text-base text-blue-300/80">
@@ -4423,7 +4485,7 @@ export default function ComputationPanel({
               ].map(([label, value, sourceCell]) => (
                 <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                   <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
-                  <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-text">{value ?? '—'}</div>
+                  <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-neon-yellow">{value ?? '—'}</div>
                   <div className="mt-1 h-4"><SourceCellBadge cell={sourceCell} /></div>
                 </div>
               ))}
@@ -4455,7 +4517,7 @@ export default function ComputationPanel({
                             onClick={() => setPrecisionRangeSide(option)}
                             className={`px-2.5 py-1 text-input font-bold leading-none ${
                               precisionRangeSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-text'
+                                ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
                                 : 'text-fdc-muted'
                             }`}
                           >
@@ -4468,7 +4530,7 @@ export default function ComputationPanel({
                         inputMode="numeric"
                         value={precisionRangeValue}
                         onChange={(event) => setPrecisionRangeValue(event.target.value.replace(/[^\d.-]/g, ''))}
-                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-text outline-none"
+                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow outline-none"
                         placeholder="—"
                       />
                       <span className="whitespace-nowrap text-input leading-none text-gray-500">(10 ม.)</span>
@@ -4492,7 +4554,7 @@ export default function ComputationPanel({
                             onClick={() => setPrecisionDeflectionSide(option)}
                             className={`px-2.5 py-1 text-input font-bold leading-none ${
                               precisionDeflectionSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-text'
+                                ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
                                 : 'text-fdc-muted'
                             }`}
                           >
@@ -4505,7 +4567,7 @@ export default function ComputationPanel({
                         inputMode="numeric"
                         value={precisionDeflectionValue}
                         onChange={(event) => setPrecisionDeflectionValue(event.target.value.replace(/[^\d.-]/g, ''))}
-                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-text outline-none"
+                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow outline-none"
                         placeholder="—"
                       />
                       <span className="whitespace-nowrap text-input leading-none text-gray-500">(5 ม.)</span>
@@ -4544,7 +4606,7 @@ export default function ComputationPanel({
                   <div className="truncate text-input font-semibold text-fdc-muted">
                     ตัวแก้มุมทิศทั้งสิ้น
                   </div>
-                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-text">
+                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
                     {precisionDiagramData?.lazyZ?.totalDeflectionLabel ?? '—'}
                   </div>
                 </div>
@@ -4552,7 +4614,7 @@ export default function ComputationPanel({
                   <div className="truncate text-input font-semibold text-fdc-muted">
                     ตัวแก้มุมทิศประจำส่วนบรรจุ
                   </div>
-                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-text">
+                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
                     {precisionDiagramData?.lazyZ?.gftDeflectionLabel ?? '—'}
                   </div>
                 </div>
@@ -4567,7 +4629,7 @@ export default function ComputationPanel({
                     ].map(([label, value]) => (
                       <div key={label} className="grid grid-cols-[38px_minmax(0,1fr)] items-center border-t border-fdc-grid/60 py-0.5 text-center">
                         <div className="font-numeric text-detail font-black tracking-widest text-fdc-lime">{label}</div>
-                        <div className="min-w-0 truncate font-numeric text-xs font-black text-fdc-text">{value}</div>
+                        <div className="min-w-0 truncate font-numeric text-xs font-black text-fdc-neon-yellow">{value}</div>
                       </div>
                     ))}
                   </div>
@@ -4576,7 +4638,7 @@ export default function ComputationPanel({
                   type="button"
                   onClick={handleSaveRegistrationCorrection}
                   disabled={savingRegistrationCorrection}
-                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-text transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
+                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-neon-yellow transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
                 >
                   {savingRegistrationCorrection ? 'กำลังบันทึก...' : 'บันทึกตัวแก้'}
                 </button>
@@ -4599,8 +4661,8 @@ export default function ComputationPanel({
         <label
           className={`absolute right-3 top-3 z-10 inline-flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-[clamp(8px,0.62vw,11px)] font-bold uppercase tracking-wider transition-colors ${
             isPrecisionRegistration
-              ? 'border-fdc-lime/70 bg-fdc-lime/10 text-fdc-text shadow-[0_0_16px_rgba(132,204,22,0.18)]'
-              : 'border-gray-700 bg-fdc-black/70 text-fdc-muted hover:border-fdc-olive/70 hover:text-fdc-text'
+              ? 'border-fdc-lime/70 bg-fdc-lime/10 text-fdc-neon-yellow shadow-[0_0_16px_rgba(132,204,22,0.18)]'
+              : 'border-gray-700 bg-fdc-black/70 text-fdc-muted hover:border-fdc-olive/70 hover:text-fdc-neon-yellow'
           }`}
         >
           <input
@@ -4632,6 +4694,7 @@ export default function ComputationPanel({
           />
           <ComputationCell
             tag="Charge"
+            className={selectedTable ? 'fdc-charge-selected' : ''}
             control={(
               <select
                 className={`computation-select ${!readOnly && !selectedTableKey ? 'computation-charge-required' : ''}`}
@@ -4712,7 +4775,7 @@ export default function ComputationPanel({
               onClick={() => setShowSavedRegistrationModal(true)}
               className={`w-full rounded-sm border px-2 py-1 text-center text-[clamp(9px,0.75vw,12px)] font-black uppercase tracking-wide transition-colors ${
                 selectedRegistrationCorrection
-                  ? 'border-fdc-lime/60 bg-fdc-lime/10 text-fdc-text hover:border-fdc-lime'
+                  ? 'border-fdc-lime/60 bg-fdc-lime/10 text-fdc-neon-yellow hover:border-fdc-lime'
                   : 'border-gray-800 bg-fdc-black/40 text-fdc-muted/50'
               }`}
             >
@@ -4736,7 +4799,7 @@ export default function ComputationPanel({
                 disabled={readOnly}
                 className={`flex-1 px-2 py-1 text-[clamp(8px,0.62vw,11px)] font-bold uppercase tracking-wide ${
                   useUserMvvCorr === value
-                    ? 'bg-fdc-olive/25 text-fdc-text'
+                    ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
                     : 'text-fdc-muted'
                 }`}
               >
@@ -4782,7 +4845,7 @@ export default function ComputationPanel({
             <ComputationCell tag="20/R" value={displayTimeFuzeHobCorr == null ? null : formatFixed(displayTimeFuzeHobCorr, 0)} accent />
           </div>
         </div>
-        <div className={`computation-formula-row mt-1 rounded-sm px-2 py-1 text-center font-numeric font-bold ${hasRangeCorrection ? 'computation-cell-glow text-fdc-text' : 'text-fdc-muted'}`}>
+        <div className={`computation-formula-row mt-1 rounded-sm px-2 py-1 text-center font-numeric font-bold ${hasRangeCorrection ? 'computation-cell-glow text-fdc-neon-yellow' : 'text-fdc-muted'}`}>
           ADJ RG = ({displayExpressedChartRange ?? '—'} + {useUserMvvCorr && mvvRangeCorr != null ? mvvRangeCorr : 0} + {weightRangeCorr ?? 0}
           {metTotalRangeCorr != null ? ` + MET ${formatSigned(metTotalRangeCorr, 1)}` : ''}
           {registrationRangeK != null ? ` = ${expressedRangeBeforeRegistration ?? '—'} × RK ${formatFixed(registrationRangeK, 3)}` : ''}) = {displayExpressedAdjustedRange ?? '—'}
@@ -4911,14 +4974,14 @@ export default function ComputationPanel({
         <ComputationSection title="Action" className="mt-2 pb-0">
           <div className="flex gap-2">
             <button
-              className="btn-secondary flex-1 border-fdc-olive/70 bg-fdc-olive/10 py-2 text-[clamp(10px,0.82vw,13px)] font-bold text-fdc-text hover:border-fdc-lime/70 hover:bg-fdc-lime/10"
+              className="btn-secondary flex-1 border-fdc-olive/70 bg-fdc-olive/10 py-2 text-[clamp(10px,0.82vw,13px)] font-bold text-fdc-neon-yellow hover:border-fdc-lime/70 hover:bg-fdc-lime/10"
               type="button"
               onClick={() => setShowWorksheetModal(true)}
             >
               Worksheet
             </button>
             <button
-              className="btn-secondary flex-1 border-fdc-amber/60 bg-fdc-amber/10 py-2 text-[clamp(10px,0.82vw,13px)] font-bold text-fdc-amber hover:border-fdc-amber hover:bg-fdc-amber/20"
+              className="btn-secondary flex-1 border-fdc-neon-yellow bg-fdc-neon-yellow py-2 text-[clamp(10px,0.82vw,13px)] font-bold text-fdc-on-neon-yellow hover:border-fdc-neon-yellow hover:bg-fdc-neon-yellow"
               type="button"
               onClick={handleOpenInitialFireOrder}
               disabled={saving}
@@ -5000,7 +5063,7 @@ export default function ComputationPanel({
               {firingSheets.map(sheet => (
                 <div key={sheet.id} className="flex items-center gap-2 px-4 py-2 border-b border-fdc-grid/20 hover:bg-fdc-panel/40">
                   <div className="flex-1 min-w-0">
-                    <div className="text-detail font-bold font-numeric text-fdc-text truncate">{sheet.name}</div>
+                    <div className="text-detail font-bold font-numeric text-fdc-neon-yellow truncate">{sheet.name}</div>
                     <div className="text-micro text-fdc-muted">
                       {sheet.dtg || formatFdcDtg(sheet.createdAt)}
                     </div>
@@ -5024,7 +5087,7 @@ export default function ComputationPanel({
               <p className="text-label text-fdc-muted mb-3 text-center">ยังไม่มี Firing Sheet สำหรับ CFF นี้</p>
             )}
             <button
-              className="btn-secondary w-full py-2.5 text-detail font-bold text-fdc-amber border-fdc-amber/60 bg-fdc-amber/10 hover:bg-fdc-amber/20 hover:border-fdc-amber"
+              className="btn-secondary w-full py-2.5 text-detail font-bold text-fdc-on-neon-yellow border-fdc-neon-yellow bg-fdc-neon-yellow hover:bg-fdc-neon-yellow hover:border-fdc-neon-yellow"
               disabled={!selectedTableKey || !selectedTable?.charge}
               title={!selectedTableKey || !selectedTable?.charge ? 'เลือก CHG ก่อนออก Fire Order' : undefined}
               onClick={() => {
@@ -5141,7 +5204,7 @@ export default function ComputationPanel({
             {precisionRegistrationEnabled ? (
               <button
                 type="button"
-                className="record-fire-action rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-1.5 text-xs font-bold tracking-wider uppercase text-fdc-text transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
+                className="record-fire-action rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-1.5 text-xs font-bold tracking-wider uppercase text-fdc-neon-yellow transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
                 onClick={openPrecisionRegistration}
               >
                 Lazy Z / ตัวแก้
@@ -5176,7 +5239,7 @@ export default function ComputationPanel({
                 ].map(([tag, val]) => (
                   <div key={tag} className="flex flex-col items-center px-3 py-1 text-center">
                     <span className="record-fire-summary-label text-xs font-bold uppercase tracking-wider text-fdc-muted">{tag}</span>
-                    <span className="record-fire-summary-value mt-2 whitespace-nowrap font-numeric text-xl font-bold text-fdc-text">{val ?? '—'}</span>
+                    <span className="record-fire-summary-value mt-2 whitespace-nowrap font-numeric text-xl font-bold text-fdc-neon-yellow">{val ?? '—'}</span>
                   </div>
                 ))}
               </div>
@@ -5230,7 +5293,7 @@ export default function ComputationPanel({
                     <th className="px-2 py-2">แก้ระยะ</th>
                     <th className="px-2 py-2">สูงกระสุน</th>
                     <th className="border-l border-gray-700 px-2 py-2">CHT RG</th>
-                    {!recordOfFireUsesChartRangeOnly ? <th className="px-2 py-2 text-fdc-text/70">ADJ RG</th> : null}
+                    {!recordOfFireUsesChartRangeOnly ? <th className="px-2 py-2 text-fdc-neon-yellow">ADJ RG</th> : null}
                     <th className="px-2 py-2">FS Corr</th>
                     <th className="px-2 py-2">TI</th>
                     <th className="px-2 py-2">DRIFT</th>
@@ -5266,15 +5329,15 @@ export default function ComputationPanel({
                     return (
                       <tr
                         key={round?.id || `round-computation-${index}`}
-                        className={`border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02] ${isEOMRecord ? 'bg-red-950/20' : isNoFireRecord ? 'bg-amber-950/15' : ''}`}
+                        className={`border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02] ${isEOMRecord ? 'bg-red-950/20' : isNoFireRecord ? 'bg-fdc-neon-yellow' : ''}`}
                       >
                         <td className="px-2 py-3">
-                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-text">
+                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-neon-yellow">
                             {roundLabel}
                           </span>
                         </td>
                         <td className="px-2 py-3 text-left">
-                          <div className="text-sm font-semibold text-fdc-text">
+                          <div className="text-sm font-semibold text-fdc-neon-yellow">
                             {recordEvidenceResult ? 'บันทึกหลักฐานกะกำหนด จภ.' : corrections.fireType || '—'}
                           </div>
                           {recordEvidenceResult ? (
@@ -5282,34 +5345,34 @@ export default function ComputationPanel({
                               หลักฐานนัด {recordEvidenceResult.sourceShotNumber || storedCorrections.sourceShotNumber || '—'} · ไม่นับนัด · {ammo.shell || '—'}/{ammo.fuze || '—'}
                             </div>
                           ) : isNoFireRecord ? (
-                            <div className="text-xs font-bold text-fdc-amber">
+                            <div className="text-xs font-bold text-fdc-neon-yellow">
                               ไม่ยิง · ไม่จำหน่ายกระสุน · {ammo.shell || '—'}/{ammo.fuze || '—'}
                             </div>
                           ) : (
                             <div className="text-xs font-numeric text-fdc-muted">{ammo.shell || '—'}/{ammo.fuze || '—'}</div>
                           )}
                         </td>
-                        <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-text">
+                        <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
                           {formatWorksheetCorrectionValue(displayCorrections.correctionDeflection)}
                         </td>
-                        <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-text">
+                        <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
                           {formatCorrectionRange(displayCorrections.correctionRangeSide, displayCorrections.correctionRange)}
                         </td>
-                        <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-text">
+                        <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
                           {formatWorksheetCorrectionValue(displayCorrections.correctionBurst)}
                         </td>
                         <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base text-blue-300/80">
                           {newChartRange != null ? `${expressRange10m(newChartRange)} m` : '—'}
                         </td>
                         {!recordOfFireUsesChartRangeOnly ? (
-                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-text/90">
+                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
                             {newAdjRange != null ? `${expressRange10m(newAdjRange)} m` : '—'}
                           </td>
                         ) : null}
-                        <td className="px-2 py-3 font-numeric text-base text-amber-300/80">
+                        <td className="px-2 py-3 font-numeric text-base text-fdc-neon-yellow">
                           {newFsCorr != null ? formatFixed(newFsCorr, 1) : '—'}
                         </td>
-                        <td className="px-2 py-3 font-numeric text-base text-amber-300/90">
+                        <td className="px-2 py-3 font-numeric text-base text-fdc-neon-yellow">
                           {rowUsesTimeFuze && newFsToFire != null ? formatFixed(newFsToFire, 1) : '—'}
                         </td>
                         <td className="px-2 py-3 font-numeric text-base text-blue-300/80">
@@ -5378,7 +5441,7 @@ export default function ComputationPanel({
               ].map(([label, value, sourceCell]) => (
                 <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                   <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
-                  <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-text">{value ?? '—'}</div>
+                  <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-neon-yellow">{value ?? '—'}</div>
                   <div className="mt-1 h-4"><SourceCellBadge cell={sourceCell} /></div>
                 </div>
               ))}
@@ -5410,7 +5473,7 @@ export default function ComputationPanel({
                             onClick={() => setPrecisionRangeSide(option)}
                             className={`px-2.5 py-1 text-input font-bold leading-none ${
                               precisionRangeSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-text'
+                                ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
                                 : 'text-fdc-muted'
                             }`}
                           >
@@ -5423,7 +5486,7 @@ export default function ComputationPanel({
                         inputMode="numeric"
                         value={precisionRangeValue}
                         onChange={(event) => setPrecisionRangeValue(event.target.value.replace(/[^\d.-]/g, ''))}
-                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-text outline-none"
+                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow outline-none"
                         placeholder="—"
                       />
                       <span className="whitespace-nowrap text-input leading-none text-gray-500">(10 ม.)</span>
@@ -5447,7 +5510,7 @@ export default function ComputationPanel({
                             onClick={() => setPrecisionDeflectionSide(option)}
                             className={`px-2.5 py-1 text-input font-bold leading-none ${
                               precisionDeflectionSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-text'
+                                ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
                                 : 'text-fdc-muted'
                             }`}
                           >
@@ -5460,7 +5523,7 @@ export default function ComputationPanel({
                         inputMode="numeric"
                         value={precisionDeflectionValue}
                         onChange={(event) => setPrecisionDeflectionValue(event.target.value.replace(/[^\d.-]/g, ''))}
-                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-text outline-none"
+                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow outline-none"
                         placeholder="—"
                       />
                       <span className="whitespace-nowrap text-input leading-none text-gray-500">(5 ม.)</span>
@@ -5510,7 +5573,7 @@ export default function ComputationPanel({
                   <div className="truncate text-input font-semibold text-fdc-muted">
                     ตัวแก้มุมทิศทั้งสิ้น
                   </div>
-                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-text">
+                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
                     {precisionDiagramData?.lazyZ?.totalDeflectionLabel ?? '—'}
                   </div>
                 </div>
@@ -5518,7 +5581,7 @@ export default function ComputationPanel({
                   <div className="truncate text-input font-semibold text-fdc-muted">
                     ตัวแก้มุมทิศประจำส่วนบรรจุ
                   </div>
-                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-text">
+                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
                     {precisionDiagramData?.lazyZ?.gftDeflectionLabel ?? '—'}
                   </div>
                 </div>
@@ -5533,7 +5596,7 @@ export default function ComputationPanel({
                   ].map(([label, value]) => (
                     <div key={label} className="grid grid-cols-[38px_minmax(0,1fr)] items-center border-t border-fdc-grid/60 py-0.5 text-center">
                       <div className="font-numeric text-detail font-black tracking-widest text-fdc-lime">{label}</div>
-                      <div className="min-w-0 truncate font-numeric text-xs font-black text-fdc-text">{value}</div>
+                      <div className="min-w-0 truncate font-numeric text-xs font-black text-fdc-neon-yellow">{value}</div>
                     </div>
                   ))}
                   </div>
@@ -5542,7 +5605,7 @@ export default function ComputationPanel({
                   type="button"
                   onClick={handleSaveRegistrationCorrection}
                   disabled={savingRegistrationCorrection}
-                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-text transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
+                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-neon-yellow transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
                 >
                   {savingRegistrationCorrection ? 'กำลังบันทึก...' : 'บันทึกตัวแก้'}
                 </button>
@@ -5559,7 +5622,7 @@ export default function ComputationPanel({
         headerContent={(
           <div className="flex min-w-0 items-center justify-between gap-3">
             <span
-              className="min-w-0 truncate text-xs font-bold uppercase tracking-widest text-fdc-yellow"
+              className="min-w-0 truncate text-xs font-bold uppercase tracking-widest text-fdc-neon-yellow"
               style={{ fontFamily: 'var(--font-family-heading)' }}
             >
               ▶ ครั้งที่ {selectedRegistrationSnapshot?.registration?.sequence ?? '—'} {selectedRegistrationSnapshot?.registration?.dtg ?? '—'} — SAVED LAZY Z — {selectedRegistrationSnapshot?.source?.targetNumber || 'REG'}
@@ -5591,7 +5654,7 @@ export default function ComputationPanel({
                 {(selectedRegistrationSnapshot.inputs || []).map(([label, value]) => (
                   <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                     <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
-                    <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-text">{value ?? '—'}</div>
+                    <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-neon-yellow">{value ?? '—'}</div>
                   </div>
                 ))}
               </div>
@@ -5624,13 +5687,13 @@ export default function ComputationPanel({
                 <div className="-mt-1 grid grid-cols-2 gap-2">
                   <div className="text-center">
                     <div className="truncate text-input font-semibold text-fdc-muted">ตัวแก้มุมทิศทั้งสิ้น</div>
-                    <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-text">
+                    <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
                       {selectedRegistrationSnapshot.diagramData?.lazyZ?.totalDeflectionLabel ?? '—'}
                     </div>
                   </div>
                   <div className="text-center">
                     <div className="truncate text-input font-semibold text-fdc-muted">ตัวแก้มุมทิศประจำส่วนบรรจุ</div>
-                    <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-text">
+                    <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
                       {selectedRegistrationSnapshot.diagramData?.lazyZ?.gftDeflectionLabel ?? selectedRegistrationSnapshot.factors?.dk ?? '—'}
                     </div>
                   </div>
@@ -5644,7 +5707,7 @@ export default function ComputationPanel({
                     ].map(([label, value]) => (
                       <div key={label} className="grid grid-cols-[46px_minmax(0,1fr)] items-center border-t border-fdc-grid/60 py-1 text-center">
                         <div className="font-numeric text-detail font-black tracking-widest text-fdc-lime">{label}</div>
-                        <div className="min-w-0 truncate font-numeric text-sm font-black text-fdc-text">{value}</div>
+                        <div className="min-w-0 truncate font-numeric text-sm font-black text-fdc-neon-yellow">{value}</div>
                       </div>
                     ))}
                   </div>

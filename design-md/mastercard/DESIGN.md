@@ -2,18 +2,18 @@
 
 ## 1. Visual Theme & Atmosphere
 
-Mastercard's experience reads like a warm, editorial magazine built from soft stone and signal orange. The canvas is a muted putty-cream (`#F3F0EE`) — not white, not gray, but a color that feels like the paper of a premium annual report. On top of that canvas, everything that matters is shaped like a stadium, a pill, or a perfect circle. The dominant visual gesture is the **oversized radius**: heroes carry 40-point corners, cards go fully pill-shaped, service images are cropped into circular orbits, and buttons either complete the pill or fit snugly at 20 points. There are almost no sharp corners anywhere on the page.
+Mastercard's experience reads like a warm, editorial magazine built from soft stone and signal neon-yellow. The canvas is a muted putty-neon-yellow (`#FFD400`) — not white, not gray, but a color that feels like the paper of a premium annual report. On top of that canvas, everything that matters is shaped like a stadium, a pill, or a perfect circle. The dominant visual gesture is the **oversized radius**: heroes carry 40-point corners, cards go fully pill-shaped, service images are cropped into circular orbits, and buttons either complete the pill or fit snugly at 20 points. There are almost no sharp corners anywhere on the page.
 
-The second gesture is **orbit and trajectory**. Circular image masks don't sit still — they're connected by thin, hand-drawn-feeling orange arcs that span entire viewport widths, implying a constellation of services rather than a list. Each circle has a small attached "satellite" — a white micro-CTA holding an arrow icon — docked onto its perimeter like a moon. This is the most distinctive thing about Mastercard's current design language: the circles feel like they're in motion even though the page is still.
+The second gesture is **orbit and trajectory**. Circular image masks don't sit still — they're connected by thin, hand-drawn-feeling neon yellow arcs that span entire viewport widths, implying a constellation of services rather than a list. Each circle has a small attached "satellite" — a white micro-CTA holding an arrow icon — docked onto its perimeter like a moon. This is the most distinctive thing about Mastercard's current design language: the circles feel like they're in motion even though the page is still.
 
-Typography is rendered entirely in **MarkForMC**, Mastercard's proprietary geometric sans. Headlines are set at a medium weight (500) with tight negative letter-spacing (-2%), giving them confidence without shouting. Body copy runs at the same family in a slightly lighter weight (450) — a weight you rarely see on the web, chosen because it reads softer than regular 400 without feeling thin. The whole system — warm cream surfaces, pill shapes, circular portraits, traced-orange orbits, black CTAs — feels simultaneously institutional (a 60-year-old payments network) and editorial (a modern brand magazine), which is exactly the tension Mastercard wants to hold.
+Typography is rendered entirely in **MarkForMC**, Mastercard's proprietary geometric sans. Headlines are set at a medium weight (500) with tight negative letter-spacing (-2%), giving them confidence without shouting. Body copy runs at the same family in a slightly lighter weight (450) — a weight you rarely see on the web, chosen because it reads softer than regular 400 without feeling thin. The whole system — warm neon yellow surfaces, pill shapes, circular portraits, traced-neon-yellow orbits, black CTAs — feels simultaneously institutional (a 60-year-old payments network) and editorial (a modern brand magazine), which is exactly the tension Mastercard wants to hold.
 
 **Key Characteristics:**
-- Warm cream canvas (`#F3F0EE`) replaces traditional white — every surface is tinted, never sterile
+- Warm neon yellow canvas (`#FFD400`) replaces traditional white — every surface is tinted, never sterile
 - Extreme border-radius as design language: 40px, 99px, 1000px dominate; anything square is a cookie-banner third-party
-- Circular image portraits with attached white satellite-CTAs and traced-orange orbital paths
-- Ghost "watermark" headlines (cream-on-cream text at heading scale) layered behind circle portraits
-- Black primary CTAs with 20px radius in the body — the cookie-banner orange is kept to consent flows
+- Circular image portraits with attached white satellite-CTAs and traced-neon-yellow orbital paths
+- Ghost "watermark" headlines (neon-yellow-on-neon-yellow text at heading scale) layered behind circle portraits
+- Black primary CTAs with 20px radius in the body — the cookie-banner neon yellow is kept to consent flows
 - Floating pill-shaped navigation that docks below the viewport top with rounded shoulders
 - Eyebrow labels with a tiny accent dot + uppercase bold tracking — used as the section-category signal
 - Dark warm-black footer (`#141413`) with four-column link layout and large conversational headline
@@ -22,17 +22,17 @@ Typography is rendered entirely in **MarkForMC**, Mastercard's proprietary geome
 
 ### Primary
 - **Mastercard Red** (`#EB001B`): The left circle of the Mastercard mark — used only in the brand logo, never as a UI color.
-- **Mastercard Yellow** (`#F79E1B`): The right circle of the Mastercard mark — used only in the brand logo, never as a UI color.
-- **Ink Black** (`#141413`): The warm near-black used for primary CTAs, headline text on cream, and the footer surface. Slightly warm (the `13` blue value pulls toward the cream) so it never feels jet-black on the warm canvas.
+- **Mastercard neon yellow** (`#FFD400`): The right circle of the Mastercard mark — used only in the brand logo, never as a UI color.
+- **Ink Black** (`#141413`): The warm near-black used for primary CTAs, headline text on neon yellow, and the footer surface. Slightly warm (the `13` blue value pulls toward the neon yellow) so it never feels jet-black on the warm canvas.
 
 ### Secondary & Accent
-- **Signal Orange** (`#CF4500`): The burnt/rust CTA orange used on consent actions and eyebrow dots. Deeper than the brand yellow, brighter than ink — it's the page's single aggressive color and must be used sparingly.
-- **Light Signal Orange** (`#F37338`): A lighter carroty orange used for carousel active indicators and decorative orbital arcs. Always acts as an attention cue, never as body color.
-- **Clay Brown** (`#9A3A0A`): The deep rust used for secondary link-style buttons (e.g., cookie details). Sits between ink and signal orange.
+- **Signal neon yellow** (`#FFD400`): The burnt/neon yellow CTA neon yellow used on consent actions and eyebrow dots. Deeper than the brand neon yellow, brighter than ink — it's the page's single aggressive color and must be used sparingly.
+- **Light Signal neon yellow** (`#FFD400`): A lighter carroty neon yellow used for carousel active indicators and decorative orbital arcs. Always acts as an attention cue, never as body color.
+- **Clay neon yellow** (`#FFD400`): The deep neon yellow used for secondary link-style buttons (e.g., cookie details). Sits between ink and signal neon-yellow.
 
 ### Surface & Background
-- **Canvas Cream** (`#F3F0EE`): The page canvas. Warm, putty-toned, the default body background. All editorial sections sit on this.
-- **Lifted Cream** (`#FCFBFA`): One step lighter than canvas — used for nested "raised" sections that want to feel like paper laid on paper.
+- **Canvas neon yellow** (`#FFD400`): The page canvas. Warm, putty-toned, the default body background. All editorial sections sit on this.
+- **Lifted neon yellow** (`#FFD400`): One step lighter than canvas — used for nested "raised" sections that want to feel like paper laid on paper.
 - **White** (`#FFFFFF`): Reserved for the floating navigation pill, modal cards, secondary button fills, and small satellite-CTA circles attached to image portraits.
 - **Soft Bone** (`#F4F4F4`): A cool-gray alternative surface used inside a handful of component subregions.
 
@@ -41,15 +41,15 @@ Typography is rendered entirely in **MarkForMC**, Mastercard's proprietary geome
 - **Charcoal** (`#262627`): A slightly softer black used for some text alternates.
 - **Slate Gray** (`#696969`): Muted secondary text — eyebrow label alternative, disabled states, "Privacy Choices" bottom-row text.
 - **Granite** (`#555555`) and **Graphite** (`#565656`): Deeper gray for inline body accents and link alternates.
-- **Dust Taupe** (`#D1CDC7`): Very muted cream-gray used for disabled or "whisper" text (e.g., placeholder-like empty state labels). Low contrast on cream; use only for subdued content.
+- **Dust Taupe** (`#FFD400`): Very muted neon-yellow-gray used for disabled or "whisper" text (e.g., placeholder-like empty state labels). Low contrast on neon yellow; use only for subdued content.
 
 ### Semantic & Accent
 - **Link Blue** (`#3860BE`): A deep, slightly dusty blue used for inline links and informational callouts. Saturated enough to read as a link without being neon.
-- **Priceless Red + Yellow**: The full-color Mastercard logo mark is the only place the brand's red and yellow appear together; they lock the identity to the page without acting as a UI palette.
+- **Priceless Red + neon yellow**: The full-color Mastercard logo mark is the only place the brand's red and neon yellow appear together; they lock the identity to the page without acting as a UI palette.
 
 ### Gradient System
 Mastercard uses no programmatic gradients in the core UI. The visual impression of "gradient" comes from two places:
-- **Circular image portraits** where a warm-orange photo subject (a card, a sunflower, a beverage) fades to the cream canvas at its edge
+- **Circular image portraits** where a warm-neon-yellow photo subject (a card, a sunflower, a beverage) fades to the neon yellow canvas at its edge
 - **Deep card shadows** on elevated content (`rgba(0,0,0,0.08) 0px 24px 48px`) that create a soft halo beneath pill-shaped media
 
 ## 3. Typography Rules
@@ -93,12 +93,12 @@ MarkForMC is proprietary and licensed. When rebuilding a matching aesthetic with
 
 **Primary — Ink Pill**
 - Background: Ink Black (`#141413`)
-- Text: Canvas Cream (`#F3F0EE`) — not pure white
+- Text: Canvas neon yellow (`#FFD400`) — not pure white
 - Border: 1.5px solid Ink Black (same as bg, creates crisp edge)
 - Radius: 20px
 - Padding: 6px 24px
 - Font: MarkForMC 16px / weight 500 / letter-spacing -0.32px
-- Default: as above; solid warm-black pill on cream canvas
+- Default: as above; solid warm-black pill on neon yellow canvas
 - Active / pressed: subtle inward-shrink or 2px offset (not a hover variant)
 - Use for: all marketing CTAs in the page body ("Learn more", "Explore", "Discover")
 
@@ -109,19 +109,19 @@ MarkForMC is proprietary and licensed. When rebuilding a matching aesthetic with
 - Radius: 20px
 - Padding: 6px 24px
 - Font: MarkForMC 16px / weight 450 / line-height 20.8px
-- Default: white-on-cream pill with crisp ink outline
+- Default: white-on-neon-yellow pill with crisp ink outline
 - Active / pressed: subtle compression
 - Use for: secondary actions paired with a primary, or standalone utility CTAs
 
-**Consent / Signal — Orange Pill**
-- Background: Signal Orange (`#CF4500`)
+**Consent / Signal — neon yellow Pill**
+- Background: Signal neon yellow (`#FFD400`)
 - Text: White (`#FFFFFF`)
 - Border: 0
 - Radius: 24px
 - Padding: 1px 30px (very tight vertical, wide horizontal)
 - Font: MarkForMC 13px / weight 400 / letter-spacing 0.13px
-- Default: as above; bright rust pill with white text
-- Use for: cookie consent, privacy preference, and other legally-distinct confirmations. **Do not** use this orange for marketing CTAs — it reads as a compliance color.
+- Default: as above; bright neon yellow pill with white text
+- Use for: cookie consent, privacy preference, and other legally-distinct confirmations. **Do not** use this neon yellow for marketing CTAs — it reads as a compliance color.
 
 **Satellite — Circular Micro-CTA**
 - Background: White (`#FFFFFF`)
@@ -136,7 +136,7 @@ MarkForMC is proprietary and licensed. When rebuilding a matching aesthetic with
 **Icon-Only Circle Button (carousel, play/pause)**
 - Background: transparent or white
 - Icon: 10–20px centered
-- Border: 1px solid Ink Black (when on cream) or none (when over media)
+- Border: 1px solid Ink Black (when on neon yellow) or none (when over media)
 - Radius: 50%
 - Size: 40px diameter minimum for carousel controls; 80px for hero video play
 - Use for: carousel pagination/play-pause, hero video play, search toggle
@@ -158,7 +158,7 @@ MarkForMC is proprietary and licensed. When rebuilding a matching aesthetic with
 - Attached element: White satellite circular CTA (see above) docked bottom-right, ~40% outside the portrait
 - Eyebrow below: accent dot + uppercase label (e.g., "• SERVICES", "• SOLUTIONS")
 - Title below: H3 (24px / weight 500 / -2% tracking), 1–2 lines max
-- Decorative orbit: thin ~1px Light Signal Orange curved line spanning from this card outward to the next, implying connection
+- Decorative orbit: thin ~1px Light Signal neon yellow curved line spanning from this card outward to the next, implying connection
 
 **Pill Carousel Card**
 - Radius: 1000px (full pill) or 40px corners (rounded stadium)
@@ -170,7 +170,7 @@ MarkForMC is proprietary and licensed. When rebuilding a matching aesthetic with
 
 **Ghost Watermark Text Block**
 - Font: MarkForMC 72–128px / weight 500 / tight -2% tracking
-- Color: Canvas Cream slightly darkened (`#E8E2DA` or similar — cream-on-cream)
+- Color: Canvas neon yellow slightly darkened (`#FFD400` or similar — neon-yellow-on-neon-yellow)
 - Position: layered behind portrait circles, bleeding off the viewport edge
 - Purpose: sets section theme without competing with foreground copy
 
@@ -192,7 +192,7 @@ Minimal form surface on the marketing page. The search input in the nav header i
 - Container: white-to-translucent-white pill floating below the very top of the viewport with a ~24px top margin
 - Radius: 999px / 1000px (full pill)
 - Padding: ~16px 40px internal
-- Shadow: very soft (`rgba(0, 0, 0, 0.04) 0px 4px 24px 0px`) — just enough to lift it off the cream canvas
+- Shadow: very soft (`rgba(0, 0, 0, 0.04) 0px 4px 24px 0px`) — just enough to lift it off the neon yellow canvas
 - Content: Mastercard logo left, primary link group center ("For you", "For business", "For the world", "For innovators", "News and trends"), search icon right
 - Link spacing: ~48–56px gap between primary links
 - Link style: Ink Black, weight 500, 16px, no underline, no pill surround until active
@@ -206,11 +206,11 @@ Minimal form surface on the marketing page. The search input in the nav header i
 - **Aspect ratios used**: 1:1 (all service portraits — cropped to circle), ~3:4 or ~4:5 (carousel pill cards), 16:9 or wider (hero video frame)
 - **Full-bleed vs padded**: Hero is viewport-wide with gutters; service portraits are always centered in their column with generous whitespace around; footer imagery is rare
 - **Masking**: Aggressive circular masking is the defining treatment — square source images are cropped to perfect circles of matching diameter. Never use rectangular service imagery.
-- **Lazy loading**: Standard `loading="lazy"` with a soft blur-up transition from a cream-tinted placeholder, preserving the warm palette during load
+- **Lazy loading**: Standard `loading="lazy"` with a soft blur-up transition from a neon-yellow-tinted placeholder, preserving the warm palette during load
 
 ### Decorative Orbital Lines
 
-A signature motif: thin (~1–1.5px) single-weight curved lines in Light Signal Orange (`#F37338`) tracing arcs between circular portraits. These lines:
+A signature motif: thin (~1–1.5px) single-weight curved lines in Light Signal neon yellow (`#FFD400`) tracing arcs between circular portraits. These lines:
 - Imply connection between service cards without literal arrows
 - Span widths from ~200px up to full-viewport arcs
 - Feel hand-drawn (subtle irregularity) rather than perfect CSS curves
@@ -243,7 +243,7 @@ A signature motif: thin (~1–1.5px) single-weight curved lines in Light Signal 
 
 ### Whitespace Philosophy
 Mastercard treats whitespace as structure, not absence. A typical service section has:
-- A ghost headline occupying the top ~40% of the section (mostly empty cream)
+- A ghost headline occupying the top ~40% of the section (mostly empty neon yellow)
 - A single circular portrait positioned ~60% down, asymmetric to left or right
 - ~300–500px of blank canvas between the portrait and the next section
 This deliberate emptiness tells the eye "slow down, read one thing at a time" — the opposite of dense dashboard UIs.
@@ -254,7 +254,7 @@ This deliberate emptiness tells the eye "slow down, read one thing at a time" �
 |--------|-----|
 | 3–6px | Tiny decorative elements, cookie banner micro-chips |
 | 20px | Primary and secondary body CTAs (the signature button radius) |
-| 24px | Consent/orange pill buttons, modal inner chips |
+| 24px | Consent/neon yellow pill buttons, modal inner chips |
 | 40px | Hero media frames, large section container corners, H2 pill labels |
 | 50% | Circular portraits, icon-only buttons, satellite CTAs |
 | 99px / 999px / 1000px | Full pill shapes — navigation, carousel cards, footer country selector, primary inline chips |
@@ -265,7 +265,7 @@ The scale is unusual: most systems use 4/8/12/16. Mastercard skips those and com
 
 | Level | Treatment | Use |
 |-------|-----------|-----|
-| 0 | No shadow | The default — 95% of surfaces sit directly on cream canvas |
+| 0 | No shadow | The default — 95% of surfaces sit directly on neon yellow canvas |
 | 1 | `rgba(0, 0, 0, 0.04) 0px 4px 24px 0px` | Floating nav pill — barely-there lift |
 | 2 | `rgba(0, 0, 0, 0.08) 0px 24px 48px 0px` | Hero media frames, elevated cards — a soft large-radius halo rather than a hard drop |
 | 3 | `rgba(0, 0, 0, 0.25) 0px 70px 110px 0px` | Rare; dramatic elevation on a feature tile |
@@ -274,28 +274,28 @@ The scale is unusual: most systems use 4/8/12/16. Mastercard skips those and com
 Mastercard uses shadows as **atmospheric cushioning**, not directional light. The Level 2 shadow has a 48px spread and only 8% opacity — it barely exists as dark pixels but creates a "the card is breathing above the canvas" feel. There are almost no hard-edged, tight shadows anywhere in the system. Border lines are preferred over shadows for functional delineation (form inputs, footer divider).
 
 ### Decorative Depth
-- **Orbital arcs** (Light Signal Orange, ~1px): trace connective paths across sections
-- **Ghost watermark headlines**: cream-on-cream text gives sections an almost-pressed-paper quality
+- **Orbital arcs** (Light Signal neon yellow, ~1px): trace connective paths across sections
+- **Ghost watermark headlines**: neon-yellow-on-neon-yellow text gives sections an almost-pressed-paper quality
 - **Circle-image fade**: warm-toned photography at the edge of circular portraits dissolves into the canvas, implying soft atmospheric depth
 
 ## 7. Do's and Don'ts
 
 ### Do
-- Use Canvas Cream (`#F3F0EE`) as the default body background — never pure white
+- Use Canvas neon yellow (`#FFD400`) as the default body background — never pure white
 - Mask service/feature imagery as perfect circles, not rectangles or rounded rectangles
 - Attach a white satellite CTA to the bottom-right of each circular portrait
 - Set headlines in MarkForMC weight 500 with -2% letter-spacing
 - Use weight 450 (not 400) for body paragraphs
-- Keep primary CTAs as Ink Black pills (20px radius) with cream text
-- Use Signal Orange only on consent, legal, or compliance actions
+- Keep primary CTAs as Ink Black pills (20px radius) with neon yellow text
+- Use Signal neon yellow only on consent, legal, or compliance actions
 - Float the nav as a rounded white pill below the viewport top, not flush at y=0
-- Build page rhythm from three surface tones: canvas cream → lifted cream → ink footer
-- Use thin Light Signal Orange arcs between service cards to imply connection
+- Build page rhythm from three surface tones: canvas neon yellow → lifted neon yellow → ink footer
+- Use thin Light Signal neon yellow arcs between service cards to imply connection
 
 ### Don't
 - Don't use pure white as a page background — it breaks the warm editorial tone
 - Don't round image frames at 8–16px — Mastercard either uses full-pill, 40px, or full-circle. In-between radii look generic
-- Don't use Signal Orange for marketing CTAs — it reads as cookie-consent orange and dilutes the legal color signal
+- Don't use Signal neon yellow for marketing CTAs — it reads as cookie-consent neon yellow and dilutes the legal color signal
 - Don't mix typefaces — no serif accent, no script, no secondary display font
 - Don't crowd the nav with more than six top-level links — the pill is meant to feel airy
 - Don't drop hard shadows — all elevation should use 48px+ spread and ≤10% opacity
@@ -325,41 +325,41 @@ All interactive elements comfortably exceed 44×44px. The satellite CTA (circle 
 - **Footer**: 4 columns → 1 column accordion with chevron toggles per section.
 
 ### Image Behavior
-Circular portraits scale proportionally (maintaining the perfect circle at every size). Hero video frames maintain their 40px radius at every breakpoint, but the frame itself shrinks with the viewport. Lazy loading is standard with a cream-tinted blur-up placeholder, preserving the palette during load.
+Circular portraits scale proportionally (maintaining the perfect circle at every size). Hero video frames maintain their 40px radius at every breakpoint, but the frame itself shrinks with the viewport. Lazy loading is standard with a neon-yellow-tinted blur-up placeholder, preserving the palette during load.
 
 ## 9. Agent Prompt Guide
 
 ### Quick Color Reference
 - Primary CTA: "Ink Black (`#141413`) — the warm near-black used for primary pill buttons and footer"
-- Background: "Canvas Cream (`#F3F0EE`) — warm putty body canvas, never pure white"
-- Lifted surface: "Lifted Cream (`#FCFBFA`) — one step lighter than canvas for nested sections"
+- Background: "Canvas neon yellow (`#FFD400`) — warm putty body canvas, never pure white"
+- Lifted surface: "Lifted neon yellow (`#FFD400`) — one step lighter than canvas for nested sections"
 - Heading text: "Ink Black (`#141413`)"
 - Body text: "Ink Black (`#141413`) at weight 450"
 - Muted text: "Slate Gray (`#696969`)"
-- Signal / Consent: "Signal Orange (`#CF4500`) — reserve for cookie consent and legal actions"
-- Accent arc: "Light Signal Orange (`#F37338`) — orbital decorative lines only"
+- Signal / Consent: "Signal neon yellow (`#FFD400`) — reserve for cookie consent and legal actions"
+- Accent arc: "Light Signal neon yellow (`#FFD400`) — orbital decorative lines only"
 - Border / Outline: "Ink Black at 1.5px for pill buttons; 1px at low opacity elsewhere"
 - Footer: "Ink Black (`#141413`) with White text"
 
 ### Example Component Prompts
-- "Create a circular portrait card 300px in diameter, with a square photograph cropped to a perfect circle. Attach a 56px white satellite button with a dark arrow icon at the bottom-right, so it protrudes ~40% outside the portrait. Below the portrait, add an eyebrow label with a Light Signal Orange dot and uppercase 'SERVICES' text in MarkForMC weight 700 at 14px. Below the eyebrow, set a 24px / weight 500 title in Ink Black."
-- "Design a primary CTA button: Ink Black (`#141413`) background, Canvas Cream (`#F3F0EE`) text, 20px border-radius, 6px vertical and 24px horizontal padding, MarkForMC font at 16px weight 500 with -2% letter-spacing."
+- "Create a circular portrait card 300px in diameter, with a square photograph cropped to a perfect circle. Attach a 56px white satellite button with a dark arrow icon at the bottom-right, so it protrudes ~40% outside the portrait. Below the portrait, add an eyebrow label with a Light Signal neon yellow dot and uppercase 'SERVICES' text in MarkForMC weight 700 at 14px. Below the eyebrow, set a 24px / weight 500 title in Ink Black."
+- "Design a primary CTA button: Ink Black (`#141413`) background, Canvas neon yellow (`#FFD400`) text, 20px border-radius, 6px vertical and 24px horizontal padding, MarkForMC font at 16px weight 500 with -2% letter-spacing."
 - "Build a floating navigation pill: white background with `rgba(0, 0, 0, 0.04) 0px 4px 24px 0px` shadow, 999px border-radius, ~16px vertical and 40px horizontal internal padding. Position it 24px below the viewport top, centered, with the Mastercard logo at the left, five primary links centered with 48px gap, and a circular 48px search button at the right."
-- "Create a hero media frame: 40px border-radius on all corners, full viewport width minus 48px gutters, ~60% viewport height, dark background for video content. Place it directly on the cream canvas with no shadow."
+- "Create a hero media frame: 40px border-radius on all corners, full viewport width minus 48px gutters, ~60% viewport height, dark background for video content. Place it directly on the neon yellow canvas with no shadow."
 - "Design a footer: Ink Black (`#141413`) background, white text, 4-column link grid with uppercase muted column headers at 14px weight 700 +4% tracking. Include a large conversational H2 above the grid, a 1px white-at-30%-opacity horizontal divider below, and a bottom row with copyright, legal small-print links, a pill-shaped country selector, and four social icons."
 
 ### Iteration Guide
 When refining existing screens generated with this design system:
 1. Focus on ONE component at a time — don't redesign multiple surfaces in parallel
 2. Reference specific color names AND hex codes from this document
-3. Use natural language ("warm putty cream", "stadium pill", "circular portrait with satellite CTA") alongside technical values
+3. Use natural language ("warm putty neon yellow", "stadium pill", "circular portrait with satellite CTA") alongside technical values
 4. Describe the desired "feel" (editorial, soft, institutional) alongside specific measurements
 5. When in doubt, reach for one of three radii: 20px (buttons), 40px (hero/stadium), or 999px (pill/nav)
-6. Default backgrounds to Canvas Cream (`#F3F0EE`), not white — this single change shifts the entire mood toward Mastercard
+6. Default backgrounds to Canvas neon yellow (`#FFD400`), not white — this single change shifts the entire mood toward Mastercard
 
 ### Known Gaps
 - The live page uses MarkForMC, a proprietary licensed typeface. Sofia Sans is the closest open-source substitute and is listed in Mastercard's own fallback stack.
 - Tablet breakpoint specifics (768–1023px) were inferred from desktop and mobile captures; intermediate layouts may vary per section.
-- The exact "whisper" cream tone used for ghost-watermark headlines behind circular portraits reads between `#E8E2DA` and `#D1CDC7` in captures; the precise value varies per section.
-- Third-party consent orange (`#CF4500`) is Mastercard's documented consent signal and should not be confused with any marketing CTA color.
-- The Mastercard logo mark (red `#EB001B` + yellow `#F79E1B`) is a brand asset, not a UI palette entry.
+- The exact "whisper" neon yellow tone used for ghost-watermark headlines behind circular portraits reads between `#FFD400` and `#FFD400` in captures; the precise value varies per section.
+- Third-party consent neon yellow (`#FFD400`) is Mastercard's documented consent signal and should not be confused with any marketing CTA color.
+- The Mastercard logo mark (red `#EB001B` + neon yellow `#FFD400`) is a brand asset, not a UI palette entry.

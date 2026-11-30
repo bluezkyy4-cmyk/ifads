@@ -13,6 +13,7 @@ const {
   resolveAlertDeliveriesForUser,
   resolveFdcAlertStationDeliveries,
 } = require('./fdcAlertDelivery');
+const { resolveMassFireGroup } = require('./massFire');
 
 const ALERT_FIRE_STATION_SELECT = Object.freeze({
   id: true,
@@ -118,13 +119,35 @@ async function createObserverMissionAlert(tx, {
   eventType,
   detail,
   shotNumbers,
+  executionContext = null,
 }) {
   if (!mission?.id || !mission?.scenarioId) throw new Error('Observer alert requires mission context');
+  const firingUnitId = String(executionContext?.firingUnitId || '').trim() || null;
+  const firingPointId = String(executionContext?.firingPointId || '').trim() || null;
+  const executionUnit = firingUnitId
+    ? await tx.firingUnit.findFirst({
+      where: { id: firingUnitId, scenarioId: mission.scenarioId },
+      select: { fireStationId: true },
+    })
+    : null;
+  const massFireGroup = firingUnitId && firingPointId
+    ? resolveMassFireGroup(mission, { firingUnitId, firingPointId })
+    : null;
+  const controllingHigherFireStationId = String(
+    massFireGroup?.fireOrder?.massFire?.higherFireStationId || ''
+  ).trim() || null;
+  const actionFireStationId = controllingHigherFireStationId
+    || (firingUnitId ? executionUnit?.fireStationId || null : mission.destinationFireStationId || null);
+  const routingBasis = controllingHigherFireStationId
+    ? 'MASS_FIRE_HIGHER_FDC'
+    : firingUnitId
+      ? 'EXECUTION_CONTEXT'
+      : 'CFF_DESTINATION';
   const [scenario, station] = await Promise.all([
     tx.scenario.findUnique({ where: { id: mission.scenarioId }, select: { name: true } }),
-    mission.destinationFireStationId
+    actionFireStationId
       ? tx.fireStation.findUnique({
-        where: { id: mission.destinationFireStationId },
+        where: { id: actionFireStationId },
         select: ALERT_FIRE_STATION_SELECT,
       })
       : null,
@@ -147,6 +170,8 @@ async function createObserverMissionAlert(tx, {
         sender: observerAlertSender(mission.cff),
         scenarioName: scenario?.name || '',
         destinationLabel: stationLabel(station),
+        routingBasis,
+        executionContext: firingUnitId ? { firingUnitId, firingPointId } : null,
       },
     },
     include: {

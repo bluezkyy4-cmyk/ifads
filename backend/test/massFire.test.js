@@ -67,6 +67,42 @@ const members = [
   },
 ];
 
+function withSpecialCorrectionRows(member, baseDf, baseQe) {
+  return {
+    ...member,
+    computationSnapshot: {
+      ...member.computationSnapshot,
+      controls: {
+        selectedFiringUnitId: member.firingUnitId,
+        firingPointId: member.firingPointId,
+        specialCorrectionEnabled: true,
+        charge: member.charge,
+      },
+      specialCorrectionFireData: {
+        schemaVersion: 2,
+        batchId: `batch-${member.firingUnitId}`,
+        dualPairId: 'pair-special',
+        primaryGunNumber: 1,
+        rows: Array.from({ length: 6 }, (_, index) => ({
+          gun: index + 1,
+          chartDeflection: baseDf + index,
+          totalDfCorrection: 7,
+          deflection: baseDf + index + 7,
+          range: 5000 + (index * 10),
+          site: 13,
+          elevation: baseQe - 13 + index,
+          qe: baseQe + index,
+          shell: 'HE',
+          fuze: 'QUICK',
+          finalData: { qeRaw: baseQe + index + 0.25 },
+          totalCorrections: { totDfCorr: { value: 7 } },
+          metadata: { specialCorrection: { gun: index + 1, sourceGun: 1 } },
+        })),
+      },
+    },
+  };
+}
+
 test('Higher Mass Fire sheet keeps adjacent member rows and independent ammo counts', () => {
   const cells = buildMassFireWorksheetCellValues({
     mission,
@@ -126,6 +162,70 @@ test('Member Mass Fire sheet shows only its own computation and record row', () 
   assert.equal(left[100], '6');
   assert.equal(left[102], 'ช.ไว');
   assert.equal(left[106], '0414');
+});
+
+test('DUAL Special Correction records every gun contiguously and leaves one blank row between units', () => {
+  const specialMembers = [
+    withSpecialCorrectionRows({ ...members[0], firingPointId: 'fp-472' }, 489, 493),
+    withSpecialCorrectionRows({ ...members[1], firingPointId: 'fp-473' }, 512, 506),
+  ];
+  const higher = buildMassFireWorksheetCellValues({
+    mission,
+    targetNumber: 'AA1063',
+    unitToFireName: 'พัน.ป.47',
+    commonFireOrder,
+    members: specialMembers,
+    viewRole: 'HIGHER',
+  });
+  const rows = higher[MASS_FIRE_RECORD_ROWS_KEY].rows;
+
+  assert.equal(rows.length, 13);
+  assert.deepEqual(rows.map((row) => row.kind), [
+    'INITIAL', 'INITIAL', 'INITIAL', 'INITIAL', 'INITIAL', 'INITIAL',
+    'SEPARATOR',
+    'INITIAL', 'INITIAL', 'INITIAL', 'INITIAL', 'INITIAL', 'INITIAL',
+  ]);
+  assert.deepEqual(rows.slice(0, 6).map((row) => row.gunNumber), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(rows.slice(7).map((row) => row.gunNumber), [1, 2, 3, 4, 5, 6]);
+  assert.equal(rows[0].cells[4], 'ร้อย.ป.472 · #1 · บจ. 6');
+  assert.equal(rows[5].cells[8], '0501');
+  assert.equal(rows[7].cells[4], 'ร้อย.ป.473 · #1 · บจ. 6');
+  assert.equal(rows[12].cells[13], '511');
+  assert.equal(higher[148], 'ร้อย.ป.472 · #1 · บจ. 6');
+  assert.equal(higher[244], undefined);
+  assert.equal(higher[260], 'ร้อย.ป.473 · #1 · บจ. 6');
+
+  const member = buildMassFireWorksheetCellValues({
+    mission,
+    targetNumber: 'AA1063',
+    unitToFireName: 'พัน.ป.47',
+    commonFireOrder,
+    members: specialMembers,
+    viewRole: 'MEMBER',
+    viewFiringUnitId: 'unit-472',
+  });
+  const memberRows = member[MASS_FIRE_RECORD_ROWS_KEY].rows;
+  assert.equal(memberRows.length, 6);
+  assert.deepEqual(memberRows.map((row) => row.gunNumber), [1, 2, 3, 4, 5, 6]);
+  assert.equal(memberRows.some((row) => row.separator), false);
+  assert.equal(member[228], 'ร้อย.ป.472 · #6 · บจ. 6');
+  assert.equal(member[244], undefined);
+  assert.equal(member[89], '0489');
+  assert.equal(member[91], '493');
+  assert.equal(member[106], '0496');
+
+  const fireOrder = {
+    ...commonFireOrder,
+    massFire: {
+      groupId: 'mass-special',
+      role: 'HIGHER',
+      members: specialMembers.map((item, orderIndex) => ({ ...item, orderIndex })),
+    },
+  };
+  const projected = projectMassFireRecordRows({ fireOrder, cellValues: higher }, { ...mission, rounds: [] });
+  const projectedRows = projected.cellValues[MASS_FIRE_RECORD_ROWS_KEY].rows;
+  assert.deepEqual(projectedRows.slice(0, 6).map((row) => row.cells[14]), ['①', '②', '③', '④', '⑤', '⑥']);
+  assert.deepEqual(projectedRows.slice(7).map((row) => row.cells[14]), ['①', '②', '③', '④', '⑤', '⑥']);
 });
 
 test('projected Higher sheet pairs repeat rows, inserts a separator, and counts each unit independently', () => {

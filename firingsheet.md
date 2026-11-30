@@ -180,17 +180,20 @@ Cell 001 + Cell 003 = Cell 006
 - Export นี้ persist เฉพาะ `FiringSheet.cellValues` ผ่าน flow worksheet เดิม และห้ามสร้าง M17 sheet model แยก
 
 ## Special Correction Fire Data Snapshot
+- ค่า Table F `DRIFT` อาจ interpolate ได้ถึง 0.1 mil เพื่อเป็น raw audit แต่ Cell 63/`ตัวแก้ ท.` และค่า correction ที่ใช้สร้าง `ท ที่ใช้ยิง` ต้อง express เป็น nearest `1 mil` ด้วย Round Half to Even ตาม TC 3-09.81 Ch.9 Table 9-9; ห้ามเขียน raw decimal ลง firing evidence.
 - เมื่อ Hub หรือ Classic `Special Correction` เปิดอยู่และมี batch ที่ `Apply` แล้ว ก่อนออก Fire Order ต้อง freeze applied batch ลง `FireOrder.computationSnapshot.specialCorrectionFireData`
-- Snapshot ต้องมี `batchId`, `primaryGunNumber`, และ `rows[]` รายปืน โดยแต่ละ row เก็บ `gun`, `range`, `site`, `elevation`, `chartDeflection`, `totalDfCorrection`, `deflection`, `qe`, `shell`, และ `fuze`
+- Snapshot ใช้ schema version 2 และต้องมี identity ของ exact `Unit + FP + CFF` (`batchId`, `dualPairId` เมื่อเป็น DUAL, `missionId`, `firingUnitId`, `firingPointId`), mode/source/geometry/firing-condition/input snapshot, correction policy/source evidence และ `rows[]` รายปืน
+- แต่ละ per-gun row ต้องเก็บทั้ง compact Fire Data (`gun`, `range`, `site`, `elevation`, `chartDeflection`, `totalDfCorrection`, `deflection`, `qe`, `shell`, `fuze`) และ audit evidence เดิม (`gunPosition`, `currentFrame`, `aimpointFrame`, `adjust`, `specialSheafBurst`, `totalCorrections`, `finalData`, `worksheetCells`, `firingSheetId`, `metadata`)
+- ตอนออก DUAL Mass Fire backend ต้องสร้าง canonical issued snapshot ใหม่จาก applied `SpecialCorrectionBatch + SpecialCorrectionGunResult` ในฐานข้อมูลและตรวจ gun roster ของทั้งสอง Unit; ห้ามเชื่อเฉพาะ compact client payload
 - Firing Sheet หลักต้องอ่าน `specialCorrectionFireData` จาก Fire Order snapshot ก่อนเสมอ ไม่ recompute per-gun Special Correction ตอนสร้างหรือ sync worksheet
-- หลังออก Fire Order แล้ว snapshot นี้เป็น immutable evidence ของคู่ `CFF + Firing Point`; ห้ามให้การเปลี่ยน DDL/source toggle, candidate compute, หรือ applied batch ใหม่เปลี่ยนตัวเลข Fire Data ที่ worksheet อ่านอยู่
+- หลังออก Fire Order แล้ว snapshot นี้เป็น immutable evidence ของ exact `Unit + FP + CFF`; ห้ามให้การเปลี่ยน DDL/source toggle, candidate compute, หรือ applied batch ใหม่เปลี่ยนตัวเลข Fire Data ที่ worksheet อ่านอยู่
 - หลักฐานยิงเริ่มแรกใน header cells ใช้ Fire Data ของปืนหลัก (`primaryGunNumber`); ถ้าไม่พบปืนหลักให้ fallback เป็น row แรกใน snapshot
-- Section `คำสั่งยิงขั้นต่อไป` ใช้ start cell แบบเว้นหนึ่งบรรทัดต่อปืน:
+- Section `คำสั่งยิงขั้นต่อไป` บันทึกหลักฐานรายปืนติดกันโดยไม่เว้นบรรทัด:
   - Gun #1 start `Cell 148`
-  - Gun #2 start `Cell 180`
-  - Gun #3 start `Cell 212`
-  - Gun #4 start `Cell 244`
-  - สูตรทั่วไป: `start = 148 + (gunIndex * 32)`
+  - Gun #2 start `Cell 164`
+  - Gun #3 start `Cell 180`
+  - Gun #4 start `Cell 196`
+  - สูตรทั่วไป: `start = 148 + (gunIndex * 16)`
 - Mapping ต่อ gun row:
   - `Cell start` = `#gun`
   - `start + 2` = `CHT DF`
@@ -243,7 +246,7 @@ Cell 001 + Cell 003 = Cell 006
 
 - Initial Fire Order เป็นหลักฐานของนัดแรกโดยตัวมันเองและต้องถูก freeze ใน Gunline command ตอนออกคำสั่ง; initial row จึงไม่มีปุ่ม `ส่งหลักฐาน`. Firing Sheet ที่สร้างตามมามีหน้าที่ enrich การแสดงผลเท่านั้น และห้าม overwrite exact Unit/FP/Gun, DF/QE หรือจำนวนต่อกระบอกของหลักฐานเริ่มแรก.
 - Firing Sheet ปกติของ Adjust Fire แสดง screen-only action column ต่อจากคอลัมน์ `ชนิด`; action cell อยู่ใน CSS Grid เดียวกับ record row แต่ไม่ใช่ worksheet cell, ไม่เปลี่ยน A–U/cell number, ไม่ persist ใน `cellValues` และไม่พิมพ์ออกไปกับแบบ.
-- Desktop action column ใช้ row track เดียวกับ worksheet โดยตรง เพื่อให้ปุ่มตรงกึ่งกลาง record row ทุกแถวโดยไม่ใช้ overlay หรือ row offset แยก.
+- Desktop action column ใช้ row track เดียวกับ worksheet โดยตรงและกว้างคงที่ `42px` เพื่อให้ปุ่มตรงกึ่งกลาง record row ทุกแถวโดยไม่ใช้ overlay หรือ row offset แยก. ปุ่มบน desktop แสดงเฉพาะไอคอน Lucide ขนาดเล็ก; สถานะเต็มต้องอยู่ใน `title`/`aria-label` และห้ามให้ข้อความขยายความกว้างคอลัมน์. Mobile action dock ยังคงแสดงข้อความเต็ม.
 - ปุ่มมีเฉพาะ saved correction/combined row ที่พร้อมยิง: record ปกติต้องมีค่าการแก้และ DF/QE ส่วน `ยิงซ้ำ` ต้อง reuse immutable evidence snapshot กับ recipient Gun set จาก dispatch ก่อนหน้าแบบ exact; ไม่แสดงกับ draft, observation-only, `จบภารกิจ`, M17, TPQ-36 หรือ Special Correction.
 - แถว `ยิงซ้ำ` ต้องคัดลอก Fire Data ที่คำนวณสำเร็จของแถวก่อนหน้าแบบ exact (`CHT RG / ADJ RG / CHT DF / DF / ELEV / QE / ว. / ชนวนตั้ง` ตามที่มี) และแสดงช่องผลการแก้เป็นว่าง; ห้าม apply `correctionDeflection`, `correctionRange*` หรือ `correctionBurst*` ซ้ำ. Record เก่าที่เคย persist ตัวแก้ไว้ต้อง normalize ตอนแสดง/คำนวณโดยไม่ใช้ค่าเหล่านั้น.
 - Correction record ที่ `ammo.count=N` แสดงเป็น Firing Sheet หนึ่งแถวและ dispatch snapshot เดียวพร้อม `shotSpan`; Gun ทำ READY/FIRE แยก actual shot ต่อเนื่อง N นัดด้วยหลักฐานชุดนี้. Observation-only ของแต่ละนัดไม่สร้าง worksheet row.
@@ -263,6 +266,7 @@ Cell 001 + Cell 003 = Cell 006
 - Issue หนึ่ง group สร้าง 3 แผ่นและเรียง `LEFT member → RIGHT member → Higher summary`.
 - Lower member sheet เป็นแผ่นของกองร้อยนั้นเพียงหน่วยเดียว: Primary, footer Unit+FP, initial row, correction, repeat และ EOM ต้องมาจาก exact `Mission + firingUnitId + firingPointId` ของสมาชิกนั้น ห้ามแสดง placeholder หรือยอดของอีกหน่วย.
 - Higher summary แสดง initial LEFT/RIGHT เป็น 2 record rows ติดกัน เริ่ม Cell 144: ชื่อหน่วย/บจ. ที่ Cell 148/164, fire data ที่ Cell 150–157/166–173, จำนวนของหน่วยตนเองที่ Cell 158/174 และชนิดที่ Cell 159/175. จำนวนใช้ cumulative ของแต่ละ Unit แยกกัน; ห้ามสะสม LEFT เข้า RIGHT. Cell 121 แสดงยอดแยก เช่น `⑥ / ⑥`.
+- ข้อยกเว้นเมื่อเป็น DUAL Special Correction: member sheet ต้องใช้ initial evidence 1 แถวต่อปืน เรียง `#1…#N` ติดกันโดยไม่มี blank row; Higher summary เรียง per-gun rows ของ Unit แรกทั้งหมด แล้วคั่น blank/separator exactly 1 แถว ก่อน per-gun rows ของ Unit ที่สองทั้งหมด. สำหรับ `6 + 6` ต้องได้ `6 rows + 1 blank + 6 rows = 13 tracks` และ cumulative ammo reset แยกต่อ Unit.
 - `ยิงซ้ำ` ของ Mass Fire เป็น group action และสร้าง/แก้/ลบ `MissionRound` คู่ exact-context ใน transaction เดียว. แผ่นรวมแสดง LEFT/RIGHT ติดกัน แล้วเว้นหนึ่ง record row ก่อน action pair ถัดไป; แผ่นสมาชิกแสดงเฉพาะแถวของตนต่อเนื่อง.
 - EOM แสดงคู่ตาม lifecycle ของ group แต่ไม่เพิ่มกระสุน. จุดจำหน่าย/เส้นใต้สุดท้ายคำนวณแยกตาม Shell+Fuze history ของแต่ละ Unit.
 - Fire For Effect จำหน่าย `rounds per gun × gunCount` ต่อหน่วย; Adjust Fire ใช้ adjusting rounds ของหน่วย. การ project record rows เกิดตอนอ่านจาก canonical rounds จึงอัปเดต sheet เก่าได้โดยไม่ migration และ normal worksheet auto-sync ห้าม overwrite frozen initial computation. Legacy one-sided repeat แสดง companion เป็น virtual read-only row สำหรับบัญชี/การมองเห็นเท่านั้นและห้ามสร้าง Gun dispatch ปลอม.
@@ -273,6 +277,25 @@ Cell 001 + Cell 003 = Cell 006
 ## Canonical Sheet and Dispatch Identity (2026-11-26)
 
 - Normal/member sheet ต้อง persist relational `missionId + firingUnitId + firingPointId`, immutable `sheetKind`, `contextKey` และ optional Mass Fire group id. Exact relational identity มีสิทธิ์เหนือชื่อ sheet, JSON cells และ current UI selection.
-- Server สร้าง canonical sheet พร้อม Fire Order transaction; frontend sync เติม/ปรับเฉพาะ presentation cells. Legacy sheet ที่ identity ไม่ครบแสดง read-only และห้ามเลือกเป็น evidence source ด้วย latest-sheet fallback.
+- Target เดียวกันแยก worksheet ตาม exact context เสมอ: `ร้อย.ป.473 มว.2 + FP 473 + AA1050` และ `ร้อย.ป.473 มว.2 + FP 472 + AA1050` คือคนละ sheet/record; Unit ต่างกันบน FP/Target เดียวกันก็แยกเช่นกัน. ห้ามรวม cells, correction rows, ammo, dispatch state หรือเลือก latest sheet ข้าม context.
+- Server สร้าง canonical sheet พร้อม Fire Order transaction; frontend sync เติม/ปรับเฉพาะ presentation cells. Canonical placeholder ที่ `cellValues={}` ยังไม่ถือว่า finalize: DUAL CONTROL ต้อง background-hydrate จาก issued snapshot และ rounds ของ exact Unit+FP; MIRROR read-only. ตอนเปิดแผ่นว่าง UI ใช้ live projection ของ exact context ได้ แต่ห้าม fallback ไป cells ของ Unit/FP อื่น. Legacy sheet ที่ identity ไม่ครบแสดง read-only และห้ามเลือกเป็น evidence source ด้วย latest-sheet fallback.
 - ปุ่มส่งหลักฐาน resolve exact `MissionRound + FiringSheet + Unit + FP`; round, sheet, setup และ commands ต้องตรงกันก่อนสร้าง versioned dispatch. Shot 1 ไม่ต้องกดส่งซ้ำเพราะ Initial Fire Order เป็นหลักฐาน canonical; shot ภายหลังต้องมี dispatch snapshot ที่ครอบ shot span.
 - Higher/ancestor FDC เปิด member sheet ได้ตาม authority subtree และส่งหลักฐานได้เมื่อ backend revalidate exact member context; MIRROR ยังคง read-only. Failure ต้องคงปุ่มพร้อม disabled reason/error/retry ไม่หายไปเงียบ ๆ.
+
+## Execution selector (`#N`) — 2026-11-27
+
+- Normal Firing Sheet ต้องมี header selector เมื่อ sheet มี persisted `FireOrderExecution` อย่างน้อยหนึ่งรายการ; exact `Mission + Firing Unit + Firing Point` ที่มีหลายรายการให้เรียง `#1`, `#2`, ... ตาม sequence.
+- แต่ละ tab เปิด sheet ด้วย `executionId` จริง รวม rounds, evidence action, dispatch state และ ammo projection; ห้ามเปลี่ยนเฉพาะ label หรือ fallback ไป execution อื่น.
+- แสดง `Target Number #N` โดย `#N` เป็นข้อความสีตัด ไม่มี badge/กรอบ. จอแคบให้ tabs เลื่อนแนวนอนภายใน header และ realtime refresh ต้องรักษา selection เดิมถ้า record ยังอยู่.
+- Mass Fire คง LEFT/RIGHT/HIGHER tabs และ group lifecycle เดิม. DUAL MIRROR ดู sheet ได้แต่ไม่มี dispatch/reissue action.
+
+## Cell 110 — ข่าวถึงผู้ตรวจการณ์
+
+- Cell 110 เป็น optional communication action จาก Firing Sheet ไปยัง Observer ของ Fire Mission เดียวกัน ไม่ใช่ safety, readiness, Fire Order หรือ firing gate.
+- สถานะ canonical เก็บที่ `FiringSheet.observerMessage` แยกจาก `cellValues`; Cell 110 ใช้ปุ่มปากกาและ marker `✎` จึงไม่ถูก worksheet auto-sync ลบ.
+- Composer เป็น single surface ตามลำดับ `หน่วยที่จะยิง`, `สิ่งที่ FDO ต้องการเปลี่ยนจากคำขอยิง`, `จำนวนนัด`, `หมายเลขเป้าหมาย`. Target read-only, change request ไม่บังคับ, rounds 1–99.
+- Normal sheet ส่งตาม exact `Mission + Unit + FP`. Mass Fire ส่งครั้งเดียวและเขียน message id เดียวกันแบบ transaction ไป Higher/LEFT/RIGHT โดย member Unit+FP ทั้งสองต้องครบ.
+- ยังไม่ส่งใช้ soft neon red เพื่อเตือนเท่านั้น; ส่งแล้วใช้ olive/neon green. HUB และ DUAL CONTROL ส่งได้ตาม authority เดิม; DUAL MIRROR อ่าน marker อย่างเดียว.
+- Observer projection เปิดเผยเฉพาะ normalized message ไม่เปิดเผย worksheet และแสดงใต้ Fuze ของ target/execution ที่ตรงกัน. Mass Fire deduplicate message id จากสามแผ่น.
+- `หน่วยที่จะยิง` ต้องเป็น DDL เสมอ. Normal ใช้ `FiringUnit.shortName → unitName → callSign`; Mass Fire ใช้ `FireStation.massFireUnitName` (`นามหน่วยยิง *`) ของ Higher FDC โดยยังเก็บ member Unit+FP จริงเพื่อ routing.
+- หลังส่ง Cell 110 และหน้า Observer แสดง compact summary แบบ `นามหน่วยยิง + จำนวนนัดเลขวงกลม + หมายเลขเป้าหมาย` เช่น `พัน.ป.47 ① AA1059`; Observer ใช้ข้อความสองบรรทัดไม่มีกรอบ.

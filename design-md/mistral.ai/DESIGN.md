@@ -1,25 +1,11 @@
 ---
 version: alpha
 name: Mistral AI
-description: Mistral AI brands itself with a singular signature — atmospheric sunset gradients (mustard, orange, deep red) layered over photography of mountains, plus a horizontal "sunset stripe" bar that closes every page. The system pairs warm cream-yellow surfaces ({colors.cream}) with a saturated orange primary CTA ({colors.primary}) and uses an elegant near-serif voice for hero displays. Coverage spans homepage (Frontier AI hero), Le Studio product page, Coding solutions, news article surfaces, contact form, and services tier page — all anchored by the signature gradient closing band.
+description: Mistral AI brands itself with a singular signature — atmospheric sunset gradients (neon yellow, neon yellow, deep red) layered over photography of mountains, plus a horizontal "sunset stripe" bar that closes every page. The system pairs warm neon-yellow-neon-yellow surfaces ({colors.neon-yellow}) with a saturated neon yellow primary CTA ({colors.neon-yellow}) and uses an elegant near-serif voice for hero displays. Coverage spans homepage (Frontier AI hero), Le Studio product page, Coding solutions, news article surfaces, contact form, and services tier page — all anchored by the signature gradient closing band.
 
 colors:
-  primary: "#fa520f"
-  primary-deep: "#cc3a05"
+  neon-yellow: "#FFD400"
   on-primary: "#ffffff"
-  sunshine-300: "#ffd06a"
-  sunshine-500: "#ffb83e"
-  sunshine-700: "#ffa110"
-  sunshine-800: "#ff8105"
-  sunshine-900: "#ff8a00"
-  yellow-saturated: "#ffd900"
-  cream: "#fff8e0"
-  cream-light: "#fffaeb"
-  cream-deeper: "#fff0c2"
-  beige-deep: "#e6d5a8"
-  block-5: "#ffe295"
-  block-6: "#ffd900"
-  block-7: "#ff8105"
   ink: "#1f1f1f"
   ink-tint: "#3d3d3d"
   charcoal: "#2c2c2c"
@@ -32,14 +18,10 @@ colors:
   hairline-strong: "#c7c7c7"
   canvas: "#ffffff"
   surface: "#fafafa"
-  surface-cream: "#fff8e0"
-  surface-cream-soft: "#fffaeb"
   surface-code: "#1c1c1e"
   on-dark: "#ffffff"
   on-dark-muted: "#a8a8a8"
-  on-cream: "#1f1f1f"
-  footer-cream: "#fff8e0"
-  link: "#fa520f"
+  on-neon-yellow: "#020603"
 
 typography:
   hero-display:
@@ -169,24 +151,24 @@ spacing:
 
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.button-md}"
     rounded: "{rounded.md}"
     padding: "10px 20px"
   button-primary-pressed:
-    backgroundColor: "{colors.primary-deep}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
   button-primary-disabled:
     backgroundColor: "{colors.hairline}"
     textColor: "{colors.muted}"
-  button-cream:
-    backgroundColor: "{colors.cream}"
-    textColor: "{colors.ink}"
+  button-neon-yellow:
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.button-md}"
     rounded: "{rounded.md}"
     padding: "10px 20px"
-    border: "1px solid {colors.beige-deep}"
+    border: "1px solid {colors.neon-yellow}"
   button-dark:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.on-dark}"
@@ -200,16 +182,16 @@ components:
     rounded: "{rounded.md}"
     padding: "10px 20px"
     border: "1px solid {colors.hairline-strong}"
-  button-on-cream:
+  button-on-neon-yellow:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
     typography: "{typography.button-md}"
     rounded: "{rounded.md}"
     padding: "10px 20px"
-    border: "1px solid {colors.beige-deep}"
+    border: "1px solid {colors.neon-yellow}"
   button-link:
     backgroundColor: "transparent"
-    textColor: "{colors.primary}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.body-sm-medium}"
     padding: "0"
   card-base:
@@ -222,15 +204,15 @@ components:
     rounded: "{rounded.lg}"
     padding: "{spacing.xxl}"
     border: "1px solid {colors.hairline-soft}"
-  card-cream:
-    backgroundColor: "{colors.cream}"
-    textColor: "{colors.ink}"
+  card-neon-yellow:
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.lg}"
     padding: "{spacing.xxl}"
-    border: "1px solid {colors.beige-deep}"
-  card-cream-soft:
-    backgroundColor: "{colors.surface-cream-soft}"
-    textColor: "{colors.ink}"
+    border: "1px solid {colors.neon-yellow}"
+  card-neon-yellow-soft:
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.lg}"
     padding: "{spacing.xxl}"
   card-feature-product:
@@ -250,10 +232,11 @@ components:
     padding: "{spacing.xxl}"
     border: "1px solid {colors.hairline-soft}"
   pricing-card-featured:
-    backgroundColor: "{colors.cream}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.lg}"
     padding: "{spacing.xxl}"
-    border: "2px solid {colors.primary}"
+    border: "2px solid {colors.neon-yellow}"
   text-input:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
@@ -265,7 +248,7 @@ components:
   text-input-focused:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
-    border: "2px solid {colors.primary}"
+    border: "2px solid {colors.neon-yellow}"
   text-area:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
@@ -274,10 +257,11 @@ components:
     padding: "{spacing.md}"
     border: "1px solid {colors.hairline-strong}"
   contact-form-panel:
-    backgroundColor: "{colors.cream}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.lg}"
     padding: "{spacing.xxl}"
-    border: "1px solid {colors.beige-deep}"
+    border: "1px solid {colors.neon-yellow}"
   pill-tab:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.steel}"
@@ -298,18 +282,12 @@ components:
     border: "0 0 2px transparent solid"
   segmented-tab-active:
     backgroundColor: "transparent"
-    textColor: "{colors.primary}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.body-sm-medium}"
-    border: "0 0 2px {colors.primary} solid"
-  badge-orange:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.caption-bold}"
-    rounded: "{rounded.full}"
-    padding: "4px 10px"
-  badge-cream:
-    backgroundColor: "{colors.cream-deeper}"
-    textColor: "{colors.ink}"
+    border: "0 0 2px {colors.neon-yellow} solid"
+  badge-neon-yellow:
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.caption-bold}"
     rounded: "{rounded.full}"
     padding: "4px 10px"
@@ -325,18 +303,18 @@ components:
     typography: "{typography.body-sm-medium}"
     padding: "{spacing.sm} {spacing.md}"
   hero-band-sunset:
-    backgroundColor: "{colors.sunshine-700}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "0"
     padding: "{spacing.hero}"
   sunset-stripe-band:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "0"
     padding: "{spacing.lg} 0"
-  cta-banner-cream:
-    backgroundColor: "{colors.cream}"
-    textColor: "{colors.ink}"
+  cta-banner-neon-yellow:
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.lg}"
     padding: "{spacing.section}"
   code-block:
@@ -352,10 +330,11 @@ components:
     padding: "{spacing.xs} {spacing.md}"
     border: "0 0 1px rgba(255,255,255,0.08) solid"
   feature-icon-tile:
-    backgroundColor: "{colors.cream}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.md}"
     padding: "{spacing.md}"
-    border: "1px solid {colors.beige-deep}"
+    border: "1px solid {colors.neon-yellow}"
   industry-tile:
     backgroundColor: "{colors.canvas}"
     rounded: "{rounded.lg}"
@@ -382,13 +361,13 @@ components:
     padding: "{spacing.xl}"
     border: "0 0 1px {colors.hairline} solid"
   footer-region:
-    backgroundColor: "{colors.footer-cream}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.body-sm}"
     padding: "{spacing.section} {spacing.xxl}"
   footer-link:
     backgroundColor: "transparent"
-    textColor: "{colors.primary}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.body-sm}"
     padding: "{spacing.xxs} 0"
   app-store-badge:
@@ -401,43 +380,43 @@ components:
 
 ## Overview
 
-Mistral AI carries itself with a singular, almost cinematographic visual signature — the homepage opens with "Frontier AI. In your hands." rendered in elegant near-serif display type over a photographic mountain landscape bathed in mustard-orange sunset light. Below the hero, every page closes with the same recognizable element: a horizontal "sunset stripe" gradient band running red→orange→yellow→cream that wraps the foot of the page just above the footer. This stripe is THE brand recognizer — it appears on the homepage, products/studio, solutions/coding, news articles, contact form, and services tier page without exception.
+Mistral AI carries itself with a singular, almost cinematographic visual signature — the homepage opens with "Frontier AI. In your hands." rendered in elegant near-serif display type over a photographic mountain landscape bathed in neon-yellow-neon-yellow sunset light. Below the hero, every page closes with the same recognizable element: a horizontal "sunset stripe" gradient band running red→neon yellow→neon yellow→neon yellow that wraps the foot of the page just above the footer. This stripe is THE brand recognizer — it appears on the homepage, products/studio, solutions/coding, news articles, contact form, and services tier page without exception.
 
-The system pairs PP Editorial Old (a near-serif elegant display face) for hero displays with Inter for everything else (body, headings, UI). Cream-yellow surfaces ({colors.cream}, {colors.surface-cream-soft}) anchor form panels and feature cards; saturated orange ({colors.primary}) carries primary CTAs; the deep mountain photography on the homepage and the dark code mockups inside Le Studio create photographic depth. Cards are rectangular with `{rounded.lg}` (12px) corners — distinctly less playful than Miro's or Mintlify's pill-buttons-everywhere approach. Buttons are also `{rounded.md}` (8px), not pills — Mistral's geometry is more sober and editorial than its peers.
+The system pairs PP Editorial Old (a near-serif elegant display face) for hero displays with Inter for everything else (body, headings, UI). neon-yellow-neon-yellow surfaces ({colors.neon-yellow}, {colors.neon-yellow}) anchor form panels and feature cards; saturated neon yellow ({colors.neon-yellow}) carries primary CTAs; the deep mountain photography on the homepage and the dark code mockups inside Le Studio create photographic depth. Cards are rectangular with `{rounded.lg}` (12px) corners — distinctly less playful than Miro's or Mintlify's pill-buttons-everywhere approach. Buttons are also `{rounded.md}` (8px), not pills — Mistral's geometry is more sober and editorial than its peers.
 
 **Key Characteristics:**
-- Atmospheric mountain-sunset hero photography (orange-red-yellow gradient sky)
-- Horizontal "sunset stripe" band ({colors.primary} → {colors.sunshine-700} → {colors.yellow-saturated} → {colors.cream}) at every page bottom
-- Cream-yellow surfaces ({colors.cream}, {colors.cream-soft}) for form panels and feature cards
+- Atmospheric mountain-sunset hero photography (neon-yellow-red-neon-yellow gradient sky)
+- Horizontal "sunset stripe" band ({colors.neon-yellow} → {colors.neon-yellow} → {colors.neon-yellow} → {colors.neon-yellow}) at every page bottom
+- neon-yellow-neon-yellow surfaces ({colors.neon-yellow}, {colors.neon-yellow}) for form panels and feature cards
 - PP Editorial Old (or similar near-serif) for hero displays; Inter for everything else
 - `{rounded.md}` (8px) buttons and `{rounded.lg}` (12px) cards — less playful, more editorial geometry
-- Saturated orange primary CTA ({colors.primary}) carries every action call
+- Saturated neon yellow primary CTA ({colors.neon-yellow}) carries every action call
 
 ## Colors
 
 > Source pages: mistral.ai/ (homepage), /products/studio (Le Studio product), /solutions/coding (coding solution), /news/vibe-remote-agents-mistral-medium-3-5 (news), /contact (contact form), /services (services tiers). Token coverage was identical across all six pages.
 
 ### Brand & Accent
-- **Mistral Orange** ({colors.primary}): Primary CTA color, brand orange
-- **Orange Deep** ({colors.primary-deep}): Pressed-state and emphasis variant
-- **Sunshine 300** ({colors.sunshine-300}): Atmospheric light orange-yellow
-- **Sunshine 500** ({colors.sunshine-500}): Mid-spectrum sunset orange
-- **Sunshine 700** ({colors.sunshine-700}): Saturated mid sunset gradient stop
-- **Sunshine 800** ({colors.sunshine-800}): Deep sunset gradient stop
-- **Sunshine 900** ({colors.sunshine-900}): Deepest sunset orange
-- **Yellow Saturated** ({colors.yellow-saturated}): Pure brand yellow used in the sunset stripe gradient
-- **Block 5/6/7** ({colors.block-5}, {colors.block-6}, {colors.block-7}): Spectrum stops along the sunset gradient (light-yellow → mid-yellow → deep-orange)
+- **Mistral neon yellow** ({colors.neon-yellow}): Primary CTA color, brand neon yellow
+- **neon yellow Deep** ({colors.neon-yellow}): Pressed-state and emphasis variant
+- **neon yellow 300** ({colors.neon-yellow}): Atmospheric light neon-yellow-neon-yellow
+- **neon yellow 500** ({colors.neon-yellow}): Mid-spectrum sunset neon yellow
+- **neon yellow 700** ({colors.neon-yellow}): Saturated mid sunset gradient stop
+- **neon yellow 800** ({colors.neon-yellow}): Deep sunset gradient stop
+- **neon yellow 900** ({colors.neon-yellow}): Deepest sunset neon yellow
+- **neon yellow Saturated** ({colors.neon-yellow}): Pure brand neon yellow used in the sunset stripe gradient
+- **Block 5/6/7** ({colors.neon-yellow}, {colors.neon-yellow}, {colors.neon-yellow}): Spectrum stops along the sunset gradient (light-neon-yellow → mid-neon-yellow → deep-neon-yellow)
 
-### Cream / Neutral Warm
-- **Cream** ({colors.cream}): Warm yellow-cream surface for form panels, feature cards, footer
-- **Cream Soft** ({colors.cream-soft}): Lighter cream variant
-- **Cream Deeper** ({colors.cream-deeper}): More-saturated cream for badge/tag chips
-- **Beige Deep** ({colors.beige-deep}): Cream surface 1px border color
+### neon yellow / Neutral Warm
+- **neon yellow** ({colors.neon-yellow}): Warm neon-yellow-neon-yellow surface for form panels, feature cards, footer
+- **neon yellow Soft** ({colors.neon-yellow}): Lighter neon yellow variant
+- **neon yellow Deeper** ({colors.neon-yellow}): More-saturated neon yellow for badge/tag chips
+- **neon yellow Deep** ({colors.neon-yellow}): neon yellow surface 1px border color
 
 ### Surface
 - **Canvas White** ({colors.canvas}): Page background and card surface
 - **Surface** ({colors.surface}): Subtle quieter background
-- **Surface Cream** ({colors.surface-cream}): Cream-yellow tinted surface
+- **Surface neon yellow** ({colors.neon-yellow}): neon-yellow-neon-yellow tinted surface
 - **Surface Code** ({colors.surface-code}): Dark code-block / IDE mockup surface
 - **Hairline** ({colors.hairline}): 1px borders
 - **Hairline Soft** ({colors.hairline-soft}): Quieter dividers
@@ -453,10 +432,10 @@ The system pairs PP Editorial Old (a near-serif elegant display face) for hero d
 - **Muted** ({colors.muted}): Disabled, placeholders
 - **On Dark** ({colors.on-dark}): White text on dark surfaces
 - **On Dark Muted** ({colors.on-dark-muted}): Reduced-opacity white
-- **On Cream** ({colors.on-cream}): Ink text on cream surfaces
+- **On neon yellow** ({colors.on-neon-yellow}): Ink text on neon yellow surfaces
 
 ### Semantic
-- **Link** ({colors.link}): Inline link color (matches primary orange)
+- **Link** ({colors.neon-yellow}): Inline link color (matches primary neon yellow)
 
 ## Typography
 
@@ -510,8 +489,8 @@ The system pairs PP Editorial Old (a near-serif elegant display face) for hero d
 - Marketing pages use 1280px max-width with 32px gutters
 - Hero band uses 2-column split (text left, sunset photography right) on desktop
 - Le Studio product page uses 3-up feature grid below the hero
-- Contact page uses 1-column layout with cream form panel centered (~520px max-width)
-- Services page uses 4-tier card layout with cream feature panel separator strip
+- Contact page uses 1-column layout with neon yellow form panel centered (~520px max-width)
+- Services page uses 4-tier card layout with neon yellow feature panel separator strip
 
 ### Whitespace Philosophy
 Marketing surfaces give content generous breathing room — `{spacing.hero}` (120px) hero padding lets the mountain-sunset photography fill the frame. Form pages tighten dramatically: contact form panel uses `{spacing.xxl}` (32px) internal padding, fields stack on `{spacing.md}` (16px) gap.
@@ -530,7 +509,7 @@ The system runs predominantly flat with strategic atmospheric depth from photogr
 
 ### Decorative Depth
 - The atmospheric depth on Mistral's hero comes from the photographic mountain-sunset imagery — natural light gradient does the work
-- The "sunset stripe" closing band carries depth via its multi-stop gradient (red → orange → yellow → cream)
+- The "sunset stripe" closing band carries depth via its multi-stop gradient (red → neon yellow → neon yellow → neon yellow)
 - IDE / code mockups use dark-canvas backgrounds with subtle drop shadow
 
 ## Shapes
@@ -561,25 +540,25 @@ The radius scale is sober and editorial — Mistral does NOT use pill buttons. `
 
 ### Buttons
 
-**`button-primary`** — Saturated-orange primary CTA, the dominant action.
-- Background `{colors.primary}`, text `{colors.on-primary}`, typography `{typography.button-md}`, padding `10px 20px`, rounded `{rounded.md}`.
-- Pressed state `button-primary-pressed` deepens to `{colors.primary-deep}`.
+**`button-primary`** — Saturated-neon-yellow primary CTA, the dominant action.
+- Background `{colors.neon-yellow}`, text `{colors.on-primary}`, typography `{typography.button-md}`, padding `10px 20px`, rounded `{rounded.md}`.
+- Pressed state `button-primary-pressed` deepens to `{colors.neon-yellow}`.
 - Disabled state `button-primary-disabled` uses `{colors.hairline}` background and `{colors.muted}` text.
 
-**`button-cream`** — Warm cream-yellow secondary action, common on cream-surface sections.
-- Background `{colors.cream}`, text `{colors.ink}`, border `1px solid {colors.beige-deep}`, typography `{typography.button-md}`, padding `10px 20px`, rounded `{rounded.md}`.
+**`button-neon-yellow`** — Warm neon-yellow-neon-yellow secondary action, common on neon-yellow-surface sections.
+- Background `{colors.neon-yellow}`, text `{colors.ink}`, border `1px solid {colors.neon-yellow}`, typography `{typography.button-md}`, padding `10px 20px`, rounded `{rounded.md}`.
 
-**`button-dark`** — Dark/black primary CTA on cream surfaces.
+**`button-dark`** — Dark/black primary CTA on neon yellow surfaces.
 - Background `{colors.ink}`, text `{colors.on-dark}`, typography `{typography.button-md}`, padding `10px 20px`, rounded `{rounded.md}`.
 
 **`button-secondary`** — Outlined secondary action.
 - Background transparent, text `{colors.ink}`, border `1px solid {colors.hairline-strong}`, typography `{typography.button-md}`, padding `10px 20px`, rounded `{rounded.md}`.
 
-**`button-on-cream`** — White button on cream-tinted backgrounds.
-- Background `{colors.canvas}`, text `{colors.ink}`, border `1px solid {colors.beige-deep}`, typography `{typography.button-md}`, padding `10px 20px`, rounded `{rounded.md}`.
+**`button-on-neon-yellow`** — White button on neon-yellow-tinted backgrounds.
+- Background `{colors.canvas}`, text `{colors.ink}`, border `1px solid {colors.neon-yellow}`, typography `{typography.button-md}`, padding `10px 20px`, rounded `{rounded.md}`.
 
-**`button-link`** — Inline orange text link.
-- Background transparent, text `{colors.primary}`, typography `{typography.body-sm-medium}`, padding `0`. Underline on activation.
+**`button-link`** — Inline neon yellow text link.
+- Background transparent, text `{colors.neon-yellow}`, typography `{typography.body-sm-medium}`, padding `0`. Underline on activation.
 
 ### Cards & Containers
 
@@ -589,11 +568,11 @@ The radius scale is sober and editorial — Mistral does NOT use pill buttons. `
 **`card-feature`** — White feature card with larger padding.
 - Background `{colors.canvas}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `1px solid `{colors.hairline-soft}`.
 
-**`card-cream`** — Warm cream-yellow feature card (services tiers, perk callouts).
-- Background `{colors.cream}`, text `{colors.ink}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `1px solid {colors.beige-deep}`.
+**`card-neon-yellow`** — Warm neon-yellow-neon-yellow feature card (services tiers, perk callouts).
+- Background `{colors.neon-yellow}`, text `{colors.ink}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `1px solid {colors.neon-yellow}`.
 
-**`card-cream-soft`** — Lighter cream variant.
-- Background `{colors.surface-cream-soft}`, text `{colors.ink}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`.
+**`card-neon-yellow-soft`** — Lighter neon yellow variant.
+- Background `{colors.neon-yellow}`, text `{colors.ink}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`.
 
 **`card-feature-product`** — Product showcase card with subtle elevation.
 - Background `{colors.canvas}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `1px solid {colors.hairline-soft}`, shadow `rgba(0, 0, 0, 0.04) 0px 4px 12px`.
@@ -604,8 +583,8 @@ The radius scale is sober and editorial — Mistral does NOT use pill buttons. `
 **`pricing-card`** — Standard pricing tier card.
 - Background `{colors.canvas}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `1px solid {colors.hairline-soft}`.
 
-**`pricing-card-featured`** — Featured pricing tier (cream background + orange border).
-- Background `{colors.cream}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `2px solid {colors.primary}`.
+**`pricing-card-featured`** — Featured pricing tier (neon yellow background + neon yellow border).
+- Background `{colors.neon-yellow}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `2px solid {colors.neon-yellow}`.
 
 ### Inputs & Forms
 
@@ -613,13 +592,13 @@ The radius scale is sober and editorial — Mistral does NOT use pill buttons. `
 - Background `{colors.canvas}`, text `{colors.ink}`, border `1px solid {colors.hairline-strong}`, rounded `{rounded.md}`, padding `{spacing.sm} {spacing.md}`, height 44px.
 
 **`text-input-focused`** — Activated state.
-- Border switches to `2px solid {colors.primary}`.
+- Border switches to `2px solid {colors.neon-yellow}`.
 
 **`text-area`** — Multi-line text area for contact form.
 - Background `{colors.canvas}`, text `{colors.ink}`, border `1px solid {colors.hairline-strong}`, rounded `{rounded.md}`, padding `{spacing.md}`.
 
-**`contact-form-panel`** — Cream-tinted form container on the contact page.
-- Background `{colors.cream}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `1px solid {colors.beige-deep}`. Hosts text-inputs, text-area, submit `button-dark`.
+**`contact-form-panel`** — neon-yellow-tinted form container on the contact page.
+- Background `{colors.neon-yellow}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `1px solid {colors.neon-yellow}`. Hosts text-inputs, text-area, submit `button-dark`.
 
 ### Tabs
 
@@ -629,15 +608,15 @@ The radius scale is sober and editorial — Mistral does NOT use pill buttons. `
 
 **`segmented-tab`** + **`segmented-tab-active`** — Underline-style tab navigation.
 - Inactive: text `{colors.steel}`, transparent background, padding `{spacing.sm} {spacing.md}`, no bottom border.
-- Active: text `{colors.primary}`, 2px bottom border in `{colors.primary}`.
+- Active: text `{colors.neon-yellow}`, 2px bottom border in `{colors.neon-yellow}`.
 
 ### Badges & Status
 
-**`badge-orange`** — Saturated orange badge.
-- Background `{colors.primary}`, text `{colors.on-primary}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
+**`badge-neon-yellow`** — Saturated neon yellow badge.
+- Background `{colors.neon-yellow}`, text `{colors.on-primary}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
 
-**`badge-cream`** — Cream-tinted tag chip.
-- Background `{colors.cream-deeper}`, text `{colors.ink}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
+**`badge-neon-yellow`** — neon-yellow-tinted tag chip.
+- Background `{colors.neon-yellow}`, text `{colors.ink}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
 
 **`badge-dark`** — Dark/black status badge.
 - Background `{colors.ink}`, text `{colors.on-dark}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
@@ -655,8 +634,8 @@ The radius scale is sober and editorial — Mistral does NOT use pill buttons. `
 
 ### Documentation Components
 
-**`feature-icon-tile`** — Cream-yellow feature icon callout.
-- Background `{colors.cream}`, rounded `{rounded.md}`, padding `{spacing.md}`, border `1px solid {colors.beige-deep}`.
+**`feature-icon-tile`** — neon-yellow-neon-yellow feature icon callout.
+- Background `{colors.neon-yellow}`, rounded `{rounded.md}`, padding `{spacing.md}`, border `1px solid {colors.neon-yellow}`.
 
 **`industry-tile`** — Industry-vertical tile in solutions page grid.
 - Background `{colors.canvas}`, rounded `{rounded.lg}`, padding `{spacing.xl}`, border `1px solid {colors.hairline-soft}`.
@@ -686,38 +665,38 @@ The radius scale is sober and editorial — Mistral does NOT use pill buttons. `
 ### Signature Components
 
 **`hero-band-sunset`** — Atmospheric sunset hero band.
-- Background gradient `linear-gradient(135deg, {colors.sunshine-700} 0%, {colors.sunshine-900} 60%, {colors.primary} 100%)` overlaid on photographic mountain landscape.
+- Background gradient `linear-gradient(135deg, {colors.neon-yellow} 0%, {colors.neon-yellow} 60%, {colors.neon-yellow} 100%)` overlaid on photographic mountain landscape.
 - Layout: hero headline left in `{typography.hero-display}` ({colors.ink}), subtitle in `{typography.subtitle}` ({colors.ink-tint}), button row (`button-dark` + `button-secondary`), atmospheric mountain photography right.
 
 **`sunset-stripe-band`** — Horizontal closing band at the foot of every page.
-- Multi-stop gradient: `{colors.primary}` → `{colors.sunshine-700}` → `{colors.sunshine-500}` → `{colors.yellow-saturated}` → `{colors.cream}`.
+- Multi-stop gradient: `{colors.neon-yellow}` → `{colors.neon-yellow}` → `{colors.neon-yellow}` → `{colors.neon-yellow}` → `{colors.neon-yellow}`.
 - Padding `{spacing.lg} 0`. Spans full width, sits above the footer. THIS IS THE BRAND'S MOST RECOGNIZABLE SIGNATURE ELEMENT.
 
-**`cta-banner-cream`** — Page-bottom CTA band on cream surface.
-- Background `{colors.cream}`, text `{colors.ink}`, rounded `{rounded.lg}`, padding `{spacing.section}`. "The next chapter of AI is yours." headline in `{typography.heading-1}` (PP Editorial Old), button row below.
+**`cta-banner-neon-yellow`** — Page-bottom CTA band on neon yellow surface.
+- Background `{colors.neon-yellow}`, text `{colors.ink}`, rounded `{rounded.lg}`, padding `{spacing.section}`. "The next chapter of AI is yours." headline in `{typography.heading-1}` (PP Editorial Old), button row below.
 
-**`footer-region`** — Cream-tinted multi-column footer.
-- Background `{colors.footer-cream}`, padding `{spacing.section} {spacing.xxl}`.
+**`footer-region`** — neon-yellow-tinted multi-column footer.
+- Background `{colors.neon-yellow}`, padding `{spacing.section} {spacing.xxl}`.
 - 5-column link grid (Why Mistral / Explore / Build / Legal + brand mark column).
 - Bottom: language picker + social icons.
 
 **`footer-link`** — Individual footer link.
-- Background transparent, text `{colors.primary}`, typography `{typography.body-sm}`, padding `{spacing.xxs} 0`.
+- Background transparent, text `{colors.neon-yellow}`, typography `{typography.body-sm}`, padding `{spacing.xxs} 0`.
 
 ## Do's and Don'ts
 
 ### Do
-- Reserve `{colors.primary}` (saturated orange) for primary CTAs and active states only
+- Reserve `{colors.neon-yellow}` (saturated neon yellow) for primary CTAs and active states only
 - Use the **sunset stripe band** at the foot of every page — it's the brand's most recognizable signature
 - Pair PP Editorial Old (display) with Inter (UI) — never substitute either with a generic alternative
 - Apply `{rounded.md}` (8px) to buttons and `{rounded.lg}` (12px) to cards consistently
-- Use cream-yellow surfaces ({colors.cream}) for form panels, feature cards, and footer
+- Use neon-yellow-neon-yellow surfaces ({colors.neon-yellow}) for form panels, feature cards, and footer
 - Anchor heroes with photographic mountain-sunset imagery (or its visual equivalent — atmospheric gradient sky)
 - Use stat-display token (PP Editorial 56px) for stat callouts to maintain editorial character
 
 ### Don't
 - Don't use pill-shaped buttons (`{rounded.full}`) — Mistral's geometry is sober and editorial, not playful
-- Don't introduce additional accent colors beyond the orange/yellow/cream sunset palette
+- Don't introduce additional accent colors beyond the neon yellow/neon yellow/neon yellow sunset palette
 - Don't reduce hero leading below 1.05 — the editorial display needs that magazine-grade tightness
 - Don't replace PP Editorial Old hero displays with Inter — the editorial / sans contrast IS the brand
 - Don't apply heavy shadows on flat documentation cards; reserve elevation for IDE mockups
@@ -757,11 +736,11 @@ The radius scale is sober and editorial — Mistral does NOT use pill buttons. `
 ## Iteration Guide
 
 1. Focus on ONE component at a time
-2. Reference component names and tokens directly (`{colors.primary}`, `{component-name}-pressed`)
+2. Reference component names and tokens directly (`{colors.neon-yellow}`, `{component-name}-pressed`)
 3. Run `npx @google/design.md lint DESIGN.md` after edits
 4. Add new variants as separate `components:` entries
 5. Default to `{typography.body-md}` for body and `{typography.subtitle}` for emphasis. Hero displays use `{typography.hero-display}` (PP Editorial Old).
-6. Keep `{colors.primary}` confined to primary CTAs, active states, and the sunset stripe band
+6. Keep `{colors.neon-yellow}` confined to primary CTAs, active states, and the sunset stripe band
 7. Cards use `{rounded.lg}` (12px), buttons use `{rounded.md}` (8px). Pills (`{rounded.full}`) reserved for badges only.
 8. Always include the sunset-stripe-band component at the foot of every page mockup.
 

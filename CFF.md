@@ -429,7 +429,7 @@
 - รัน `npm run build` ใน `frontend/` แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
 
 ## 2026-05-29 | fix | ทำหมายเลขเป้าหมายใน CFF LIST ให้เด่นกว่ารายละเอียด
-- ปรับ `.hub-mission-id` ของ Hub `CFF LIST` ให้ใช้ขนาด `15px`, น้ำหนัก `950`, สี lime/yellow และ text glow เพื่อให้เด่นกว่า `DESC | WO | METHOD`
+- ปรับ `.hub-mission-id` ของ Hub `CFF LIST` ให้ใช้ขนาด `15px`, น้ำหนัก `950`, สี lime/neon yellow และ text glow เพื่อให้เด่นกว่า `DESC | WO | METHOD`
 - เพิ่ม style hover/active เฉพาะหมายเลขเป้าหมายให้ยังคง contrast สูงเมื่อ row ถูกเลือกหรือ hover
 - คง layout รายละเอียด 3 ช่องเท่ากันตาม requirement ก่อนหน้า
 - รัน `npm run build` ใน `frontend/` แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
@@ -449,7 +449,7 @@
 ## 2026-05-29 | fix | ปรับตัวย่อ WO และ Method ใน CFF Record
 - ปรับตัวย่อ `Warning Order` และ `Method` ใน Hub `CFF LIST` ให้ใช้ขนาด `12px` เช่นเดียวกับ Target Desc
 - เพิ่ม font weight และ text glow เพื่อให้อ่านง่ายขึ้นบนพื้นหลัง HUD
-- คงสี pairing เดิมแต่เพิ่ม contrast: `WO` ใช้ amber อ่อน และ `Method` ใช้ cyan อ่อน
+- คงสี pairing เดิมแต่เพิ่ม contrast: `WO` ใช้ neon yellow อ่อน และ `Method` ใช้ cyan อ่อน
 - รัน `npm run build` ใน `frontend/` แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
 
 ## 2026-05-29 | fix | ปรับ Target Desc เป็น 12px และเพิ่ม Contrast
@@ -501,7 +501,7 @@
 - ลด fixed height ของ Modal `IMMEDIATE SUPPRESSION` จาก `min(520px, 86vh)` เป็น `min(360px, 86vh)` เพื่อให้ fit กับ object มากขึ้นและยังคง shell ไม่ขยับตอนสลับ mode
 - คง scroll ภายใน `.cff-immediate-suppression-form` สำหรับกรณี content มากกว่าพื้นที่ fixed height
 - ขยาย Toggle `Grid / Polar / Shift from KNPT` ใน IS จาก `22px` เป็น `30px`, เพิ่ม padding/font เพื่อให้เห็นคำเต็มชัดขึ้น
-- เพิ่ม class สีแยกตาม method: `Grid` โทน cyan, `Polar` โทน amber, `Shift` โทน violet พร้อม hover/active highlight
+- เพิ่ม class สีแยกตาม method: `Grid` โทน cyan, `Polar` โทน neon yellow, `Shift` โทน violet พร้อม hover/active highlight
 - รัน `npm run build` ใน `frontend/` แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
 
 ## 2026-05-27 | fix | ปรับ Target Input ของ IS เป็น Toggle สลับคำ
@@ -646,7 +646,7 @@
 ## 2026-05-27 | fix | ปรับ Modal ยิงข่มให้กระชับและเน้น Glow
 - ปรับ Modal `CALL FOR FIRE` เมื่อเป็น `SUPPRESSION` หรือ `IMMEDIATE SUPPRESSION` ให้เปิดแบบ center compact แทนขนาดเต็ม 96vw/88vh
 - บังคับ input/select ใน short layout `ยิงข่ม` ให้มี height เท่ากันทุกช่อง และจัด alignment กลางเพื่อให้บรรทัดเดียวกันอ่านเป็น command line
-- เพิ่ม glow สี amber/gold ที่ช่อง `ยิงข่ม` ให้เด่นกว่าช่องอื่น แต่ยังอยู่ใน single surface เดิม
+- เพิ่ม glow สี neon yellow/neon yellow ที่ช่อง `ยิงข่ม` ให้เด่นกว่าช่องอื่น แต่ยังอยู่ใน single surface เดิม
 - ลด padding/gap ของ short layout และ readout เพื่อให้ modal กระชับขึ้น
 - รัน `npm run build` ใน `frontend/` แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
 
@@ -691,7 +691,7 @@
 - ปุ่ม `จบภารกิจ` จะ append draft row ประเภท `จบภารกิจ` โดยใช้ `กระสุน/ชนวน` จาก record ล่าสุด, ตั้ง `shotsCount = 0`, และยังต้องกดปุ่ม `✓` ของ row เพื่อบันทึกตาม flow เดิม
 - เพิ่ม manual explosion plot บน Crosshair: คลิกซ้ายเพิ่มจุดระเบิด, คลิกขวาลบจุดระเบิด manual ที่ใกล้ cursor ที่สุด โดยไม่ลบ plot จาก record การยิง
 - เก็บจุดระเบิดไว้ใน `currentRegistrationMission.cff.explosionPlots` เป็น JSON รูปแบบ `id/lateralMil/rangeMil/createdAt` และบันทึกผ่าน `PUT /missions/:id/cff` โดยไม่เปลี่ยน backend schema
-- เพิ่ม marker จุดระเบิดสีส้ม/แดงพร้อม label `X1`, `X2`, ... และ tooltip ระบุ `ทางระยะ/ทางทิศ`; จุด manual มีส่วนร่วมกับ dynamic lateral scale ของ Crosshair
+- เพิ่ม marker จุดระเบิดเหลืองนีออน/แดงพร้อม label `X1`, `X2`, ... และ tooltip ระบุ `ทางระยะ/ทางทิศ`; จุด manual มีส่วนร่วมกับ dynamic lateral scale ของ Crosshair
 - รัน `npm run build` ใน `frontend/` แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
 
 ## 2026-05-26 | content | สร้าง firingsheet.md เป็น rule hub
@@ -728,7 +728,7 @@
 - แก้ Hub `CFF LIST` ใน `frontend/src/components/dashboard/HubSurface.jsx` ให้แต่ละ record คงเลข/label เป้าหมายฝั่งซ้าย และแสดงฝั่งขวาเป็น `DESC | Warning Order | Method`
 - เพิ่ม formatter คำย่อ Warning Order: `ADJUST FIRE = AF`, `FIRE FOR EFFECT = FFE`, `SUPPRESSION = SUP`, `IMMEDIATE SUPPRESSION = IS`, `IMMEDIATE SMOKE = ISMK`, `FINAL PROTECTIVE FIRES = FPF`
 - ปรับ Location Method ให้ย่อเป็น `GRD`, `POL`, `SHFT` ตาม field `cff.locMethod`
-- เพิ่ม CSS ใน `frontend/src/index.css` ให้ฝั่งขวาเป็น grid คงที่ `DESC / WO / METHOD` พร้อมพื้นที่เผื่อ separator เพื่อให้ `|` ตรงกันทุก record และให้ separator แรกเป็น amber/gold, separator สองเป็น cyan/blue
+- เพิ่ม CSS ใน `frontend/src/index.css` ให้ฝั่งขวาเป็น grid คงที่ `DESC / WO / METHOD` พร้อมพื้นที่เผื่อ separator เพื่อให้ `|` ตรงกันทุก record และให้ separator แรกเป็น neon yellow/neon yellow, separator สองเป็น cyan/blue
 - คุมข้อความยาวด้วย ellipsis เพื่อไม่ให้ row ล้นหรือดันตำแหน่ง separator
 - รัน `npm run build` ใน `frontend/` แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
 
@@ -767,7 +767,7 @@
 - เมื่อเปลี่ยนชนิด `กระสุน` หรือ `ชนวน` ให้ถือว่าเริ่ม phase การนับใหม่: `Cell 001` ยังยึดนัดที่ผ่านมาและใช้สีคู่กับ `Cell 006` เดิมของ Record ก่อนหน้า แต่ `Cell 006` ของ Record ใหม่ให้แสดงเท่ากับ `Cell 003` ของ Record นั้น เช่น ยิงใหม่ 1 นัดให้แสดง `1`
 - Record ถัดไปที่ใช้ `กระสุน` และ `ชนวน` เดียวกับ phase ใหม่ให้วนกลับไปใช้สูตรปกติอีกครั้ง
 - `ประเภทการยิง` ไม่ใช่ตัวเริ่ม phase ใหม่; `บันทึกหลักฐานกะกำหนด` ใช้หลักเดียวกันกับ Record อื่น โดย reset เฉพาะเมื่อเปลี่ยน `กระสุน` หรือ `ชนวน`
-- สีหลักของเลขนัดยังจับคู่กับ `ชนวน`: `ช.ไว` ใช้คู่สีเขียว/lime และ `ช.เวลา` ใช้คู่สี amber/orange; การเปลี่ยนกระสุนมีผลต่อการนับ phase แต่ไม่เพิ่ม palette สีใหม่
+- สีหลักของเลขนัดยังจับคู่กับ `ชนวน`: `ช.ไว` ใช้คู่สีเขียว/lime และ `ช.เวลา` ใช้คู่สี neon yellow/neon yellow; การเปลี่ยนกระสุนมีผลต่อการนับ phase แต่ไม่เพิ่ม palette สีใหม่
 
 ## Rule | การนับกระสุนใน CFF / Fire Order
 - Canonical rule สำหรับ Firing Sheet display, Cell 120, และเส้นใต้ `จำนวน/ชนิด` อยู่ที่ root `firingsheet.md`; ammo identity/count อยู่ที่ root `Ammocount.md`
@@ -802,7 +802,7 @@
 - รัน `npm run build` หลังเพิ่มเส้นตารางแล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
 - เพิ่มการวาดเส้นตารางแบบ grid overlay ใน wrapper ของ Adjust Fire Record พร้อมเพิ่ม contrast ของ border ทุก cell และเส้นกรอบ table เพื่อให้เห็นเส้นตารางชัดกว่าเดิม
 - รัน `npm run build` หลังเพิ่ม grid overlay แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
-- ปรับเส้นตาราง Adjust Fire Record ใหม่ให้เรียบขึ้น โดยลด grid overlay แข็ง ๆ เป็น border โทน olive/gold ที่บางและสม่ำเสมอ พร้อม row striping อ่อน ๆ
+- ปรับเส้นตาราง Adjust Fire Record ใหม่ให้เรียบขึ้น โดยลด grid overlay แข็ง ๆ เป็น border โทน olive/neon yellow ที่บางและสม่ำเสมอ พร้อม row striping อ่อน ๆ
 - ลดความสูง cell ประมาณครึ่งหนึ่งด้วยการลด padding และบีบความสูง inner controls (`h-7/h-8/h-9`) เฉพาะในตาราง Adjust Fire Record
 - ยกเลิกการบังคับขนาดตัวอักษรใน modal/table โดยถอด font-size override และ `!important` ที่เคยครอบ `adjust-fire-readable`
 - รัน `npm run build` หลังปรับเส้นตาราง/ความสูง cell/ยกเลิก font override แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
@@ -825,7 +825,7 @@
 - เพิ่ม global formatter `formatFuzeLabel()` ใน `frontend/src/utils/military.js` เพื่อแสดงชนวน `Q/QUICK` เป็น `ช.ไว` และ `TI/TIME` เป็น `ช.เวลา` โดยยังคงค่า internal เดิมไว้สำหรับ computation/backend
 - ปรับ dropdown/display หลักที่เกี่ยวกับชนวนใน CFF, Fire Order, Fire Command, Computation, Hub, Safety, Firing Chart, Firing Sheet, Mission Context, Met Correction และ Special Correction ให้ใช้ label ใหม่
 - รัน `npm run build` หลังแก้ global ชนวนแล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
-- ปรับสีตัวหนังสือใน Modal `บันทึกผลการยิง` ให้ contrast สูงขึ้น และเพิ่ม color pairing ให้ column ที่สัมพันธ์กัน: `ทางระยะ/แก้ทางระยะ` ใช้ amber, `ทางทิศ/แก้ทางทิศ` ใช้ cyan, `สูงกระสุนแตก/แก้ตำบลกระสุน` ใช้ violet รวมถึง readout ของ Cross Hair ให้ใช้คู่สีเดียวกัน
+- ปรับสีตัวหนังสือใน Modal `บันทึกผลการยิง` ให้ contrast สูงขึ้น และเพิ่ม color pairing ให้ column ที่สัมพันธ์กัน: `ทางระยะ/แก้ทางระยะ` ใช้ neon yellow, `ทางทิศ/แก้ทางทิศ` ใช้ cyan, `สูงกระสุนแตก/แก้ตำบลกระสุน` ใช้ violet รวมถึง readout ของ Cross Hair ให้ใช้คู่สีเดียวกัน
 - รัน `npm run build` หลังปรับ color pairing แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
 - เพิ่มประเภทการยิง `บันทึกหลักฐานกะกำหนด` ใน Adjust Fire Record ทั้ง saved row และ draft row พร้อมปุ่ม Edit สีเขียวนีออนเพื่อเปิด Modal `บันทึกหลักฐานกะกำหนด`
 - เพิ่ม Modal `บันทึกหลักฐานกะกำหนด` แบบ calculator ชั่วคราว ไม่ persist ลง backend โดยมี Underline Toggle `ช.ไว/ช.เวลา`; `ช.ไว` มี panel ทางระยะ (+/- และ 0/10/20) และ panel ทางทิศที่ดึง record ผลการตรวจทางทิศมาเลือกได้ไม่เกิน 4 นัด
@@ -864,7 +864,7 @@
 - เพิ่ม helper คำนวณ `นัดที่` แบบ phase counter ตามชนวนใน Modal `บันทึกผลการยิง` โดย normalize `Q/QUICK` เป็น `ช.ไว` และ `TIME/TI` เป็น `ช.เวลา`
 - ปรับคอลัมน์ซ้าย `นัดที่`, label เปิด Modal `บันทึกหลักฐานกะกำหนด`, record list ใน Modal ย่อย และ plot บน Crosshair ให้ใช้เลข phase-aware เดียวกัน
 - คงคอลัมน์ขวา `นัด` ให้ใช้ `_cffCumulative` เดิม ไม่ reset ตามชนวน เพื่อรักษาความหมาย cumulative รวมของภารกิจ
-- เพิ่ม color pairing เฉพาะคอลัมน์ `นัดที่` กับ `ชนวน`: `ช.ไว` ใช้ lime/green และ `ช.เวลา` ใช้ amber/orange พร้อม background/border accent แบบไม่เพิ่มความสูง cell
+- เพิ่ม color pairing เฉพาะคอลัมน์ `นัดที่` กับ `ชนวน`: `ช.ไว` ใช้ lime/green และ `ช.เวลา` ใช้ neon yellow/neon yellow พร้อม background/border accent แบบไม่เพิ่มความสูง cell
 - รัน `npm run build` หลังปรับ Fuze-Based `นัดที่` color pairing และ phase counter แล้ว build ผ่าน; Vite ยังมี warning เรื่อง chunk ใหญ่กว่า 500 kB
 - ปรับ row ประเภท `บันทึกหลักฐานกะกำหนด` ให้คอลัมน์ซ้าย `นัดที่` ว่าง และไม่บวกเข้า phase counter ของ `นัดที่`
 - ปรับคอลัมน์ขวา `นัด` ของ row `บันทึกหลักฐานกะกำหนด` ให้แสดง `1` แทน cumulative เดิม และไม่บวกจำนวนยิงเข้า `_cffCumulative` ของ record ถัดไป

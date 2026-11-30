@@ -55,13 +55,18 @@ import { useCffAlertSurface } from '../../context/CffAlertSurfaceContext';
 import { activateFiringPointWithSafety } from '../../utils/firingPointActivation';
 import { applyDualEntityActivation, resolveEntityActivationContext } from '../../utils/entityActivation';
 import LazyZDiagram from '../ComputationPanel/LazyZDiagram';
+import ComputationPanel from '../ComputationPanel/ComputationPanel';
 import FiringChart from '../FiringChart/FiringChart';
 import M17AdjustFiringPanel from '../M17/M17AdjustFiringPanel';
 import M17Board from '../M17/M17PlottingBoard';
 import SpecialCorrectionPanel from '../SpecialCorrection/SpecialCorrectionPanel';
 import UnitDetailManager from '../CFF/UnitDetailManager';
 import FiringUnitManager from '../CFF/FiringUnitManager';
-import { buildSpecialCorrectionSummary, isSpecialFiringPointStale } from '../SpecialCorrection/savedBatch';
+import {
+  buildSpecialCorrectionSummary,
+  buildSpecialCorrectionSummaryFromDedicatedBatch,
+  isSpecialFiringPointStale,
+} from '../SpecialCorrection/savedBatch';
 import DtgText from '../common/DtgText';
 import Modal, { useModalSurface } from '../common/Modal';
 import './HubSummaryModal.css';
@@ -93,6 +98,11 @@ import {
 import { shouldShowNewCffAttention } from '../../utils/cffAttention';
 import { resolveDualSelectedMissionIds } from '../../utils/dualMissionSelection';
 import {
+  buildDualWorkspaceSnapshot,
+  normalizeDualFocusedSide,
+  normalizeDualWorkspaceSide,
+} from '../../utils/dualWorkspaceState';
+import {
   firingUnitsForStationScope,
   hubFiringUnitScope,
   includesFiringUnit,
@@ -102,7 +112,25 @@ import MassFireOrderPanel from '../FireOrder/MassFireOrderPanel';
 import { hierarchyDescendantIds } from '../../utils/fdcHierarchy';
 import { captureComputationSnapshot, massFireWorkspaceFingerprint } from '../../utils/computationSnapshot';
 import { createRefreshQueue } from '../../utils/refreshQueue';
-import { gunlineStatusEventMatchesContext } from '../../utils/gunlineStatusRefresh';
+import {
+  buildWaitingGunlineRows,
+  getGunlineReadyGatePresentation,
+  gunlineStatusEventMatchesContext,
+  hasCompleteGunlineStatusContext,
+  isGunlineStatusContextRequiredError,
+} from '../../utils/gunlineStatusRefresh';
+import { withScopedMissionRounds } from '../../utils/missionRoundContext';
+import {
+  buildDualLinearAimpoints,
+  dualSpecialContextKey,
+  getDualSpecialReadiness,
+  resolveDualSpecialFormationOrder,
+} from '../../utils/dualSpecialCorrection';
+import { convertFrameOffset } from '../../utils/specialCorrectionPlotting';
+import {
+  buildSpecialCorrectionFireDataSnapshot,
+  issuedSpecialCorrectionEnabled,
+} from '../../utils/specialCorrectionFireData';
 
 const STATUS_LABEL = {
   PENDING: 'PENDING',
@@ -140,106 +168,6 @@ function hubNumberOrNull(value) {
 
 function hubFirstPresent(...values) {
   return values.find((value) => value !== '' && value != null);
-}
-
-function parseHubDirectionalCorrection(value) {
-  if (value == null || value === '') return null;
-  if (Number.isFinite(Number(value))) return Number(value);
-  const text = String(value).trim();
-  const match = text.match(/-?\d+(?:\.\d+)?/);
-  if (!match) return null;
-  const magnitude = Math.abs(Number(match[0]));
-  if (!Number.isFinite(magnitude)) return null;
-  if (/^(R|RIGHT|ขวา)\b/i.test(text)) return -magnitude;
-  if (/^(L|LEFT|ซ้าย)\b/i.test(text)) return magnitude;
-  return text.includes('-') ? -magnitude : magnitude;
-}
-
-function getHubSpecialReportValue(report = {}, keys = []) {
-  for (const key of keys) {
-    const item = report?.[key];
-    if (item == null) continue;
-    const raw = typeof item === 'object'
-      ? hubFirstPresent(item.value, item.total, item.correction, item.display, item.label)
-      : item;
-    const parsed = parseHubDirectionalCorrection(raw);
-    if (parsed != null) return parsed;
-  }
-  return null;
-}
-
-function getHubSpecialChartDeflection(row = {}, finalData = {}) {
-  return hubNumberOrNull(hubFirstPresent(
-    finalData.chartDeflection,
-    row?.result?.metadata?.specialCorrection?.gunDirectionToAimpoint?.deflection,
-    row?.result?.metadata?.subsequentMeta?.specialCorrection?.gunDirectionToAimpoint?.deflection,
-    row?.record?.computeMeta?.specialCorrection?.gunDirectionToAimpoint?.deflection,
-    row?.record?.computeMeta?.specialCorrection?.finalData?.chartDeflection,
-  ));
-}
-
-function buildSpecialCorrectionFireDataSnapshot({
-  summary,
-  appliedCorrection,
-  activeMission,
-  firingUnit,
-  computationSnapshot,
-} = {}) {
-  const rows = Array.isArray(summary?.rows) ? summary.rows : [];
-  if (!rows.length) return null;
-  const sortedRows = [...rows]
-    .filter((row) => Number.isFinite(Number(row?.gun)))
-    .sort((a, b) => Number(a.gun) - Number(b.gun));
-  if (!sortedRows.length) return null;
-
-  const setupShell = hubFirstPresent(
-    computationSnapshot?.controls?.shell,
-    activeMission?.fireOrder?.projectileEffect,
-    activeMission?.cff?.projectile,
-  );
-  const setupFuze = hubFirstPresent(
-    computationSnapshot?.controls?.fuze,
-    activeMission?.fireOrder?.fuzeEffect,
-    activeMission?.cff?.fuze,
-  );
-  const sopPrimaryGun = hubNumberOrNull(
-    firingUnit?.sop?.primaryGun
-    ?? firingUnit?.sop?.primaryGunNumber
-    ?? firingUnit?.primaryGun
-    ?? firingUnit?.primaryGunNumber
-  );
-  const primaryRow = sortedRows.find((row) => row?.isPrimaryGun)
-    || (sopPrimaryGun == null ? null : sortedRows.find((row) => Number(row.gun) === sopPrimaryGun))
-    || sortedRows[0];
-  const primaryGunNumber = Number(primaryRow?.gun) || Number(sortedRows[0]?.gun) || 1;
-
-  return {
-    batchId: summary?.batchId || summary?.id || appliedCorrection?.batchId || '',
-    sourceMode: summary?.correctionPolicy?.sourceMode || summary?.sourceMode || appliedCorrection?.sourceMode || '',
-    sourceKey: summary?.sourceKey || appliedCorrection?.sourceKey || '',
-    specialMode: summary?.mode || summary?.specialMode || appliedCorrection?.specialMode || '',
-    primaryGunNumber,
-    rows: sortedRows.map((row) => {
-      const finalData = row?.finalData || row?.result?.finalData || {};
-      const totals = row?.totalCorrections || row?.result?.totalCorrections || {};
-      return {
-        gun: Number(row.gun),
-        range: hubNumberOrNull(hubFirstPresent(finalData.range, finalData.entryRange, finalData.adjustedRange)),
-        site: hubNumberOrNull(hubFirstPresent(finalData.site, finalData.totalSite, finalData.siteData?.site)),
-        elevation: hubNumberOrNull(finalData.elevation),
-        deflection: hubNumberOrNull(hubFirstPresent(finalData.deflection, finalData.deflectionToFire)),
-        chartDeflection: getHubSpecialChartDeflection(row, finalData),
-        totalDfCorrection: hubNumberOrNull(hubFirstPresent(
-          finalData.totalDeflectionCorrection,
-          finalData.directionCorrectionToFire,
-          getHubSpecialReportValue(totals, ['totDfCorr', 'totalDfCorr', 'totalDeflectionCorrection']),
-        )),
-        qe: hubNumberOrNull(finalData.qe),
-        shell: hubFirstPresent(finalData.shell, row?.shell, setupShell),
-        fuze: hubFirstPresent(finalData.fuze, row?.fuze, setupFuze),
-      };
-    }),
-  };
 }
 
 function getFireOrderSpecialCorrectionFireData(fireOrder) {
@@ -727,7 +655,7 @@ function HubChargeSelect({ value, onChange, options = [], disabled = false, clas
     <>
       <button
         type="button"
-        className={`hub-compute-select-wrap hub-charge-select ${disabled ? 'is-locked' : ''} ${className}`.trim()}
+        className={`hub-compute-select-wrap hub-charge-select ${selected ? 'fdc-charge-selected' : ''} ${disabled ? 'is-locked' : ''} ${className}`.trim()}
         onClick={() => {
           if (!disabled) setOpen(true);
         }}
@@ -828,16 +756,17 @@ function CorrectionOptionGroups({ controls }) {
   );
 }
 
-function HubSpecialToggle({ enabled, onChange, disabled = false }) {
+function HubSpecialToggle({ enabled, onChange, disabled = false, compact = false, title = '' }) {
   return (
     <button
       type="button"
-      className={`hub-special-toggle ${enabled ? 'is-on' : ''} ${disabled ? 'is-locked' : ''}`}
+      className={`hub-special-toggle ${enabled ? 'is-on' : 'is-off'} ${disabled ? 'is-locked' : ''}`}
       onClick={() => onChange?.(!enabled)}
       disabled={disabled}
       aria-pressed={enabled}
+      title={disabled ? (title || 'Special Correction ยังไม่พร้อม') : title || undefined}
     >
-      <span>Special Correction</span>
+      <span>{compact ? 'ตัวแก้พิเศษ' : 'Special Correction'}</span>
       <strong>{enabled ? 'ON' : 'OFF'}</strong>
     </button>
   );
@@ -889,17 +818,14 @@ function PrimarySpecialGunStrip({
           const finalData = row.finalData || {};
           return (
             <div key={row.gun} className="hub-special-gun-cardless-col is-applied">
-              <div className="hub-special-applied-head">
-                <strong className="hub-special-applied-id">#{row.gun}</strong>
-                <span className="hub-special-applied-title">To Fire</span>
-              </div>
+              <strong className="hub-special-applied-id">#{row.gun}</strong>
               <div className="hub-special-applied-values">
                 <span className="hub-special-applied-value">
-                  <em>DF</em>
+                  <em>ท.</em>
                   <strong className="hub-num-df">{valueOrDash(finalData.deflection ?? finalData.deflectionToFire)}</strong>
                 </span>
                 <span className="hub-special-applied-value">
-                  <em>QE</em>
+                  <em>ย.</em>
                   <strong className="hub-num-range">{valueOrDash(finalData.qe)}</strong>
                 </span>
               </div>
@@ -1717,6 +1643,9 @@ function MissionQueueSection({
   attentionFireStations = [],
   attentionHierarchyEdges = [],
   attentionFireStationId,
+  pairedMissionCueId = '',
+  pairedMissionCueLabel = '',
+  pairedMissionMismatch = false,
 }) {
   const activeListMode = listMode === 'target' ? 'target' : 'cff';
   const isTargetListMode = activeListMode === 'target';
@@ -1791,6 +1720,12 @@ function MissionQueueSection({
           const isLinkedHighlight = !manualTarget && !isTargetListMode && highlightedMissionIds.has(String(mission?.id));
           const cff = mission?.cff || {};
           const missionId = manualTarget ? '' : String(mission?.id || '');
+          const isPairedMissionCue = Boolean(
+            !manualTarget
+            && !isTargetListMode
+            && missionId
+            && missionId === String(pairedMissionCueId || '')
+          );
           const positionId = manualTarget ? String(position?.id || '') : '';
           const entityKey = manualTarget ? `pos:${positionId}` : `tgt:${missionId}`;
           const targetVisible = !hiddenChartEntityIds.has(entityKey);
@@ -1819,7 +1754,7 @@ function MissionQueueSection({
           return (
             <div
               key={recordKey}
-              className={`hub-mission-row ${onOpenDetail ? 'has-detail-action' : ''} ${active ? 'active' : ''} ${isLinkedHighlight ? 'is-linked-fp' : ''} ${isNewCff ? 'is-new-cff' : ''} ${isTargetListMode ? 'is-target-list' : ''} ${manualTarget ? 'is-manual-target' : ''}`}
+              className={`hub-mission-row ${onOpenDetail ? 'has-detail-action' : ''} ${active ? 'active' : ''} ${isLinkedHighlight ? 'is-linked-fp' : ''} ${isNewCff ? 'is-new-cff' : ''} ${isPairedMissionCue ? 'is-dual-pair-cue' : ''} ${pairedMissionMismatch && isPairedMissionCue ? 'is-dual-pair-mismatch' : ''} ${isTargetListMode ? 'is-target-list' : ''} ${manualTarget ? 'is-manual-target' : ''}`}
               role="button"
               tabIndex={0}
               aria-current={active ? 'true' : undefined}
@@ -1868,6 +1803,11 @@ function MissionQueueSection({
                     {isNewCff && (
                       <span className="hub-new-cff-tag" title="CFF ใหม่ · รอออกคำสั่งยิง">
                         NEW CFF
+                      </span>
+                    )}
+                    {isPairedMissionCue && (
+                      <span className="hub-dual-cff-cue" title="CFF ที่ต้องเลือกให้ตรงกับอีก Panel">
+                        {pairedMissionCueLabel || 'MATCH CFF'}
                       </span>
                     )}
                   </span>
@@ -2431,6 +2371,8 @@ function PrimaryComputation({
   onOpenCompute,
   onOpenWorksheet,
   onOpenFireOrder,
+  onReissueFireOrder = null,
+  canReissueFireOrder = false,
   onDeleteFireOrder,
   deletingFireOrder,
   canCancelEndOfMission = false,
@@ -2443,6 +2385,8 @@ function PrimaryComputation({
   specialCorrectionAppliedSummary,
   specialCorrectionIssuedSummary,
   specialCorrectionWorkflow,
+  specialCorrectionToggleDisabled = false,
+  specialCorrectionToggleTitle = '',
   hasActiveFiringPoint = true,
   processingStateClass = '',
   isPrecisionRegistrationWorkflow = false,
@@ -2458,6 +2402,10 @@ function PrimaryComputation({
   const [registrationWorkflow, setRegistrationWorkflow] = useState('');
   const [savingRegistrationWorkflow, setSavingRegistrationWorkflow] = useState(false);
   const hasFireOrder = Boolean(activeMission?.fireOrder);
+  const issuedSpecialCorrectionActive = issuedSpecialCorrectionEnabled(activeMission?.fireOrder);
+  const displaySpecialCorrectionEnabled = hasFireOrder
+    ? issuedSpecialCorrectionActive
+    : specialCorrectionEnabled;
   const issuedValues = activeMission?.fireOrder?.computationSnapshot?.values || null;
   const issuedPolicy = activeMission?.fireOrder?.computationSnapshot?.activeCorrectionPolicy || null;
   const displayValues = hasFireOrder && issuedValues ? issuedValues : values;
@@ -2472,14 +2420,16 @@ function PrimaryComputation({
   const isM17AdjustFirePrimary = Boolean(displayValues.isM17AdjustFirePrimary || activeAdjustFireMethod === ADJUST_FIRE_METHOD_M17);
   const chargeRequired = !hasFireOrder && !controls.selectedTableKey;
   const metCorrectionRequired = !isM17AdjustFirePrimary && isMetCorrectionMode && !model.selectedMetCorrection;
-  const issuedSpecialRows = Array.isArray(specialCorrectionIssuedSummary?.rows) ? specialCorrectionIssuedSummary.rows : [];
+  const resolvedIssuedSpecialSummary = specialCorrectionIssuedSummary
+    || buildIssuedSpecialCorrectionSummary(activeMission?.fireOrder);
+  const issuedSpecialRows = Array.isArray(resolvedIssuedSpecialSummary?.rows) ? resolvedIssuedSpecialSummary.rows : [];
   const issuedSpecialMissing = Boolean(
     hasFireOrder
-    && specialCorrectionEnabled
-    && (!specialCorrectionIssuedSummary || specialCorrectionIssuedSummary.missing)
+    && displaySpecialCorrectionEnabled
+    && (!resolvedIssuedSpecialSummary || resolvedIssuedSpecialSummary.missing)
   );
   const effectiveSpecialAppliedSummary = hasFireOrder
-    ? (issuedSpecialRows.length ? specialCorrectionIssuedSummary : null)
+    ? (issuedSpecialRows.length ? resolvedIssuedSpecialSummary : null)
     : specialCorrectionAppliedSummary;
   const appliedSpecialRows = Array.isArray(effectiveSpecialAppliedSummary?.rows) ? effectiveSpecialAppliedSummary.rows : [];
   const selectedSpecialBatchId = String(
@@ -2544,7 +2494,7 @@ function PrimaryComputation({
   const selectedCorrectionRecord = controls.correctionOptions?.registration?.find((item) => (
     String(item.id) === String(controls.selectedRegistrationCorrectionId || '')
   ));
-  const correctionReadOnlyLabel = specialCorrectionEnabled
+  const correctionReadOnlyLabel = displaySpecialCorrectionEnabled
     ? 'SPECIAL CORRECTION'
     : !correctionSelectValue
       ? 'ไม่ใช้ตัวแก้'
@@ -2704,7 +2654,7 @@ function PrimaryComputation({
     <HubPanel
       title="PRIMARY COMPUTATION"
       icon={Crosshair}
-      className={`hub-primary-computation-panel ${processingStateClass}`}
+      className={`hub-primary-computation-panel ${dualCompact ? 'is-dual-compact-panel' : ''} ${processingStateClass}`}
       headerAddon={precisionRegistrationHeaderControl}
       headerActions={primaryHeaderActions}
     >
@@ -2721,11 +2671,16 @@ function PrimaryComputation({
                   )}
                 />
               )}
-              <HubReadOnlyValue inline label="CHG" value={selectedChargeChoice ? formatChargeCanonicalLabel(selectedChargeChoice.charge, selectedChargeChoice.charge) : '—'} />
+              <HubReadOnlyValue
+                inline
+                label="CHG"
+                value={selectedChargeChoice ? formatChargeCanonicalLabel(selectedChargeChoice.charge, selectedChargeChoice.charge) : '—'}
+                className={selectedChargeChoice ? 'fdc-charge-selected' : ''}
+              />
               <HubReadOnlyValue inline label="" value={controls.selectedCurve === '1' ? 'มุมยิงใหญ่' : 'มุมยิงเล็ก'} />
               <HubReadOnlyValue inline label="" value={formatProjectileLabel(controls.selectedShell, { field: 'thai', includeEnglish: true })} />
               <HubReadOnlyValue inline label="" value={formatFuzeLabel(controls.selectedFuze)} />
-              <HubReadOnlyValue inline label="ตัวแก้พิเศษ" value={specialCorrectionEnabled ? 'On' : 'Off'} />
+              <HubReadOnlyValue inline label="ตัวแก้พิเศษ" value={displaySpecialCorrectionEnabled ? 'On' : 'Off'} />
             </>
           ) : (
             <>
@@ -2759,15 +2714,17 @@ function PrimaryComputation({
                 {controls.fuzeTypes.map((item) => <option key={item} value={item}>{formatFuzeLabel(item)}</option>)}
               </HubComputeSelect>
               <HubSpecialToggle
-                enabled={specialCorrectionEnabled}
+                enabled={displaySpecialCorrectionEnabled}
                 onChange={onSpecialCorrectionToggle}
-                disabled={computationControlDisabled}
+                disabled={computationControlDisabled || specialCorrectionToggleDisabled}
+                compact={dualCompact}
+                title={specialCorrectionToggleTitle || undefined}
               />
             </>
           )}
         </div>
 
-        <div className={`hub-compute-line hub-compute-correction ${readOnly ? 'is-mirror-readonly' : ''}`}>
+        <div className={`hub-compute-line hub-compute-correction ${readOnly ? 'is-mirror-readonly' : ''} ${displaySpecialCorrectionEnabled ? 'is-special-correction' : ''}`}>
           {readOnly ? (
             <>
               <HubReadOnlyValue
@@ -2778,7 +2735,7 @@ function PrimaryComputation({
               />
               <MirrorCorrectionFactorReadout policy={displayPolicy} />
             </>
-          ) : specialCorrectionEnabled ? (
+          ) : displaySpecialCorrectionEnabled ? (
             <PrimarySpecialGunStrip
               workflow={specialCorrectionWorkflow}
               summary={specialCorrectionSummary}
@@ -2821,25 +2778,25 @@ function PrimaryComputation({
         <div className="hub-compute-line hub-compute-chips">
           {readOnly ? (
             <>
-              <HubChip label="CHT RANGE" value={displayValues.expressedChartRange == null ? '—' : `${displayValues.expressedChartRange} m`} />
-              <HubChip label={entryRangeLabel} value={entryRangeValue == null ? '—' : `${entryRangeValue} m`} tone={entryRangeUsesCht ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled} />
-              <HubChip label="TI" value={displayValues.adjustedFuzeSetting == null ? '—' : displayValues.adjustedFuzeSetting} tone={displayValues.usesTimeFuze ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled && displayValues.usesTimeFuze} />
+              <HubChip label={dualCompact ? 'ระยะเรขา' : 'CHT RANGE'} value={displayValues.expressedChartRange == null ? '—' : `${displayValues.expressedChartRange} m`} />
+              <HubChip label={dualCompact ? 'ระยะเปิดตาราง' : entryRangeLabel} value={entryRangeValue == null ? '—' : `${entryRangeValue} m`} tone={entryRangeUsesCht ? 'text-fdc-neon-yellow' : ''} glow={firingDataGlowEnabled} />
+              <HubChip label={dualCompact ? 'เวลาชนวน' : 'TI'} value={displayValues.adjustedFuzeSetting == null ? '—' : displayValues.adjustedFuzeSetting} tone={displayValues.usesTimeFuze ? 'text-fdc-neon-yellow' : ''} glow={firingDataGlowEnabled && displayValues.usesTimeFuze} />
               <HubChip label="เวลาแล่น" value={timeOfFlightDisplay} />
-              <HubChip label="CHT DF" value={displayValues.chartDeflection} />
-              <HubChip label={directionCorrectionLabel} value={directionCorrectionDisplayValue} glow={firingDataGlowEnabled} inactive={directionCorrectionInactive} />
-              <HubChip label="DEFL ที่ใช้ยิง" value={displayValues.deflectionToFire} glow={firingDataGlowEnabled} />
-              <HubChip label="QE" value={displayValues.qe} tone="text-fdc-lime" glow={firingDataGlowEnabled} />
+              <HubChip label={dualCompact ? 'มุมทิศเรขา' : 'CHT DF'} value={displayValues.chartDeflection} />
+              <HubChip label={dualCompact ? 'ตัวแก้มุมเยื้อง' : directionCorrectionLabel} value={directionCorrectionDisplayValue} glow={firingDataGlowEnabled} inactive={directionCorrectionInactive} />
+              <HubChip label={dualCompact ? 'ท.ที่ใช้ยิง' : 'DEFL ที่ใช้ยิง'} value={displayValues.deflectionToFire} glow={firingDataGlowEnabled} />
+              <HubChip label={dualCompact ? 'มุมยิง' : 'QE'} value={displayValues.qe} tone="text-fdc-lime" glow={firingDataGlowEnabled} />
             </>
           ) : (
             <>
-              <HubChip label="CHT RANGE" value={displayValues.expressedChartRange == null ? '—' : `${displayValues.expressedChartRange} m`} glow={chargeRequired} />
-              <HubChip label={entryRangeLabel} value={entryRangeValue == null ? '—' : `${entryRangeValue} m`} tone={entryRangeUsesCht ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled} />
-              <HubChip label="TI" value={displayValues.adjustedFuzeSetting == null ? '—' : displayValues.adjustedFuzeSetting} tone={displayValues.usesTimeFuze ? 'text-fdc-amber' : ''} glow={firingDataGlowEnabled && displayValues.usesTimeFuze} />
+              <HubChip label={dualCompact ? 'ระยะเรขา' : 'CHT RANGE'} value={displayValues.expressedChartRange == null ? '—' : `${displayValues.expressedChartRange} m`} glow={chargeRequired} />
+              <HubChip label={dualCompact ? 'ระยะเปิดตาราง' : entryRangeLabel} value={entryRangeValue == null ? '—' : `${entryRangeValue} m`} tone={entryRangeUsesCht ? 'text-fdc-neon-yellow' : ''} glow={firingDataGlowEnabled} />
+              <HubChip label={dualCompact ? 'เวลาชนวน' : 'TI'} value={displayValues.adjustedFuzeSetting == null ? '—' : displayValues.adjustedFuzeSetting} tone={displayValues.usesTimeFuze ? 'text-fdc-neon-yellow' : ''} glow={firingDataGlowEnabled && displayValues.usesTimeFuze} />
               {dualCompact && <HubChip label="เวลาแล่น" value={timeOfFlightDisplay} />}
-              <HubChip label="CHT DF" value={displayValues.chartDeflection} />
-              <HubChip label={directionCorrectionLabel} value={directionCorrectionDisplayValue} glow={firingDataGlowEnabled} inactive={directionCorrectionInactive} />
-              <HubChip label="DEFL ที่ใช้ยิง" value={displayValues.deflectionToFire} glow={firingDataGlowEnabled} />
-              <HubChip label="QE" value={displayValues.qe} tone="text-fdc-lime" glow={firingDataGlowEnabled} />
+              <HubChip label={dualCompact ? 'มุมทิศเรขา' : 'CHT DF'} value={displayValues.chartDeflection} />
+              <HubChip label={dualCompact ? 'ตัวแก้มุมเยื้อง' : directionCorrectionLabel} value={directionCorrectionDisplayValue} glow={firingDataGlowEnabled} inactive={directionCorrectionInactive} />
+              <HubChip label={dualCompact ? 'ท.ที่ใช้ยิง' : 'DEFL ที่ใช้ยิง'} value={displayValues.deflectionToFire} glow={firingDataGlowEnabled} />
+              <HubChip label={dualCompact ? 'มุมยิง' : 'QE'} value={displayValues.qe} tone="text-fdc-lime" glow={firingDataGlowEnabled} />
             </>
           )}
         </div>
@@ -2875,16 +2832,40 @@ function PrimaryComputation({
               <span>{dualCompact ? 'ดูแผ่นบันทึกการยิง' : 'Firing Sheet'}</span>
             </button>
           )}
-          <button
-            type="button"
-            className={`hub-primary-action-btn ${hasFireOrder ? 'hub-primary-action-danger' : 'hub-primary-action-fo'}`}
-            onClick={hasFireOrder ? onDeleteFireOrder : () => onOpenFireOrder?.(captureComputationSnapshot(model.issueSnapshot))}
-            disabled={readOnly || (hasFireOrder ? deletingFireOrder : fireOrderDisabled)}
-            title={hasFireOrder ? undefined : fireOrderDisabledTitle}
-          >
-            {hasFireOrder ? <Trash2 size={13} strokeWidth={2.1} /> : <Send size={13} strokeWidth={2.1} />}
-            <span>{hasFireOrder ? (deletingFireOrder ? 'กำลังลบ...' : 'Cancel') : 'Fire Order'}</span>
-          </button>
+          {hasFireOrder ? (
+            <div className="hub-primary-reissue-stack">
+              <button
+                type="button"
+                className="hub-primary-action-btn hub-primary-action-fo hub-primary-reissue-btn"
+                onClick={() => onReissueFireOrder?.(captureComputationSnapshot(model.issueSnapshot))}
+                disabled={readOnly || !canReissueFireOrder || !onReissueFireOrder}
+                title={canReissueFireOrder ? 'ออก Fire Order execution ถัดไป' : 'ต้องจบภารกิจของ Fire Order ปัจจุบันก่อน'}
+              >
+                <Send size={13} strokeWidth={2.1} />
+                <span>ออกคำสั่งยิงใหม่</span>
+              </button>
+              <button
+                type="button"
+                className="hub-primary-action-btn hub-primary-action-danger"
+                onClick={onDeleteFireOrder}
+                disabled={readOnly || deletingFireOrder}
+              >
+                <Trash2 size={13} strokeWidth={2.1} />
+                <span>{deletingFireOrder ? 'กำลังลบ...' : 'Cancel'}</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="hub-primary-action-btn hub-primary-action-fo"
+              onClick={() => onOpenFireOrder?.(captureComputationSnapshot(model.issueSnapshot))}
+              disabled={readOnly || fireOrderDisabled}
+              title={fireOrderDisabledTitle}
+            >
+              <Send size={13} strokeWidth={2.1} />
+              <span>Fire Order</span>
+            </button>
+          )}
             </>
           )}
         </div>
@@ -3019,7 +3000,7 @@ function MetCorrectionRows({ record, showPos = false }) {
           <div className="hub-correction-values">
             <HubMetric label="POS DF" value={fmtCorrectionTotal(pos.posDfCorr)} tone="text-cyan-300" />
             <HubMetric label="POS VE" value={fmtCorrectionTotal(pos.posVe)} tone="text-fdc-lime" />
-            <HubMetric label="POS FZ" value={fmtCorrectionTotal(pos.posFuzeCorr)} tone="text-fdc-amber" />
+            <HubMetric label="POS FZ" value={fmtCorrectionTotal(pos.posFuzeCorr)} tone="text-fdc-neon-yellow" />
           </div>
         </div>
       )}
@@ -3028,7 +3009,7 @@ function MetCorrectionRows({ record, showPos = false }) {
         <div className="hub-correction-values">
           <HubMetric label="RK" value={fmtCorrectionTotal(factors.rk)} tone="text-fdc-lime" />
           <HubMetric label="TK" value={fmtCorrectionTotal(factors.tk)} tone="text-cyan-300" />
-          <HubMetric label="DK" value={fmtCorrectionTotal(factors.dk)} tone="text-fdc-amber" />
+          <HubMetric label="DK" value={fmtCorrectionTotal(factors.dk)} tone="text-fdc-neon-yellow" />
         </div>
       </div>
     </div>
@@ -3911,7 +3892,7 @@ function HubSpecialChargeStrip({ workflow = {} }) {
     <div className={`hub-special-charge-strip is-${chargeState}`}>
       <span className="hub-special-charge-token">
         <em>PRIMARY</em>
-        <strong className="text-fdc-amber">{chargeCheck.primaryDisplay || 'CHG —'}</strong>
+        <strong className="text-fdc-neon-yellow">{chargeCheck.primaryDisplay || 'CHG —'}</strong>
       </span>
       {showSourceCharge && (
         <span className="hub-special-charge-token">
@@ -3935,6 +3916,7 @@ function HubSpecialCorrectionPanel({
   fireOrderIssued = false,
   onOpenFireData = null,
   onOpenRegLazyZ = null,
+  showActions = true,
 }) {
   const isLinear = (workflow.specialMode || summary?.mode) === 'linear';
   const isSpecialSheaf = (workflow.specialMode || summary?.mode) === 'specialSheaf';
@@ -4030,7 +4012,7 @@ function HubSpecialCorrectionPanel({
 
         {correctionSourceMode === 'registration' && (
           <section className="hub-special-flow-section">
-            <HubSpecialFlowTitle title="REG CORR" value={specialRegTitle} tone="text-fdc-amber" />
+            <HubSpecialFlowTitle title="REG CORR" value={specialRegTitle} tone="text-fdc-neon-yellow" />
             <div className="hub-special-concurrent-row">
               <div className="hub-special-concurrent-select-stack">
                 <HubSpecialSelect
@@ -4053,7 +4035,7 @@ function HubSpecialCorrectionPanel({
             <div className="hub-special-flow-metrics">
               <HubSpecialSmallMetric label="RK" value={regFactors.rk || '—'} tone="text-cyan-300" />
               <HubSpecialSmallMetric label="TK" value={regFactors.tk || '—'} tone="text-fdc-lime" />
-              <HubSpecialSmallMetric label="DK" value={regFactors.dk || '—'} tone="text-fdc-amber" />
+              <HubSpecialSmallMetric label="DK" value={regFactors.dk || '—'} tone="text-fdc-neon-yellow" />
             </div>
           </section>
         )}
@@ -4073,7 +4055,7 @@ function HubSpecialCorrectionPanel({
 
             {metCorrectionSubtype === 'metVE' ? (
               <section className="hub-special-flow-section">
-                <HubSpecialFlowTitle title="MET + VE" value={metVeTitle} tone="text-fdc-amber" />
+                <HubSpecialFlowTitle title="MET + VE" value={metVeTitle} tone="text-fdc-neon-yellow" />
                 <HubSpecialMetMessageSelect
                   value={workflow.metVeMetMsgId}
                   options={workflow.metOptions || []}
@@ -4124,7 +4106,7 @@ function HubSpecialCorrectionPanel({
                   <div className="hub-special-flow-metrics">
                     <HubSpecialSmallMetric label="POS DF" value={posCorr.posDf} tone="text-cyan-300" />
                     <HubSpecialSmallMetric label="POS VE" value={posCorr.posVe} tone="text-fdc-lime" />
-                    <HubSpecialSmallMetric label="POS FZ" value={posCorr.posFz} tone="text-fdc-amber" />
+                    <HubSpecialSmallMetric label="POS FZ" value={posCorr.posFz} tone="text-fdc-neon-yellow" />
                   </div>
                 </section>
 
@@ -4215,7 +4197,7 @@ function HubSpecialCorrectionPanel({
       ) : (
         <div className="hub-empty compact">ยังไม่มี Special Correction batch สำหรับ CFF นี้</div>
       )}
-      <div className="hub-special-footer is-split">
+      {showActions && <div className="hub-special-footer is-split">
         {applyLockedByFireOrder && (
           <div className="hub-special-apply-lock">{fireOrderLockMessage}</div>
         )}
@@ -4233,7 +4215,7 @@ function HubSpecialCorrectionPanel({
           <CheckCircle2 size={13} strokeWidth={2.1} />
           <span>{applyLockedByFireOrder ? 'Issued Fire Order' : applyBusy ? 'Applying...' : 'Apply'}</span>
         </button>
-      </div>
+      </div>}
       <Modal
         open={Boolean(metMessageDetailOpen && selectedSubMetMessage)}
         onClose={() => setMetMessageDetailOpen(false)}
@@ -4445,7 +4427,7 @@ function CorrectionPanel({
         {selectedRegistration && (
           <>
             <div className="hub-correction-meta">
-              <HubMetric label="TYPE" value="REGISTRATION" tone="text-fdc-amber" />
+              <HubMetric label="TYPE" value="REGISTRATION" tone="text-fdc-neon-yellow" />
               <HubMetric label="DATE" value={<DtgText value={registrationMeta.dtg || selectedRegistration.createdAt} />} />
               <HubMetric label="MISSION" value={source.targetNumber || selectedRegistration.sourceMissionId} />
             </div>
@@ -4536,7 +4518,7 @@ function FiringTableSummary({ selectedCharge, chargeCount, onOpenTable }) {
   return (
     <HubPanel title="FIRING TABLE REFERENCE" icon={Table2} onAction={onOpenTable}>
       <div className="hub-two-col">
-        <HubMetric label="SELECTED" value={selectedCharge ? `${selectedCharge.weaponType} / ${selectedCharge.charge}` : 'NO CHARGE'} tone="text-fdc-amber" />
+        <HubMetric label="SELECTED" value={selectedCharge ? `${selectedCharge.weaponType} / ${selectedCharge.charge}` : 'NO CHARGE'} tone="text-fdc-neon-yellow" />
         <HubMetric label="AVAILABLE" value={chargeCount} />
       </div>
       <div className="hub-empty compact">FULL TABLE OPENS IN FOCUS VIEW</div>
@@ -4665,8 +4647,10 @@ function GunlineStatusPanel({
   scenarioId,
   fireStationId = '',
   firingUnitId,
+  firingUnitGunCount = 0,
   firingPointId,
   missionId,
+  fireOrderIssued = false,
   socket,
   connectionState = '',
   userId = '',
@@ -4691,6 +4675,11 @@ function GunlineStatusPanel({
   const pairEndOfMission = typeof endOfMission === 'boolean'
     ? endOfMission
     : statusEndOfMission;
+  const waitingRows = useMemo(
+    () => buildWaitingGunlineRows(firingUnitGunCount),
+    [firingUnitGunCount],
+  );
+  const waitingForFireOrder = Boolean(firingUnitId && !fireOrderIssued);
   const simulationPreferenceKey = useMemo(() => buildGunlineSimulationPreferenceKey({
     userId,
     scenarioId,
@@ -4713,8 +4702,9 @@ function GunlineStatusPanel({
   }, [canSimulate, pairEndOfMission, readOnly, simulationPreferenceKey]);
 
   const loadStatus = useCallback(async () => {
-    if (!scenarioId || !firingUnitId) {
-      setRows([]);
+    const context = { scenarioId, missionId, firingUnitId, firingPointId };
+    if (!fireOrderIssued || !hasCompleteGunlineStatusContext(context)) {
+      setRows(firingUnitId ? waitingRows : []);
       setFireAction(null);
       setStatusEndOfMission(false);
       setError('');
@@ -4736,11 +4726,13 @@ function GunlineStatusPanel({
       setStatusEndOfMission(data?.endOfMission === true);
       setError('');
     } catch (err) {
-      setError(err.response?.data?.error || 'LOAD FAILED');
+      setError(isGunlineStatusContextRequiredError(err)
+        ? ''
+        : err.response?.data?.error || 'LOAD FAILED');
     } finally {
       setLoading(false);
     }
-  }, [scenarioId, fireStationId, firingUnitId, firingPointId, missionId, simulationSurface]);
+  }, [scenarioId, fireStationId, fireOrderIssued, firingUnitId, firingPointId, missionId, simulationSurface, waitingRows]);
 
   useEffect(() => {
     const queue = createRefreshQueue(() => loadStatus(), { batchMs: 80 });
@@ -4914,16 +4906,14 @@ function GunlineStatusPanel({
     || loading
     || !rows.some((row) => row?.requiredToFire && String(row?.status || '').toUpperCase() === 'READY');
   const fireProgressLabel = formatGunlineShotProgressLabel(fireAction || {}, fireAction?.shotNumber || 1);
-  const readyGateReason = pairEndOfMission
-    ? ''
-    : rows.find((row) => (
-      row?.requiredToFire && row?.readyBlockedReason
-    ))?.readyBlockedReason || '';
-  const simulationDisabled = !canSimulate || readOnly || pairEndOfMission;
+  const readyGate = getGunlineReadyGatePresentation(rows, { endOfMission: pairEndOfMission });
+  const simulationDisabled = !canSimulate || readOnly || pairEndOfMission || waitingForFireOrder;
   const simulationControlVisible = showSimulationControl
     || (canSimulate && !readOnly && !pairEndOfMission);
   const simulationControlTitle = pairEndOfMission
     ? 'ภารกิจจบแล้ว ไม่สามารถควบคุมปืนได้'
+    : waitingForFireOrder
+      ? 'รอ Fire Order ของ Unit/FP ที่เลือก'
     : simulationDisabledReason || (simulationEnabled ? 'ปิดโหมดควบคุมปืน' : 'เปิดโหมดควบคุมปืน');
   const simulationToggle = simulationControlVisible ? (
     <button
@@ -4941,6 +4931,17 @@ function GunlineStatusPanel({
       <span className="hub-gunline-simulation-indicator" aria-hidden="true" />
       <span>ควบคุมปืน</span>
     </button>
+  ) : null;
+  const readyGateHeaderLabel = waitingForFireOrder ? 'รอ FIRE ORDER' : readyGate.headerLabel;
+  const readyGateHeader = readyGateHeaderLabel ? (
+    <span
+      className="hub-gunline-header-status"
+      role="status"
+      aria-live="polite"
+      title={readyGateHeaderLabel}
+    >
+      {readyGateHeaderLabel}
+    </span>
   ) : null;
   const fireActionButton = (
     <button
@@ -4976,6 +4977,7 @@ function GunlineStatusPanel({
       title="GUNLINE STATUS"
       icon={RadioTower}
       className={`hub-gunline-panel ${readOnly ? 'is-readonly' : ''} ${pairEndOfMission ? 'is-end-of-mission' : ''}`}
+      headerAddon={readyGateHeader}
       headerActions={simulationToggle}
     >
       {!firingUnitId ? (
@@ -4991,9 +4993,9 @@ function GunlineStatusPanel({
               จบภารกิจ / END OF MISSION
             </div>
           )}
-          {!error && readyGateReason && (
+          {!error && readyGate.bodyReason && (
             <div className="hub-gunline-ready-gate" role="status">
-              {readyGateReason} ก่อนเปิด READY
+              {readyGate.bodyReason} ก่อนเปิด READY
             </div>
           )}
           <div className="hub-gunline-list">
@@ -5004,6 +5006,7 @@ function GunlineStatusPanel({
               const statusFired = status === 'FIRED';
               const statusHold = status === 'HOLD';
               const statusNoCommand = status === 'NO_CMD';
+              const statusWaiting = status === 'WAITING_FIRE_ORDER';
               const evidenceBlocked = row.readyBlockedCode === 'GUN_EVIDENCE_NOT_DISPATCHED';
               const isUpdatingReady = Number(readyingGunNumber) === Number(row.gunNumber);
               const readyDisabled = !canSimulate
@@ -5019,6 +5022,8 @@ function GunlineStatusPanel({
                   ? 'READY'
                   : statusHold
                     ? 'HOLD'
+                    : statusWaiting
+                      ? 'WAITING'
                     : statusNoCommand
                       ? 'NO CMD'
                       : 'NOT READY';
@@ -5028,7 +5033,7 @@ function GunlineStatusPanel({
                 <button
                   type="button"
                   key={row.gunNumber}
-                  className={`hub-gunline-row ${statusFired ? 'is-fired' : statusReady ? 'is-ready' : statusHold ? 'is-hold' : statusNoCommand ? 'is-no-command' : 'is-not-ready'} ${assignmentClass} ${evidenceBlocked ? 'is-evidence-blocked' : ''} ${!readyDisabled ? 'is-interactive' : ''}`}
+                  className={`hub-gunline-row ${statusFired ? 'is-fired' : statusReady ? 'is-ready' : statusHold ? 'is-hold' : (statusNoCommand || statusWaiting) ? 'is-no-command' : 'is-not-ready'} ${assignmentClass} ${evidenceBlocked ? 'is-evidence-blocked' : ''} ${!readyDisabled ? 'is-interactive' : ''}`}
                   onClick={() => handleToggleReady(row)}
                   disabled={readyDisabled}
                   aria-pressed={statusReady ? 'true' : 'false'}
@@ -5474,6 +5479,7 @@ function HubSingleSurface({
   const activeRoundContext = {
     firingUnitId: hubActiveUnit?.id || '',
     firingPointId: hubActiveFiringPoint?.id || '',
+    executionId: activePairFireOrder?.executionId || activePairSetup?.activeFireOrderExecutionId || '',
   };
   const activePairHasEndOfMission = pairHasEndOfMission(activeMission?.rounds, activeRoundContext);
   const activeEomLifecycle = endOfMissionLifecycleForFireOrder(activePairFireOrder);
@@ -6389,7 +6395,7 @@ function HubSingleSurface({
     },
   } : null;
 
-  const openHubFireOrder = async (snapshot) => {
+  const openHubFireOrder = async (snapshot, options = {}) => {
     if (!activeMission?.id || !hubActiveFiringPoint?.id) {
       toast.error('เลือก Active Firing Point ก่อนออก Fire Order');
       return;
@@ -6458,6 +6464,10 @@ function HubSingleSurface({
       firingPointId: hubActiveFiringPoint.id,
       fireStationId: hubActiveUnit?.fireStationId || '',
       computationSnapshot: scopedSnapshot,
+      ...(options.reissue ? {
+        reissue: true,
+        previousExecutionId: activePairFireOrder?.executionId || activePairSetup?.latestFireOrderExecutionId || '',
+      } : {}),
     });
   };
 
@@ -6620,7 +6630,7 @@ function HubSingleSurface({
   };
   const safetyDetailHeaderContent = (
     <div className="flex min-w-0 items-center gap-3 overflow-x-auto whitespace-nowrap">
-      <span className="shrink-0 font-condensed text-label tracking-widest uppercase text-fdc-yellow">
+      <span className="shrink-0 font-condensed text-label tracking-widest uppercase text-fdc-neon-yellow">
         ▶ SAFETY
       </span>
       {hubSafetyHeaderGun ? (
@@ -6631,11 +6641,11 @@ function HubSingleSurface({
           </span>
           <span className="shrink-0">
             <span className="text-fdc-muted">Grid :</span>{' '}
-            <span className="font-numeric text-fdc-amber">{hubSafetyHeaderGun.easting ?? '—'} {hubSafetyHeaderGun.northing ?? '—'}</span>
+            <span className="font-numeric text-fdc-neon-yellow">{hubSafetyHeaderGun.easting ?? '—'} {hubSafetyHeaderGun.northing ?? '—'}</span>
           </span>
           <span className="shrink-0">
             <span className="text-fdc-muted">Alt :</span>{' '}
-            <span className="font-numeric text-fdc-amber">{hubSafetyHeaderGun.altitude ?? '—'}</span>
+            <span className="font-numeric text-fdc-neon-yellow">{hubSafetyHeaderGun.altitude ?? '—'}</span>
           </span>
           <label htmlFor="hub-safety-header-charge" className="shrink-0 text-fdc-muted">
             CHG :
@@ -6644,7 +6654,7 @@ function HubSingleSurface({
             id="hub-safety-header-charge"
             value={hubSafetyHeaderCharge}
             onChange={handleHubSafetyHeaderChargeChange}
-            className="h-6 min-w-[88px] shrink-0 border border-lime-300/30 bg-black/55 px-2 font-numeric text-label font-bold uppercase tracking-wide text-fdc-amber outline-none focus:border-lime-300/70"
+            className="h-6 min-w-[88px] shrink-0 border border-lime-300/30 bg-black/55 px-2 font-numeric text-label font-bold uppercase tracking-wide text-fdc-neon-yellow outline-none focus:border-lime-300/70"
           >
             <option value="">—</option>
             {CHARGES.map(charge => (
@@ -6663,10 +6673,10 @@ function HubSingleSurface({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') event.currentTarget.blur();
                 }}
-                className="h-6 w-16 border border-amber-300/35 bg-black/55 px-1.5 text-center font-numeric text-label font-bold text-fdc-amber outline-none focus:border-amber-200"
+                className="h-6 w-16 border border-fdc-neon-yellow bg-black/55 px-1.5 text-center font-numeric text-label font-bold text-fdc-neon-yellow outline-none focus:border-fdc-neon-yellow"
               />
             ) : (
-              <span className="font-numeric text-fdc-amber">{formatHubMils(hubSafetyHeaderAol)}</span>
+              <span className="font-numeric text-fdc-neon-yellow">{formatHubMils(hubSafetyHeaderAol)}</span>
             )}
           </span>
           <button
@@ -6685,8 +6695,8 @@ function HubSingleSurface({
             onClick={() => handleHubSafetyGtlModeChange('manual')}
             className={`h-6 shrink-0 border px-2 font-numeric text-micro font-bold uppercase tracking-widest ${
               hubSafetyHeaderGtlMode === 'manual'
-                ? 'border-amber-300/70 bg-amber-400/15 text-fdc-amber'
-                : 'border-gray-700 bg-black/40 text-fdc-muted hover:border-amber-300/45'
+                ? 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow'
+                : 'border-gray-700 bg-black/40 text-fdc-muted hover:border-fdc-neon-yellow'
             }`}
           >
             MANUAL
@@ -7020,10 +7030,13 @@ function HubSingleSurface({
                 missionId: activeMission?.id || '',
                 firingUnitId: hubActiveUnit?.id || '',
                 firingPointId: hubActiveFiringPoint?.id || '',
+                executionId: activePairFireOrder?.executionId || '',
                 fireStationId: hubActiveUnit?.fireStationId || '',
                 readOnly: false,
               })}
               onOpenFireOrder={openHubFireOrder}
+              onReissueFireOrder={(snapshot) => openHubFireOrder(snapshot, { reissue: true })}
+              canReissueFireOrder={Boolean(activePairFireOrder && activePairHasEndOfMission && !activePairFireOrder?.massFire)}
               onDeleteFireOrder={handleHubDeleteFireOrder}
               deletingFireOrder={deletingFireOrder}
               canCancelEndOfMission={canCancelActiveEndOfMission}
@@ -7130,8 +7143,10 @@ function HubSingleSurface({
         <GunlineStatusPanel
           scenarioId={scenario?.id || ''}
           firingUnitId={hubSafetyUnit?.id || ''}
+          firingUnitGunCount={hubSafetyUnit?.gunCount || 0}
           firingPointId={hubSafetyPointId || ''}
           missionId={activeMission?.id || ''}
+          fireOrderIssued={Boolean(activePairFireOrder)}
           socket={socket}
           connectionState={connectionState}
           userId={user?.id || ''}
@@ -7222,6 +7237,7 @@ function HubSingleSurface({
             firingSheets={firingSheets}
             onSheetsChanged={onFiringSheetsChanged}
             onWorkflowStateChange={setHubSpecialWorkflow}
+            activeFiringUnitId={hubActiveUnit?.id || ''}
             activeFiringPointId={hubActiveFiringPoint?.id || ''}
             primaryCharge={computationModel.selectedTable?.charge || activeMission?.computedData?.config?.charge || activeMission?.computedData?.charge || ''}
             primaryFiringConditions={specialPrimaryFiringConditions}
@@ -7250,7 +7266,7 @@ function validateDualSelections(selections, scenario) {
   const stations = scenario?.fireStations || [];
   const points = scenario?.firingPoints || [];
   const validateSide = (side) => {
-    const selected = selections?.[side] || {};
+    const selected = normalizeDualWorkspaceSide(selections?.[side]);
     const station = stations.find((item) => String(item.id) === String(selected.fireStationId || ''));
     const scopedUnits = station ? firingUnitsForStationScope(scenario, station.id) : [];
     const unit = scopedUnits.find((item) => String(item.id) === String(selected.unitId || ''));
@@ -7266,6 +7282,7 @@ function validateDualSelections(selections, scenario) {
       ? (mirrorAvailable ? 'mirror' : 'control')
       : 'control';
     return {
+      ...selected,
       unitId: unit?.id || '',
       fireStationId: station?.id || '',
       ownerUserId,
@@ -7317,6 +7334,17 @@ function restoreDualContexts(scenario, user) {
     left: { ...DUAL_BLANK_CONTEXT, ...valid.left },
     right: { ...DUAL_BLANK_CONTEXT, ...valid.right },
   };
+}
+
+function restoreDualFocusedSide(scenario, user) {
+  const key = dualSelectionKey(scenario?.id, user?.id);
+  if (!key) return 'left';
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(key) || 'null');
+    return normalizeDualFocusedSide(stored?.focusedSide);
+  } catch {
+    return 'left';
+  }
 }
 
 function workspaceAgeLabel(value) {
@@ -7716,6 +7744,7 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
   user,
   missions,
   metRecords,
+  firingSheets = [],
   context,
   onContextChange,
   onSelectFiringPoint,
@@ -7728,6 +7757,7 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
   onCancelEndOfMission,
   cancellingEndOfMissionKey = '',
   onScenarioChanged,
+  onFiringSheetsChanged,
   onOpenWorksheet,
   onActivateSide,
   onStartAdjustment,
@@ -7755,6 +7785,16 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
   onWorkspaceModeChange,
   onMassFireStateChange,
   onCancelMassFire,
+  pairedMissionCueId = '',
+  pairedMissionCueLabel = '',
+  pairedMissionMismatch = false,
+  dualSpecialEnabled = false,
+  onDualSpecialToggle = null,
+  dualSpecialToggleDisabled = false,
+  dualSpecialDisabledReason = '',
+  dualSpecialSummary = null,
+  dualSpecialAppliedSummary = null,
+  dualSpecialWorkflow = null,
 }) {
   const [detailMission, setDetailMission] = useState(null);
   const [showSafetyDetail, setShowSafetyDetail] = useState(false);
@@ -7789,6 +7829,7 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
   const pairHasEom = pairHasEndOfMission(mission?.rounds, {
     firingUnitId: unit?.id || '',
     firingPointId: firingPoint?.id || '',
+    executionId: pairFireOrder?.executionId || activeSetup?.activeFireOrderExecutionId || '',
   });
   const eomLifecycle = endOfMissionLifecycleForFireOrder(pairFireOrder);
   const eomActionKey = endOfMissionActionKey({
@@ -7805,13 +7846,24 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
       pairRoles: ['ADMIN', 'FDO'],
     })
     && pairHasEom;
-  const missionForSide = mission && unit
+  const scopedMission = mission && unit && firingPoint
+    ? withScopedMissionRounds(mission, {
+        firingUnitId: unit.id,
+        firingPointId: firingPoint.id,
+      })
+    : mission;
+  const missionForSide = scopedMission && unit
     ? {
-      ...mission,
-      cff: { ...mission.cff, firingUnit: unit },
+      ...scopedMission,
+      cff: { ...scopedMission.cff, firingUnit: unit },
       fireOrder: pairFireOrder || null,
     }
-    : mission ? { ...mission, fireOrder: pairFireOrder || null } : null;
+    : scopedMission ? { ...scopedMission, fireOrder: pairFireOrder || null } : null;
+  const sideFiringSheets = useMemo(() => (
+    (Array.isArray(firingSheets) ? firingSheets : []).filter((sheet) => (
+      String(sheet?.missionId || '') === String(mission?.id || '')
+    ))
+  ), [firingSheets, mission?.id]);
   const computationModel = useMissionComputation({
     scenario,
     activeMission: missionForSide,
@@ -7997,7 +8049,7 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
     return () => clearTimeout(timeout);
   }, [mirrorReadOnly, onScenarioChanged, safetyAutoExecuteKey]);
 
-  async function handleOpenFireOrder(snapshot) {
+  async function handleOpenFireOrder(snapshot, options = {}) {
     if (mirrorReadOnly) return;
     if (!mission?.id || !firingPoint?.id) return;
     const saved = await computationModel.saveSetup?.();
@@ -8021,6 +8073,10 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
           fireStationId: context.fireStationId || '',
         },
       },
+      ...(options.reissue ? {
+        reissue: true,
+        previousExecutionId: pairFireOrder?.executionId || activeSetup?.latestFireOrderExecutionId || '',
+      } : {}),
     });
   }
 
@@ -8220,6 +8276,9 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
         attentionFireStations={scenario?.fireStations || []}
         attentionHierarchyEdges={scenario?.fdcHierarchyEdges || []}
         attentionFireStationId={context.fireStationId}
+        pairedMissionCueId={pairedMissionCueId}
+        pairedMissionCueLabel={pairedMissionCueLabel}
+        pairedMissionMismatch={pairedMissionMismatch}
       />
       {!firingPoint ? (
         <HubPanel title="PRIMARY COMPUTATION" icon={Crosshair} className="hub-primary-computation-panel">
@@ -8245,11 +8304,14 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
             missionId: mission?.id || '',
             firingUnitId: unit?.id || '',
             firingPointId: firingPoint?.id || '',
+            executionId: pairFireOrder?.executionId || '',
             fireStationId: context.fireStationId || '',
             readOnly: mirrorReadOnly,
             allowMassFireMemberDispatch: !mirrorReadOnly,
           })}
           onOpenFireOrder={handleOpenFireOrder}
+          onReissueFireOrder={(snapshot) => handleOpenFireOrder(snapshot, { reissue: true })}
+          canReissueFireOrder={Boolean(pairFireOrder && pairHasEom && !pairFireOrder?.massFire && !mirrorReadOnly)}
           onDeleteFireOrder={handleDeleteOrder}
           deletingFireOrder={false}
           canCancelEndOfMission={canCancelPairEom}
@@ -8264,12 +8326,14 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
             eomScope: eomLifecycle.eomScope,
             massFireGroupId: eomLifecycle.massFireGroupId,
           })}
-          specialCorrectionEnabled={false}
-          onSpecialCorrectionToggle={() => {}}
-          specialCorrectionSummary={null}
-          specialCorrectionAppliedSummary={null}
+          specialCorrectionEnabled={dualSpecialEnabled}
+          onSpecialCorrectionToggle={onDualSpecialToggle}
+          specialCorrectionToggleDisabled={dualSpecialToggleDisabled}
+          specialCorrectionToggleTitle={dualSpecialDisabledReason}
+          specialCorrectionSummary={dualSpecialSummary}
+          specialCorrectionAppliedSummary={dualSpecialAppliedSummary}
           specialCorrectionIssuedSummary={null}
-          specialCorrectionWorkflow={null}
+          specialCorrectionWorkflow={dualSpecialWorkflow}
           hasActiveFiringPoint={Boolean(firingPoint?.id)}
           processingStateClass={mission?.id && firingPoint?.id ? (pairFireOrder ? (pairHasEom ? 'is-linked-eom' : 'is-linked-ready') : 'is-setup-needed') : ''}
           isPrecisionRegistrationWorkflow={Boolean(activeSetup?.isPrecisionRegistration)}
@@ -8286,8 +8350,10 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
         scenarioId={scenario?.id || ''}
         fireStationId={context.fireStationId || ''}
         firingUnitId={unit?.id || ''}
+        firingUnitGunCount={unit?.gunCount || 0}
         firingPointId={firingPoint?.id || ''}
         missionId={mission?.id || ''}
+        fireOrderIssued={Boolean(pairFireOrder)}
         socket={socket}
         connectionState={connectionState}
         userId={user?.id || ''}
@@ -8300,6 +8366,18 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
         readOnly={mirrorReadOnly}
         endOfMission={pairHasEom}
       />
+      {!mirrorReadOnly && pairFireOrder && missionForSide?.id ? (
+        <ComputationPanel
+          worksheetSyncOnly
+          autoSyncWorksheet
+          missionOverride={missionForSide}
+          currentFiringUnitId={unit?.id || ''}
+          currentFiringPointId={firingPoint?.id || ''}
+          firingSheets={sideFiringSheets}
+          metRecords={metRecords}
+          onSheetCreated={onFiringSheetsChanged}
+        />
+      ) : null}
       <SafetyTSummary
         scenario={scenario}
         selectedGunId={unit?.id || ''}
@@ -8370,6 +8448,446 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
   );
 });
 
+function dualRailDelta(value, indexMils) {
+  const raw = normalizeHubMils(Number(value) - Number(indexMils));
+  return raw > 3200 ? raw - 6400 : raw;
+}
+
+const DUAL_SPECIAL_PLOT_COLORS = {
+  LEFT: '#a3e635',
+  RIGHT: '#22d3ee',
+};
+const DUAL_SPECIAL_BURST_COLOR = '#ff3b3b';
+
+function dualSpecialMetricValue(source, key, fallback = '—') {
+  const raw = source?.[key];
+  if (raw == null || raw === '') return fallback;
+  if (typeof raw === 'object') return firstPresent(raw.display, raw.value, raw.rounded, fallback);
+  return raw;
+}
+
+function formatDualSpecialAdjust(adjust) {
+  if (!adjust) return '—';
+  const lateral = Number(adjust.lateral);
+  const range = Number(adjust.range);
+  const side = Number.isFinite(lateral)
+    ? (lateral === 0 ? 'L/R 0' : `${lateral > 0 ? 'L' : 'R'}${Math.abs(Math.round(lateral))}`)
+    : 'L/R —';
+  const depth = Number.isFinite(range)
+    ? (range === 0 ? 'A/D 0' : `${range > 0 ? 'A' : 'D'}${Math.abs(Math.round(range))}`)
+    : 'A/D —';
+  return `${side} · ${depth}`;
+}
+
+function DualSpecialCorrectionResultModal({
+  open,
+  onClose,
+  pair,
+  members = [],
+  applying = false,
+  appliedPairId = '',
+  onApply,
+}) {
+  const pairRows = useMemo(() => {
+    if (!pair?.pairId) return [];
+    return (pair.members || []).map((pairMember) => {
+      const side = String(pairMember.workspaceSide || '').toUpperCase();
+      const context = members.find((member) => String(member.side || '').toUpperCase() === side) || {};
+      const summary = buildSpecialCorrectionSummaryFromDedicatedBatch(pairMember.batch);
+      const plotSide = String(context.plotSide || side).toUpperCase();
+      const color = DUAL_SPECIAL_PLOT_COLORS[plotSide] || DUAL_SPECIAL_PLOT_COLORS.LEFT;
+      return {
+        side,
+        plotSide,
+        color,
+        context,
+        summary,
+        rows: (summary?.rows || []).map((row) => ({
+          ...row,
+          selectionKey: `${side}:${row.gun}`,
+        })),
+      };
+    }).sort((left, right) => (
+      (left.plotSide === 'LEFT' ? 0 : 1) - (right.plotSide === 'LEFT' ? 0 : 1)
+    ));
+  }, [members, pair]);
+  const firstSelectionKey = pairRows[0]?.rows[0]?.selectionKey || '';
+  const [selectedKey, setSelectedKey] = useState(firstSelectionKey);
+  useEffect(() => {
+    setSelectedKey(firstSelectionKey);
+  }, [firstSelectionKey, pair?.pairId]);
+  const selectedUnit = pairRows.find((unit) => unit.rows.some((row) => row.selectionKey === selectedKey)) || pairRows[0];
+  const selectedRow = selectedUnit?.rows.find((row) => row.selectionKey === selectedKey) || selectedUnit?.rows[0] || null;
+  const finalData = selectedRow?.finalData || {};
+  const totals = selectedRow?.totalCorrections || {};
+  const site = finalData.siteData || {};
+  const isApplied = Boolean(pair?.pairId && String(pair.pairId) === String(appliedPairId || ''));
+  const modeLabel = pair?.specialMode === 'linear'
+    ? 'LINEAR TARGET'
+    : pair?.specialMode === 'specialSheaf'
+      ? 'SPECIAL SHEAF'
+      : 'CONVERGED';
+  const evidence = [
+    ['CHT RG', firstPresent(finalData.chartRange, finalData.chtRange)],
+    ['TOT RG CORR', firstPresent(finalData.totalRangeCorrection, dualSpecialMetricValue(totals, 'totRangeCorr'))],
+    ['ENTRY RG', firstPresent(finalData.entryRange, finalData.range)],
+    ['CHT DF', firstPresent(finalData.chartDeflection, finalData.chtDeflection)],
+    ['TOT DF CORR', firstPresent(finalData.totalDeflectionCorrection, dualSpecialMetricValue(totals, 'totDfCorr'))],
+    ['DF TO FIRE', finalData.deflection],
+    ['VI', firstPresent(site.vi, finalData.vi)],
+    ['∠SI', firstPresent(site.angleSi, finalData.angleSi)],
+    ['CAS', firstPresent(site.cas, finalData.cas)],
+    ['SI', firstPresent(finalData.site, site.site)],
+    ['ELEV', finalData.elevation],
+    ['QE', finalData.qe],
+  ];
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="DUAL SPECIAL CORRECTION · COMPUTE RESULT"
+      variant="hud-center"
+      panelClassName="hub-dual-special-result-modal"
+      bodyClassName="hub-dual-special-result-body"
+      accessible
+    >
+      <div className="hub-dual-special-result-shell">
+        <div className="hub-dual-special-result-strip">
+          <span><b>CFF</b> {missionDisplayName(members[0]?.mission) || '—'}</span>
+          <span><b>MODE</b> {modeLabel}</span>
+          <span><b>PAIR</b> {pair?.pairId?.slice(0, 8) || '—'}</span>
+          <span className={isApplied ? 'is-applied' : 'is-ready'}>{isApplied ? 'APPLIED' : 'READY TO APPLY'}</span>
+        </div>
+        <div className="hub-dual-special-result-units">
+          {pairRows.map((unit) => (
+            <section key={unit.side} className="hub-dual-special-result-unit" style={{ '--dual-unit-color': unit.color }}>
+              <header>
+                <span className="hub-dual-special-unit-swatch" aria-hidden="true" />
+                <strong>{formatFiringUnitName(unit.context.unit, unit.summary?.firingUnitId || unit.side)}</strong>
+                <span>{formatHubFiringPointName(unit.context.firingPoint)}</span>
+              </header>
+              <div className="hub-dual-special-result-table-wrap">
+                <table className="hub-dual-special-result-table">
+                  <thead>
+                    <tr><th>GUN</th><th>ADJUST</th><th>RG</th><th>DF</th><th>ELEV</th><th>QE</th></tr>
+                  </thead>
+                  <tbody>
+                    {unit.rows.map((row) => (
+                      <tr key={row.selectionKey} className={selectedRow?.selectionKey === row.selectionKey ? 'is-selected' : ''}>
+                        <td>
+                          <button type="button" onClick={() => setSelectedKey(row.selectionKey)} aria-pressed={selectedRow?.selectionKey === row.selectionKey}>
+                            #{row.gun}
+                          </button>
+                        </td>
+                        <td>{formatDualSpecialAdjust(row.linearAdjust || row.specialSheafAdjust || row.convergeAdjust)}</td>
+                        <td>{valueOrDash(firstPresent(row.finalData?.range, row.finalData?.entryRange))}</td>
+                        <td>{valueOrDash(row.finalData?.deflection)}</td>
+                        <td>{valueOrDash(row.finalData?.elevation)}</td>
+                        <td>{valueOrDash(row.finalData?.qe)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))}
+        </div>
+        {selectedRow && (
+          <section className="hub-dual-special-evidence" style={{ '--dual-unit-color': selectedUnit?.color }}>
+            <header>
+              <span>FIRE DATA EVIDENCE</span>
+              <strong>{formatFiringUnitName(selectedUnit?.context?.unit, selectedUnit?.side)} · GUN #{selectedRow.gun}</strong>
+            </header>
+            <div className="hub-dual-special-evidence-grid">
+              {evidence.map(([label, value]) => (
+                <div key={label}>
+                  <span>{label}</span>
+                  <strong>{valueOrDash(value)}</strong>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        <footer className="hub-dual-special-result-footer">
+          <button type="button" className="hub-primary-action-btn" onClick={onClose}>Close</button>
+          <button
+            type="button"
+            className={`hub-primary-action-btn hub-special-apply-btn ${!isApplied ? 'is-ready' : ''}`}
+            disabled={!pair?.pairId || applying || isApplied}
+            onClick={onApply}
+          >
+            <CheckCircle2 size={15} />{applying ? 'Applying Pair...' : isApplied ? 'Applied Both Units' : 'Apply Both Units'}
+          </button>
+        </footer>
+      </div>
+    </Modal>
+  );
+}
+
+function DualSpecialCorrectionWorkspace({
+  members = [],
+  workflows = {},
+  specialMode = 'converge',
+  onSpecialModeChange,
+  linearInputs = {},
+  onLinearInputChange,
+  railMode = 'aol',
+  onRailModeChange,
+  activeRailSide = 'LEFT',
+  onActiveRailSideChange,
+  onBurstChange,
+  onCompute,
+  computing = false,
+  canCompute = false,
+  disabledReason = '',
+  headerActions = null,
+  readOnly = false,
+}) {
+  const isLinear = specialMode === 'linear';
+  const isSpecialSheaf = specialMode === 'specialSheaf';
+  const [visibleSides, setVisibleSides] = useState({ LEFT: true, RIGHT: true });
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const memberBySide = useMemo(() => Object.fromEntries(
+    members.map((member) => [String(member.side || '').toUpperCase(), member])
+  ), [members]);
+  const workspaceSignature = useMemo(() => members.map((member) => [
+    member.side,
+    member.unit?.id,
+    member.firingPoint?.id,
+    member.mission?.id,
+  ].join(':')).join('|'), [members]);
+  useEffect(() => {
+    setVisibleSides({ LEFT: true, RIGHT: true });
+    setZoomLevel(1);
+  }, [workspaceSignature]);
+  const orderedWorkspaceSides = useMemo(() => [...members]
+    .sort((left, right) => (
+      (String(left.plotSide || left.side).toUpperCase() === 'LEFT' ? 0 : 1)
+      - (String(right.plotSide || right.side).toUpperCase() === 'LEFT' ? 0 : 1)
+    ))
+    .map((member) => String(member.side || '').toUpperCase())
+    .filter((side) => side === 'LEFT' || side === 'RIGHT'), [members]);
+  const activeWorkflow = workflows[String(activeRailSide || 'LEFT').toLowerCase()] || workflows.left || workflows.right || {};
+  const activeProjection = activeWorkflow.m17Projection || null;
+  const activeIndexMils = Number(
+    railMode === 'gtl' ? activeProjection?.chartDirection : activeProjection?.azimuthOfLay
+  );
+  const indexMils = Number.isFinite(activeIndexMils) ? normalizeHubMils(activeIndexMils) : 0;
+  const plotted = useMemo(() => orderedWorkspaceSides.flatMap((side) => {
+    if (!visibleSides[side]) return [];
+    const projection = workflows[side.toLowerCase()]?.m17Projection || {};
+    const plotSide = String(memberBySide[side]?.plotSide || side).toUpperCase();
+    const color = plotSide === 'LEFT' ? '#a3e635' : '#22d3ee';
+    return (projection.guns || []).map((gun) => ({
+      ...gun,
+      plotKey: `${side}:${gun.gun}`,
+      dragId: `${side}:${gun.gun}`,
+      pairKey: `${side}:${gun.gun}`,
+      plotLabel: String(gun.gun),
+      color,
+      interactive: !readOnly,
+    }));
+  }), [memberBySide, orderedWorkspaceSides, readOnly, visibleSides, workflows]);
+  const aimpoints = useMemo(() => orderedWorkspaceSides.flatMap((side) => {
+    if (!visibleSides[side]) return [];
+    const projection = workflows[side.toLowerCase()]?.m17Projection || {};
+    const plotSide = String(memberBySide[side]?.plotSide || side).toUpperCase();
+    return (projection.aimpoints || []).map((point) => ({
+      ...point,
+      gun: `${side}:${point.gun}`,
+      pairKey: `${side}:${point.gun}`,
+      label: `${plotSide[0]}${point.gun}`,
+      ...(isLinear ? {
+        color: DUAL_SPECIAL_BURST_COLOR,
+        strokeColor: '#ffd0d0',
+        labelColor: '#ff8f8f',
+        radiusFill: 'rgba(255,59,59,0.12)',
+        radiusStroke: DUAL_SPECIAL_BURST_COLOR,
+      } : {}),
+    }));
+  }), [isLinear, memberBySide, orderedWorkspaceSides, visibleSides, workflows]);
+  const bursts = useMemo(() => orderedWorkspaceSides.flatMap((side) => {
+    if (!visibleSides[side]) return [];
+    const projection = workflows[side.toLowerCase()]?.m17Projection || {};
+    const plotSide = String(memberBySide[side]?.plotSide || side).toUpperCase();
+    return (projection.bursts || []).map((point) => ({
+      ...point,
+      gun: `${side}:${point.gun}`,
+      dragId: `${side}:${point.gun}`,
+      pairKey: `${side}:${point.gun}`,
+      label: `${plotSide[0]}${point.gun}`,
+      color: DUAL_SPECIAL_BURST_COLOR,
+      strokeColor: '#ffd0d0',
+      labelColor: '#ff8f8f',
+    }));
+  }), [memberBySide, orderedWorkspaceSides, visibleSides, workflows]);
+  const frameRails = useMemo(() => orderedWorkspaceSides.map((side) => {
+    if (!visibleSides[side]) return null;
+    const projection = workflows[side.toLowerCase()]?.m17Projection || {};
+    const plotSide = String(memberBySide[side]?.plotSide || side).toUpperCase();
+    const absolute = railMode === 'gtl' ? projection.chartDirection : projection.azimuthOfLay;
+    const ready = Number.isFinite(Number(absolute));
+    return ready ? {
+      id: `${side}-${railMode}`,
+      mode: railMode === 'gtl' ? 'gtl' : 'otl',
+      label: `${plotSide[0]} ${railMode.toUpperCase()} ${formatHubMils(absolute)}`,
+      angleMils: normalizeHubMils(absolute),
+      deltaMils: dualRailDelta(absolute, indexMils),
+      meters: 120,
+      active: side === String(activeRailSide || '').toUpperCase(),
+      color: plotSide === 'LEFT' ? '#a3e635' : '#22d3ee',
+      glowColor: plotSide === 'LEFT' ? 'rgba(163,230,53,.42)' : 'rgba(34,211,238,.42)',
+      onActivate: () => onActiveRailSideChange?.(side),
+    } : null;
+  }).filter(Boolean), [activeRailSide, indexMils, memberBySide, onActiveRailSideChange, orderedWorkspaceSides, railMode, visibleSides, workflows]);
+  const firstProjection = workflows.left?.m17Projection || workflows.right?.m17Projection || {};
+  const showAdjustLinks = orderedWorkspaceSides.some((side) => (
+    Boolean(workflows[side.toLowerCase()]?.m17Projection?.showAdjustLinks)
+  ));
+  const updateInput = (field) => (event) => onLinearInputChange?.(field, event.target.value);
+  const visibleSideCount = orderedWorkspaceSides.filter((side) => visibleSides[side]).length;
+  const toggleUnitVisibility = (side) => {
+    const currentlyVisible = Boolean(visibleSides[side]);
+    if (currentlyVisible && visibleSideCount <= 1) return;
+    const nextVisible = !currentlyVisible;
+    setVisibleSides((current) => ({ ...current, [side]: nextVisible }));
+    if (!nextVisible && String(activeRailSide || '').toUpperCase() === side) {
+      const replacement = orderedWorkspaceSides.find((candidate) => candidate !== side && visibleSides[candidate]);
+      if (replacement) onActiveRailSideChange?.(replacement);
+    }
+  };
+  const renderUnitHeader = (side) => {
+    const member = memberBySide[side] || {};
+    const plotSide = String(member.plotSide || side).toUpperCase();
+    const color = DUAL_SPECIAL_PLOT_COLORS[plotSide] || DUAL_SPECIAL_PLOT_COLORS.LEFT;
+    const visible = Boolean(visibleSides[side]);
+    const canHide = !visible || visibleSideCount > 1;
+    const unitName = formatFiringUnitName(member.unit, side);
+    return (
+      <section
+        key={side}
+        className={`hub-dual-special-unit-header is-${plotSide.toLowerCase()} ${visible ? '' : 'is-hidden'}`}
+        style={{ '--dual-unit-color': color }}
+      >
+        <div className="hub-dual-special-unit-name">
+          <strong title={unitName}>{unitName}</strong>
+          <span className="hub-dual-special-unit-swatch" aria-hidden="true" />
+        </div>
+        <button
+          type="button"
+          className="hub-dual-special-visibility-toggle"
+          onClick={() => toggleUnitVisibility(side)}
+          disabled={!canHide}
+          aria-pressed={visible}
+          title={!canHide ? 'ต้องแสดงอย่างน้อยหนึ่งหน่วยยิง' : undefined}
+        >
+          {visible ? 'ซ่อน' : 'แสดง'}
+        </button>
+      </section>
+    );
+  };
+  const modeToggle = (
+    <div className="hub-special-mode-toggle" role="tablist" aria-label="DUAL Special Correction mode">
+      <button type="button" disabled={readOnly} className={specialMode === 'converge' ? 'is-active-converged' : ''} onClick={() => onSpecialModeChange?.('converge')}>Converged</button>
+      <button type="button" disabled={readOnly} className={isLinear ? 'is-active-linear' : ''} onClick={() => onSpecialModeChange?.('linear')}>Linear Target</button>
+      <button type="button" disabled={readOnly} className={isSpecialSheaf ? 'is-active-linear' : ''} onClick={() => onSpecialModeChange?.('specialSheaf')}>Special Sheaf</button>
+    </div>
+  );
+
+  return (
+    <HubPanel
+      title="M17 PLOTTING BOARD"
+      icon={BarChart3}
+      className="hub-dual-special-center"
+      headerAddon={modeToggle}
+      headerActions={headerActions}
+    >
+      <div className="hub-dual-special-layout">
+        <div className="hub-dual-special-board-header">
+          <div className={`hub-special-linear-inputs hub-dual-special-inputs ${(isLinear || isSpecialSheaf) ? '' : 'is-empty'}`}>
+            {(isLinear || isSpecialSheaf) && (
+              <>
+                <label><span>Target Attitude</span><input disabled={readOnly} type="text" inputMode="numeric" value={linearInputs.targetAttitude ?? ''} onChange={updateInput('targetAttitude')} /></label>
+                {isLinear && <label><span>Target Length (m)</span><input disabled={readOnly} type="text" inputMode="decimal" value={linearInputs.targetLength ?? ''} onChange={updateInput('targetLength')} /></label>}
+                <label><span>Lethal Radius (m)</span><input disabled={readOnly} type="text" inputMode="decimal" value={linearInputs.lethalRadius ?? ''} onChange={updateInput('lethalRadius')} /></label>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="hub-dual-special-board">
+          <div className="hub-dual-special-board-units">
+            {orderedWorkspaceSides[0] ? renderUnitHeader(orderedWorkspaceSides[0]) : <span />}
+            {orderedWorkspaceSides[1] ? renderUnitHeader(orderedWorkspaceSides[1]) : <span />}
+          </div>
+          <div className="hub-dual-special-board-canvas">
+            {plotted.length ? (
+              <M17Board
+                guns={plotted}
+                targetAlong={firstProjection.targetAlong}
+                targetRight={firstProjection.targetRight}
+                indexMils={indexMils}
+                indexLabel={`${activeRailSide[0]} ${railMode.toUpperCase()}`}
+                hotPlot={railMode === 'gtl'}
+                aimpoints={aimpoints}
+                bursts={bursts}
+                editableBurstMode={isSpecialSheaf && !readOnly}
+                onBurstChange={readOnly ? undefined : onBurstChange}
+                impactLine={railMode === 'gtl' ? (firstProjection.impactLine || null) : null}
+                targetAttitudeMils={firstProjection.targetAttitudeMils ?? null}
+                showAdjustLinks={showAdjustLinks}
+                frameRails={frameRails}
+                showFrameRail
+                showFrameRailLabels={false}
+                showActiveRailAngleLabel
+                showIndexMarker={false}
+                showIndexLabel={false}
+                showGridSpacingLabel={false}
+                gunLabelBadge
+                deconflictLabels
+                adjustLinkColor={railMode === 'gtl' ? DUAL_SPECIAL_BURST_COLOR : null}
+                adjustLinkGlow={railMode === 'gtl'}
+                zoomLevel={zoomLevel}
+                onZoomChange={setZoomLevel}
+              />
+            ) : <div className="hub-empty compact">เลือก Unit + FP + CFF และ CHG ให้ครบทั้งสอง Panel</div>}
+          </div>
+          <div className="hub-dual-special-grid-scale">1 Square = 5M</div>
+          <div className="hub-dual-special-frame-controls" role="group" aria-label="เลือกกรอบอ้างอิง M17">
+            <button
+              type="button"
+              className={`hub-dual-special-frame-btn is-aol ${railMode === 'aol' ? 'is-active' : ''}`}
+              aria-pressed={railMode === 'aol'}
+              aria-label="เลือก ภย. (Azimuth of Lay)"
+              title="ภย. · Azimuth of Lay"
+              onClick={() => onRailModeChange?.('aol')}
+            >ภย.</button>
+            <button
+              type="button"
+              className={`hub-dual-special-frame-btn is-gtl ${railMode === 'gtl' ? 'is-active' : ''}`}
+              aria-pressed={railMode === 'gtl'}
+              aria-label="เลือก ปม. (มุมภาคพื้นยิง)"
+              title="ปม. · มุมภาคพื้นยิง"
+              onClick={() => onRailModeChange?.('gtl')}
+            >ปม.</button>
+          </div>
+        </div>
+        <footer className="hub-dual-special-footer">
+          <button
+            type="button"
+            className={`hub-primary-action-btn hub-special-compute-btn ${canCompute ? 'is-ready' : ''}`}
+            disabled={readOnly || !canCompute || computing}
+            onClick={onCompute}
+            title={readOnly ? 'Issued view · หลักฐานถูก freeze แล้ว' : !canCompute ? (disabledReason || 'ข้อมูลทั้งสอง Unit ยังไม่พร้อม') : 'คำนวณและเปิดรายละเอียด Special Correction'}
+          >
+            <Crosshair size={14} />{readOnly ? 'Issued View · Grouping Only' : computing ? 'Computing N+M...' : 'Compute All Guns'}
+          </button>
+        </footer>
+      </div>
+    </HubPanel>
+  );
+}
+
 function HubDualSurface({
   scenario,
   user,
@@ -8407,7 +8925,7 @@ function HubDualSurface({
   const scope = dualSelectionScope(scenario, user);
   const selectionStorageKey = scope.endsWith(':ready') ? dualSelectionKey(scenario?.id, user?.id) : null;
   const [contexts, setContexts] = useState(() => restoreDualContexts(scenario, user));
-  const [focusedSide, setFocusedSide] = useState('left');
+  const [focusedSide, setFocusedSide] = useState(() => restoreDualFocusedSide(scenario, user));
   const [showConductSafetyArea, setShowConductSafetyArea] = useState(false);
   const [conductSafetyCorners, setConductSafetyCorners] = useState([]);
   const [conductSafetyDiagram, setConductSafetyDiagram] = useState(null);
@@ -8421,6 +8939,21 @@ function HubDualSurface({
   const [massFireStatusLoading, setMassFireStatusLoading] = useState(false);
   const [massFireFiring, setMassFireFiring] = useState(false);
   const [dualFpActivationBusy, setDualFpActivationBusy] = useState({ left: '', right: '' });
+  const [dualSpecialEnabled, setDualSpecialEnabled] = useState(false);
+  const [dualSpecialMode, setDualSpecialMode] = useState('converge');
+  const [dualSpecialInputs, setDualSpecialInputs] = useState({ targetAttitude: '', targetLength: 400, lethalRadius: 30 });
+  const [dualSpecialWorkflows, setDualSpecialWorkflows] = useState({ left: null, right: null });
+  const [dualSpecialCurrentPair, setDualSpecialCurrentPair] = useState(null);
+  const [dualSpecialAppliedPair, setDualSpecialAppliedPair] = useState(null);
+  const [dualSpecialComputing, setDualSpecialComputing] = useState(false);
+  const [dualSpecialApplying, setDualSpecialApplying] = useState(false);
+  const [dualSpecialRailMode, setDualSpecialRailMode] = useState('aol');
+  const [dualSpecialActiveRailSide, setDualSpecialActiveRailSide] = useState('LEFT');
+  const [dualCenterView, setDualCenterView] = useState('chart');
+  const [showDualSpecialResult, setShowDualSpecialResult] = useState(false);
+  const dualSpecialRefs = useRef({ left: null, right: null });
+  const dualSpecialFiringSignatureRef = useRef('');
+  const dualSpecialManualModeRef = useRef(false);
   const focusedContext = contexts[focusedSide];
   const focusedPoint = (scenario?.firingPoints || []).find((point) => String(point.id) === String(focusedContext.firingPointId || '')) || null;
   const focusedUnit = (scenario?.firingUnits || []).find((unit) => String(unit.id) === String(focusedContext.unitId || '')) || null;
@@ -8644,7 +9177,7 @@ function HubDualSurface({
 
   useEffect(() => {
     setContexts(restoreDualContexts(scenario, user));
-    setFocusedSide('left');
+    setFocusedSide(restoreDualFocusedSide(scenario, user));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
 
@@ -8674,26 +9207,14 @@ function HubDualSurface({
   useEffect(() => {
     if (!selectionStorageKey || contexts.scope !== scope) return;
     try {
-      window.localStorage.setItem(selectionStorageKey, JSON.stringify({
-        left: {
-          unitId: contexts.left.unitId,
-          fireStationId: contexts.left.fireStationId,
-          ownerUserId: contexts.left.ownerUserId,
-          firingPointId: contexts.left.firingPointId,
-          workspaceMode: contexts.left.workspaceMode,
-        },
-        right: {
-          unitId: contexts.right.unitId,
-          fireStationId: contexts.right.fireStationId,
-          ownerUserId: contexts.right.ownerUserId,
-          firingPointId: contexts.right.firingPointId,
-          workspaceMode: contexts.right.workspaceMode,
-        },
-      }));
+      window.localStorage.setItem(
+        selectionStorageKey,
+        JSON.stringify(buildDualWorkspaceSnapshot(contexts, focusedSide)),
+      );
     } catch {
       // DUAL remains usable when storage is unavailable.
     }
-  }, [selectionStorageKey, contexts, scope]);
+  }, [selectionStorageKey, contexts, focusedSide, scope]);
 
   const selectDualFiringPoint = useCallback((side, point) => {
     if (!point?.id) return;
@@ -8887,6 +9408,299 @@ function HubDualSurface({
       { ...right, side: 'RIGHT' },
     ];
   }, [massFireSideStates.left, massFireSideStates.right]);
+  const dualIssuedSpecialSnapshots = useMemo(() => massFireMembers.map((member) => ({
+    side: String(member.side || '').toUpperCase(),
+    snapshot: member.pairFireOrder?.computationSnapshot?.specialCorrectionFireData
+      || member.pairFireOrder?.specialCorrectionFireData
+      || null,
+  })).filter((item) => item.snapshot?.rows?.length), [massFireMembers]);
+  const dualIssuedSpecialViewAvailable = Boolean(
+    dualIssuedSpecialSnapshots.length === 2
+    && dualIssuedSpecialSnapshots.every((item) => item.side === 'LEFT' || item.side === 'RIGHT')
+    && (
+      !dualIssuedSpecialSnapshots[0].snapshot?.dualPairId
+      || !dualIssuedSpecialSnapshots[1].snapshot?.dualPairId
+      || String(dualIssuedSpecialSnapshots[0].snapshot.dualPairId)
+        === String(dualIssuedSpecialSnapshots[1].snapshot.dualPairId)
+    )
+  );
+  const dualSpecialReadiness = useMemo(() => getDualSpecialReadiness({
+    members: massFireMembers,
+    contexts,
+    enabled: dualSpecialEnabled,
+  }), [contexts, dualSpecialEnabled, massFireMembers]);
+  const dualSpecialOrderedMembers = useMemo(() => resolveDualSpecialFormationOrder(
+    massFireMembers,
+    massFireMembers[0]?.mission || null,
+  ), [massFireMembers]);
+  const dualSpecialAimpoints = useMemo(() => (
+    dualSpecialMode === 'linear'
+      ? buildDualLinearAimpoints({
+        orderedMembers: dualSpecialOrderedMembers,
+        mission: massFireMembers[0]?.mission || null,
+        targetAttitude: dualSpecialInputs.targetAttitude,
+        targetLength: dualSpecialInputs.targetLength,
+        lethalRadius: dualSpecialInputs.lethalRadius,
+      })
+      : {}
+  ), [dualSpecialInputs, dualSpecialMode, dualSpecialOrderedMembers, massFireMembers]);
+  const dualSpecialPairSummary = useCallback((pair, side) => {
+    const member = pair?.members?.find((item) => String(item.workspaceSide || '').toUpperCase() === side.toUpperCase());
+    return member?.batch ? buildSpecialCorrectionSummaryFromDedicatedBatch(member.batch) : null;
+  }, []);
+  const dualSpecialSummaries = useMemo(() => ({
+    left: dualSpecialPairSummary(dualSpecialCurrentPair, 'LEFT')
+      || dualSpecialWorkflows.left?.matchingSummary
+      || dualSpecialWorkflows.left?.latestSummary
+      || null,
+    right: dualSpecialPairSummary(dualSpecialCurrentPair, 'RIGHT')
+      || dualSpecialWorkflows.right?.matchingSummary
+      || dualSpecialWorkflows.right?.latestSummary
+      || null,
+  }), [dualSpecialCurrentPair, dualSpecialPairSummary, dualSpecialWorkflows]);
+  const dualSpecialAppliedSummaries = useMemo(() => ({
+    left: dualSpecialPairSummary(dualSpecialAppliedPair, 'LEFT') || null,
+    right: dualSpecialPairSummary(dualSpecialAppliedPair, 'RIGHT') || null,
+  }), [dualSpecialAppliedPair, dualSpecialPairSummary]);
+  const dualSpecialViewAvailable = Boolean(
+    dualSpecialEnabled
+    || dualSpecialAppliedPair?.pairId
+    || dualIssuedSpecialViewAvailable
+  );
+  useEffect(() => {
+    if (dualCenterView === 'm17' && !dualSpecialViewAvailable) setDualCenterView('chart');
+  }, [dualCenterView, dualSpecialViewAvailable]);
+  useEffect(() => {
+    if (!dualIssuedSpecialViewAvailable || dualSpecialEnabled) return;
+    const snapshot = dualIssuedSpecialSnapshots[0]?.snapshot || null;
+    const nextMode = snapshot?.specialMode === 'linear'
+      ? 'linear'
+      : snapshot?.specialMode === 'specialSheaf'
+        ? 'specialSheaf'
+        : 'converge';
+    const savedInputs = snapshot?.linearInputs || snapshot?.specialSheafInputs || null;
+    setDualSpecialMode(nextMode);
+    if (savedInputs) setDualSpecialInputs((current) => ({ ...current, ...savedInputs }));
+  }, [dualIssuedSpecialSnapshots, dualIssuedSpecialViewAvailable, dualSpecialEnabled]);
+  const dualSpecialContextSignature = useMemo(() => [
+    massFireMembers[0]?.mission?.id || '',
+    ...massFireMembers.flatMap((member) => [member.unit?.id || '', member.firingPoint?.id || '']),
+  ].join('|'), [massFireMembers]);
+  const dualSpecialLeftUnitId = String(massFireMembers.find((member) => member.side === 'LEFT')?.unit?.id || '');
+  const dualSpecialLeftPointId = String(massFireMembers.find((member) => member.side === 'LEFT')?.firingPoint?.id || '');
+  const dualSpecialRightUnitId = String(massFireMembers.find((member) => member.side === 'RIGHT')?.unit?.id || '');
+  const dualSpecialRightPointId = String(massFireMembers.find((member) => member.side === 'RIGHT')?.firingPoint?.id || '');
+  const dualSpecialFiringSignature = useMemo(() => JSON.stringify(massFireMembers.map((member) => {
+    const controls = member.computationSnapshot?.controls || {};
+    return [
+      member.side,
+      controls.selectedTableKey || '',
+      controls.charge || member.primaryCharge || '',
+      controls.curve ?? controls.selectedCurve ?? '',
+      controls.shell || controls.selectedShell || '',
+      controls.fuze || controls.selectedFuze || '',
+      controls.weaponType || controls.selectedWeaponType || '',
+    ];
+  })), [massFireMembers]);
+  const loadDualSpecialPair = useCallback(async () => {
+    if (!dualSpecialReadiness.ready || !dualSpecialReadiness.missionId
+      || !dualSpecialLeftUnitId || !dualSpecialLeftPointId || !dualSpecialRightUnitId || !dualSpecialRightPointId) {
+      setDualSpecialCurrentPair(null);
+      setDualSpecialAppliedPair(null);
+      return null;
+    }
+    try {
+      const { data } = await api.get(`/missions/${dualSpecialReadiness.missionId}/special-corrections/dual-pairs`, {
+        params: {
+          leftFiringUnitId: dualSpecialLeftUnitId,
+          leftFiringPointId: dualSpecialLeftPointId,
+          rightFiringUnitId: dualSpecialRightUnitId,
+          rightFiringPointId: dualSpecialRightPointId,
+        },
+      });
+      // Only restore an already-applied atomic pair. An unapplied saved pair must
+      // be recomputed in the live Unit + FP + CFF firing-condition context.
+      const candidate = data?.applied || null;
+      setDualSpecialCurrentPair(candidate);
+      setDualSpecialAppliedPair(data?.applied || null);
+      if (candidate && !dualSpecialManualModeRef.current) {
+        setDualSpecialMode(candidate.specialMode === 'linear' ? 'linear' : candidate.specialMode === 'specialSheaf' ? 'specialSheaf' : 'converge');
+        const savedInputs = candidate.members?.[0]?.batch?.linearInputs
+          || candidate.members?.[0]?.batch?.specialSheafInputs
+          || null;
+        if (savedInputs) setDualSpecialInputs((current) => ({ ...current, ...savedInputs }));
+      }
+      return data;
+    } catch (error) {
+      setDualSpecialCurrentPair(null);
+      setDualSpecialAppliedPair(null);
+      toast.error(error.response?.data?.error || 'โหลด DUAL Special Correction ไม่สำเร็จ');
+      return null;
+    }
+  }, [
+    dualSpecialLeftPointId,
+    dualSpecialLeftUnitId,
+    dualSpecialReadiness.missionId,
+    dualSpecialReadiness.ready,
+    dualSpecialRightPointId,
+    dualSpecialRightUnitId,
+  ]);
+
+  useEffect(() => {
+    dualSpecialManualModeRef.current = false;
+    setDualSpecialCurrentPair(null);
+    setDualSpecialAppliedPair(null);
+    setShowDualSpecialResult(false);
+    if (!dualSpecialReadiness.ready) {
+      setDualSpecialEnabled(false);
+      return;
+    }
+    loadDualSpecialPair();
+  }, [dualSpecialContextSignature, dualSpecialReadiness.ready, loadDualSpecialPair]);
+
+  useEffect(() => {
+    if (dualSpecialFiringSignatureRef.current
+      && dualSpecialFiringSignatureRef.current !== dualSpecialFiringSignature) {
+      setDualSpecialCurrentPair(null);
+      setShowDualSpecialResult(false);
+    }
+    dualSpecialFiringSignatureRef.current = dualSpecialFiringSignature;
+  }, [dualSpecialFiringSignature]);
+
+  const invalidateDualSpecialPair = useCallback(() => {
+    setDualSpecialCurrentPair(null);
+    setShowDualSpecialResult(false);
+  }, []);
+  const setDualSpecialSharedMode = useCallback((mode) => {
+    dualSpecialManualModeRef.current = true;
+    setDualSpecialMode(mode === 'linear' ? 'linear' : mode === 'specialSheaf' ? 'specialSheaf' : 'converge');
+    invalidateDualSpecialPair();
+  }, [invalidateDualSpecialPair]);
+  const setDualSpecialSharedInput = useCallback((field, value) => {
+    if (!['targetAttitude', 'targetLength', 'lethalRadius'].includes(field)) return;
+    setDualSpecialInputs((current) => ({ ...current, [field]: value }));
+    invalidateDualSpecialPair();
+  }, [invalidateDualSpecialPair]);
+  const toggleDualSpecial = useCallback((nextValue) => {
+    const next = typeof nextValue === 'function' ? nextValue(dualSpecialEnabled) : Boolean(nextValue);
+    if (next && !dualSpecialReadiness.ready) {
+      toast.error(dualSpecialReadiness.reason || 'DUAL Special Correction ยังไม่พร้อม');
+      return;
+    }
+    setDualSpecialEnabled(next);
+    setDualCenterView(next ? 'm17' : 'chart');
+    if (!next) setShowDualSpecialResult(false);
+  }, [dualSpecialEnabled, dualSpecialReadiness]);
+
+  const handleDualSpecialBurstChange = useCallback((identity, burst) => {
+    const [side, gun] = String(identity || '').split(':');
+    const key = side.toLowerCase();
+    if (!['left', 'right'].includes(key) || !gun) return;
+    const plottingWorkflow = dualSpecialWorkflows[String(dualSpecialActiveRailSide || 'LEFT').toLowerCase()];
+    const plottingIndexMils = dualSpecialRailMode === 'gtl'
+      ? plottingWorkflow?.m17Projection?.chartDirection
+      : plottingWorkflow?.m17Projection?.azimuthOfLay;
+    const unitGtl = dualSpecialWorkflows[key]?.m17Projection?.chartDirection;
+    const localBurst = convertFrameOffset(burst, plottingIndexMils, unitGtl);
+    invalidateDualSpecialPair();
+    dualSpecialRefs.current[key]?.setSpecialSheafBurst?.(Number(gun), localBurst);
+  }, [dualSpecialActiveRailSide, dualSpecialRailMode, dualSpecialWorkflows, invalidateDualSpecialPair]);
+  const handleDualSpecialCompute = useCallback(async () => {
+    if (!dualSpecialReadiness.ready || dualSpecialComputing) return;
+    const left = massFireMembers.find((member) => member.side === 'LEFT');
+    const right = massFireMembers.find((member) => member.side === 'RIGHT');
+    const leftPlot = dualSpecialOrderedMembers.find((member) => member.side === 'LEFT');
+    const rightPlot = dualSpecialOrderedMembers.find((member) => member.side === 'RIGHT');
+    setDualSpecialComputing(true);
+    try {
+      const [leftPrepared, rightPrepared] = await Promise.all([
+        dualSpecialRefs.current.left?.prepareBatch?.(),
+        dualSpecialRefs.current.right?.prepareBatch?.(),
+      ]);
+      if (!leftPrepared || !rightPrepared) throw new Error('Special Correction ของสอง Unit ยังไม่พร้อม');
+      const requestId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `dual-${Date.now()}`;
+      const { data } = await api.post(`/missions/${dualSpecialReadiness.missionId}/special-corrections/dual-pairs`, {
+        requestId,
+        shared: {
+          specialMode: dualSpecialMode,
+          linearInputs: dualSpecialMode === 'linear' ? dualSpecialInputs : null,
+          specialSheafInputs: dualSpecialMode === 'specialSheaf' ? dualSpecialInputs : null,
+          geometryKey: JSON.stringify(dualSpecialOrderedMembers.map((member) => [member.plotSide, member.unit?.id, member.firingPoint?.id])),
+        },
+        members: [
+          { workspaceSide: 'LEFT', plotSide: leftPlot?.plotSide || 'LEFT', firingUnitId: left?.unit?.id, firingPointId: left?.firingPoint?.id, ...leftPrepared },
+          { workspaceSide: 'RIGHT', plotSide: rightPlot?.plotSide || 'RIGHT', firingUnitId: right?.unit?.id, firingPointId: right?.firingPoint?.id, ...rightPrepared },
+        ],
+      });
+      setDualSpecialCurrentPair(data);
+      await Promise.all([
+        dualSpecialRefs.current.left?.refresh?.(),
+        dualSpecialRefs.current.right?.refresh?.(),
+      ]);
+      setShowDualSpecialResult(true);
+      toast.success('คำนวณ Special Correction ครบทุกปืนของทั้งสอง Unit แล้ว');
+    } catch (error) {
+      toast.error(error.response?.data?.error || error.message || 'คำนวณ DUAL Special Correction ไม่สำเร็จ');
+    } finally {
+      setDualSpecialComputing(false);
+    }
+  }, [dualSpecialComputing, dualSpecialInputs, dualSpecialMode, dualSpecialOrderedMembers, dualSpecialReadiness, massFireMembers]);
+  const handleDualSpecialApply = useCallback(async () => {
+    if (!dualSpecialCurrentPair?.pairId || dualSpecialApplying) return;
+    setDualSpecialApplying(true);
+    try {
+      const { data } = await api.put(`/missions/${dualSpecialReadiness.missionId}/special-corrections/dual-pairs/${dualSpecialCurrentPair.pairId}/apply`);
+      setDualSpecialAppliedPair(data);
+      await Promise.all([
+        dualSpecialRefs.current.left?.refresh?.(),
+        dualSpecialRefs.current.right?.refresh?.(),
+        onScenarioChanged?.(),
+      ]);
+      toast.success('Apply Special Correction ให้ทั้งสอง Unit แล้ว');
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Apply DUAL Special Correction ไม่สำเร็จ');
+    } finally {
+      setDualSpecialApplying(false);
+    }
+  }, [dualSpecialApplying, dualSpecialCurrentPair, dualSpecialReadiness.missionId, onScenarioChanged]);
+  const dualSpecialAppliedReady = Boolean(
+    dualSpecialEnabled
+    && dualSpecialCurrentPair?.pairId
+    && dualSpecialAppliedPair?.pairId
+    && String(dualSpecialCurrentPair.pairId) === String(dualSpecialAppliedPair.pairId)
+    && dualSpecialAppliedSummaries.left?.rows?.length
+    && dualSpecialAppliedSummaries.right?.rows?.length
+  );
+  const massFireOrderMembers = useMemo(() => massFireMembers.map((member) => {
+    if (!dualSpecialEnabled) return member;
+    const key = String(member.side || '').toLowerCase();
+    const summary = dualSpecialAppliedSummaries[key];
+    const specialCorrectionFireData = buildSpecialCorrectionFireDataSnapshot({
+      summary,
+      appliedCorrection: {
+        batchId: summary?.batchId || '',
+        specialMode: summary?.mode || dualSpecialMode,
+      },
+      activeMission: member.mission,
+      firingUnit: member.unit,
+      computationSnapshot: member.computationSnapshot,
+    });
+    if (!specialCorrectionFireData) return member;
+    specialCorrectionFireData.dualPairId = dualSpecialAppliedPair?.pairId || '';
+    return {
+      ...member,
+      computationSnapshot: {
+        ...(member.computationSnapshot || {}),
+        specialCorrectionFireData,
+        controls: {
+          ...(member.computationSnapshot?.controls || {}),
+          specialCorrectionEnabled: true,
+          specialCorrectionBatchId: specialCorrectionFireData.batchId,
+          specialCorrectionPairId: dualSpecialAppliedPair?.pairId || '',
+        },
+      },
+    };
+  }), [dualSpecialAppliedPair?.pairId, dualSpecialAppliedSummaries, dualSpecialEnabled, dualSpecialMode, massFireMembers]);
   const massFireHigherStation = useMemo(() => {
     if (massFireMembers.length !== 2) return null;
     const unitStationIds = massFireMembers.map((member) => String(member.unit?.fireStationId || '')).filter(Boolean);
@@ -8952,6 +9766,8 @@ function HubDualSurface({
     massFireDisabledReason = 'กรอกนามหน่วยยิงใน Unit Detail ของ Higher FDC';
   } else if (massFireMembers.some((member) => !member.computationSnapshot?.controls?.charge)) {
     massFireDisabledReason = 'คำนวณ CHG ให้ครบทั้งสอง Panel';
+  } else if (dualSpecialEnabled && !dualSpecialAppliedReady) {
+    massFireDisabledReason = 'Compute และ Apply DUAL Special Correction pair ก่อนออก Mass Fire Order';
   } else if (massFireMembers.some((member) => member.pairHasEom)) {
     massFireDisabledReason = 'ภารกิจฝั่งหนึ่งจบภารกิจแล้ว';
   } else if (!massFireIssuedGroup && massFireMembers.some((member) => member.pairFireOrder)) {
@@ -9076,6 +9892,12 @@ function HubDualSurface({
 
   const leftMission = (missions || []).find((mission) => String(mission.id) === String(contexts.left.missionId || ''));
   const rightMission = (missions || []).find((mission) => String(mission.id) === String(contexts.right.missionId || ''));
+  const leftPairedMissionCueId = contexts.right.missionId && contexts.right.missionId !== contexts.left.missionId
+    ? contexts.right.missionId
+    : '';
+  const rightPairedMissionCueId = contexts.left.missionId && contexts.left.missionId !== contexts.right.missionId
+    ? contexts.left.missionId
+    : '';
   const dualSelectedMissionIds = useMemo(() => resolveDualSelectedMissionIds(contexts, missions), [
     contexts.left.missionId,
     contexts.right.missionId,
@@ -9085,14 +9907,43 @@ function HubDualSurface({
     () => [contexts.left.firingPointId, contexts.right.firingPointId].filter(Boolean),
     [contexts.left.firingPointId, contexts.right.firingPointId],
   );
+  const dualCenterViewToggle = (
+    <div className="hub-dual-center-view-toggle" role="tablist" aria-label="สลับ Firing Chart และ M17">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={dualCenterView === 'chart'}
+        className={dualCenterView === 'chart' ? 'is-active' : ''}
+        onClick={() => setDualCenterView('chart')}
+      >
+        FIRING CHART
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={dualCenterView === 'm17'}
+        className={dualCenterView === 'm17' ? 'is-active' : ''}
+        disabled={!dualSpecialViewAvailable}
+        title={dualSpecialViewAvailable ? 'ดูการจัดกลุ่มกระสุนบน M17' : 'เปิดหรือ Apply Special Correction ก่อน'}
+        onClick={() => setDualCenterView('m17')}
+      >
+        M17
+      </button>
+    </div>
+  );
   const chartHeaderActions = (
     <div className="hub-dual-chart-tools">
+      {dualCenterViewToggle}
       <span className={`hub-dual-chart-focus-label is-${focusedSide}`}>INPUT · {focusedSide.toUpperCase()}</span>
       <button type="button" className="hub-panel-action hub-conduct-safety-btn" onClick={openConductSafety} disabled={!focusedPoint?.id || focusedContext.workspaceMode === 'mirror'} title="Conduct shared Safety Area">
         <span>Conduct Safety Area</span>
       </button>
     </div>
   );
+  const dualSpecialPlottingWorkflow = dualSpecialWorkflows[dualSpecialActiveRailSide.toLowerCase()] || null;
+  const dualSpecialPlottingIndexMils = dualSpecialRailMode === 'gtl'
+    ? dualSpecialPlottingWorkflow?.m17Projection?.chartDirection
+    : dualSpecialPlottingWorkflow?.m17Projection?.azimuthOfLay;
 
   return (
     <div className="hub-surface hub-dual-surface no-print">
@@ -9102,6 +9953,7 @@ function HubDualSurface({
         user={user}
         missions={missions}
         metRecords={metRecords}
+        firingSheets={firingSheets}
         context={contexts.left}
         onContextChange={setLeftContext}
         onSelectFiringPoint={selectDualFiringPoint}
@@ -9115,6 +9967,7 @@ function HubDualSurface({
         onCancelEndOfMission={onCancelEndOfMission}
         cancellingEndOfMissionKey={cancellingEndOfMissionKey}
         onScenarioChanged={onScenarioChanged}
+        onFiringSheetsChanged={onFiringSheetsChanged}
         onOpenWorksheet={onOpenWorksheet}
         onStartAdjustment={onStartAdjustment}
         socket={socket}
@@ -9141,7 +9994,48 @@ function HubDualSurface({
         onWorkspaceModeChange={changeLeftWorkspaceMode}
         onMassFireStateChange={handleMassFireStateChange}
         onCancelMassFire={cancelMassFire}
+        pairedMissionCueId={leftPairedMissionCueId}
+        pairedMissionCueLabel={dualSpecialReadiness.mismatch ? 'SELECT RIGHT CFF' : 'MATCH RIGHT CFF'}
+        pairedMissionMismatch={dualSpecialReadiness.mismatch}
+        dualSpecialEnabled={dualSpecialEnabled}
+        onDualSpecialToggle={toggleDualSpecial}
+        dualSpecialToggleDisabled={!dualSpecialReadiness.ready}
+        dualSpecialDisabledReason={dualSpecialReadiness.reason}
+        dualSpecialSummary={dualSpecialSummaries.left}
+        dualSpecialAppliedSummary={dualSpecialAppliedSummaries.left}
+        dualSpecialWorkflow={dualSpecialWorkflows.left}
       />
+      {dualCenterView === 'm17' && dualSpecialViewAvailable ? (
+        <div className={`hub-dual-special-column ${dualSpecialEnabled ? '' : 'is-issued-view'}`}>
+          <DualSpecialCorrectionWorkspace
+            members={dualSpecialOrderedMembers}
+            workflows={dualSpecialWorkflows}
+            specialMode={dualSpecialMode}
+            onSpecialModeChange={setDualSpecialSharedMode}
+            linearInputs={dualSpecialInputs}
+            onLinearInputChange={setDualSpecialSharedInput}
+            railMode={dualSpecialRailMode}
+            onRailModeChange={setDualSpecialRailMode}
+            activeRailSide={dualSpecialActiveRailSide}
+            onActiveRailSideChange={setDualSpecialActiveRailSide}
+            onBurstChange={handleDualSpecialBurstChange}
+            onCompute={handleDualSpecialCompute}
+            computing={dualSpecialComputing}
+            canCompute={Boolean(dualSpecialReadiness.ready && dualSpecialWorkflows.left?.canCompute && dualSpecialWorkflows.right?.canCompute)}
+            disabledReason={dualSpecialReadiness.reason}
+            headerActions={dualCenterViewToggle}
+            readOnly={!dualSpecialEnabled}
+          />
+          {dualSpecialEnabled && (
+            <footer className={`hub-dual-chart-footer hub-dual-special-mass-footer ${massFireReady ? 'is-ready' : ''}`}>
+              <button type="button" className="hub-mass-fire-launch" disabled={!massFireReady} onClick={() => setShowMassFireOrder(true)} title={massFireReady ? 'เปิด Mass Fire Order' : massFireDisabledReason}>
+                <GitMerge size={18} aria-hidden="true" />
+                <span>ออกคำสั่งยิงพร้อมกัน 2 หน่วย</span>
+              </button>
+            </footer>
+          )}
+        </div>
+      ) : (
       <HubPanel title="FIRING CHART" icon={BarChart3} className="hub-dual-chart-panel" headerActions={chartHeaderActions}>
         <div className="hub-chart-preview hub-chart-preview-safety">
           {scenario ? (
@@ -9240,12 +10134,14 @@ function HubDualSurface({
           )}
         </footer>
       </HubPanel>
+      )}
       <HubDualSideWorkspace
         side="right"
         scenario={scenario}
         user={user}
         missions={missions}
         metRecords={metRecords}
+        firingSheets={firingSheets}
         context={contexts.right}
         onContextChange={setRightContext}
         onSelectFiringPoint={selectDualFiringPoint}
@@ -9259,6 +10155,7 @@ function HubDualSurface({
         onCancelEndOfMission={onCancelEndOfMission}
         cancellingEndOfMissionKey={cancellingEndOfMissionKey}
         onScenarioChanged={onScenarioChanged}
+        onFiringSheetsChanged={onFiringSheetsChanged}
         onOpenWorksheet={onOpenWorksheet}
         onStartAdjustment={onStartAdjustment}
         socket={socket}
@@ -9285,6 +10182,58 @@ function HubDualSurface({
         onWorkspaceModeChange={changeRightWorkspaceMode}
         onMassFireStateChange={handleMassFireStateChange}
         onCancelMassFire={cancelMassFire}
+        pairedMissionCueId={rightPairedMissionCueId}
+        pairedMissionCueLabel={dualSpecialReadiness.mismatch ? 'SELECT LEFT CFF' : 'MATCH LEFT CFF'}
+        pairedMissionMismatch={dualSpecialReadiness.mismatch}
+        dualSpecialEnabled={dualSpecialEnabled}
+        onDualSpecialToggle={toggleDualSpecial}
+        dualSpecialToggleDisabled={!dualSpecialReadiness.ready}
+        dualSpecialDisabledReason={dualSpecialReadiness.reason}
+        dualSpecialSummary={dualSpecialSummaries.right}
+        dualSpecialAppliedSummary={dualSpecialAppliedSummaries.right}
+        dualSpecialWorkflow={dualSpecialWorkflows.right}
+      />
+      {dualSpecialViewAvailable && (
+        <div className="hidden" aria-hidden="true">
+          {massFireMembers.map((member) => {
+            const key = String(member.side || '').toLowerCase();
+            if (!['left', 'right'].includes(key) || !member.mission?.id || !member.unit?.id || !member.firingPoint?.id) return null;
+            const controls = member.computationSnapshot?.controls || {};
+            return (
+              <SpecialCorrectionPanel
+                key={`${key}:${member.mission.id}:${member.unit.id}:${member.firingPoint.id}`}
+                ref={(node) => { dualSpecialRefs.current[key] = node; }}
+                metRecords={metRecords}
+                onRecordsChanged={onScenarioChanged}
+                onSheetsChanged={onFiringSheetsChanged}
+                onWorkflowStateChange={(workflow) => setDualSpecialWorkflows((current) => ({ ...current, [key]: workflow }))}
+                activeMissionOverride={member.mission}
+                activeFiringUnitId={member.unit.id}
+                activeFiringPointId={member.firingPoint.id}
+                primaryCharge={controls.charge || member.primaryCharge || ''}
+                primaryFiringConditions={{
+                  charge: controls.charge || member.primaryCharge || '',
+                  weaponType: controls.weaponType || controls.selectedWeaponType || member.unit.weaponType || '',
+                  curve: controls.curve ?? controls.selectedCurve ?? 0,
+                }}
+                controlledSpecialMode={dualSpecialMode}
+                controlledLinearInputs={dualSpecialInputs}
+                externalAimpointsByGun={dualSpecialAimpoints[dualSpecialContextKey(member)] || null}
+                plottingIndexMilsOverride={dualSpecialPlottingIndexMils}
+                plotToTargetOverride={dualSpecialRailMode === 'gtl'}
+              />
+            );
+          })}
+        </div>
+      )}
+      <DualSpecialCorrectionResultModal
+        open={Boolean(showDualSpecialResult && dualSpecialCurrentPair?.pairId)}
+        onClose={() => setShowDualSpecialResult(false)}
+        pair={dualSpecialCurrentPair}
+        members={dualSpecialOrderedMembers}
+        applying={dualSpecialApplying}
+        appliedPairId={dualSpecialAppliedPair?.pairId || ''}
+        onApply={handleDualSpecialApply}
       />
       <Modal
         open={showMassFireOrder}
@@ -9297,7 +10246,7 @@ function HubDualSurface({
           <MassFireOrderPanel
             mission={massFireMembers[0].mission}
             higherStation={massFireHigherStation}
-            members={massFireMembers}
+            members={massFireOrderMembers}
             onSuccess={handleMassFireSuccess}
           />
         ) : (

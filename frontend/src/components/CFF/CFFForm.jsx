@@ -815,7 +815,7 @@ export default function CFFForm({
         ) : (
         <div className="cff-single-grid grid min-h-0 flex-1 grid-rows-[0.65fr_1.35fr_1fr] gap-2 overflow-hidden">
         {/* ========== TRANSMISSION 1 ========== */}
-        <div className={transmissionPanelClass(transmission1Complete, 'border-l-2 border-l-fdc-yellow')}>
+        <div className={transmissionPanelClass(transmission1Complete, 'border-l-2 border-l-fdc-neon-yellow')}>
           <div className="panel-header !mb-2 !pb-1.5 text-label">
             📻 TRANSMISSION 1 — Identification / การระบุตัว
           </div>
@@ -892,7 +892,7 @@ export default function CFFForm({
 	        </div>
 
         {/* ========== TRANSMISSION 2 ========== */}
-        <div className={`${transmissionPanelClass(transmission2Complete, 'border-l-4 border-l-yellow-700')} cff-transmission-two`}>
+        <div className={`${transmissionPanelClass(transmission2Complete, 'border-l-4 border-l-fdc-neon-yellow')} cff-transmission-two`}>
           <div className="panel-header !mb-2 !pb-1.5 text-label">
             📍 TRANSMISSION 2 — Target Location / พิกัดเป้าหมาย
           </div>
@@ -902,7 +902,7 @@ export default function CFFForm({
               <button key={m.id} type="button"
                 className={`flex-1 rounded border py-1 text-label font-bold transition-colors
                   ${form.locMethod === m.id
-                    ? 'border-yellow-600 bg-yellow-900/30 text-yellow-400'
+                    ? 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow'
                     : 'border-gray-700 text-fdc-muted hover:border-gray-500'}`}
                 onClick={() => setForm(f => ({ ...f, locMethod: m.id }))}>
                 {m.label}
@@ -945,7 +945,7 @@ export default function CFFForm({
                 <div className="cff-inline-error" role="alert">Observer ต้องมีพิกัด Easting และ Northing ก่อนส่ง CFF</div>
               )}
               {form.gridEasting && form.gridNorthing && (
-                <div className="rounded bg-gray-800 px-2 py-1 font-numeric text-detail text-yellow-400">
+                <div className="rounded bg-gray-800 px-2 py-1 font-numeric text-detail text-fdc-neon-yellow">
                   GRID {String(form.gridEasting).slice(0,3)} {String(form.gridNorthing).slice(0,3)}
                   {form.gridAltitude ? ` ALT ${form.gridAltitude}` : ''}
                 </div>
@@ -981,7 +981,7 @@ export default function CFFForm({
                 </div>
               </div>
               {!selectedObserver?.easting && (
-                <p className="text-label text-orange-400">⚠ Observer ไม่มีพิกัด — พิกัดเป้าจะคำนวณไม่ได้</p>
+                <p className="text-label text-fdc-neon-yellow">⚠ Observer ไม่มีพิกัด — พิกัดเป้าจะคำนวณไม่ได้</p>
               )}
             </div>
           )}
@@ -1713,7 +1713,7 @@ function ConfirmRow({ label, value, danger = false }) {
   return (
     <div className="min-w-0">
       {label && <div className="text-fdc-muted text-label uppercase tracking-wide">{label}</div>}
-      <div className={`font-numeric text-xs ${danger ? 'text-red-400 font-bold' : 'text-fdc-amber'}`}>{String(value)}</div>
+      <div className={`font-numeric text-xs ${danger ? 'text-red-400 font-bold' : 'text-fdc-neon-yellow'}`}>{String(value)}</div>
     </div>
   );
 }
@@ -1897,7 +1897,7 @@ function ShiftReadout({ label, value, compact = false }) {
   return (
     <div className="text-center">
       <div className="text-label font-bold uppercase tracking-widest text-fdc-muted/70">{label}</div>
-      <div className={`mt-1 font-numeric font-bold text-fdc-yellow ${compact ? 'text-xs' : 'text-sm'}`}>{value}</div>
+      <div className={`mt-1 font-numeric font-bold text-fdc-neon-yellow ${compact ? 'text-xs' : 'text-sm'}`}>{value}</div>
     </div>
   );
 }

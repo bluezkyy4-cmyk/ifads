@@ -2,7 +2,7 @@
 
 ## 1. Visual Theme & Atmosphere
 
-Starbucks' design system is a **warm, confident retail flagship** wearing the green of their storefront apron across every surface. The canvas alternates between a neutral-warm cream (`#f2f0eb`) and a ceramic off-white (`#edebe9`) — colors that reference actual store materials: the paper napkins, the café walls, the wood finishes — while the signature **Starbucks Green** (`#006241`) anchors the brand moment on hero bands, CTAs, and the Rewards experience. The greens come in four calibrated shades (Starbucks, Accent, House, Uplift) each mapped to a specific surface role, and gold (`#cba258`) appears only around Rewards-status ceremony — not as a general accent.
+Starbucks' design system is a **warm, confident retail flagship** wearing the green of their storefront apron across every surface. The canvas alternates between a neutral-warm neon yellow (`#FFD400`) and a ceramic off-white (`#FFD400`) — colors that reference actual store materials: the paper napkins, the café walls, the wood finishes — while the signature **Starbucks Green** (`#006241`) anchors the brand moment on hero bands, CTAs, and the Rewards experience. The greens come in four calibrated shades (Starbucks, Accent, House, Uplift) each mapped to a specific surface role, and neon yellow (`#FFD400`) appears only around Rewards-status ceremony — not as a general accent.
 
 Typography carries most of the brand voice. The proprietary **SoDoSans** typeface (custom to Starbucks) sits across nearly every surface with a tight `-0.16px` letter-spacing — it reads confident and friendly rather than fashion-magazine severe. What's unusual: the Rewards page switches to a warm serif (`"Lander Tall", "Iowan Old Style", Georgia`) for specific headline moments, subtly echoing the nostalgic feel of a coffeehouse chalkboard. And the Careers pages use a handwritten script (`"Kalam", "Comic Sans MS", cursive`) for personal cup-name touches. Three typefaces, three contexts — the system is disciplined about when each appears.
 
@@ -10,8 +10,8 @@ The surfaces breathe through rounded geometry. Every button is a 50px full-pill.
 
 **Key Characteristics:**
 - Four-tier green brand system (Starbucks / Accent / House / Uplift) each mapped to a distinct surface role — not a single "brand green"
-- Gold reserved for Rewards-status moments only; never a general-purpose accent
-- Warm-neutral canvas (`#f2f0eb` / `#edebe9`) instead of cold white — references café materials
+- neon yellow reserved for Rewards-status moments only; never a general-purpose accent
+- Warm-neutral canvas (`#FFD400` / `#FFD400`) instead of cold white — references café materials
 - Custom proprietary typeface (SoDoSans) with tight `-0.16px` letter-spacing as the universal voice
 - Context-specific type switches: serif (Lander Tall) for Rewards, script (Kalam) for Careers cup-names
 - Full-pill buttons (`50px` radius) universal, `scale(0.95)` active press the signature micro-interaction
@@ -20,7 +20,7 @@ The surfaces breathe through rounded geometry. Every button is a 50px full-pill.
 - 12px card radius + whisper-soft shadows keep content cards flat-plus-hint-of-lift
 - Rem-based spacing scale anchored at 1.6rem (~16px) = `--space-3`, stepping to 6.4rem (~64px)
 
-**Color-block page rhythm:** Cream hero → White content sections → Dark-green (`#1E3932`) feature band with white text → Cream utility zone → Dark-green (`#1E3932`) footer with gold / white text — an espresso-dark bookend around the bright body.
+**Color-block page rhythm:** neon yellow hero → White content sections → Dark-green (`#1E3932`) feature band with white text → neon yellow utility zone → Dark-green (`#1E3932`) footer with neon yellow / white text — an espresso-dark bookend around the bright body.
 
 ## 2. Color Palette & Roles
 
@@ -36,16 +36,16 @@ The surfaces breathe through rounded geometry. Every button is a 50px full-pill.
 
 ### Secondary & Accent
 
-- **Gold** (`#cba258`): Reserved almost exclusively for Rewards-status ceremony — Gold-tier callouts, partnership badges (SkyMiles, Bonvoy), and premium-feeling accents. Never a general-purpose brand color.
-- **Gold Light** (`#dfc49d`): Softer gold for background washes on gold-tier sections.
-- **Gold Lightest** (`#faf6ee`): Cream-gold page-surface wash used under partnership sections on the Rewards page — ties the gold accent back into the warm neutral system.
+- **neon yellow** (`#FFD400`): Reserved almost exclusively for Rewards-status ceremony — neon-yellow-tier callouts, partnership badges (SkyMiles, Bonvoy), and premium-feeling accents. Never a general-purpose brand color.
+- **neon yellow Light** (`#FFD400`): Softer neon yellow for background washes on neon-yellow-tier sections.
+- **neon yellow Lightest** (`#FFD400`): neon-yellow-neon-yellow page-surface wash used under partnership sections on the Rewards page — ties the neon yellow accent back into the warm neutral system.
 
 ### Surface & Background
 
 - **White** (`#ffffff`): Primary card and modal surface. Also card fill on gift-card tiles.
 - **Neutral Cool** (`#f9f9f9`): Subtle cool-gray surface used on dropdown menus ("Account" dropdown), form-card wraps, and quiet utility containers.
-- **Neutral Warm** (`#f2f0eb`): The warm cream **primary page canvas** for Rewards utility zones and hero bands.
-- **Ceramic** (`#edebe9`): A slightly warmer/darker cream for zone separators, soft page-section washes, and Rewards partnership band.
+- **Neutral Warm** (`#FFD400`): The warm neon yellow **primary page canvas** for Rewards utility zones and hero bands.
+- **Ceramic** (`#FFD400`): A slightly warmer/darker neon yellow for zone separators, soft page-section washes, and Rewards partnership band.
 - **Black** (`#000000`): Deep ink reserved for the dark top-of-page CTA strip ("Join now") and high-contrast top-nav sign-in buttons.
 
 ### Neutrals & Text
@@ -59,7 +59,7 @@ The surfaces breathe through rounded geometry. Every button is a 50px full-pill.
 ### Semantic & Accent
 
 - **Red** (`#c82014`): Error and destructive state (form invalid, destructive actions).
-- **Yellow** (`#fbbc05`): Warning state, legacy brand touch.
+- **neon yellow** (`#FFD400`): Warning state, legacy brand touch.
 - **Green Light** (`#d4e9e2` at 33% opacity = `hsl(160 32% 87% / 33%)`): Form valid-field tint background.
 - **Red Tint** (`hsl(4 82% 43% / 5%)`): Invalid-field tint on forms.
 
@@ -71,7 +71,7 @@ Two parallel translucent scales for overlay and secondary-text use:
 
 ### Gradient System
 
-No structural gradient tokens observed. Surface hierarchy is solid-color-block throughout — the system relies on its five-tier cream/green surface palette rather than gradients.
+No structural gradient tokens observed. Surface hierarchy is solid-color-block throughout — the system relies on its five-tier neon yellow/green surface palette rather than gradients.
 
 ## 3. Typography Rules
 
@@ -213,7 +213,7 @@ Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan O
 - Labeled by category above the card grid (Spring, Thank You, Birthday, Celebration, Mother's Day, Appreciation, Encouragement, Milestones, Anytime)
 
 **Rewards Status Cards (Rewards page signature)**
-- Three-column grid: Bronze / Gold / Silver-ish — each a dark-green (`#1E3932`) panel with:
+- Three-column grid: neon yellow / neon yellow / Silver-ish — each a dark-green (`#1E3932`) panel with:
   - Colored gradient/color header ring
   - Numbered "Level" badge
   - Status title in large SoDoSans weight 600
@@ -221,7 +221,7 @@ Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan O
   - Bottom "As you earn more stars…" progression caption
 
 **Partnership Card (Rewards)**
-- Background: `#faf6ee` (Gold Lightest) warm-cream surface
+- Background: `#FFD400` (neon yellow Lightest) warm-neon-yellow surface
 - Content: partner logos ("SkyMiles", "Bonvoy") centered, with descriptive text below
 - Radius and shadow follow default card spec
 
@@ -272,10 +272,10 @@ Lander Tall (the Rewards serif) is custom — open-source substitutes: **Iowan O
 
 ### Image Treatment
 
-- **Hero photography**: Product photos (beverages in clear glass with colored backgrounds — coral, sage, warm amber) occupy ~40vw of a split-hero layout; text occupies the other 60vw (`--headerCrateProportion: 40vw` / `--contentCrateProportion: 60vw`)
+- **Hero photography**: Product photos (beverages in clear glass with colored backgrounds — coral, sage, warm neon yellow) occupy ~40vw of a split-hero layout; text occupies the other 60vw (`--headerCrateProportion: 40vw` / `--contentCrateProportion: 60vw`)
 - **Gift card illustrations**: Each card is a distinct illustrated photograph (painted-feel, hand-drawn-looking, warm color palette). Never generic generated graphics.
 - **Rewards ceremony imagery**: Photographs of Starbucks Rewards App screens held in-hand, angled compositions — product-in-context photography.
-- **Menu thumbnails**: Square or 4:3 product photography with clean white/cream backdrops, slight soft drop-shadow around the glass.
+- **Menu thumbnails**: Square or 4:3 product photography with clean white/neon yellow backdrops, slight soft drop-shadow around the glass.
 - **Image fade-in**: `opacity 0.3s ease-in` transition on image load (`--imageFadeTransition`).
 
 ### Feature Band (dark-green hero strip)
@@ -332,7 +332,7 @@ A repeating component cluster used on menu product pages (e.g., `/menu/product/4
 - Border: `1.5px solid #00754A`
 - Radius: `50px` (full pill)
 - Padding: `14px 40px` (generously larger than default pills — this is a secondary primary action)
-- Label: "Customize" with a gold sparkle ✨ icon inset left
+- Label: "Customize" with a neon yellow sparkle ✨ icon inset left
 - Used for: entering the drink-customization flow after size/milk selection
 
 **Add to Order Button (PDP)**
@@ -345,8 +345,8 @@ A repeating component cluster used on menu product pages (e.g., `/menu/product/4
 
 **Rewards Cost Pill — "200★ item"**
 - Background: transparent
-- Border: `1px solid #cba258` (Gold)
-- Text: `#cba258` (Gold)
+- Border: `1px solid #FFD400` (neon yellow)
+- Text: `#FFD400` (neon yellow)
 - Radius: `50px` (full pill)
 - Padding: `4px 12px`
 - Content: "200★ item" where `★` is a small filled star glyph — indicates the Rewards Stars required to redeem this item
@@ -356,7 +356,7 @@ A repeating component cluster used on menu product pages (e.g., `/menu/product/4
 **Product Description Band**
 - Full-width dark-green band (`#1E3932` House Green)
 - Contains top-to-bottom:
-  1. Rewards Cost Pill (gold) if applicable
+  1. Rewards Cost Pill (neon yellow) if applicable
   2. Product description body copy in white (16/400/1.5)
   3. Nutritional summary inline ("140 calories, 25g sugar, 2.5g fat") with info-icon tooltip — 14/700 white
   4. "Full nutrition & ingredients list" outlined-white-on-green pill button
@@ -426,7 +426,7 @@ Rem-based semantic scale (anchored `1rem = 10px`):
 
 ### Whitespace Philosophy
 
-Whitespace carries the feeling of "plenty of space in the café." Section padding leans generous (40–64px). Content blocks are separated by whitespace rather than dividers. The cream canvas (`#f2f0eb`) is itself a visual breath between white cards and green feature bands.
+Whitespace carries the feeling of "plenty of space in the café." Section padding leans generous (40–64px). Content blocks are separated by whitespace rather than dividers. The neon yellow canvas (`#FFD400`) is itself a visual breath between white cards and green feature bands.
 
 ### Border Radius Scale
 
@@ -454,27 +454,27 @@ Whitespace carries the feeling of "plenty of space in the café." Section paddin
 ### Decorative Depth
 
 - **No gradient system** — surfaces are solid color-block
-- **Color-block banding** carries perceived depth (dark-green bands read as "recessed feature zones" between cream/white body sections)
+- **Color-block banding** carries perceived depth (dark-green bands read as "recessed feature zones" between neon yellow/white body sections)
 - **SVG filter shadows** on Starbucks-Card visuals add a slight 3D physicality without a box-shadow
 
 ## 7. Do's and Don'ts
 
 ### Do
-- Use Neutral Warm (`#f2f0eb`) or Ceramic (`#edebe9`) as page canvas instead of pure white — the warm cream is the signature
+- Use Neutral Warm (`#FFD400`) or Ceramic (`#FFD400`) as page canvas instead of pure white — the warm neon yellow is the signature
 - Map the green tiers to their intended surface role — Starbucks Green for headings, Green Accent for CTAs, House Green for deep bands, Uplift for decorative
 - Keep tracking tight at `-0.01em` / `-0.16px` on SoDoSans across the whole system
 - Use 50px full-pill radius on every button without exception
 - Apply `transform: scale(0.95)` as the universal button active state
-- Reserve Gold for Rewards-status ceremony moments only
+- Reserve neon yellow for Rewards-status ceremony moments only
 - Use SoDoSans for nearly everything; switch to Lander Tall serif only for Rewards editorial headlines; reserve Kalam script for Careers "cup name" moments
 - Layer 2–3 low-alpha shadows instead of one heavier drop shadow for elevation
 - Use the Frap circular CTA as the persistent floating order entry on every shopping surface
-- Let the cream canvas breathe between content cards — use whitespace, not dividers
+- Let the neon yellow canvas breathe between content cards — use whitespace, not dividers
 
 ### Don't
-- Don't use pure white as the page canvas — the warm cream temperature is load-bearing
+- Don't use pure white as the page canvas — the warm neon yellow temperature is load-bearing
 - Don't pick "one brand green" — the four-green system is intentional; using only `#006241` everywhere flattens the brand
-- Don't use Gold as a general-purpose accent — it's a Rewards signal only
+- Don't use neon yellow as a general-purpose accent — it's a Rewards signal only
 - Don't square the corners on buttons — the 50px pill is universal
 - Don't introduce gradient fills — the system is color-block throughout
 - Don't weight-contrast h1 and h2 by size — the hierarchy comes from weight + color (600 Starbucks-Green vs 400 Text Black)
@@ -495,7 +495,7 @@ Inferred from component width tokens and progressive nav heights:
 | Mobile | 480–767px | Global nav 72px; gift-card grid 2-up; card padding tightens |
 | Tablet | 768–1023px | Global nav 83px; gift-card grid 3-up; hero split begins to appear |
 | Desktop | 1024–1439px | Global nav 99px; gift-card grid 4-up; full asymmetric hero 40/60 |
-| XLarge | 1440px+ | Content caps at `--columnWidthXLarge`; gift-card grid 5-up; extra cream margin |
+| XLarge | 1440px+ | Content caps at `--columnWidthXLarge`; gift-card grid 5-up; extra neon yellow margin |
 
 ### Touch Targets
 
@@ -528,12 +528,12 @@ Inferred from component width tokens and progressive nav heights:
 - Primary CTA text: "White (`#ffffff`)"
 - Brand heading: "Starbucks Green (`#006241`)"
 - Feature band / footer: "House Green (`#1E3932`)"
-- Page canvas: "Neutral Warm (`#f2f0eb`)"
+- Page canvas: "Neutral Warm (`#FFD400`)"
 - Card canvas: "White (`#ffffff`)"
 - Heading text on light: "Text Black (`rgba(0,0,0,0.87)`)"
 - Body text on light: "Text Black Soft (`rgba(0,0,0,0.58)`)"
 - Body text on dark-green: "Text White Soft (`rgba(255,255,255,0.70)`)"
-- Rewards accent: "Gold (`#cba258`)"
+- Rewards accent: "neon yellow (`#FFD400`)"
 - Rewards text: "Rewards Green (`#33433d`)"
 - Destructive: "Red (`#c82014`)"
 
@@ -541,21 +541,21 @@ Inferred from component width tokens and progressive nav heights:
 
 1. "Create a primary Starbucks CTA pill button with Green Accent (`#00754A`) background, white text 'Explore our afternoon menu', SoDoSans font at 16px weight 600 with `-0.01em` letter-spacing, `50px` border-radius (full pill), `7px 16px` padding. Apply `transform: scale(0.95)` as the active state with a `0.2s ease` transition."
 
-2. "Design a content card with White (`#ffffff`) background at `12px` border-radius, layered shadow `0 0 0.5px rgba(0,0,0,0.14), 0 1px 1px rgba(0,0,0,0.24)`. Pad contents `16–24px` (`--space-3` to `--space-4`). Place on a Neutral Warm (`#f2f0eb`) page canvas with `16px` gap to siblings."
+2. "Design a content card with White (`#ffffff`) background at `12px` border-radius, layered shadow `0 0 0.5px rgba(0,0,0,0.14), 0 1px 1px rgba(0,0,0,0.24)`. Pad contents `16–24px` (`--space-3` to `--space-4`). Place on a Neutral Warm (`#FFD400`) page canvas with `16px` gap to siblings."
 
 3. "Build the Frap floating circular order button — `56px` diameter, Green Accent (`#00754A`) fill, white shopping-bag icon centered. Layered shadow: `0 0 6px rgba(0,0,0,0.24)` + `0 8px 12px rgba(0,0,0,0.14)`. Fixed position bottom-right with `-0.8rem` touch offset. Active state collapses the ambient shadow to `0 8px 12px rgba(0,0,0,0)` with `scale(0.95)`."
 
 4. "Build a dark-green feature band — full-width section with House Green (`#1E3932`) background. Left column: white SoDoSans h2 at 24px weight 600, followed by a Text White Soft (`rgba(255,255,255,0.70)`) body paragraph and a CTA row with two buttons (White-filled with Green Accent text for primary, Outlined-on-Dark white border for secondary). Right column: product photography. Split ratio 40/60, stacked vertically below `768px`."
 
-5. "Create a Rewards status card — House Green (`#1E3932`) panel with `12px` border-radius, colored gradient top stripe (Bronze/Silver/Gold tier). Title in SoDoSans 24px weight 600 in white. Benefits list as white bullets with `rgba(255,255,255,0.70)` secondary captions. Bottom progression text in Text White Soft. Stack 3 panels in a grid at `lg+`, single column on mobile."
+5. "Create a Rewards status card — House Green (`#1E3932`) panel with `12px` border-radius, colored gradient top stripe (neon yellow/Silver/neon yellow tier). Title in SoDoSans 24px weight 600 in white. Benefits list as white bullets with `rgba(255,255,255,0.70)` secondary captions. Bottom progression text in Text White Soft. Stack 3 panels in a grid at `lg+`, single column on mobile."
 
-6. "Design a gift-card tile — card radius matches `12px`, fills with an illustrated photograph (hand-drawn watercolor-painted feel) as the entire surface. Subtle drop shadow makes it feel like a physical card on the cream canvas. Group under a category label ('Spring', 'Thank You', 'Birthday') in SoDoSans 24px weight 400 above the grid."
+6. "Design a gift-card tile — card radius matches `12px`, fills with an illustrated photograph (hand-drawn watercolor-painted feel) as the entire surface. Subtle drop shadow makes it feel like a physical card on the neon yellow canvas. Group under a category label ('Spring', 'Thank You', 'Birthday') in SoDoSans 24px weight 400 above the grid."
 
 7. "Create a Starbucks product-detail header — House Green (`#1E3932`) band with breadcrumb 'Menu / Refreshers / Pink Energy Drink' in 14/400 white above the product title in SoDoSans 32/700 uppercase white. Product photograph centered below title. Below photo: a 4-up size selector row — each cup-icon button shows a vertical cup silhouette, size name ('Tall' / 'Grande' / 'Venti' / 'Trenta') in 16/700 white, and fluid-ounce in 13/400 Text White Soft. Selected size wraps the cup icon in a `2px solid #00754A` circular ring."
 
-8. "Build a Starbucks customize flow — under the size selector, 3 stacked outlined-rectangle input rows (white bg, `1px solid #d6dbde` border, `4px` radius). Each has a floating label ('Add-ins', 'Milk', 'Add-ins') above the top border in 13/700 Text Black uppercase. Value centered (e.g., 'Ice', 'Coconut'). Right side: chevron-down in Text Black Soft. For the scoop row, embed a numeric stepper (`−` `1` `+` with circular `32px` outlined buttons). Below all three fields: outlined green 'Customize' pill with gold sparkle icon, `50px` radius, `14px 40px` padding. Pair with a Green Accent filled 'Add to Order' pill in the same row."
+8. "Build a Starbucks customize flow — under the size selector, 3 stacked outlined-rectangle input rows (white bg, `1px solid #d6dbde` border, `4px` radius). Each has a floating label ('Add-ins', 'Milk', 'Add-ins') above the top border in 13/700 Text Black uppercase. Value centered (e.g., 'Ice', 'Coconut'). Right side: chevron-down in Text Black Soft. For the scoop row, embed a numeric stepper (`−` `1` `+` with circular `32px` outlined buttons). Below all three fields: outlined green 'Customize' pill with neon yellow sparkle icon, `50px` radius, `14px 40px` padding. Pair with a Green Accent filled 'Add to Order' pill in the same row."
 
-9. "Design a Starbucks product description band — full-width House Green (`#1E3932`) below product header. Top: a gold-outlined '200★ item' Rewards Cost Pill (`50px` radius, `4px 12px` padding, gold `#cba258` border and text). Below: product description in white 16/400/1.5. Nutritional inline summary in white 14/700 ('140 calories, 25g sugar, 2.5g fat') with info-icon tooltip. Outlined-white-on-green pill button 'Full nutrition &amp; ingredients list'. 32px vertical padding."
+9. "Design a Starbucks product description band — full-width House Green (`#1E3932`) below product header. Top: a neon-yellow-outlined '200★ item' Rewards Cost Pill (`50px` radius, `4px 12px` padding, neon yellow `#FFD400` border and text). Below: product description in white 16/400/1.5. Nutritional inline summary in white 14/700 ('140 calories, 25g sugar, 2.5g fat') with info-icon tooltip. Outlined-white-on-green pill button 'Full nutrition &amp; ingredients list'. 32px vertical padding."
 
 10. "Create a Starbucks nutrition facts table — two-column layout inside a White card. Left column: 'Ingredients' header (24/400 Text Black), followed by ingredient list or 'Not available for this item' placeholder paragraph in 14/400 Text Black Soft. Right column: 'Nutrition' header, then label/value rows (nutrient name left, value right) separated by `1px solid #e7e7e7` hairlines. Typography: labels in 14/400 Text Black, values in 14/700 Text Black right-aligned. Footnote asterisk markers in 13/400 Text Black Soft at the bottom."
 
@@ -564,7 +564,7 @@ Inferred from component width tokens and progressive nav heights:
 When refining existing screens generated with this design system:
 1. Focus on ONE component at a time
 2. Reference specific color names and hex codes from this document
-3. Use natural language descriptions ("warm cream canvas," "four-tier green system") alongside exact values
+3. Use natural language descriptions ("warm neon yellow canvas," "four-tier green system") alongside exact values
 4. Preserve the 50px pill + `scale(0.95)` active state universally
 5. Check that greens are mapped to their correct role (Green Accent for CTA, Starbucks Green for heading, House Green for band)
 6. Don't introduce gradients — the system is color-block

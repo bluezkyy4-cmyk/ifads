@@ -4,6 +4,7 @@ const {
   DELIVERY_POLICY_EXACT,
   DELIVERY_POLICY_UPWARD,
   acknowledgeStationDelivery,
+  emitPersonalizedAlert,
   findOwnedFireStationIds,
   resolveAlertDeliveriesForUser,
   resolveFdcAlertStationDeliveries,
@@ -193,4 +194,39 @@ test('alert ownership lookup returns every FDC owned by the same operator', asyn
     await findOwnedFireStationIds(prisma, 'fdo-many', 'scenario-1'),
     ['fdc-1', 'fdc-3']
   );
+});
+
+test('acknowledgement-only delivery emits one WATCH alert per user across owned stations', async () => {
+  const prisma = client();
+  prisma.fireStationOwner.findMany = async ({ where }) => {
+    const duplicateOwnerRows = [
+      { fireStationId: 'fdc-3', userId: 'fdo-many' },
+      { fireStationId: 'fdc-1', userId: 'fdo-many' },
+    ];
+    return duplicateOwnerRows.filter((item) => where.fireStationId.in.includes(item.fireStationId));
+  };
+  prisma.user = { findMany: async () => [{ id: 'fdo-many' }, { id: 'commander-1' }] };
+  const emissions = [];
+  const io = {
+    toUser: (userId) => ({
+      emit: (eventName, payload) => emissions.push({ userId, eventName, payload }),
+    }),
+  };
+
+  await emitPersonalizedAlert(prisma, io, {
+    eventName: 'mission:fire-alert',
+    scenarioId: 'scenario-1',
+    actionFireStationId: 'fdc-3',
+    payload: { eventId: 'fire-1' },
+    deliveryModeOverride: 'WATCH',
+    dedupePerUser: true,
+  });
+
+  assert.deepEqual(emissions.map((item) => [
+    item.userId,
+    item.payload.deliveryMode,
+  ]), [
+    ['fdo-many', 'WATCH'],
+    ['commander-1', 'WATCH'],
+  ]);
 });

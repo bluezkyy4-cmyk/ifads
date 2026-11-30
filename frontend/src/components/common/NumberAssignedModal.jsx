@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import Modal from './Modal';
+import ExecutionTargetLabel from './ExecutionTargetLabel';
 
 export default function NumberAssignedModal({
   open,
@@ -27,7 +28,12 @@ export default function NumberAssignedModal({
         <CheckCircle2 className="h-11 w-11 text-lime-300" strokeWidth={1.8} aria-hidden="true" />
         <div className="mt-4 text-label font-bold text-fdc-muted">ออกหมายเลขและบันทึกแล้ว</div>
         <div className="mt-1 font-numeric text-display font-bold text-lime-200" role="status" aria-live="polite">
-          {numberLabel}
+          {kind === 'CFF' ? numberLabel : (
+            <>
+              <span className="mr-2">TGT</span>
+              <ExecutionTargetLabel value={assignedNumber} />
+            </>
+          )}
         </div>
         {visibleDetails.length ? (
           <dl className="mt-5 grid w-full grid-cols-[minmax(7rem,0.8fr)_minmax(0,1.2fr)] border-y border-fdc-border text-left">
@@ -36,14 +42,14 @@ export default function NumberAssignedModal({
                 <dt className="border-b border-fdc-border/60 px-3 py-2 text-label font-bold text-fdc-muted last:border-b-0">
                   {item.label}
                 </dt>
-                <dd className="min-w-0 break-words border-b border-fdc-border/60 px-3 py-2 text-detail font-bold text-fdc-text last:border-b-0">
+                <dd className="min-w-0 break-words border-b border-fdc-border/60 px-3 py-2 text-detail font-bold text-fdc-neon-yellow last:border-b-0">
                   {item.value}
                 </dd>
               </React.Fragment>
             ))}
           </dl>
         ) : null}
-        <div className="mt-5 text-detail font-bold text-fdc-amber">กดที่ใดก็ได้เพื่อปิด</div>
+        <div className="mt-5 text-detail font-bold text-fdc-neon-yellow">กดที่ใดก็ได้เพื่อปิด</div>
       </div>
     </Modal>
   );

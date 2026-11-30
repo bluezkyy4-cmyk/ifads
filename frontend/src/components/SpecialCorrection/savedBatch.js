@@ -1,4 +1,4 @@
-import { formatDtgStamp } from '../../utils/dtg';
+import { formatDtgStamp } from '../../utils/dtg.js';
 
 export function normalizeSpecialMode(value) {
   if (value === 'linear') return 'linear';
@@ -206,6 +206,8 @@ export function isSpecialFiringPointStale(savedFiringPointId, activeFiringPointI
 export function getLatestSpecialCorrectionBatch(activeMission, metRecords = [], options = {}) {
   const missionId = typeof activeMission === 'object' ? activeMission?.id : activeMission;
   if (!missionId || !Array.isArray(metRecords)) return null;
+  const firingUnitIdFilter = toId(options.firingUnitId);
+  const firingPointIdFilter = toId(options.firingPointId);
 
   const groups = new Map();
   metRecords.forEach((record) => {
@@ -214,10 +216,13 @@ export function getLatestSpecialCorrectionBatch(activeMission, metRecords = [], 
     const sc = specialMeta(record);
     if (!sc.missionId || String(sc.missionId) !== String(missionId)) return;
     if (!sc.batchId) return;
+    if (firingUnitIdFilter && toId(sc.firingUnitId) !== firingUnitIdFilter) return;
+    if (firingPointIdFilter && toId(sc.firingPointId) !== firingPointIdFilter) return;
 
     const existing = groups.get(sc.batchId) || {
       batchId: sc.batchId,
       mode: normalizeSpecialMode(sc.specialMode || sc.mode),
+      firingUnitId: sc.firingUnitId || null,
       firingPointId: sc.firingPointId || null,
       linearInputs: sc.linearInputs || {},
       specialSheafInputs: sc.specialSheafInputs || sc.linearInputs || {},
@@ -229,6 +234,7 @@ export function getLatestSpecialCorrectionBatch(activeMission, metRecords = [], 
 
     existing.records.push(record);
     existing.mode = normalizeSpecialMode(sc.specialMode || existing.mode);
+    existing.firingUnitId = existing.firingUnitId || sc.firingUnitId || null;
     existing.firingPointId = existing.firingPointId || sc.firingPointId || null;
     existing.linearInputs = sc.linearInputs || existing.linearInputs;
     existing.specialSheafInputs = sc.specialSheafInputs || existing.specialSheafInputs;

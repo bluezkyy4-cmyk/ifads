@@ -269,8 +269,14 @@ async function emitPersonalizedAlert(client, io, {
   payload,
   globalRoles = ['ADMIN', 'COMMANDER'],
   deliveryPolicy = DELIVERY_POLICY_CHAIN,
+  deliveryModeOverride = '',
+  dedupePerUser = false,
 }) {
   if (!io?.toUser) return [];
+  const normalizedModeOverride = [DELIVERY_ACTION, DELIVERY_WATCH]
+    .includes(String(deliveryModeOverride || '').trim().toUpperCase())
+    ? String(deliveryModeOverride).trim().toUpperCase()
+    : '';
   const [deliveries, globalUsers] = await Promise.all([
     resolveFdcAlertStationDeliveries(client, scenarioId, actionFireStationId, { deliveryPolicy }),
     client.user.findMany({
@@ -282,18 +288,22 @@ async function emitPersonalizedAlert(client, io, {
   deliveries.forEach((delivery) => {
     const personalized = decorateAlertDelivery(payload, {
       deliveryFireStationId: delivery.fireStationId,
-      deliveryMode: delivery.deliveryMode,
+      deliveryMode: normalizedModeOverride || delivery.deliveryMode,
     }, actionFireStationId);
     delivery.ownerUserIds.forEach((userId) => {
-      sent.add(String(userId));
+      const normalizedUserId = String(userId);
+      if (dedupePerUser && sent.has(normalizedUserId)) return;
+      sent.add(normalizedUserId);
       io.toUser(userId).emit(eventName, personalized);
     });
   });
   globalUsers.forEach(({ id }) => {
-    sent.add(String(id));
+    const normalizedUserId = String(id);
+    if (dedupePerUser && sent.has(normalizedUserId)) return;
+    sent.add(normalizedUserId);
     io.toUser(id).emit(eventName, decorateAlertDelivery(payload, {
       deliveryFireStationId: null,
-      deliveryMode: DELIVERY_WATCH,
+      deliveryMode: normalizedModeOverride || DELIVERY_WATCH,
     }, actionFireStationId));
   });
   return [...sent];

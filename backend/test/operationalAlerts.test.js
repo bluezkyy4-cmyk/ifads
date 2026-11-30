@@ -6,10 +6,14 @@ const {
   createGunActiveFiringPointAlerts,
   createGunDeliveryAlerts,
   createGunEndOfMissionAlerts,
+  createStaffEvidenceAlert,
   createStaffFireOrderAlert,
+  isAcknowledgementOnlyStaffAlert,
   listPendingOperationalAlerts,
+  operationalAlertRouting,
   publicOperationalAlert,
   reconcileGunlineStateAlerts,
+  upsertGunProgressAlert,
   upsertOperationalAlert,
 } = require('../src/services/operationalAlerts');
 
@@ -66,8 +70,8 @@ test('mutable progress alerts increment revision only when their visible payload
 
 test('pending staff alerts reopen when the alert revision exceeds the acknowledged revision', async () => {
   const rows = [
-    alert({ id: 'acknowledged', eventType: 'FIRE_ORDER_ISSUED', revision: 2, acknowledgements: [{ acknowledgedRevision: 2 }] }),
-    alert({ id: 'reopened', eventType: 'FIRE_ORDER_ISSUED', revision: 3, acknowledgements: [{ acknowledgedRevision: 2 }] }),
+    alert({ id: 'acknowledged', eventType: 'GUN_FIRE_PROGRESS', revision: 2, acknowledgements: [{ acknowledgedRevision: 2 }] }),
+    alert({ id: 'reopened', eventType: 'GUN_FIRE_PROGRESS', revision: 3, acknowledgements: [{ acknowledgedRevision: 2 }] }),
   ];
   const client = {
     scenario: { findUnique: async () => ({ id: 'scenario-1' }) },
@@ -76,6 +80,153 @@ test('pending staff alerts reopen when the alert revision exceeds the acknowledg
   const pending = await listPendingOperationalAlerts(client, { id: 'admin-1', role: 'ADMIN' }, { scenarioId: 'scenario-1' });
   assert.deepEqual(pending.map((item) => item.alertId), ['reopened']);
   assert.equal(pending[0].revision, 3);
+});
+
+test('legacy Fire Order and evidence staff alerts resolve to exact Direct FDC delivery', () => {
+  ['FIRE_ORDER_ISSUED', 'EVIDENCE_DISPATCHED'].forEach((eventType) => {
+    assert.deepEqual(operationalAlertRouting({
+      audience: AUDIENCE_STAFF,
+      eventType,
+      firingUnit: { fireStationId: 'fdc-lower' },
+      mission: { destinationFireStationId: 'fdc-higher' },
+      payload: {
+        routing: {
+          actionFireStationId: 'fdc-higher',
+          deliveryPolicy: 'UPWARD',
+        },
+      },
+    }), {
+      actionFireStationId: 'fdc-lower',
+      deliveryPolicy: 'EXACT',
+    });
+  });
+});
+
+test('FIRE progress is acknowledgement-only and routes from the exact firing Unit station', () => {
+  const fireAlert = alert({
+    eventType: 'GUN_FIRE_PROGRESS',
+    firingUnit: { fireStationId: 'fdc-unit' },
+    mission: { destinationFireStationId: 'fdc-original' },
+    payload: {},
+  });
+  assert.equal(isAcknowledgementOnlyStaffAlert(fireAlert), true);
+  assert.deepEqual(operationalAlertRouting(fireAlert), {
+    actionFireStationId: 'fdc-unit',
+    deliveryPolicy: 'CHAIN',
+  });
+});
+
+test('FIRE progress never falls back to the original CFF destination when the Unit has no Direct FDC', () => {
+  assert.deepEqual(operationalAlertRouting(alert({
+    eventType: 'GUN_FIRE_PROGRESS',
+    firingUnit: { fireStationId: null },
+    mission: { destinationFireStationId: 'fdc-original' },
+    payload: {},
+  })), {
+    actionFireStationId: null,
+    deliveryPolicy: 'CHAIN',
+  });
+});
+
+test('FIRE progress persists direct FDC routing and WATCH-only acknowledgement metadata', async () => {
+  const created = [];
+  const client = {
+    fireMission: {
+      findUnique: async () => ({
+        id: 'mission-1',
+        targetNumber: 'AA1059',
+        cffNumber: 59,
+        cff: { destination: { callSign: 'ORIGINAL', unitName: 'ศปย.เดิม' } },
+        fireOrder: {},
+        destinationFireStationId: 'fdc-original',
+        destinationFireStation: { callSign: 'ORIGINAL', unitName: 'ศปย.เดิม' },
+      }),
+    },
+    gunlineCommand: {
+      findMany: async () => [{
+        missionId: 'mission-1',
+        firingUnitId: 'unit-1',
+        firingPointId: 'fp-1',
+        gunNumber: 1,
+        status: 'FIRED',
+        commandData: { recordRows: [{ shotNumber: 1, count: 1 }] },
+      }],
+    },
+    firingUnit: {
+      findUnique: async () => ({
+        callSign: 'GUNNER',
+        unitName: 'ร้อย.ป.473',
+        fireStationId: 'fdc-unit',
+        fireStation: { callSign: 'FDC-UNIT', unitName: 'ศปย.473' },
+      }),
+    },
+    operationalAlert: {
+      findUnique: async () => null,
+      create: async ({ data }) => {
+        created.push(data);
+        return alert({ id: 'fire-progress-1', ...data });
+      },
+    },
+  };
+
+  const result = await upsertGunProgressAlert(client, {
+    scenarioId: 'scenario-1',
+    missionId: 'mission-1',
+    firingUnitId: 'unit-1',
+    firingPointId: 'fp-1',
+    shotNumber: 1,
+    phase: 'FIRE',
+  });
+
+  assert.equal(result.changed, true);
+  assert.equal(created.length, 1);
+  assert.equal(created[0].payload.acknowledgementOnly, true);
+  assert.deepEqual(created[0].payload.routing, {
+    actionFireStationId: 'fdc-unit',
+    deliveryPolicy: 'CHAIN',
+  });
+  assert.deepEqual(created[0].payload.recipient, {
+    callSign: 'FDC-UNIT',
+    unitName: 'ศปย.473',
+  });
+});
+
+test('DUAL pending FIRE gives a Higher FDO one personal WATCH card without Lower ACTION proxy', async () => {
+  const row = alert({
+    id: 'fire-progress-dual',
+    eventType: 'GUN_FIRE_PROGRESS',
+    acknowledgements: [],
+    firingUnit: {
+      callSign: 'GUNNER', unitName: 'ร้อย.ป.473', fireStationId: 'fdc-lower', activeFiringPointId: 'fp-1',
+    },
+    mission: { destinationFireStationId: 'fdc-original', cff: {} },
+    payload: { acknowledgementOnly: true },
+  });
+  const client = {
+    scenario: { findUnique: async () => ({ id: 'scenario-1' }) },
+    operationalAlert: { findMany: async () => [row] },
+    fdcHierarchyEdge: {
+      findMany: async () => [{ parentFireStationId: 'fdc-higher', childFireStationId: 'fdc-lower' }],
+    },
+    fireStationOwner: {
+      findMany: async ({ where }) => where.userId
+        ? [{ fireStationId: 'fdc-higher' }]
+        : [{ fireStationId: 'fdc-higher', userId: 'fdo-higher' }],
+    },
+    fireStation: { findMany: async () => [] },
+    fdcAlertStationAcknowledgement: { findMany: async () => [] },
+  };
+
+  const pending = await listPendingOperationalAlerts(
+    client,
+    { id: 'fdo-higher', role: 'FDO' },
+    { scenarioId: 'scenario-1', requestedFireStationIds: ['fdc-lower'], surface: 'DUAL' },
+  );
+
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].deliveryMode, 'WATCH');
+  assert.equal(pending[0].deliveryFireStationId, 'fdc-higher');
+  assert.equal(pending[0].isProxyAcknowledgement, false);
 });
 
 test('legacy operational alerts hydrate the sender without exposing a user identity', () => {
@@ -277,7 +428,11 @@ test('Fire Order creates one persistent staff alert scoped to its Unit and FP', 
   const created = [];
   const client = {
     firingUnit: {
-      findUnique: async () => ({ callSign: 'BTRY-2', unitName: 'ร้อย.ป.2' }),
+      findUnique: async () => ({
+        callSign: 'BTRY-2',
+        unitName: 'ร้อย.ป.2',
+        fireStationId: 'fdc-lower-2',
+      }),
     },
     operationalAlert: {
       findUnique: async () => null,
@@ -305,8 +460,52 @@ test('Fire Order creates one persistent staff alert scoped to its Unit and FP', 
   assert.equal(created[0].firingUnitId, 'unit-2');
   assert.equal(created[0].firingPointId, 'fp-2');
   assert.equal(created[0].payload.targetLabel, 'AA1047');
+  assert.equal(created[0].payload.scope, 'UNIT');
+  assert.deepEqual(created[0].payload.routing, {
+    actionFireStationId: 'fdc-lower-2',
+    deliveryPolicy: 'EXACT',
+  });
   assert.deepEqual(created[0].payload.recipient, { callSign: 'BTRY-2', unitName: 'ร้อย.ป.2' });
   assert.deepEqual(created[0].payload.sender, { callSign: 'FDC-2', unitName: 'ศปย.2' });
+});
+
+test('Evidence staff alert targets only the Direct FDC of its Unit', async () => {
+  const created = [];
+  const client = {
+    firingUnit: {
+      findUnique: async () => ({
+        callSign: 'BTRY-3',
+        unitName: 'ร้อย.ป.3',
+        fireStationId: 'fdc-lower-3',
+      }),
+    },
+    operationalAlert: {
+      findUnique: async () => null,
+      create: async ({ data }) => {
+        const row = alert({ id: 'staff-evidence', revision: 1, ...data });
+        created.push(row);
+        return row;
+      },
+    },
+  };
+  const result = await createStaffEvidenceAlert(client, {
+    mission: {
+      id: 'mission-2',
+      scenarioId: 'scenario-1',
+      targetNumber: 'AA1048',
+      cff: { destination: { callSign: 'HIGHER', unitName: 'ศปย.หลัก' } },
+    },
+    commands: [{ firingUnitId: 'unit-3', firingPointId: 'fp-3', gunNumber: 1 }],
+    dispatchId: 'dispatch-3',
+    shotNumber: 2,
+  });
+  assert.equal(result.changed, true);
+  assert.equal(created.length, 1);
+  assert.equal(created[0].payload.scope, 'UNIT');
+  assert.deepEqual(created[0].payload.routing, {
+    actionFireStationId: 'fdc-lower-3',
+    deliveryPolicy: 'EXACT',
+  });
 });
 
 function stateAlertClient({ mission, commands, units, stations }) {

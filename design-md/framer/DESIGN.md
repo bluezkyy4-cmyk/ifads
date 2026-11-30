@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Framer
-description: "A confident dark-canvas builder marketing site that treats the page like a working artboard — pure black surfaces, white display type set in GT Walsheim Medium with aggressive negative tracking, and a single confident blue (#0099ff) reserved for hyperlinks and selection states. The page rhythm is broken by oversized vibrant gradient atmosphere panels — magenta, violet, orange spotlights — that act as living showcase tiles, not decoration. Every CTA is a white pill on dark; every card is a translucent or charcoal surface; every section title pulls letter-spacing tight enough to feel like a poster."
+description: "A confident dark-canvas builder marketing site that treats the page like a working artboard — pure black surfaces, white display type set in GT Walsheim Medium with aggressive negative tracking, and a single confident blue (#0099ff) reserved for hyperlinks and selection states. The page rhythm is broken by oversized vibrant gradient atmosphere panels — magenta, violet, neon yellow spotlights — that act as living showcase tiles, not decoration. Every CTA is a white pill on dark; every card is a translucent or charcoal surface; every section title pulls letter-spacing tight enough to feel like a poster."
 
 colors:
   primary: "#ffffff"
@@ -18,7 +18,8 @@ colors:
   inverse-ink: "#000000"
   gradient-magenta: "#d44df0"
   gradient-violet: "#6a4cf5"
-  gradient-orange: "#ff7a3d"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   gradient-coral: "#ff5577"
   semantic-success: "#22c55e"
 
@@ -211,9 +212,9 @@ components:
     typography: "{typography.subhead}"
     rounded: "{rounded.xl}"
     padding: 32px
-  gradient-spotlight-card-orange:
-    backgroundColor: "{colors.gradient-orange}"
-    textColor: "{colors.ink}"
+  gradient-spotlight-card-neon-yellow:
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.subhead}"
     rounded: "{rounded.xl}"
     padding: 32px
@@ -257,7 +258,7 @@ components:
 
 Framer's marketing canvas is a near-pure black artboard. The dominant surface is `{colors.canvas}` — almost pure black with a faint warmth — and on top of it sits oversized white display type set in **GT Walsheim Medium** with letter-spacing pulled to extreme negative values (-5.5px on the 110px display, -4.25px on the 85px hero). The page reads like a poster: one assertive statement per band, generous breathing room above and below.
 
-The single accent is `{colors.accent-blue}` — used scarcely, mostly for hyperlinks, selection halos, and a subtle blue-tinted shadow ring on focused inputs. The brand chrome itself is monochrome: white pill buttons, charcoal cards, gray secondary text. What makes Framer distinctive is the rhythm break — every few sections the page drops in a **vibrant gradient atmosphere card**: a magenta-violet spotlight, a sunset-orange wash, a coral-pink panel. These aren't section backgrounds; they're individual cards arranged in a card grid, each one a small living poster that shows what Framer can produce.
+The single accent is `{colors.accent-blue}` — used scarcely, mostly for hyperlinks, selection halos, and a subtle blue-tinted shadow ring on focused inputs. The brand chrome itself is monochrome: white pill buttons, charcoal cards, gray secondary text. What makes Framer distinctive is the rhythm break — every few sections the page drops in a **vibrant gradient atmosphere card**: a magenta-violet spotlight, a sunset-neon-yellow wash, a coral-pink panel. These aren't section backgrounds; they're individual cards arranged in a card grid, each one a small living poster that shows what Framer can produce.
 
 Body type is **Inter Variable**, with Framer leaning hard into Inter's character variants (`cv01`, `cv05`, `cv09`, `cv11`, `ss03`, `ss07`, `dlig`) — the result is a body voice that feels custom-tuned, with single-storey "a", straight-leg "l", and tabular figures. There's no light mode on the marketing site; the brand IS dark.
 
@@ -265,7 +266,7 @@ Body type is **Inter Variable**, with Framer leaning hard into Inter's character
 - Black-canvas marketing system: `{colors.canvas}` is the surface for hero, body, pricing, FAQ, and footer alike — no light interludes.
 - Massive negative letter-spacing on display sizes (-5.5px / -4.25px / -3.1px) creates a poster-grade headline cadence.
 - White pill (`{components.button-primary}`) is the only primary CTA shape across the site; secondary actions live as charcoal pills (`{components.button-secondary}`) or text links.
-- Oversized **gradient spotlight cards** (violet, magenta, orange, coral) act as showcase tiles inside the dark grid; they are individual cards, not section backgrounds.
+- Oversized **gradient spotlight cards** (violet, magenta, neon yellow, coral) act as showcase tiles inside the dark grid; they are individual cards, not section backgrounds.
 - Inter Variable with bespoke OpenType character variants (`cv01/05/09/11`, `ss03/ss07`, `dlig`) used everywhere body type appears — the typographic voice is unmistakable.
 - Border radius scale runs from 4px utility chips up to 100px pills and full circles, with 15–20px the default for cards and 30px for atmospheric gradient cards.
 - A single chromatic accent `{colors.accent-blue}` reserved for hyperlinks, focus, and selection — never decorative.
@@ -296,7 +297,7 @@ Body type is **Inter Variable**, with Framer leaning hard into Inter's character
 ### Brand Gradient (signature)
 - **Gradient Magenta** ({colors.gradient-magenta}): Spotlight card variant.
 - **Gradient Violet** ({colors.gradient-violet}): Spotlight card variant — most common.
-- **Gradient Orange** ({colors.gradient-orange}): Spotlight card variant — sunset wash.
+- **Gradient neon yellow** ({colors.neon-yellow}): Spotlight card variant — sunset wash.
 - **Gradient Coral** ({colors.gradient-coral}): Spotlight card variant — coral/pink.
 
 These four sit as oversized atmospheric tiles inside otherwise monochrome card grids — a dark canvas with one or two glowing spotlight cards is a recurring page signature.
@@ -450,8 +451,8 @@ The defining decorative surface of Framer's marketing — oversized atmospheric 
 **`gradient-spotlight-card-magenta`** — magenta-pink ground.
 - Background `{colors.gradient-magenta}`, otherwise identical.
 
-**`gradient-spotlight-card-orange`** — sunset-orange wash.
-- Background `{colors.gradient-orange}`, otherwise identical.
+**`gradient-spotlight-card-neon-yellow`** — sunset-neon-yellow wash.
+- Background `{colors.neon-yellow}`, otherwise identical.
 
 (Coral pink follows the same shape with `{colors.gradient-coral}`.)
 

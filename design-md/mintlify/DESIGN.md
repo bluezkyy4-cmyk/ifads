@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Mintlify
-description: Mintlify presents documentation infrastructure with a dual-mode aesthetic — atmospheric sky-gradient marketing heroes (cloud illustration backdrops, soft cream-to-blue washes) paired with dense developer-grade documentation surfaces. The system uses Inter for UI prose, Geist Mono for code, and a signature Mintlify green ({colors.brand-green}) reserved for accent CTAs and active states. Black-pill primary buttons dominate marketing, white-on-dark inversions appear on dark hero bands, and a 3-column documentation layout (sidebar / prose / TOC) anchors the developer experience. Coverage spans homepage, startups program, pricing comparison, and the live tabs documentation page.
+description: Mintlify presents documentation infrastructure with a dual-mode aesthetic — atmospheric sky-gradient marketing heroes (cloud illustration backdrops, soft neon-yellow-to-blue washes) paired with dense developer-grade documentation surfaces. The system uses Inter for UI prose, Geist Mono for code, and a signature Mintlify green ({colors.brand-green}) reserved for accent CTAs and active states. Black-pill primary buttons dominate marketing, white-on-dark inversions appear on dark hero bands, and a 3-column documentation layout (sidebar / prose / TOC) anchors the developer experience. Coverage spans homepage, startups program, pricing comparison, and the live tabs documentation page.
 
 colors:
   primary: "#0a0a0a"
@@ -10,16 +10,14 @@ colors:
   brand-green-deep: "#00b48a"
   brand-green-soft: "#7cebcb"
   brand-tag: "#3772cf"
-  brand-warn: "#c37d0d"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   brand-annotate: "#1ba673"
   brand-error: "#d45656"
   brand-cursor: "#888888"
   hero-sky-from: "#87a8c8"
-  hero-sky-to: "#f5e9d8"
   hero-dark-from: "#1a3d4a"
   hero-dark-to: "#2d5a4f"
-  testimonial-orange: "#f55a3c"
-  testimonial-orange-deep: "#cc3a1f"
   canvas: "#ffffff"
   canvas-dark: "#0a0a0a"
   surface: "#f7f7f7"
@@ -247,8 +245,8 @@ components:
     border: "2px solid {colors.brand-green}"
     shadow: "rgba(0, 212, 164, 0.08) 0px 8px 24px"
   testimonial-card-feature:
-    backgroundColor: "{colors.testimonial-orange}"
-    textColor: "{colors.on-dark}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.lg}"
     padding: "{spacing.section}"
   testimonial-card-quote:
@@ -444,8 +442,8 @@ components:
     padding: "{spacing.xxl}"
     border: "1px solid {colors.hairline}"
   founder-quote-card:
-    backgroundColor: "{colors.testimonial-orange}"
-    textColor: "{colors.on-dark}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.lg}"
     padding: "{spacing.xxl}"
 ---
@@ -457,13 +455,13 @@ Mintlify positions itself at the intersection of polished marketing presentation
 The brand's signature mint green ({colors.brand-green}) appears sparingly but decisively — on the hero "Get started" pill button, the green checkmark icons inside feature lists, the "Featured" pricing tier border, and active state indicators inside docs UI. Black-pill primary buttons dominate the marketing flow; white-on-dark inversions appear on dark hero bands. The signature pairing of Inter (body, headings) with Geist Mono (code blocks, inline references, type signatures) reinforces the developer-tool DNA without requiring a third typeface.
 
 **Key Characteristics:**
-- Atmospheric gradient hero bands (sky-blue to cream on homepage; teal-to-mint on startups) provide cinematic marketing presentation
+- Atmospheric gradient hero bands (sky-blue to neon yellow on homepage; teal-to-mint on startups) provide cinematic marketing presentation
 - Signature Mintlify mint green ({colors.brand-green}) reserved for accent CTAs, active states, and feature confirmations
 - Black-pill primary buttons ({colors.primary} + `{rounded.full}`) for marketing CTAs
 - Inter for all UI prose; Geist Mono for code blocks, inline code, and type/property signatures
 - 3-column documentation layout (sidebar / prose / TOC) with dense 14px body type for long-form developer reading
 - Tightly-controlled radius scale: marketing uses `{rounded.lg}` (12px), pill buttons use `{rounded.full}` — no in-between corner softening
-- Vibrant testimonial card (`{colors.testimonial-orange}`) breaks color rhythm intentionally for emotional impact
+- Vibrant testimonial card (`{colors.neon-yellow}`) breaks color rhythm intentionally for emotional impact
 
 ## Colors
 
@@ -475,9 +473,9 @@ The brand's signature mint green ({colors.brand-green}) appears sparingly but de
 - **Soft Mint** ({colors.brand-green-soft}): Subtle background tint for success states and confirmation surfaces.
 - **Brand Tag** ({colors.brand-tag}): Documentation tag and reference color (used in `<Tabs>` JSX-style annotations and code-tag chips).
 - **Brand Annotate** ({colors.brand-annotate}): Inline code annotation green (used in twoslash code annotation system).
-- **Brand Warn** ({colors.brand-warn}): Code warning highlight (deprecated, caution).
+- **Brand Warn** ({colors.neon-yellow}): Code warning highlight (deprecated, caution).
 - **Brand Error** ({colors.brand-error}): Red used for required-field labels and error highlight.
-- **Testimonial Orange** ({colors.testimonial-orange}): Warm coral-orange used on the "Cursor" testimonial card and warm callout surfaces.
+- **Testimonial neon yellow** ({colors.neon-yellow}): Warm coral-neon-yellow used on the "Cursor" testimonial card and warm callout surfaces.
 
 ### Surface
 - **Canvas White** ({colors.canvas}): Primary page and card background.
@@ -489,7 +487,7 @@ The brand's signature mint green ({colors.brand-green}) appears sparingly but de
 - **Hairline Soft** ({colors.hairline-soft}): Quieter table-row dividers and secondary section breaks.
 
 ### Hero Atmospheric
-- **Hero Sky From / To** ({colors.hero-sky-from}, {colors.hero-sky-to}): Atmospheric sky-blue to soft cream gradient on the homepage hero.
+- **Hero Sky From / To** ({colors.hero-sky-from}, {colors.neon-yellow}): Atmospheric sky-blue to soft neon yellow gradient on the homepage hero.
 - **Hero Dark From / To** ({colors.hero-dark-from}, {colors.hero-dark-to}): Dark teal to mint gradient on the startups hero.
 
 ### Text
@@ -653,14 +651,14 @@ The radius scale is tightly disciplined — the brand never uses a corner soften
 **`pricing-card-featured`** — Highlighted pricing tier (Lift Off / featured plan).
 - Background `{colors.canvas}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `2px solid {colors.brand-green}`, soft brand-tinted shadow `rgba(0, 212, 164, 0.08) 0px 8px 24px`.
 
-**`testimonial-card-feature`** — Bright orange large testimonial card with photo + quote ("Cursor — Every YC batch we consistently see the top performing startups use Mintlify to build their docs.").
-- Background `{colors.testimonial-orange}`, text `{colors.on-dark}`, rounded `{rounded.lg}`, padding `{spacing.section}`. Photo on right, large quote in `{typography.heading-3}` left, attribution below in `{typography.body-sm-medium}`.
+**`testimonial-card-feature`** — Bright neon yellow large testimonial card with photo + quote ("Cursor — Every YC batch we consistently see the top performing startups use Mintlify to build their docs.").
+- Background `{colors.neon-yellow}`, text `{colors.on-dark}`, rounded `{rounded.lg}`, padding `{spacing.section}`. Photo on right, large quote in `{typography.heading-3}` left, attribution below in `{typography.body-sm-medium}`.
 
 **`testimonial-card-quote`** — Smaller white testimonial card on the startups page.
 - Background `{colors.canvas}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `1px solid {colors.hairline}`.
 
-**`founder-quote-card`** — Cursor founder testimonial card variant on the orange surface.
-- Background `{colors.testimonial-orange}`, text `{colors.on-dark}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`. Carries the specific founder portrait + quote treatment.
+**`founder-quote-card`** — Cursor founder testimonial card variant on the neon yellow surface.
+- Background `{colors.neon-yellow}`, text `{colors.on-dark}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`. Carries the specific founder portrait + quote treatment.
 
 **`startup-program-card`** — Larger application/program card containing perks grid + apply CTA.
 - Background `{colors.canvas}`, rounded `{rounded.lg}`, padding `{spacing.xxl}`, border `1px solid {colors.hairline}`.
@@ -754,8 +752,8 @@ The radius scale is tightly disciplined — the brand never uses a corner soften
 
 ### Signature Components
 
-**`hero-band-sky`** — Homepage hero with atmospheric sky-blue to cream gradient and cloud illustrations.
-- Background gradient `linear-gradient(180deg, {colors.hero-sky-from} 0%, {colors.hero-sky-to} 100%)`, text `{colors.on-dark}` (early portion of gradient) shifting to `{colors.ink}` further down, padding `{spacing.hero}`.
+**`hero-band-sky`** — Homepage hero with atmospheric sky-blue to neon yellow gradient and cloud illustrations.
+- Background gradient `linear-gradient(180deg, {colors.hero-sky-from} 0%, {colors.neon-yellow} 100%)`, text `{colors.on-dark}` (early portion of gradient) shifting to `{colors.ink}` further down, padding `{spacing.hero}`.
 - Layout: centered hero headline in `{typography.hero-display}`, centered subtitle in `{typography.subtitle}`, centered button row (`button-accent-green` "Get started" + `button-secondary` "Talk to us"), product mockup below the buttons.
 
 **`hero-band-dark`** — Startups hero with dark teal-to-mint gradient and rocket launch illustration.
@@ -795,7 +793,7 @@ The radius scale is tightly disciplined — the brand never uses a corner soften
 
 ### Don't
 - Don't use `{colors.brand-green}` on body text or large surfaces — it loses signal
-- Don't introduce additional accent colors beyond mint, tag-blue, error-red, and the testimonial orange
+- Don't introduce additional accent colors beyond mint, tag-blue, error-red, and the testimonial neon yellow
 - Don't apply heavy shadows on flat documentation cards; reserve elevation for the hero product mockup
 - Don't reduce documentation line-height below 1.50 — long-form readability suffers
 - Don't combine atmospheric gradients with multiple competing color accents in the same hero — the sky/dark gradient is the brand mood; let it breathe
@@ -849,4 +847,4 @@ The radius scale is tightly disciplined — the brand never uses a corner soften
 - Specific dark-mode token values for canvas, surface, ink, and hairline are not surfaced on these pages; the brand has not yet shipped a published dark-mode palette
 - Animation/transition timings are not extracted; recommend 150–200ms ease for hover/focus state transitions
 - Form validation success state is not explicitly captured beyond defaults — implement following standard green-border + success badge patterns
-- Code syntax highlighting palette inside docs is not formalized; documentation samples carry their own twoslash-style annotation system tokens (e.g. `{colors.brand-tag}`, `{colors.brand-annotate}`, `{colors.brand-warn}`) but the full highlight scheme is not enumerated
+- Code syntax highlighting palette inside docs is not formalized; documentation samples carry their own twoslash-style annotation system tokens (e.g. `{colors.brand-tag}`, `{colors.brand-annotate}`, `{colors.neon-yellow}`) but the full highlight scheme is not enumerated

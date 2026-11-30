@@ -7,8 +7,8 @@ import { shouldShowNewCffAttention } from '../../utils/cffAttention';
 
 const STATUS_META = {
   PENDING:            { short: 'PEND',  color: 'text-fdc-muted',    border: 'rgba(160,173,130,0.45)' },
-  FIRE_ORDER_ISSUED:  { short: 'FIRE',  color: 'text-fdc-amber',    border: 'rgba(224,176,48,0.65)'  },
-  ADJUSTING:          { short: 'ADJ',   color: 'text-fdc-amber',    border: 'rgba(224,176,48,0.65)'  },
+  FIRE_ORDER_ISSUED:  { short: 'FIRE',  color: 'text-fdc-neon-yellow',    border: '#FFD400'  },
+  ADJUSTING:          { short: 'ADJ',   color: 'text-fdc-neon-yellow',    border: '#FFD400'  },
   FFE:                { short: 'FFE',   color: 'text-fdc-lime',     border: 'rgba(122,154,58,0.65)'  },
   END_OF_MISSION:     { short: 'EOM',   color: 'text-fdc-muted/60', border: 'rgba(160,173,130,0.25)' },
   CANCELLED:          { short: 'CANC',  color: 'text-red-400',      border: 'rgba(239,68,68,0.45)'   },
@@ -60,7 +60,7 @@ export default function CFFSidebar({
           <div
             key={mission.id}
             className={`classic-cff-row border-b border-fdc-grid/20 transition-colors ${isNewCff ? 'is-new-cff' : ''} ${
-              isActive ? 'bg-fdc-olive/15 border-l-2 border-l-fdc-amber' : 'hover:bg-fdc-panel/40'
+              isActive ? 'bg-fdc-olive/15 border-l-2 border-l-fdc-neon-yellow' : 'hover:bg-fdc-panel/40'
             }`}
           >
             <button
@@ -71,7 +71,7 @@ export default function CFFSidebar({
               {/* Header row: target number (left) + badges (right) */}
               <div className="flex items-start justify-between gap-1 mb-1">
                 <span
-                  className="font-bold text-fdc-amber tracking-widest leading-tight"
+                  className="font-bold text-fdc-neon-yellow tracking-widest leading-tight"
                   style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-detail)' }}
                 >
                   {missionDisplayName(mission)}

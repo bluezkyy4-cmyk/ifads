@@ -6,11 +6,16 @@ function firstPresent(...values) {
 }
 
 function targetLabel(mission = {}) {
-  return String(firstPresent(
+  const target = String(firstPresent(
     mission.targetNumber,
     mission.cff?.targetNumber,
     mission.cffNumber ? `CFF #${mission.cffNumber}` : null,
   ) || 'NO TARGET');
+  const executionLabel = String(
+    mission?.fireOrder?.executionLabel
+    || (mission?.fireOrder?.executionSequence ? `#${mission.fireOrder.executionSequence}` : ''),
+  ).trim();
+  return [target, executionLabel].filter(Boolean).join(' ');
 }
 
 function buildObserverFireAlertPayload(alert) {

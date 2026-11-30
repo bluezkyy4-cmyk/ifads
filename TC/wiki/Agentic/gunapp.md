@@ -41,7 +41,7 @@ source: session
 - ตัวอย่างที่ต้องการ: `Gun#1 ร้อย.ป.472 | รด.1 9296 8664 ALT 366`
 - ชื่อ FP ของ role `GUN` ใช้ `FiringUnit.activeFiringPointId` ที่ FDO กำหนดและสลับตาม realtime refresh; หน้า XO ยังคงใช้ FP ที่เลือกใน modal
 - หาก FDO ยังไม่กำหนด Active FP ให้แสดง `รอ FDO ACTIVE FP`, ไม่ fallback ไป FP แรกหรือ FP จาก command ล่าสุด และไม่แสดง grid/ALT ปลอม
-- Header ใช้สีตัดกันเพื่อให้ผู้ใช้แยกบริบทได้เร็ว: gun/unit เป็นทอง, separator เป็น muted, FP เป็นเขียว/ฟ้า, grid/ALT เป็นสีอ่อน
+- Header ใช้สีตัดกันเพื่อให้ผู้ใช้แยกบริบทได้เร็ว: gun/unit เป็นเหลืองนีออน, separator เป็น muted, FP เป็นเขียว/ฟ้า, grid/ALT เป็นสีอ่อน
 
 ## Active FP And Target List
 
@@ -62,11 +62,11 @@ source: session
 - Target List ของ Gun กรองด้วย mapping `Scenario + Firing Unit + Gun No. + Active FP`; relational `GunlineCommand.firingUnitId` ต้องตรงกับ `commandData.firingUnitId` จาก Fire Order ล่าสุดเสมอ เมื่อ re-issue หรือเปลี่ยน Unit ของคู่ Mission + FP เดิม backend ต้องย้าย ownership ของ command เดิมไป Unit ล่าสุด เพื่อไม่ให้ target ถูกซ่อนจากปืนที่ได้รับคำสั่งจริง
 - Target List เป็น single surface: ไม่มี subheader บริบท FP/grid/ALT และไม่ทำแต่ละ record เป็น card
 - Target List แสดงค่าแบบ single line `Target Number | DF | QE`; selected row ใช้ underline สีเด่น
-- ค่าในแต่ละ column อยู่กึ่งกลาง และใช้สี target เป็นทอง, DF/QE เป็นเขียวสว่าง
+- ค่าในแต่ละ column อยู่กึ่งกลาง และใช้สี target เป็นเหลืองนีออน, DF/QE เป็นเขียวสว่าง
 - เมื่อ command ของ target ปัจจุบันมี canonical EOM row ที่ตรง exact `Mission + Firing Unit + Active FP` หน้า role `GUN` คง layout เดิมและแสดงกรอบ/เรืองแดงค้างแบบ non-blocking พร้อมป้าย `จภ. / EOM`; Target List, SYNC, DF/QE, รายละเอียด และ Record ยังเปิดได้. ซ่อน footer READY/HOLD/FIRE ทั้งชุด. Target อื่นหรือ EOM ของ Unit/FP อื่นห้ามทำให้หน้าปัจจุบันแดง และ XO ไม่ใช้ state นี้
 - Target List แสดง tag `EOM` ของ command ที่จบแล้ว; เลือก target อื่นแล้ว red state หาย. Gun ฟัง `mission:status` เพื่อเข้า/ออก EOM แบบ realtime และ backend ปฏิเสธทุก Gun status mutation ของ EOM command ด้วย `409 GUNLINE_END_OF_MISSION`
 - ถ้า active record เป็น `ช.เวลา` ให้ทั้งการ์ด `ชนวน / ช.เวลา` และการ์ด `ว.` ของนัดเดียวกันใช้ surface เดียวกับ DF/QE (`lime-400` background, `lime-300` border, black label/value) พร้อม static glow รอบนอก; ค่า `ว.` ใน Record และ tag `ช.เวลา` ใช้ `lime-300`. คงข้อความ/accessible label เพื่อไม่พึ่งสีอย่างเดียว และ XO ไม่ใช้ cue นี้
-- ถ้า Gun กระบอกนั้นอยู่ในสถานะ `บรรจุแต่ไม่ยิง` (`fireAllowedForGun=false`) ให้การ์ด `ชนวน` และ `ว.` ใช้สีส้ม/อำพัน surface เดียวกับ DF/QE และให้ cue นี้มีลำดับสูงกว่าสีเขียวของ `ช.เวลา`; คง accessible label `บรรจุแต่ไม่ยิง`.
+- ถ้า Gun กระบอกนั้นอยู่ในสถานะ `บรรจุแต่ไม่ยิง` (`fireAllowedForGun=false`) ให้การ์ด `ชนวน` และ `ว.` ใช้เหลืองนีออน/เหลืองนีออน surface เดียวกับ DF/QE และให้ cue นี้มีลำดับสูงกว่าสีเขียวของ `ช.เวลา`; คง accessible label `บรรจุแต่ไม่ยิง`.
 
 ## Incoming Operational Alerts
 
@@ -75,13 +75,13 @@ source: session
 - แตะ card/backdrop หรือกด Enter/Space/Escape แล้ว optimistic fade ภายใน `150 ms`; ใช้ focus trap/body scroll lock, ACK ล้มเหลวต้องคืน card พร้อม error และ pending API ต้องกู้คิวหลัง refresh/reconnect/กลับ foreground.
 - Fire Order/หลักฐาน/ยกเลิก EOM/Active FP ใช้ blue dispatch surface; EOM ใช้ red fire surface. Kicker ใช้ `END OF MISSION`, `END OF MISSION CANCELLED` และ `FIRING POINT UPDATE` ตาม event. Active FP แสดง `FP <ชื่อ>` แทน Target และ sender ใช้ Fire Station ที่ actor เป็น Owner ที่ยืนยันได้ มิฉะนั้น `ไม่ระบุ`.
 - ห้ามสร้าง persistent Gun alert จาก polling, manual `SYNC`, chart/entity refresh, raw Firing Sheet write หรือ READY/FIRE ที่ Gun กดเอง. Target List `NEW`/unread ไม่ถูกล้างด้วย stack acknowledgement.
-- หลักฐาน target ปัจจุบันยังสลับนัดล่าสุดอัตโนมัติและ flash เขียว 10 ครั้ง; target อื่น flash เหลือง 1 ครั้ง, ขึ้น `NEW` ที่ปุ่ม/Target List และไม่สลับ target. Command Alert อยู่เหนือ flash ขณะ pending; Reduced Motion ใช้ static frame.
+- หลักฐาน target ปัจจุบันยังสลับนัดล่าสุดอัตโนมัติและ flash เขียว 10 ครั้ง; target อื่น flash เหลืองนีออน 1 ครั้ง, ขึ้น `NEW` ที่ปุ่ม/Target List และไม่สลับ target. Command Alert อยู่เหนือ flash ขณะ pending; Reduced Motion ใช้ static frame.
 - Backend ต้อง persist alert ใน transaction เดียวกับ canonical Fire Order/dispatch/EOM/Active FP write และ emit หลัง commit; หาก persist ล้มเหลว canonical write ต้อง rollback.
 
 ## Fire Command Display
 
 - DF และ QE เป็นข้อมูลหลักของหน้าจอเครื่องปืน
-- ใน Mobile Web การ์ด DF/QE ใช้สีพื้นหลังเพื่อสื่อหน้าที่ของปืน: สีเขียวหมายถึงปืนนี้ต้องตั้งหลักฐานและต้องยิง, สีเหลืองหมายถึงต้องตั้งหลักฐานแต่ไม่ต้องยิง, และเมื่อไม่มี target ใช้พื้นเข้ม/กลาง
+- ใน Mobile Web การ์ด DF/QE ใช้สีพื้นหลังเพื่อสื่อหน้าที่ของปืน: สีเขียวหมายถึงปืนนี้ต้องตั้งหลักฐานและต้องยิง, เหลืองนีออนหมายถึงต้องตั้งหลักฐานแต่ไม่ต้องยิง, และเมื่อไม่มี target ใช้พื้นเข้ม/กลาง
 - หลังสถานะ `FIRED` การ์ด DF/QE ยังคงสีตามหน้าที่เดิม ส่วนสถานะยิงแล้วดูจากปุ่ม `FIRED`
 - Panel ขวา header แสดง target number และ Method คำเต็มตรงกลาง เช่น `AA1019 : ยิงหาผล` โดยไม่เติม `TGT`, ไม่แสดงเวลา `CMD`, และไม่ใช้ badge/card ซ้อน
 - Method คำเต็มใช้ mapping จาก warning order เช่น `ปรับการยิง`, `ยิงหาผล`, `ยิงข่ม`, `ยิงข่มฉับพลัน`, `ควันฉับพลัน`, `แนวยิงป้องกันขั้นสุดท้าย`

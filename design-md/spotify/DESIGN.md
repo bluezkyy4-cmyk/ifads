@@ -15,7 +15,7 @@ What distinguishes Spotify is its pill-and-circle geometry. Primary buttons use 
 - Pill buttons (500px–9999px) and circular controls (50%) — rounded, touch-optimized
 - Uppercase button labels with wide letter-spacing (1.4px–2px)
 - Heavy shadows on elevated elements (`rgba(0,0,0,0.5) 0px 8px 24px`)
-- Semantic colors: negative red (`#f3727f`), warning orange (`#ffa42b`), announcement blue (`#539df5`)
+- Semantic colors: negative red (`#f3727f`), warning neon yellow (`#FFD400`), announcement blue (`#539df5`)
 - Album art as the primary color source — the UI is achromatic by design
 
 ## 2. Color Palette & Roles
@@ -34,7 +34,7 @@ What distinguishes Spotify is its pill-and-circle geometry. Primary buttons use 
 
 ### Semantic
 - **Negative Red** (`#f3727f`): `--text-negative`, error states
-- **Warning Orange** (`#ffa42b`): `--text-warning`, warning states
+- **Warning neon yellow** (`#FFD400`): `--text-warning`, warning states
 - **Announcement Blue** (`#539df5`): `--text-announcement`, info states
 
 ### Surface & Border

@@ -141,7 +141,9 @@ function createObserverFixture() {
     },
     firingUnit: {
       findMany: async () => [],
-      findFirst: async ({ where }) => where.id === 'u1' && where.scenarioId === 's1' ? { id: 'u1' } : null,
+      findFirst: async ({ where }) => where.id === 'u1' && where.scenarioId === 's1'
+        ? { id: 'u1', fireStationId: 'station-1' }
+        : null,
     },
     firingPoint: {
       findFirst: async ({ where }) => where.id === 'fp1' && where.scenarioId === 's1' ? { id: 'fp1' } : null,

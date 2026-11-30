@@ -62,6 +62,19 @@ U.S. Army typography guidance is used as inspiration only. Official Army guidanc
 
 Minimum target: WCAG AA 4.5:1 for normal text, 3:1 for large text or non-critical chrome.
 
+## Global Neon Yellow Semantic
+
+- เหลืองนีออนมาตรฐานของระบบใช้ `#FFD400` ผ่าน token เดียว `--fdc-neon-yellow`; foreground บนพื้นเหลืองนีออนใช้ `--fdc-on-neon-yellow` (`#020603`).
+- ใช้ค่าเดียวกันแบบ opaque ใน Day/Night และทุก surface ที่อ้างอิง semantic `neon-yellow`; ห้ามสร้าง alias, alpha variant หรือ theme override ของ family นี้.
+
+## Prominent Block Semantic
+
+- คำสั่ง `เน้นเด่น`, `เน้นบล็อก` หรือ `highlight block` หมายถึงการเน้นทั้ง surface ด้วยพื้นเขียวนีออนและ foreground สีดำ ไม่ใช่เปลี่ยนเฉพาะสีข้อความหรือเพิ่ม glow ที่ขอบ.
+- ใช้ token `--fdc-prominent-bg`, `--fdc-prominent-fg`, `--fdc-prominent-border`, `--fdc-prominent-glow` และ class กลาง `.fdc-prominent-block`; label, value, icon และ control ภายในต้องใช้สีดำและไม่มี colored text-shadow.
+- กฎนี้ใช้เหมือนกันใน Day/Night และต้องคง Chakra Petch. สถานะเชิงความหมาย `danger`, `error`, `required`, `disabled` หรือ EOM ยังใช้สีสถานะของตน เว้นแต่ผู้ใช้สั่งเปลี่ยนสถานะนั้นโดยตรง.
+- Binary state `ตัวแก้พิเศษ` ใช้ prominent green surface + black foreground เมื่อ `ON` และ neon red surface + black foreground เมื่อ `OFF`; ต้องคงข้อความ `ON/OFF` และ `aria-pressed` เพื่อไม่สื่อสถานะด้วยสีเพียงอย่างเดียว. Disabled ลด opacity แต่ไม่เปลี่ยนสถานะที่แสดง.
+- Block `CHG` ที่มี canonical table/charge selection แล้วต้องใช้ class กลาง `.fdc-charge-selected`: พื้นเขียวนีออนและ foreground สีดำทั้ง block เสมอใน Classic/HUB/DUAL, Day/Night และ editable/locked/issued-read-only. Placeholder หรือ required state ที่ยังไม่มีค่าเลือกจริงคง semantic เดิม.
+
 ## Implementation Tokens
 
 Frontend CSS tokens live in `frontend/src/index.css`; Tailwind aliases live in `frontend/tailwind.config.js`; canvas/chart font helpers live in `frontend/src/styles/typography.js`.

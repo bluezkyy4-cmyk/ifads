@@ -323,7 +323,7 @@ public partial class MainWindow : Window
         ConnectionText.Foreground = snapshot.State == GunlineConnectionState.Online
             ? Brushes.LightGreen
             : snapshot.State == GunlineConnectionState.Reconnecting
-                ? Brushes.Orange
+                ? (Brush)FindResource("NeonYellowBrush")
                 : Brushes.Gray;
 
         UpdateHeader(snapshot);
@@ -440,7 +440,7 @@ public partial class MainWindow : Window
         HeaderTitleText.Inlines.Clear();
         HeaderTitleText.Inlines.Add(new Run(text)
         {
-            Foreground = (Brush)FindResource("YellowBrush")
+            Foreground = (Brush)FindResource("NeonYellowBrush")
         });
     }
 
@@ -449,7 +449,7 @@ public partial class MainWindow : Window
         HeaderTitleText.Inlines.Clear();
         HeaderTitleText.Inlines.Add(new Run(gunUnit)
         {
-            Foreground = (Brush)FindResource("YellowBrush")
+            Foreground = (Brush)FindResource("NeonYellowBrush")
         });
         HeaderTitleText.Inlines.Add(new Run(" | ")
         {
@@ -474,7 +474,7 @@ public partial class MainWindow : Window
         CommandHeaderText.Inlines.Clear();
         CommandHeaderText.Inlines.Add(new Run(targetNumber)
         {
-            Foreground = (Brush)FindResource("YellowBrush")
+            Foreground = (Brush)FindResource("NeonYellowBrush")
         });
 
         if (string.IsNullOrWhiteSpace(methodFullLabel) || methodFullLabel == "-")

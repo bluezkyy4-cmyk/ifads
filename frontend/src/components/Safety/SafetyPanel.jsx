@@ -14,7 +14,7 @@ import {
 } from './safetyMath';
 
 const LABEL     = 'text-label font-bold tracking-widest uppercase text-fdc-muted';
-const INPUT     = 'h-7 w-full border border-lime-300/30 bg-lime-300/5 px-2 font-numeric text-xs text-fdc-text outline-none focus:border-lime-300/70';
+const INPUT     = 'h-7 w-full border border-lime-300/30 bg-lime-300/5 px-2 font-numeric text-xs text-fdc-neon-yellow outline-none focus:border-lime-300/70';
 const SEC_HDR   = 'text-micro font-bold tracking-widest uppercase text-fdc-lime/50 border-b border-fdc-lime/15 pb-0.5 mb-2';
 const PANEL_HDR = 'shrink-0 px-3 py-1.5 border-b border-gray-800 text-micro font-bold tracking-widest uppercase text-fdc-lime/40 bg-black/20';
 const SAFETY_BOX_COUNT = 3;
@@ -1670,7 +1670,7 @@ function CorridorRangeLinesTable({ rows, compact = false }) {
             >
               <span className="min-w-0">
                 <span>AZ {fmtLimit(row.fromAz)} - AZ {fmtLimit(row.toAz)} </span>
-                <span className={row.rgType === 'MIN RG' ? 'text-fdc-lime' : 'text-fdc-amber'}>
+                <span className={row.rgType === 'MIN RG' ? 'text-fdc-lime' : 'text-fdc-neon-yellow'}>
                   {row.rgType}
                 </span>
                 <span> {row.rg}</span>
@@ -1689,9 +1689,9 @@ function CorridorRangeLinesTable({ rows, compact = false }) {
               </span>
               <span className="text-center">
                 <span
-                  className={`mx-auto inline-flex h-5 min-w-9 items-center justify-center rounded-full border px-1.5 text-fdc-amber ${
+                  className={`mx-auto inline-flex h-5 min-w-9 items-center justify-center rounded-full border px-1.5 text-fdc-neon-yellow ${
                     useMaxAlt
-                      ? 'border-fdc-amber bg-fdc-amber/10 shadow-[0_0_8px_rgba(251,191,36,0.32)]'
+                      ? 'border-fdc-neon-yellow bg-fdc-neon-yellow shadow-[0_0_8px_#FFD400]'
                       : 'border-transparent'
                   }`}
                   title={useMaxAlt ? 'Selected altitude for this MIN RG line' : undefined}
@@ -1708,12 +1708,12 @@ function CorridorRangeLinesTable({ rows, compact = false }) {
 }
 
 const SAFETY_BLOCK_COLUMNS = [
-  { key: 'diagramRg', label: 'DIAGRAM RG', className: 'text-left', toneClass: 'text-amber-100', widthWeight: 116 },
+  { key: 'diagramRg', label: 'DIAGRAM RG', className: 'text-left', toneClass: 'text-fdc-neon-yellow', widthWeight: 116 },
   { key: 'corr', label: '+ CORR', className: '', toneClass: 'text-lime-100', widthWeight: 54 },
   { key: 'totRg', label: '= TOT RG', className: '', toneClass: 'text-lime-100', widthWeight: 70 },
   { key: 'k', label: 'x K', className: '', toneClass: 'text-emerald-100', widthWeight: 68 },
   { key: 'rgEntry', label: '= RG ENTRY', className: '', toneClass: 'text-emerald-100', widthWeight: 112 },
-  { key: 'chg', label: 'CHG', className: '', toneClass: 'text-fdc-amber', widthWeight: 46 },
+  { key: 'chg', label: 'CHG', className: '', toneClass: 'text-fdc-neon-yellow', widthWeight: 46 },
   { key: 'vi', label: 'VI', className: '', toneClass: 'text-teal-100', widthWeight: 30.24 },
   { key: 'si', label: 'SI', className: 'border-r-lime-300/80 shadow-[inset_-1px_0_0_rgba(190,242,100,0.7)]', toneClass: 'text-teal-100', widthWeight: 30.24 },
   { key: 'el', label: '+ EL', className: 'border-l-lime-300/80 shadow-[inset_1px_0_0_rgba(190,242,100,0.7)]', toneClass: 'text-sky-100', widthWeight: 33.12 },
@@ -1810,11 +1810,11 @@ function SafetyCorridorBlockTable({ rows, execution = null, stale = false, gun =
       <span className={`rounded-sm border px-1 py-px text-micro font-bold tracking-wider ${
         row.rgType === 'MIN RG'
           ? 'border-fdc-lime/45 text-fdc-lime'
-          : 'border-fdc-amber/45 text-fdc-amber'
+          : 'border-fdc-neon-yellow text-fdc-neon-yellow'
       }`}>
         {row.rgType === 'MIN RG' ? 'MIN' : 'MAX'}
       </span>
-      <span className="text-body font-bold text-amber-100">{row.rg}</span>
+      <span className="text-body font-bold text-fdc-neon-yellow">{row.rg}</span>
       <span className="text-micro font-bold tracking-wide text-blue-100/70">
         {dfIntervalText(row)}
       </span>
@@ -2804,20 +2804,20 @@ function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel =
       {showHeader && (
         <div className={`${PANEL_HDR} flex items-center justify-between gap-2`}>
           <span>Safety T</span>
-          {stale ? <span className="text-micro text-fdc-amber">STALE</span> : null}
+          {stale ? <span className="text-micro text-fdc-neon-yellow">STALE</span> : null}
         </div>
       )}
       {showMetadata && (
         <div className="shrink-0 overflow-x-auto border-b border-gray-800/70 px-2 py-1.5 text-center">
           <div className="inline-flex min-w-max items-center justify-center gap-2 whitespace-nowrap font-numeric text-label font-bold uppercase tracking-wider">
             <span className="text-fdc-lime">{locationLabel}</span>
-            <span className="text-fdc-amber">{gridLabel}</span>
+            <span className="text-fdc-neon-yellow">{gridLabel}</span>
             <span className="text-fdc-muted">Alt :</span>
-            <span className="text-fdc-amber">{altLabel}</span>
+            <span className="text-fdc-neon-yellow">{altLabel}</span>
             <span className="text-fdc-muted">CHG</span>
-            <span className="text-fdc-amber">{chargeLabel}</span>
+            <span className="text-fdc-neon-yellow">{chargeLabel}</span>
             <span className="text-fdc-muted">AOL :</span>
-            <span className="text-fdc-amber">{aolLabel}</span>
+            <span className="text-fdc-neon-yellow">{aolLabel}</span>
           </div>
         </div>
       )}
@@ -2831,13 +2831,13 @@ function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel =
             {blocks.maxQe.map(block => (
               <SafetyTCell
                 key={`max-${block.key}`}
-                className={`text-fdc-amber ${fireVerdict.safe.maxQeKeys.has(block.key) ? 'safety-t-fire-highlight' : ''} ${fireVerdict.unsafe.maxQeKeys.has(block.key) ? 'safety-t-fire-unsafe' : ''}`}
+                className={`text-fdc-neon-yellow ${fireVerdict.safe.maxQeKeys.has(block.key) ? 'safety-t-fire-highlight' : ''} ${fireVerdict.unsafe.maxQeKeys.has(block.key) ? 'safety-t-fire-unsafe' : ''}`}
                 style={blockStyle(block.startIndex, block.endIndex, 0, displayCell(block.value))}
               >
                 {displayCell(block.value)}
               </SafetyTCell>
             ))}
-            <div className="absolute flex items-center whitespace-nowrap font-numeric text-micro font-bold uppercase tracking-wider text-fdc-amber drop-shadow-[0_0_5px_rgba(251,191,36,0.55)]" style={labelStyle(0)}>MAX QE</div>
+            <div className="absolute flex items-center whitespace-nowrap font-numeric text-micro font-bold uppercase tracking-wider text-fdc-neon-yellow drop-shadow-[0_0_5px_#FFD400]" style={labelStyle(0)}>MAX QE</div>
 
             {dfCells.map((cell, index) => (
               <SafetyTCell
@@ -2875,7 +2875,7 @@ function SafetyTPanel({ rows, execution, stale, gun, charge = '', displayModel =
           fireVerdict.status === 'safe'
             ? 'border-lime-400/35 bg-lime-950/20 text-fdc-lime'
             : fireVerdict.status === 'verifying'
-              ? 'border-amber-400/35 bg-amber-950/20 text-fdc-amber'
+              ? 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow'
               : 'border-red-500/35 bg-red-950/20 text-red-300'
         }`}>
           {fireVerdict.status === 'safe'
@@ -3595,13 +3595,13 @@ export default function SafetyPanel({
         : (canExecuteBlock ? 'Block pending · auto execute' : ''))
     );
   const blockStatusTone = executingBlock
-    ? 'text-fdc-amber'
+    ? 'text-fdc-neon-yellow'
     : (
       blockExecuteStatus.tone === 'error'
         ? 'text-red-300'
         : blockExecuteStatus.tone === 'success' || (activeBlockExecution && !activeBlockExecutionStale)
           ? 'text-fdc-lime/75'
-          : 'text-fdc-amber'
+          : 'text-fdc-neon-yellow'
     );
 
   return (
@@ -3621,11 +3621,11 @@ export default function SafetyPanel({
                   </span>
                   <span className="shrink-0">
                     <span className="text-fdc-muted">Grid :</span>{' '}
-                    <span className="text-fdc-amber">{effectiveGun.easting ?? '—'} {effectiveGun.northing ?? '—'}</span>
+                    <span className="text-fdc-neon-yellow">{effectiveGun.easting ?? '—'} {effectiveGun.northing ?? '—'}</span>
                   </span>
                   <span className="shrink-0">
                     <span className="text-fdc-muted">Alt :</span>{' '}
-                    <span className="text-fdc-amber">{effectiveGun.altitude ?? '—'}</span>
+                    <span className="text-fdc-neon-yellow">{effectiveGun.altitude ?? '—'}</span>
                   </span>
                   <label htmlFor="safety-formation-charge" className="shrink-0 text-fdc-muted">
                     CHG :
@@ -3634,7 +3634,7 @@ export default function SafetyPanel({
                     id="safety-formation-charge"
                     value={formationCharge}
                     onChange={handleFormationChargeChange}
-                    className="h-6 min-w-[88px] shrink-0 border border-lime-300/30 bg-black/55 px-2 font-numeric text-label font-bold uppercase tracking-wide text-fdc-amber outline-none focus:border-lime-300/70"
+                    className="h-6 min-w-[88px] shrink-0 border border-lime-300/30 bg-black/55 px-2 font-numeric text-label font-bold uppercase tracking-wide text-fdc-neon-yellow outline-none focus:border-lime-300/70"
                   >
                     <option value="">—</option>
                     {CHARGES.map(charge => (
@@ -3653,10 +3653,10 @@ export default function SafetyPanel({
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') event.currentTarget.blur();
                         }}
-                        className="h-6 w-16 border border-amber-300/35 bg-black/55 px-1.5 text-center font-numeric text-label font-bold text-fdc-amber outline-none focus:border-amber-200"
+                        className="h-6 w-16 border border-fdc-neon-yellow bg-black/55 px-1.5 text-center font-numeric text-label font-bold text-fdc-neon-yellow outline-none focus:border-fdc-neon-yellow"
                       />
                     ) : (
-                      <span className="font-numeric text-fdc-amber">{effectiveGun.azimuthOfLay ?? '—'}</span>
+                      <span className="font-numeric text-fdc-neon-yellow">{effectiveGun.azimuthOfLay ?? '—'}</span>
                     )}
                     <button
                       type="button"
@@ -3674,8 +3674,8 @@ export default function SafetyPanel({
                       onClick={() => handleGtlModeChange('manual')}
                       className={`h-6 border px-2 font-numeric text-micro font-bold uppercase tracking-widest ${
                         gtlMode === 'manual'
-                          ? 'border-amber-300/70 bg-amber-400/15 text-fdc-amber'
-                          : 'border-gray-700 bg-black/40 text-fdc-muted hover:border-amber-300/45'
+                          ? 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow'
+                          : 'border-gray-700 bg-black/40 text-fdc-muted hover:border-fdc-neon-yellow'
                       }`}
                     >
                       MANUAL

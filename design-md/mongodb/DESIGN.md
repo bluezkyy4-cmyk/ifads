@@ -16,11 +16,10 @@ colors:
   brand-teal: "#003d4f"
   brand-teal-mid: "#00684a"
   accent-purple: "#7b3ff2"
-  accent-orange: "#fa6e39"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   accent-pink: "#f06bb8"
   accent-blue: "#3d4f9f"
-  semantic-warning-bg: "#fff8e0"
-  semantic-warning-text: "#946f3f"
   canvas: "#ffffff"
   canvas-dark: "#001e2b"
   surface: "#f9fbfa"
@@ -312,9 +311,9 @@ components:
     typography: "{typography.caption-bold}"
     rounded: "{rounded.sm}"
     padding: "2px 8px"
-  badge-orange:
-    backgroundColor: "{colors.accent-orange}"
-    textColor: "{colors.on-dark}"
+  badge-neon-yellow:
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.caption-bold}"
     rounded: "{rounded.sm}"
     padding: "2px 8px"
@@ -404,13 +403,13 @@ components:
 
 ## Overview
 
-MongoDB carries a strong dual-mode visual identity — dark deep-teal hero bands with the unmistakable bright MongoDB green ({colors.brand-green}) CTA pill paired with stark white documentation and pricing surfaces. The homepage opens with "One data platform. Unlimited AI potential." headline over a deep navy hero, the green pill sitting at the visual center as the primary CTA. Lower on the page, embedded code mockup cards (terminal-aesthetic) sit on the dark hero band, breaking out into white feature cards below. The pricing page renders a 3-tier comparison (Free / Flex / Dedicated) with a featured tier highlighted in soft mint background and bright green border. The MongoDB University page presents a course catalog grid where each tile carries a colored category tag (orange, purple, green, teal) — these are MongoDB's category-encoding accent colors and are the only place outside the brand green where saturated color appears.
+MongoDB carries a strong dual-mode visual identity — dark deep-teal hero bands with the unmistakable bright MongoDB green ({colors.brand-green}) CTA pill paired with stark white documentation and pricing surfaces. The homepage opens with "One data platform. Unlimited AI potential." headline over a deep navy hero, the green pill sitting at the visual center as the primary CTA. Lower on the page, embedded code mockup cards (terminal-aesthetic) sit on the dark hero band, breaking out into white feature cards below. The pricing page renders a 3-tier comparison (Free / Flex / Dedicated) with a featured tier highlighted in soft mint background and bright green border. The MongoDB University page presents a course catalog grid where each tile carries a colored category tag (neon yellow, purple, green, teal) — these are MongoDB's category-encoding accent colors and are the only place outside the brand green where saturated color appears.
 
 The system uses Euclid Circular A as its display face. The face is contemporary geometric — confident but not overly playful — and pairs naturally with both the developer-tool aesthetic of the database product and the educational positioning of the learning surfaces. Cards use `{rounded.lg}` (12px) corners; buttons use `{rounded.full}` pills universally. The brand-teal palette ({colors.brand-teal-deep}) anchors hero bands, footer, code mockups, and the dark CTA banners.
 
 **Key Characteristics:**
 - Deep navy/teal hero bands ({colors.brand-teal-deep}) with bright MongoDB green ({colors.brand-green}) CTA pills
-- Stark white pricing/documentation surfaces with colored category tags for course tiles (purple, orange, green, teal)
+- Stark white pricing/documentation surfaces with colored category tags for course tiles (purple, neon yellow, green, teal)
 - Euclid Circular A across every UI surface
 - Pill-shaped buttons ({rounded.full}) and 12px-rounded cards
 - 3-tier pricing comparison (Free / Flex / Dedicated) with featured-mint highlight tier
@@ -431,7 +430,7 @@ The system uses Euclid Circular A as its display face. The face is contemporary 
 
 ### Category Accent (Course Tags)
 - **Accent Purple** ({colors.accent-purple}): Course tag for "Database & Security"
-- **Accent Orange** ({colors.accent-orange}): Course tag for "Search"
+- **Accent neon yellow** ({colors.neon-yellow}): Course tag for "Search"
 - **Accent Pink** ({colors.accent-pink}): Course tag variant
 - **Accent Blue** ({colors.accent-blue}): Course tag variant for atlas/cloud topics
 
@@ -457,8 +456,8 @@ The system uses Euclid Circular A as its display face. The face is contemporary 
 - **On Dark Muted** ({colors.on-dark-muted}): Reduced-opacity white
 
 ### Semantic
-- **Warning Background** ({colors.semantic-warning-bg}): Pale yellow callout bg
-- **Warning Text** ({colors.semantic-warning-text}): Warning state copy color
+- **Warning Background** ({colors.neon-yellow}): Pale neon yellow callout bg
+- **Warning Text** ({colors.neon-yellow}): Warning state copy color
 
 ## Typography
 
@@ -629,8 +628,8 @@ Marketing surfaces give content generous breathing room — `{spacing.hero}` (12
 **`badge-purple`** — Purple course category tag.
 - Background `{colors.accent-purple}`, text `{colors.on-dark}`, typography `{typography.caption-bold}`, rounded `{rounded.sm}`, padding `2px 8px`.
 
-**`badge-orange`** — Orange course category tag.
-- Background `{colors.accent-orange}`, text `{colors.on-dark}`, typography `{typography.caption-bold}`, rounded `{rounded.sm}`, padding `2px 8px`.
+**`badge-neon-yellow`** — neon yellow course category tag.
+- Background `{colors.neon-yellow}`, text `{colors.on-dark}`, typography `{typography.caption-bold}`, rounded `{rounded.sm}`, padding `2px 8px`.
 
 **`badge-popular`** — "Most Popular" tier indicator (dark teal pill with green text).
 - Background `{colors.brand-teal-deep}`, text `{colors.brand-green}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
@@ -705,7 +704,7 @@ Marketing surfaces give content generous breathing room — `{spacing.hero}` (12
 - Pair dark-teal hero bands with bright green CTA pills
 - Apply `{rounded.full}` to every button, every status badge
 - Apply `{rounded.lg}` (12px) to cards consistently
-- Use category accent colors (purple, orange, green, teal) ONLY for course tags
+- Use category accent colors (purple, neon yellow, green, teal) ONLY for course tags
 - Maintain Euclid Circular A across every UI surface
 - Use code mockup cards with terminal-aesthetic content for product showcases
 

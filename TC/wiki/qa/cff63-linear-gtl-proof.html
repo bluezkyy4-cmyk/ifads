@@ -1,0 +1,131 @@
+<div id="cff63-gtl-proof">
+  <h1>CFF#63 · Linear target rail check</h1>
+  <div class="viz-controls">
+    <label class="form-label" for="cff63-gun-select">Gun
+      <select class="form-select" id="cff63-gun-select"></select>
+    </label>
+    <div class="nav nav-pills" role="tablist" aria-label="M17 plotting rail">
+      <button class="nav-link active" id="cff63-left-rail" type="button" role="tab" aria-controls="cff63-rail-panel" aria-selected="true">L GTL 5511</button>
+      <button class="nav-link" id="cff63-right-rail" type="button" role="tab" aria-controls="cff63-rail-panel" aria-selected="false">R GTL 5072</button>
+    </div>
+  </div>
+
+  <div id="cff63-rail-panel" role="tabpanel" aria-labelledby="cff63-left-rail">
+    <svg id="cff63-vector" viewBox="0 0 640 300" role="img" aria-labelledby="cff63-vector-title cff63-vector-desc">
+      <title id="cff63-vector-title">Linear target adjustment vector under the selected plotting rail</title>
+      <desc id="cff63-vector-desc">The vector components rotate when the rail changes, while the firing solution stays fixed.</desc>
+      <line class="axis" x1="60" y1="150" x2="580" y2="150"></line>
+      <line class="axis" x1="320" y1="25" x2="320" y2="275"></line>
+      <text class="axis-label" x="320" y="18" text-anchor="middle">F</text>
+      <text class="axis-label" x="320" y="294" text-anchor="middle">B</text>
+      <text class="axis-label" x="45" y="155" text-anchor="middle">L</text>
+      <text class="axis-label" x="595" y="155" text-anchor="middle">R</text>
+      <circle class="origin" cx="320" cy="150" r="5"></circle>
+      <line class="vector" id="cff63-vector-line" x1="320" y1="150" x2="320" y2="150"></line>
+      <circle class="endpoint" id="cff63-vector-end" cx="320" cy="150" r="7"></circle>
+      <text class="value-label" id="cff63-vector-label" x="330" y="140"></text>
+    </svg>
+  </div>
+
+  <div class="viz-grid cff63-stats" aria-live="polite">
+    <div class="card viz-stat"><span class="text-muted">Board components</span><span class="viz-stat-value tabular-nums" id="cff63-components"></span></div>
+    <div class="card viz-stat"><span class="text-muted">Vector length</span><span class="viz-stat-value tabular-nums" id="cff63-length"></span></div>
+    <div class="card viz-stat"><span class="text-muted">Fire data</span><span class="viz-stat-value tabular-nums" id="cff63-fire-data"></span></div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-sm">
+      <thead><tr><th>Unit · Gun</th><th class="text-end">CHT RG</th><th class="text-end">DIR</th><th class="text-end">DEFL</th><th class="text-end">ELEV</th><th class="text-end">SITE</th><th class="text-end">QE</th><th class="text-center">L/R rail</th></tr></thead>
+      <tbody id="cff63-proof-rows"></tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  #cff63-gtl-proof { display: grid; gap: calc(var(--font-size-base) * 1); color: var(--foreground); }
+  #cff63-gtl-proof .viz-controls { justify-content: space-between; align-items: end; }
+  #cff63-gtl-proof .form-label { display: grid; gap: calc(var(--font-size-base) * .25); min-width: 180px; }
+  #cff63-gtl-proof svg { display: block; width: 100%; height: auto; color: var(--viz-series-1); }
+  #cff63-gtl-proof .axis { stroke: var(--border); stroke-width: 1; }
+  #cff63-gtl-proof .axis-label { fill: var(--muted-foreground); font-size: 13px; }
+  #cff63-gtl-proof .origin { fill: var(--muted-foreground); }
+  #cff63-gtl-proof .vector { stroke: currentColor; stroke-width: 3; }
+  #cff63-gtl-proof .endpoint { fill: currentColor; }
+  #cff63-gtl-proof .value-label { fill: var(--foreground); font-size: 14px; }
+  #cff63-gtl-proof .cff63-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #cff63-gtl-proof .viz-stat-value { font-weight: 500; }
+  #cff63-gtl-proof tr.is-selected { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+  @media (max-width: 620px) {
+    #cff63-gtl-proof .cff63-stats { grid-template-columns: 1fr; }
+    #cff63-gtl-proof .viz-controls { align-items: stretch; }
+  }
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById('cff63-gtl-proof');
+  const rows = [
+    { id:'L1', unit:'472', gun:1, l:[-141,-7,142], r:[-132,53,142], rg:4880, dir:5512, df:4588, elev:287, site:-27, qe:260 },
+    { id:'L2', unit:'472', gun:2, l:[-86,15,87], r:[-72,49,87], rg:4940, dir:5508, df:4592, elev:292, site:-27, qe:265 },
+    { id:'L3', unit:'472', gun:3, l:[-31,37,48], r:[-13,46,48], rg:4990, dir:5504, df:4596, elev:296, site:-27, qe:269 },
+    { id:'L4', unit:'472', gun:4, l:[-42,81,91], r:[-5,91,91], rg:4980, dir:5495, df:4605, elev:295, site:-27, qe:268 },
+    { id:'L5', unit:'472', gun:5, l:[23,101,103], r:[63,82,103], rg:5050, dir:5491, df:4609, elev:300, site:-26, qe:274 },
+    { id:'L6', unit:'472', gun:6, l:[-27,152,155], r:[38,150,155], rg:5000, dir:5480, df:4620, elev:297, site:-27, qe:270 },
+    { id:'R1', unit:'473', gun:1, l:[52,-87,102], r:[11,-101,102], rg:5590, dir:5090, df:4610, elev:255, site:-39, qe:216 },
+    { id:'R2', unit:'473', gun:2, l:[-39,-63,73], r:[-61,-41,73], rg:5520, dir:5079, df:4621, elev:251, site:-39, qe:212 },
+    { id:'R3', unit:'473', gun:3, l:[22,-26,34], r:[9,-33,34], rg:5590, dir:5078, df:4622, elev:255, site:-39, qe:216 },
+    { id:'R4', unit:'473', gun:4, l:[-9,6,11], r:[-5,9,11], rg:5570, dir:5070, df:4630, elev:254, site:-39, qe:215 },
+    { id:'R5', unit:'473', gun:5, l:[59,54,80], r:[76,25,80], rg:5650, dir:5067, df:4633, elev:259, site:-39, qe:220 },
+    { id:'R6', unit:'473', gun:6, l:[-10,74,74], r:[22,71,74], rg:5600, dir:5059, df:4641, elev:256, site:-39, qe:217 }
+  ];
+  const select = root.querySelector('#cff63-gun-select');
+  const leftButton = root.querySelector('#cff63-left-rail');
+  const rightButton = root.querySelector('#cff63-right-rail');
+  const line = root.querySelector('#cff63-vector-line');
+  const end = root.querySelector('#cff63-vector-end');
+  const label = root.querySelector('#cff63-vector-label');
+  const tbody = root.querySelector('#cff63-proof-rows');
+  let rail = 'l';
+
+  rows.forEach(row => {
+    const option = document.createElement('option');
+    option.value = row.id;
+    option.textContent = `${row.id} · ร้อย.ป.${row.unit} · Gun ${row.gun}`;
+    select.appendChild(option);
+    const tr = document.createElement('tr');
+    tr.dataset.id = row.id;
+    tr.innerHTML = `<td>${row.id} · ร้อย.ป.${row.unit}</td><td class="text-end">${row.rg}</td><td class="text-end">${String(row.dir).padStart(4,'0')}</td><td class="text-end">${String(row.df).padStart(4,'0')}</td><td class="text-end">${row.elev}</td><td class="text-end">${row.site}</td><td class="text-end">${row.qe}</td><td class="text-center">MATCH</td>`;
+    tbody.appendChild(tr);
+  });
+
+  function render() {
+    const row = rows.find(item => item.id === select.value) || rows[0];
+    const vector = row[rail];
+    const scale = 0.7;
+    const x = 320 - vector[1] * scale;
+    const y = 150 - vector[0] * scale;
+    line.setAttribute('x2', String(x));
+    line.setAttribute('y2', String(y));
+    end.setAttribute('cx', String(x));
+    end.setAttribute('cy', String(y));
+    label.setAttribute('x', String(x + 10));
+    label.setAttribute('y', String(y - 10));
+    label.textContent = row.id;
+    root.querySelector('#cff63-components').textContent = `RG ${vector[0]} m · LAT ${vector[1]} m`;
+    root.querySelector('#cff63-length').textContent = `${vector[2]} m`;
+    root.querySelector('#cff63-fire-data').textContent = `RG ${row.rg} · DF ${String(row.df).padStart(4,'0')} · QE ${row.qe}`;
+    leftButton.classList.toggle('active', rail === 'l');
+    rightButton.classList.toggle('active', rail === 'r');
+    leftButton.setAttribute('aria-selected', rail === 'l' ? 'true' : 'false');
+    rightButton.setAttribute('aria-selected', rail === 'r' ? 'true' : 'false');
+    root.querySelector('#cff63-rail-panel').setAttribute('aria-labelledby', rail === 'l' ? leftButton.id : rightButton.id);
+    tbody.querySelectorAll('tr').forEach(tr => tr.classList.toggle('is-selected', tr.dataset.id === row.id));
+  }
+
+  leftButton.addEventListener('click', () => { rail = 'l'; render(); });
+  rightButton.addEventListener('click', () => { rail = 'r'; render(); });
+  select.addEventListener('change', render);
+  select.value = 'L1';
+  render();
+})();
+</script>

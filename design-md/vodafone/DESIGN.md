@@ -338,7 +338,7 @@ The only decorative depth cues are:
 
 ### Don't
 
-- Don't introduce a second brand hue to rival Vodafone Red — no teals, no purples, no orange accents
+- Don't introduce a second brand hue to rival Vodafone Red — no teals, no purples, no neon yellow accents
 - Don't soften rectangle button corners beyond 2px, and don't shrink pill button corners below 60px — the two shapes are both load-bearing
 - Don't add drop shadows to cards or buttons — the system is intentionally flat and uses surface color to carry elevation
 - Don't use gradients on backgrounds, buttons, or text

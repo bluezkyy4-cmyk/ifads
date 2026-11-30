@@ -6,6 +6,7 @@ const {
   assertFireStationOperationalAuthority,
   assertGunlineSimulationAuthority,
   assertFiringUnitAllowedForMissionAuthority,
+  assertMassFireFiringUnitsInHigherSubtree,
   assertFiringUnitAllowedForStation,
   descendantFireStationIds,
   firingUnitScopeForStation,
@@ -295,6 +296,30 @@ test('Higher FDC owner may use sibling Lower Level firing units for a subordinat
     }),
     (error) => error.status === 409 && error.code === 'FDC_FIRING_UNIT_NOT_ALLOWED'
   );
+});
+
+test('Mass Fire authorizes both sibling Units from the selected Higher FDC subtree', () => {
+  const edges = [
+    { parentFireStationId: 'fdc-higher', childFireStationId: 'fdc-left' },
+    { parentFireStationId: 'fdc-higher', childFireStationId: 'fdc-right' },
+  ];
+  assert.equal(assertMassFireFiringUnitsInHigherSubtree({
+    higherFireStationId: 'fdc-higher',
+    firingUnits: [
+      { id: 'unit-left', fireStationId: 'fdc-left' },
+      { id: 'unit-right', fireStationId: 'fdc-right' },
+    ],
+    edges,
+  }), true);
+
+  assert.throws(() => assertMassFireFiringUnitsInHigherSubtree({
+    higherFireStationId: 'fdc-higher',
+    firingUnits: [
+      { id: 'unit-left', fireStationId: 'fdc-left' },
+      { id: 'unit-outside', fireStationId: 'fdc-outside' },
+    ],
+    edges,
+  }), (error) => error.status === 409 && error.code === 'MASS_FIRE_UNIT_OUTSIDE_SUBTREE');
 });
 
 test('FDO may attach a station only under their owned authority subtree', async () => {

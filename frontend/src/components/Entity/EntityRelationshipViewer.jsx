@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertCircle, AlertTriangle, Crosshair, Edit3, Eye, GitBranch, Layers3, Link2, ListTree, Minus, Network, Plus, Save, Scan, Search, Target, Unlink2, Users, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Crosshair, Edit3, Eraser, Eye, GitBranch, Layers3, Link2, ListTree, Minus, Network, Plus, RotateCcw, Save, Scan, Search, Target, Unlink2, Users, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import api from '../../utils/api';
@@ -9,6 +9,7 @@ import { formatDtgStamp } from '../../utils/dtg';
 import { entityHistoryLabel, entityHistorySubject, formatEntityRelativeTime } from '../../utils/entityHistory';
 import {
   ENTITY_TYPES,
+  applyEntityNodeDismissals,
   buildEntityRelationshipModel,
   findTargetAssociationForHistoryEvent,
   isEntityNodeNew,
@@ -775,6 +776,9 @@ function EntityDetails({
   activationDisabledReason,
   activatingDestination,
   onActivate,
+  canDismissOrphan,
+  dismissingOrphan,
+  onDismissOrphan,
 }) {
   if (!node) {
     return (
@@ -794,11 +798,24 @@ function EntityDetails({
         <div className="entity-detail-heading">
           <div className="entity-detail-title-row">
             <span>{TYPE_LABELS[node.type]}</span>
-            {canEdit && !node.orphan && !editing ? (
-              <button type="button" className="entity-detail-action" onClick={onStartEdit}>
-                <Edit3 size={15} aria-hidden="true" /> EDIT
-              </button>
-            ) : null}
+            <div className="entity-detail-title-actions">
+              {canDismissOrphan && node.orphan && !editing ? (
+                <button
+                  type="button"
+                  className="entity-detail-action is-clear-node"
+                  onClick={onDismissOrphan}
+                  disabled={dismissingOrphan}
+                  aria-label={`CLEAR NODE ${node.label}`}
+                >
+                  <Eraser size={15} aria-hidden="true" /> {dismissingOrphan ? 'CLEARING…' : 'CLEAR NODE'}
+                </button>
+              ) : null}
+              {canEdit && !node.orphan && !editing ? (
+                <button type="button" className="entity-detail-action" onClick={onStartEdit}>
+                  <Edit3 size={15} aria-hidden="true" /> EDIT
+                </button>
+              ) : null}
+            </div>
           </div>
           <strong>{node.label}</strong>
           {detailTags.length ? (
@@ -916,6 +933,7 @@ export default function EntityRelationshipViewer({
   activationTargets = [],
   onActivateContext = null,
   controlsPlacement = 'body',
+  socket = null,
 }) {
   const modalHeaderSlot = useModalHeaderSlot();
   const markerId = `entity-arrow-${useId().replaceAll(':', '')}`;
@@ -927,10 +945,17 @@ export default function EntityRelationshipViewer({
       : `CFF#${mission.cffNumber}`,
   ])), [missions]);
   const [historySummary, setHistorySummary] = useState({});
+  const [dismissedNodeKeys, setDismissedNodeKeys] = useState([]);
+  const [dismissalsLoaded, setDismissalsLoaded] = useState(false);
+  const [dismissingNodeKey, setDismissingNodeKey] = useState('');
+  const dismissalModel = useMemo(
+    () => applyEntityNodeDismissals(baseModel, dismissedNodeKeys),
+    [baseModel, dismissedNodeKeys],
+  );
   const model = useMemo(() => ({
-    ...baseModel,
-    nodes: baseModel.nodes.map((node) => ({ ...node, activityAt: historySummary?.[node.type]?.[node.entityId] || node.createdAt })),
-  }), [baseModel, historySummary]);
+    ...dismissalModel,
+    nodes: dismissalModel.nodes.map((node) => ({ ...node, activityAt: historySummary?.[node.type]?.[node.entityId] || node.createdAt })),
+  }), [dismissalModel, historySummary]);
   const [view, setView] = useState(() => defaultView(initialView));
   const [graphZoom, setGraphZoom] = useState(1);
   const [filter, setFilter] = useState('all');
@@ -955,6 +980,7 @@ export default function EntityRelationshipViewer({
   const [focusedAssociationKey, setFocusedAssociationKey] = useState('');
   const [activatingDestination, setActivatingDestination] = useState('');
   const historyRequestRef = useRef(0);
+  const dismissalRequestRef = useRef(0);
   const visible = useMemo(() => buildVisibleModel(model, filter, query), [filter, model, query]);
   const visibleNodeIds = useMemo(() => new Set(visible.nodes.map((node) => node.id)), [visible.nodes]);
   const selectedNode = model.nodes.find((node) => node.id === selectedId) || null;
@@ -1004,6 +1030,29 @@ export default function EntityRelationshipViewer({
     }
   }
 
+  async function loadDismissals() {
+    if (!scenario?.id) {
+      dismissalRequestRef.current += 1;
+      setDismissedNodeKeys([]);
+      setDismissalsLoaded(false);
+      return;
+    }
+    const requestId = ++dismissalRequestRef.current;
+    setDismissedNodeKeys([]);
+    setDismissalsLoaded(false);
+    try {
+      const response = await api.get(`/scenarios/${scenario.id}/entity-node-dismissals`);
+      if (requestId !== dismissalRequestRef.current) return;
+      setDismissedNodeKeys(Array.isArray(response.data?.nodeKeys) ? response.data.nodeKeys : []);
+    } catch (error) {
+      if (requestId !== dismissalRequestRef.current) return;
+      setDismissedNodeKeys([]);
+      toast.error(error.response?.data?.error || 'โหลดรายการ CLEAR NODE ไม่สำเร็จ');
+    } finally {
+      if (requestId === dismissalRequestRef.current) setDismissalsLoaded(true);
+    }
+  }
+
   async function loadHistory({ append = false } = {}) {
     const subject = entityHistorySubject(selectedNode);
     if (!scenario?.id || !subject) {
@@ -1026,6 +1075,7 @@ export default function EntityRelationshipViewer({
   }
 
   useEffect(() => { loadSummary(); }, [scenario?.id, lastServerEvent]);
+  useEffect(() => { loadDismissals(); }, [scenario?.id]);
   useEffect(() => { loadHistory(); }, [scenario?.id, selectedId]);
   useEffect(() => {
     if (!lastServerEvent || !selectedId) return;
@@ -1039,13 +1089,27 @@ export default function EntityRelationshipViewer({
   }, [now]);
 
   useEffect(() => {
-    if (selectedId && !model.nodes.some((node) => node.id === selectedId)) {
+    if (selectedId && !baseModel.nodes.some((node) => node.id === selectedId)) {
       setSelectedId('');
       setEditing(false);
       setDirtyFields([]);
       toast.error('Entity ที่กำลังดูถูกลบจาก Server');
     }
-  }, [model.nodes, selectedId]);
+  }, [baseModel.nodes, selectedId]);
+
+  useEffect(() => {
+    if (!socket || !scenario?.id) return undefined;
+    const handleDismissalUpdate = (payload = {}) => {
+      if (String(payload.scenarioId || '') !== String(scenario.id)) return;
+      const nodeKey = String(payload.nodeKey || '');
+      if (!nodeKey) return;
+      setDismissedNodeKeys((current) => payload.dismissed
+        ? [...new Set([...current, nodeKey])]
+        : current.filter((key) => key !== nodeKey));
+    };
+    socket.on('entity-node-dismissals:updated', handleDismissalUpdate);
+    return () => socket.off('entity-node-dismissals:updated', handleDismissalUpdate);
+  }, [scenario?.id, socket]);
 
   useEffect(() => {
     if (selectedId && !visibleNodeIds.has(selectedId) && !editing) setSelectedId('');
@@ -1193,6 +1257,60 @@ export default function EntityRelationshipViewer({
       toast.error(error.response?.data?.error || error.message || 'บันทึก Entity ไม่สำเร็จ');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function restoreDismissedNode(node) {
+    const nodeKey = String(node?.id || '');
+    if (!scenario?.id || !nodeKey) return;
+    setDismissedNodeKeys((current) => current.filter((key) => key !== nodeKey));
+    try {
+      await api.put(`/scenarios/${scenario.id}/entity-node-dismissals`, {
+        nodeKey,
+        dismissed: false,
+      }, { skipSilentRefresh: true });
+      toast.success(`คืน ${node.label} แล้ว`);
+    } catch (error) {
+      setDismissedNodeKeys((current) => [...new Set([...current, nodeKey])]);
+      toast.error(error.response?.data?.error || 'UNDO CLEAR NODE ไม่สำเร็จ');
+    }
+  }
+
+  async function dismissSelectedOrphan() {
+    if (!scenario?.id || !selectedNode?.orphan || dismissingNodeKey) return;
+    const node = selectedNode;
+    const nodeKey = String(node.id);
+    setDismissingNodeKey(nodeKey);
+    setSelectedId('');
+    setHoveredId('');
+    setFocusedId('');
+    setDismissedNodeKeys((current) => [...new Set([...current, nodeKey])]);
+    try {
+      await api.put(`/scenarios/${scenario.id}/entity-node-dismissals`, {
+        nodeKey,
+        dismissed: true,
+      }, { skipSilentRefresh: true });
+      toast.custom((toastInstance) => (
+        <div className={`entity-clear-node-toast ${toastInstance.visible ? 'is-visible' : ''}`} role="status">
+          <span>CLEAR NODE {node.label} แล้ว</span>
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(toastInstance.id);
+              restoreDismissedNode(node);
+            }}
+            aria-label={`UNDO CLEAR NODE ${node.label}`}
+          >
+            <RotateCcw size={15} aria-hidden="true" /> UNDO
+          </button>
+        </div>
+      ), { duration: 5000, id: `entity-clear-node-${nodeKey}` });
+    } catch (error) {
+      setDismissedNodeKeys((current) => current.filter((key) => key !== nodeKey));
+      setSelectedId(nodeKey);
+      toast.error(error.response?.data?.error || 'CLEAR NODE ไม่สำเร็จ');
+    } finally {
+      setDismissingNodeKey('');
     }
   }
 
@@ -1373,6 +1491,9 @@ export default function EntityRelationshipViewer({
           activationDisabledReason={activationDisabledReason}
           activatingDestination={activatingDestination}
           onActivate={activateSelectedContext}
+          canDismissOrphan={dismissalsLoaded}
+          dismissingOrphan={dismissingNodeKey === selectedNode?.id}
+          onDismissOrphan={dismissSelectedOrphan}
         />
       </div>
     </section>

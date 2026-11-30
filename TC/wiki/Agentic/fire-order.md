@@ -38,8 +38,8 @@ Standing rule สำหรับ `Fire Order`, `Message to Observer (MTO)`, `Fir
 - หลังออก Fire Order → [[shared/issue-snapshot|Issue Snapshot]] เป็น source-of-truth, mission status `FIRE_ORDER_ISSUED`
 - หลังออก Initial Fire Order สำเร็จ → สร้าง persistent staff alert scoped ด้วย exact `Scenario + Unit + FP` สำหรับ HUB/DUAL Command Alert Deck โดยไม่แทน Gun delivery alert เดิม
 - Role COMPUTER ออก/ยกเลิก Fire Order และทำ workflow ปฏิบัติการอื่นได้เท่ากับ FDO บน HUB/CLASSIC; COMPUTER เข้า DUAL ไม่ได้
-- **Special Correction snapshot**: ถ้า Special Correction มี applied batch ต้อง freeze `computationSnapshot.specialCorrectionFireData` พร้อม `batchId`, `primaryGunNumber`, และ Fire Data รายปืน; Firing Sheet ใช้ snapshot นี้ ไม่ recompute
-- หลังออก Fire Order แล้ว Special Correction Fire Data เป็น immutable evidence ของคู่ `CFF + Firing Point`; `PRIMARY COMPUTATION`, Firing Sheet, และ issued Fire Data modal ต้องอ่าน snapshot นี้เท่านั้น ไม่ตาม DDL/source toggle/candidate compute ใหม่
+- **Special Correction snapshot**: ถ้า Special Correction มี applied batch ต้อง freeze schema-version-2 `computationSnapshot.specialCorrectionFireData` พร้อม exact Unit+FP+CFF/pair/batch identity, source/input evidence และผลเต็มรายปืน; DUAL Mass Fire ให้ backend rebuild จาก applied database pair และตรวจ roster. Firing Sheet ใช้ snapshot นี้ ไม่ recompute
+- หลังออก Fire Order แล้ว Special Correction Fire Data เป็น immutable evidence ของ exact `Firing Unit + Firing Point + CFF` (`Unit + FP + CFF`); `PRIMARY COMPUTATION`, Firing Sheet, และ issued Fire Data modal ต้องอ่าน snapshot นี้เท่านั้น ไม่ตาม DDL/source toggle/candidate compute ใหม่. ก่อน issue อนุญาต Compute/save/apply candidate โดยยังไม่มี setup และให้ขั้น issue สร้าง/update setup พร้อม freeze candidate ที่ Apply แล้ว.
 
 ## Gap Assessment (Five Requirements)
 
@@ -95,3 +95,10 @@ Standing rule สำหรับ `Fire Order`, `Message to Observer (MTO)`, `Fir
 - Normal issue ต้องมี exact `missionId + firingUnitId + firingPointId`; request/snapshot/setup ต้องตรงกันและอยู่ Scenario เดียวกัน.
 - Backend สร้าง canonical sheet identity, issued setup, Gun commands และ Initial Fire Order evidence ใน transaction เดียว. Client แก้ presentation cells ได้แต่ห้ามเปลี่ยน frozen context/kind/key.
 - Shot 1 evidence ไม่ครบต้อง rollback; re-issue ห้ามยืม sheet/draft จาก Unit อื่น. Authorization มาจาก Owner FDC/ancestor subtree ไม่ใช่ WATCH หรือ Destination.
+
+## Reissued Fire Order Execution Contract (2026-11-27)
+
+- Setup context คือ `Mission/Target + Firing Unit + Firing Point`; ภายใน context เดียวกันมี persisted `FireOrderExecution` หลายครั้งได้ โดยเรียง local `#1`, `#2`, ... และ `#N` ไม่ใช่ label ชั่วคราว.
+- ครั้งแรกเป็น `#1`; Normal Fire Order ออกคำสั่งใหม่เป็น `#N+1` ได้หลัง execution ก่อนหน้าจบภารกิจแล้วเท่านั้น. Mass Fire คง group lifecycle เดิม.
+- Snapshot, sheet, round, Gunline command, evidence, READY/HOLD/FIRE, ammo, alert และ EOM ต้องใช้ `executionId` เดียวกันและห้าม fallback ข้าม execution.
+- Gunline sidebar กับ Firing Sheet header เลือก persisted execution จริง. แสดง `Target #N` ด้วยข้อความสีตัดโดยไม่มี badge/กรอบ; DUAL MIRROR read-only และไม่แสดง reissue action.

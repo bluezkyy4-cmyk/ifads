@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "color:audit": "node scripts/neon-yellow-audit.mjs",
+    "color:fix": "node scripts/neon-yellow-audit.mjs --fix",
     "test": "node --test src/utils/*.test.js",
     "preview": "vite preview"
   },

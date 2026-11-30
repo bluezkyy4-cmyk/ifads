@@ -2,7 +2,7 @@ import React from 'react';
 
 const MODES = [
   { id: 'concurrent', label: 'CONC', tone: 'text-fdc-lime' },
-  { id: 'metVE', label: 'MET+VE', tone: 'text-fdc-amber' },
+  { id: 'metVE', label: 'MET+VE', tone: 'text-fdc-neon-yellow' },
   { id: 'subsequent', label: 'SUB', tone: 'text-sky-300' },
   { id: 'metMessage', label: 'MET MESSAGE', tone: 'text-red-300' },
 ];

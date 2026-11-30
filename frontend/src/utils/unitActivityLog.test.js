@@ -19,7 +19,7 @@ test('alternates target color only when the visible target group changes', () =>
     { targetLabel: 'AA1031' },
     { targetLabel: 'AA1031' },
     { targetLabel: 'AA1044' },
-  ]), ['amber', 'amber', 'neutral', 'cyan', 'cyan', 'amber']);
+  ]), ['neon-yellow', 'neon-yellow', 'neutral', 'cyan', 'cyan', 'neon-yellow']);
 });
 
 test('realtime metadata matches all, system and unit scopes', () => {

@@ -3,6 +3,7 @@ const { parseManualGridCoordinate, respondGridCoordinateError } = require('../ut
 const { calculateObserverTargetDirection } = require('../utils/observerTargetDirection');
 const { buildObserverFireSignal } = require('./fireConfirmation');
 const { scopeMissionRounds } = require('./missionRoundContext');
+const { projectObserverMessages } = require('./observerMessages');
 
 const observerMappingInclude = {
   user: { select: { id: true, username: true, displayName: true, role: true } },
@@ -59,9 +60,24 @@ function missionMatchesObserverMapping(mission, mapping) {
     && cffMatchesObserver(mission?.cff, mapping.observerId));
 }
 
-const observerRoundSelect = {
+const observerFireStationSelect = {
+  id: true, callSign: true, unitName: true,
+};
+const observerExecutionFiringUnitSelect = {
+  id: true, callSign: true, unitName: true, shortName: true,
+  fireStation: { select: observerFireStationSelect },
+};
+const observerExecutionFiringPointSelect = {
+  id: true, name: true,
+};
+const observerRoundPublicSelect = {
   id: true, missionId: true, firingUnitId: true, firingPointId: true,
   roundSeq: true, corrections: true, ammo: true, firedAt: true,
+};
+const observerRoundSelect = {
+  ...observerRoundPublicSelect,
+  firingUnit: { select: observerExecutionFiringUnitSelect },
+  firingPoint: { select: observerExecutionFiringPointSelect },
 };
 const observerMissionSelect = {
   id: true, scenarioId: true, cffNumber: true, targetNumber: true,
@@ -71,10 +87,23 @@ const observerMissionSelect = {
     select: {
       id: true, scenarioId: true, missionId: true, firingUnitId: true,
       firingPointId: true, shotNumber: true, source: true, firedAt: true,
-      firingUnit: { select: { id: true, callSign: true, unitName: true, shortName: true } },
-      firingPoint: { select: { id: true, name: true } },
+      firingUnit: { select: observerExecutionFiringUnitSelect },
+      firingPoint: { select: observerExecutionFiringPointSelect },
     },
     orderBy: [{ shotNumber: 'desc' }, { firedAt: 'desc' }],
+  },
+  firingPointSetups: {
+    select: {
+      firingUnitId: true, firingPointId: true, controls: true,
+      computationSnapshot: true, computedData: true, createdAt: true, updatedAt: true,
+      firingUnit: { select: observerExecutionFiringUnitSelect },
+      firingPoint: { select: observerExecutionFiringPointSelect },
+    },
+    orderBy: { updatedAt: 'desc' },
+  },
+  firingSheets: {
+    select: { observerMessage: true, fireOrder: true },
+    orderBy: { updatedAt: 'asc' },
   },
 };
 const observerFiringUnitSelect = {
@@ -89,19 +118,250 @@ function selectFields(record, selection) {
 }
 
 function publicObserverRound(round) {
-  return selectFields(round, observerRoundSelect);
+  return selectFields(round, observerRoundPublicSelect);
 }
 
-function publicObserverMission(mission) {
+function observerExecutionKey(firingUnitId, firingPointId) {
+  const unit = String(firingUnitId || '').trim();
+  const point = String(firingPointId || '').trim();
+  return unit && point ? `exact:${unit}:${point}` : '';
+}
+
+function observerLegacyExecutionKey(firingUnitId, firingPointId) {
+  return `legacy:${String(firingUnitId || 'unknown').trim() || 'unknown'}:${String(firingPointId || 'unknown').trim() || 'unknown'}`;
+}
+
+function timestampValue(value) {
+  const parsed = value ? new Date(value).getTime() : 0;
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function displayFiringUnit(unit = null) {
+  if (!unit) return null;
+  return {
+    id: unit.id || null,
+    callSign: unit.callSign || null,
+    unitName: unit.unitName || null,
+    shortName: unit.shortName || null,
+  };
+}
+
+function displayFiringPoint(point = null) {
+  if (!point) return null;
+  return { id: point.id || null, name: point.name || null };
+}
+
+function displayFireStation(unit = null) {
+  const station = unit?.fireStation;
+  if (!station) return null;
+  return { id: station.id || null, callSign: station.callSign || null, unitName: station.unitName || null };
+}
+
+function isObserverEndOfMissionRound(round = {}) {
+  return String(round?.corrections?.fireType || '').trim() === 'จบภารกิจ';
+}
+
+function emptyLegacyFireSignal(group = {}) {
+  return {
+    requiredShotNumber: 1,
+    firedShotNumbers: [],
+    pendingObservationShots: [],
+    latestConfirmedShot: 0,
+    canSubmitObservation: false,
+    canSubmitCorrection: false,
+    activeGroup: null,
+    firedAt: null,
+    source: null,
+    firingUnitId: group.firingUnitId || null,
+    firingPointId: group.firingPointId || null,
+    firingUnitLabel: group.firingUnit?.shortName || group.firingUnit?.unitName || group.firingUnit?.callSign || null,
+    firingPointLabel: group.firingPoint?.name || null,
+    waitingReason: 'ข้อมูลเดิมไม่มี Unit / FP context ครบ',
+  };
+}
+
+function buildObserverExecutionHistories(mission) {
+  const exactGroups = new Map();
+  const legacyGroups = new Map();
+  const setupByKey = new Map((mission?.firingPointSetups || []).map((setup) => [
+    observerExecutionKey(setup.firingUnitId, setup.firingPointId),
+    setup,
+  ]).filter(([key]) => key));
+  const ensureExact = (item = {}) => {
+    const key = observerExecutionKey(item.firingUnitId, item.firingPointId);
+    if (!key) return null;
+    if (!exactGroups.has(key)) {
+      exactGroups.set(key, {
+        executionKey: key,
+        firingUnitId: String(item.firingUnitId),
+        firingPointId: String(item.firingPointId),
+        firingUnit: item.firingUnit || null,
+        firingPoint: item.firingPoint || null,
+        rounds: [],
+        fireEvents: [],
+      });
+    }
+    const group = exactGroups.get(key);
+    if (!group.firingUnit && item.firingUnit) group.firingUnit = item.firingUnit;
+    if (!group.firingPoint && item.firingPoint) group.firingPoint = item.firingPoint;
+    return group;
+  };
+  const ensureLegacy = (round = {}) => {
+    const key = observerLegacyExecutionKey(round.firingUnitId, round.firingPointId);
+    if (!legacyGroups.has(key)) {
+      legacyGroups.set(key, {
+        executionKey: key,
+        firingUnitId: round.firingUnitId ? String(round.firingUnitId) : null,
+        firingPointId: round.firingPointId ? String(round.firingPointId) : null,
+        firingUnit: round.firingUnit || null,
+        firingPoint: round.firingPoint || null,
+        rounds: [],
+        fireEvents: [],
+        legacy: true,
+      });
+    }
+    return legacyGroups.get(key);
+  };
+
+  (mission?.rounds || []).forEach((round) => {
+    const group = ensureExact(round) || ensureLegacy(round);
+    group.rounds.push(round);
+  });
+  (mission?.fireEvents || []).forEach((event) => {
+    const group = ensureExact(event);
+    if (group) group.fireEvents.push(event);
+  });
+
+  const currentSignal = buildObserverFireSignal(mission);
+  const currentKey = observerExecutionKey(currentSignal.firingUnitId, currentSignal.firingPointId);
+  if (currentKey && !exactGroups.has(currentKey)) {
+    const setup = setupByKey.get(currentKey) || {};
+    ensureExact({
+      firingUnitId: currentSignal.firingUnitId,
+      firingPointId: currentSignal.firingPointId,
+      firingUnit: setup.firingUnit,
+      firingPoint: setup.firingPoint,
+    });
+  }
+
+  const exactHistories = [...exactGroups.values()].map((group) => {
+    const setup = setupByKey.get(group.executionKey) || null;
+    if (!group.firingUnit && setup?.firingUnit) group.firingUnit = setup.firingUnit;
+    if (!group.firingPoint && setup?.firingPoint) group.firingPoint = setup.firingPoint;
+    const signal = buildObserverFireSignal(mission, group);
+    signal.firingUnitLabel = signal.firingUnitLabel
+      || group.firingUnit?.shortName || group.firingUnit?.unitName || group.firingUnit?.callSign || null;
+    signal.firingPointLabel = signal.firingPointLabel || group.firingPoint?.name || null;
+    const eventTimes = group.fireEvents.map((event) => event.firedAt).filter(Boolean);
+    const roundTimes = group.rounds.map((round) => round.firedAt).filter(Boolean);
+    const times = eventTimes.length ? eventTimes : roundTimes;
+    const sortedTimes = times.slice().sort((left, right) => timestampValue(left) - timestampValue(right));
+    const shotNumbers = [...new Set(group.fireEvents
+      .map((event) => Number(event.shotNumber))
+      .filter((shot) => Number.isInteger(shot) && shot > 0))].sort((left, right) => left - right);
+    const isCurrent = group.executionKey === currentKey;
+    const ended = group.rounds.some(isObserverEndOfMissionRound);
+    const status = ended
+      ? 'END_OF_MISSION'
+      : signal.canSubmitObservation || signal.canSubmitCorrection
+        ? 'ACTION_REQUIRED'
+        : group.fireEvents.length
+          ? 'FIRED'
+          : isCurrent
+            ? 'WAITING_FIRE'
+            : 'RECORDED';
+    return {
+      missionId: mission.id,
+      executionKey: group.executionKey,
+      firingUnitId: group.firingUnitId,
+      firingPointId: group.firingPointId,
+      firingUnit: displayFiringUnit(group.firingUnit),
+      firingPoint: displayFiringPoint(group.firingPoint),
+      fireStation: displayFireStation(group.firingUnit),
+      firstFiredAt: sortedTimes[0] || null,
+      lastFiredAt: sortedTimes[sortedTimes.length - 1] || null,
+      startedAt: sortedTimes[0] || setup?.createdAt || mission.createdAt || null,
+      activityAt: sortedTimes[sortedTimes.length - 1] || setup?.updatedAt || mission.updatedAt || mission.createdAt || null,
+      shotStart: shotNumbers[0] || null,
+      shotEnd: shotNumbers[shotNumbers.length - 1] || null,
+      shotCount: shotNumbers.length || group.rounds.length,
+      recordCount: group.rounds.length,
+      status,
+      isCurrent,
+      readOnly: false,
+      legacy: false,
+      rounds: group.rounds.map(publicObserverRound),
+      fireSignal: signal,
+    };
+  });
+
+  const legacyHistories = [...legacyGroups.values()].map((group) => {
+    const sortedTimes = group.rounds.map((round) => round.firedAt).filter(Boolean)
+      .sort((left, right) => timestampValue(left) - timestampValue(right));
+    return {
+      missionId: mission.id,
+      executionKey: group.executionKey,
+      firingUnitId: group.firingUnitId,
+      firingPointId: group.firingPointId,
+      firingUnit: displayFiringUnit(group.firingUnit),
+      firingPoint: displayFiringPoint(group.firingPoint),
+      fireStation: displayFireStation(group.firingUnit),
+      firstFiredAt: sortedTimes[0] || null,
+      lastFiredAt: sortedTimes[sortedTimes.length - 1] || null,
+      startedAt: sortedTimes[0] || mission.createdAt || null,
+      activityAt: sortedTimes[sortedTimes.length - 1] || mission.updatedAt || mission.createdAt || null,
+      shotStart: null,
+      shotEnd: null,
+      shotCount: group.rounds.length,
+      recordCount: group.rounds.length,
+      status: 'LEGACY',
+      isCurrent: false,
+      readOnly: true,
+      legacy: true,
+      rounds: group.rounds.map(publicObserverRound),
+      fireSignal: emptyLegacyFireSignal(group),
+    };
+  });
+
+  const chronological = [...exactHistories, ...legacyHistories]
+    .sort((left, right) => (
+      timestampValue(left.startedAt) - timestampValue(right.startedAt)
+      || String(left.executionKey).localeCompare(String(right.executionKey))
+    ));
+  chronological.forEach((history, index) => { history.sequence = index + 1; });
+  return chronological.sort((left, right) => {
+    if (left.isCurrent !== right.isCurrent) return left.isCurrent ? -1 : 1;
+    return Number(right.sequence) - Number(left.sequence);
+  });
+}
+
+function observerExecutionSummary(history = {}) {
+  const { rounds: _rounds, fireSignal: _fireSignal, ...summary } = history;
+  return summary;
+}
+
+function publicObserverMission(mission, options = {}) {
   if (!mission) return mission;
   const selected = selectFields(mission, observerMissionSelect);
-  const { fireOrder: _fireOrder, fireEvents: _fireEvents, ...publicFields } = selected;
+  const {
+    fireOrder: _fireOrder,
+    fireEvents: _fireEvents,
+    firingPointSetups: _firingPointSetups,
+    firingSheets: _firingSheets,
+    ...publicFields
+  } = selected;
   const fireSignal = buildObserverFireSignal(mission);
-  return {
+  const executionHistories = buildObserverExecutionHistories(mission);
+  const publicMission = {
     ...publicFields,
     rounds: scopeMissionRounds(mission.rounds || [], fireSignal).map(publicObserverRound),
     fireSignal,
+    observerMessages: projectObserverMessages(mission.firingSheets || []),
+    executionCount: executionHistories.length,
+    executionSummaries: executionHistories.map(observerExecutionSummary),
   };
+  if (options.includeExecutions) publicMission.executionHistories = executionHistories;
+  return publicMission;
 }
 
 async function findObserverScenario(prisma, mapping) {
@@ -275,6 +535,7 @@ async function normalizeObserverCff(prisma, req, res, scenarioId, cff) {
 }
 
 module.exports = {
+  buildObserverExecutionHistories,
   cffMatchesObserver,
   findObserverScenario,
   missionMatchesObserverMapping,

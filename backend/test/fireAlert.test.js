@@ -102,7 +102,7 @@ test('fire alert recipient queries stay inside Unit, scenario and Observer mappi
   });
 });
 
-test('fire alert personalizes the FDC chain and keeps exact mapped role recipients', async () => {
+test('fire alert sends FDC one WATCH-only notice at the firing Unit station and keeps mapped role recipients unchanged', async () => {
   const emissions = [];
   const io = {
     to: (room) => ({ emit: (event, payload) => emissions.push([
@@ -116,7 +116,14 @@ test('fire alert personalizes the FDC chain and keeps exact mapped role recipien
     gunlineDeviceMapping: { findMany: async () => [{ userId: 'gun-user' }] },
     xoUserMapping: { findMany: async () => [{ userId: 'xo-user' }] },
     observerUserMapping: { findMany: async () => [{ userId: 'observer-user' }] },
-    firingUnit: { findUnique: async () => ({ callSign: 'GUNNER', unitName: 'ร้อย.ป.1' }) },
+    firingUnit: {
+      findUnique: async () => ({
+        callSign: 'GUNNER',
+        unitName: 'ร้อย.ป.1',
+        fireStationId: 'fdc-unit',
+        fireStation: { callSign: 'FDC-UNIT', unitName: 'ศปย.หน่วยยิง' },
+      }),
+    },
     fireMission: {
       findUnique: async () => ({
         cff: { destination: { callSign: 'FDC-1', unitName: 'ศปย.1' } },
@@ -124,9 +131,14 @@ test('fire alert personalizes the FDC chain and keeps exact mapped role recipien
         destinationFireStation: { callSign: 'FDC-1', unitName: 'ศปย.1' },
       }),
     },
-    fdcHierarchyEdge: { findMany: async () => [] },
+    fdcHierarchyEdge: {
+      findMany: async () => [{ parentFireStationId: 'fdc-higher', childFireStationId: 'fdc-unit' }],
+    },
     fireStationOwner: {
-      findMany: async () => [{ fireStationId: 'fdc-1', userId: 'fdo-user' }],
+      findMany: async () => ([
+        { fireStationId: 'fdc-unit', userId: 'fdo-user' },
+        { fireStationId: 'fdc-higher', userId: 'fdo-user' },
+      ]),
     },
     user: { findMany: async () => [{ id: 'admin-user' }] },
   };
@@ -139,14 +151,15 @@ test('fire alert personalizes the FDC chain and keeps exact mapped role recipien
     eligibleGunNumbers: [1],
     observerFireConfirmed: true,
   });
-  const recipient = { callSign: 'FDC-1', unitName: 'ศปย.1' };
+  const staffRecipient = { callSign: 'FDC-UNIT', unitName: 'ศปย.หน่วยยิง' };
+  const mappedRecipient = { callSign: 'FDC-1', unitName: 'ศปย.1' };
   const sender = { callSign: 'GUNNER', unitName: 'ร้อย.ป.1' };
   assert.deepEqual(emissions, [
-    ['user:fdo-user', 'mission:fire-alert', 'alert-1', recipient, sender, 'ACTION'],
-    ['user:admin-user', 'mission:fire-alert', 'alert-1', recipient, sender, 'WATCH'],
-    ['user:gun-user', 'mission:fire-alert', 'alert-1', recipient, sender, undefined],
-    ['user:xo-user', 'mission:fire-alert', 'alert-1', recipient, sender, undefined],
-    ['user:observer-user', 'mission:fire-alert', 'alert-1', recipient, sender, undefined],
+    ['user:fdo-user', 'mission:fire-alert', 'alert-1', staffRecipient, sender, 'WATCH'],
+    ['user:admin-user', 'mission:fire-alert', 'alert-1', staffRecipient, sender, 'WATCH'],
+    ['user:gun-user', 'mission:fire-alert', 'alert-1', mappedRecipient, sender, undefined],
+    ['user:xo-user', 'mission:fire-alert', 'alert-1', mappedRecipient, sender, undefined],
+    ['user:observer-user', 'mission:fire-alert', 'alert-1', mappedRecipient, sender, undefined],
   ]);
 });
 

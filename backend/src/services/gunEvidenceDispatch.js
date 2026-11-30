@@ -187,12 +187,21 @@ function rewindGunlineCommandSuffixData(commandData = {}, { affectedRoundIds = [
   };
 }
 
-async function rewindGunEvidenceState({ tx, missionId, rounds = [], fromShotNumber = 2, firingPointId = '', firingUnitId = '' }) {
+async function rewindGunEvidenceState({
+  tx,
+  missionId,
+  rounds = [],
+  fromShotNumber = 2,
+  firingPointId = '',
+  firingUnitId = '',
+  executionId = '',
+}) {
   const affectedRoundIds = getGunEvidenceAffectedRoundIds(rounds, fromShotNumber);
   const [fireEvents, dispatches, commands] = await Promise.all([
     tx.missionFireEvent.findMany({
       where: {
         missionId,
+        ...(executionId ? { executionId: String(executionId) } : {}),
         shotNumber: Number(fromShotNumber),
         ...(firingPointId ? { firingPointId: String(firingPointId) } : {}),
         ...(firingUnitId ? { firingUnitId: String(firingUnitId) } : {}),
@@ -208,6 +217,7 @@ async function rewindGunEvidenceState({ tx, missionId, rounds = [], fromShotNumb
     tx.gunlineCommand.findMany({
       where: {
         missionId,
+        ...(executionId ? { executionId: String(executionId) } : {}),
         ...(firingPointId ? { firingPointId: String(firingPointId) } : {}),
         ...(firingUnitId ? { firingUnitId: String(firingUnitId) } : {}),
       },
@@ -270,6 +280,7 @@ async function rewindGunEvidenceSuffixState({
   fromShotNumber = 2,
   firingPointId = '',
   firingUnitId = '',
+  executionId = '',
 }) {
   const threshold = Math.max(1, Number(fromShotNumber || 1));
   const affectedRoundIds = buildCorrectionShotEntries(
@@ -281,6 +292,7 @@ async function rewindGunEvidenceSuffixState({
     tx.missionFireEvent.findMany({
       where: {
         missionId,
+        ...(executionId ? { executionId: String(executionId) } : {}),
         shotNumber: { gte: threshold },
         ...(firingPointId ? { firingPointId: String(firingPointId) } : {}),
         ...(firingUnitId ? { firingUnitId: String(firingUnitId) } : {}),
@@ -296,6 +308,7 @@ async function rewindGunEvidenceSuffixState({
     tx.gunlineCommand.findMany({
       where: {
         missionId,
+        ...(executionId ? { executionId: String(executionId) } : {}),
         ...(firingPointId ? { firingPointId: String(firingPointId) } : {}),
         ...(firingUnitId ? { firingUnitId: String(firingUnitId) } : {}),
       },
@@ -372,7 +385,8 @@ function buildGunEvidenceSource({ round, rounds = [], firingSheet, fallbackFirin
   if (!firingPointId || !firingUnitId) {
     return ineligible('FIRING_SHEET_CONTEXT_REQUIRED', 'Firing Sheet ไม่มี Unit/FP context');
   }
-  const context = { firingPointId, firingUnitId };
+  const executionId = firstPresent(firingSheet.executionId, fireOrder.executionId);
+  const context = { firingPointId, firingUnitId, executionId };
   if (!roundMatchesMissionContext(round, context)) {
     return ineligible('GUN_EVIDENCE_CONTEXT_MISMATCH', 'Record นี้เป็นของ Unit/FP อื่น');
   }

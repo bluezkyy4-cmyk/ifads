@@ -345,19 +345,26 @@ export function findFiringSheetForFiringContext(
   firingSheets = [],
   firingUnitId = '',
   firingPointId = '',
+  executionId = '',
 ) {
   if (!firingUnitId || !firingPointId) return null;
   const sheets = Array.isArray(firingSheets) ? firingSheets : [];
-  const relational = sheets.find((sheet) => (
+  const orderedSheets = [...sheets].sort((left, right) => (
+    Number(right?.fireOrder?.executionSequence || 0) - Number(left?.fireOrder?.executionSequence || 0)
+    || new Date(right?.updatedAt || right?.createdAt || 0).getTime() - new Date(left?.updatedAt || left?.createdAt || 0).getTime()
+  ));
+  const exactExecutionId = String(executionId || '').trim();
+  const relational = orderedSheets.find((sheet) => (
     String(sheet?.firingUnitId || '') === String(firingUnitId)
     && String(sheet?.firingPointId || '') === String(firingPointId)
+    && (!exactExecutionId || String(sheet?.executionId || sheet?.fireOrder?.executionId || '') === exactExecutionId)
   ));
   if (relational) return relational;
-  const exact = sheets.find((sheet) => fireOrderMatchesFiringContext(
+  const exact = orderedSheets.find((sheet) => fireOrderMatchesFiringContext(
     sheet?.fireOrder || {},
     firingUnitId,
     firingPointId,
-  ));
+  ) && (!exactExecutionId || String(sheet?.executionId || sheet?.fireOrder?.executionId || '') === exactExecutionId));
   if (exact) return exact;
   const pointMatches = sheets.filter((sheet) => fireOrderMatchesFiringPoint(
     sheet?.fireOrder || {},
@@ -378,6 +385,7 @@ export function findFiringSheetForRequest(firingSheets = [], request = {}) {
   const massFireRole = String(request?.massFireRole || '').toUpperCase();
   const firingPointId = String(request?.firingPointId || '');
   const firingUnitId = String(request?.firingUnitId || '');
+  const executionId = String(request?.executionId || '');
 
   if (sheetId) {
     const exactSheet = sheets.find((sheet) => String(sheet?.id || '') === sheetId);
@@ -390,7 +398,7 @@ export function findFiringSheetForRequest(firingSheets = [], request = {}) {
     )) || null;
   }
   if (firingUnitId && firingPointId) {
-    return findFiringSheetForFiringContext(sheets, firingUnitId, firingPointId);
+    return findFiringSheetForFiringContext(sheets, firingUnitId, firingPointId, executionId);
   }
   if (firingPointId) return findFiringSheetForFiringPoint(sheets, firingPointId);
   if (sheetId) return null;
@@ -426,6 +434,51 @@ export function getMassFireFiringSheetTabs(firingSheets = [], groupId = '') {
     })
     .filter((tab) => tab.id)
     .sort((left, right) => left.order - right.order || left.label.localeCompare(right.label));
+}
+
+export function getFireOrderExecutionSheetTabs(firingSheets = [], activeSheet = null) {
+  const sheets = Array.isArray(firingSheets) ? firingSheets : [];
+  const activeFireOrder = activeSheet?.fireOrder || {};
+  const activeMassFireGroupId = String(activeFireOrder?.massFire?.groupId || activeSheet?.massFireGroupId || '');
+  if (activeMassFireGroupId) return [];
+  const firingUnitId = String(activeSheet?.firingUnitId || getFireOrderFiringUnitId({
+    computationSnapshot: activeFireOrder?.computationSnapshot || null,
+    setupDefaults: activeFireOrder?.computationSetup || activeFireOrder?.controls || null,
+    mission: null,
+  }) || '');
+  const firingPointId = String(activeSheet?.firingPointId || getFireOrderFiringPointId(activeFireOrder) || '');
+  if (!firingUnitId || !firingPointId) return [];
+
+  return sheets
+    .filter((sheet) => {
+      if (sheet?.fireOrder?.massFire?.groupId || sheet?.massFireGroupId) return false;
+      const sheetFireOrder = sheet?.fireOrder || {};
+      const sheetUnitId = String(sheet?.firingUnitId || getFireOrderFiringUnitId({
+        computationSnapshot: sheetFireOrder?.computationSnapshot || null,
+        setupDefaults: sheetFireOrder?.computationSetup || sheetFireOrder?.controls || null,
+        mission: null,
+      }) || '');
+      const sheetPointId = String(sheet?.firingPointId || getFireOrderFiringPointId(sheetFireOrder) || '');
+      return sheetUnitId === firingUnitId && sheetPointId === firingPointId;
+    })
+    .map((sheet) => {
+      const sequence = Number(sheet?.executionSequence || sheet?.fireOrder?.executionSequence || 1);
+      const executionLabel = String(sheet?.fireOrder?.executionLabel || `#${sequence}`).trim();
+      const targetNumber = String(sheet?.fireOrder?.targetNumber || sheet?.targetNumber || '').trim();
+      return {
+        id: String(sheet?.id || ''),
+        sequence: Number.isFinite(sequence) && sequence > 0 ? sequence : 1,
+        executionLabel,
+        targetNumber,
+        createdAt: sheet?.createdAt || '',
+      };
+    })
+    .filter((tab) => tab.id)
+    .sort((left, right) => (
+      left.sequence - right.sequence
+      || String(left.createdAt).localeCompare(String(right.createdAt))
+      || left.id.localeCompare(right.id)
+    ));
 }
 
 export function isMassFireFiringSheetReadOnly({

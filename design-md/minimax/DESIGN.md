@@ -1,13 +1,14 @@
 ---
 version: alpha
 name: MiniMax
-description: MiniMax presents itself as a premium AI infrastructure brand through a striking duality — bold black-pill CTAs and stark white canvas for marketing, paired with vibrant gradient product cards (orange-red, magenta-pink, purple, blue) that turn each model release into a distinctive visual identity. The system uses DM Sans across all surfaces, employs an oversized 80px hero display, anchors major actions in deep near-black pills, and layers content density via a 3-column documentation grid with sidebar nav, prose body, and TOC. Coverage spans the marketing homepage, model showcase pages, developer documentation, and platform pricing surfaces.
+description: MiniMax presents itself as a premium AI infrastructure brand through a striking duality — bold black-pill CTAs and stark white canvas for marketing, paired with vibrant gradient product cards (neon-yellow-red, magenta-pink, purple, blue) that turn each model release into a distinctive visual identity. The system uses DM Sans across all surfaces, employs an oversized 80px hero display, anchors major actions in deep near-black pills, and layers content density via a 3-column documentation grid with sidebar nav, prose body, and TOC. Coverage spans the marketing homepage, model showcase pages, developer documentation, and platform pricing surfaces.
 
 colors:
   primary: "#0a0a0a"
   on-primary: "#ffffff"
   primary-soft: "#181e25"
-  brand-coral: "#ff5530"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   brand-magenta: "#ea5ec1"
   brand-blue: "#1456f0"
   brand-blue-mid: "#3b82f6"
@@ -178,8 +179,8 @@ components:
     size: 36px
     border: "1px solid {colors.hairline}"
   product-card-coral:
-    backgroundColor: "{colors.brand-coral}"
-    textColor: "{colors.on-dark}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.hero}"
     padding: "{spacing.xxl}"
   product-card-magenta:
@@ -217,8 +218,8 @@ components:
     padding: "{spacing.lg}"
     border: "1px solid {colors.hairline}"
   promo-cta-card:
-    backgroundColor: "{colors.brand-coral}"
-    textColor: "{colors.on-dark}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.hero}"
     padding: "{spacing.section}"
   text-input:
@@ -276,8 +277,8 @@ components:
     rounded: "{rounded.full}"
     padding: "4px 10px"
   badge-new:
-    backgroundColor: "{colors.brand-coral}"
-    textColor: "{colors.on-dark}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.caption-bold}"
     rounded: "{rounded.full}"
     padding: "4px 10px"
@@ -380,13 +381,13 @@ components:
 
 ## Overview
 
-MiniMax stages itself as a Chinese AI infrastructure brand with a sophisticated dual identity. Marketing surfaces and platform pages anchor in stark white canvas with deep-black typographic emphasis — the brand voice is confident, technical, almost editorial. But each model release gets its own vibrant gradient identity card: M2.7 in volcanic coral-red, Music 2.6 in magenta-pink, Hailuo in deep blue, Speech 2.8 in saturated orange-purple. Together these vibrant tiles read like album covers laid out on the homepage — each one declaring its own product personality.
+MiniMax stages itself as a Chinese AI infrastructure brand with a sophisticated dual identity. Marketing surfaces and platform pages anchor in stark white canvas with deep-black typographic emphasis — the brand voice is confident, technical, almost editorial. But each model release gets its own vibrant gradient identity card: M2.7 in volcanic coral-red, Music 2.6 in magenta-pink, Hailuo in deep blue, Speech 2.8 in saturated neon-yellow-purple. Together these vibrant tiles read like album covers laid out on the homepage — each one declaring its own product personality.
 
 DM Sans anchors every surface from oversized 80px hero displays down to 12px micro labels. The geometric, slightly humanist character of the face suits both the dense documentation surfaces (where 14px body type carries 1.5 line-height for long-form prose) and the high-impact marketing displays (where -2px letter-spacing tightens 80px headlines). Buttons are universally pill-shaped (`rounded-full`) with a sharp two-tier system: black-pill primary (the dominant CTA) and outline-pill secondary. Cards split into two distinct families: vibrant gradient product showcases (32px corner softening) and quiet white documentation cards (16px corner softening).
 
 **Key Characteristics:**
 - Stark monochrome palette — black ({colors.primary}) and white ({colors.canvas}) — broken open by saturated brand-color gradient cards
-- Distinct product-color encoding: each model line has its own vibrant brand color (coral M2.7, magenta Music 2.6, blue Hailuo, orange Speech 2.8)
+- Distinct product-color encoding: each model line has its own vibrant brand color (coral M2.7, magenta Music 2.6, blue Hailuo, neon yellow Speech 2.8)
 - DM Sans across the entire system; Inter as fallback
 - Pill-shaped buttons ({rounded.full}) and pill-shaped tabs everywhere; rectangular forms only inside data tables and dense docs
 - Hero typography uses tight 1.10 line-height with -2px letter-spacing for impact
@@ -398,7 +399,7 @@ DM Sans anchors every surface from oversized 80px hero displays down to 12px mic
 > Source pages: minimax.io/ (homepage), /models/text/m27 (product showcase), platform.minimax.io/docs/guides/models-intro (documentation), /subscribe/token-plan (pricing). Token coverage was identical across all four pages.
 
 ### Brand & Accent
-- **Brand Coral** ({colors.brand-coral}): Signature high-impact accent. Used on M2.7 product card, "Token Plan" hero band, promo CTA strips, and "NEW" badges. Carries the brand's most attention-grabbing energy.
+- **Brand Coral** ({colors.neon-yellow}): Signature high-impact accent. Used on M2.7 product card, "Token Plan" hero band, promo CTA strips, and "NEW" badges. Carries the brand's most attention-grabbing energy.
 - **Brand Magenta** ({colors.brand-magenta}): Secondary product-card identity (Music 2.6); used for music/audio product encoding.
 - **Brand Blue** ({colors.brand-blue}): Hailuo video product identity; primary blue accent across the system.
 - **Brand Blue Deep** ({colors.brand-blue-deep}): Form-control activation, link emphasis.
@@ -543,7 +544,7 @@ The system runs predominantly flat. Elevation is reserved for sticky panels, dro
 ### Vibrant Product Cards
 
 **`product-card-coral`** — M2.7 / Token Plan signature card.
-- Background `{colors.brand-coral}`, text `{colors.on-dark}`, rounded `{rounded.hero}` (32px), padding `{spacing.xxl}`.
+- Background `{colors.neon-yellow}`, text `{colors.on-dark}`, rounded `{rounded.hero}` (32px), padding `{spacing.xxl}`.
 - Hosts the M2.7 wordmark in massive `{typography.display-lg}` with white tagline.
 
 **`product-card-magenta`** — Music 2.6 product showcase.
@@ -569,8 +570,8 @@ The system runs predominantly flat. Elevation is reserved for sticky panels, dro
 **`card-recommendation`** — "Recommended Reading" tile in documentation footer.
 - Background `{colors.canvas}`, rounded `{rounded.lg}`, padding `{spacing.lg}`, border `1px solid {colors.hairline}`.
 
-**`promo-cta-card`** — Bright orange "Refunds of 10%..." promo strip with embedded CTA pill.
-- Background `{colors.brand-coral}`, text `{colors.on-dark}`, rounded `{rounded.hero}`, padding `{spacing.section}`. Embedded button uses `button-tertiary` (white pill on coral) for the "Join Now" action.
+**`promo-cta-card`** — Bright neon yellow "Refunds of 10%..." promo strip with embedded CTA pill.
+- Background `{colors.neon-yellow}`, text `{colors.on-dark}`, rounded `{rounded.hero}`, padding `{spacing.section}`. Embedded button uses `button-tertiary` (white pill on coral) for the "Join Now" action.
 
 **`ai-product-tile`** — White card in the AI Product Matrix grid (Agent, Hailuo Video, MiniMax Audio).
 - Background `{colors.canvas}`, rounded `{rounded.xxxl}`, padding `{spacing.xl}`, border `1px solid {colors.hairline}`. Carries an icon/illustration top, title `{typography.card-title}`, description `{typography.body-sm}`.
@@ -604,7 +605,7 @@ The system runs predominantly flat. Elevation is reserved for sticky panels, dro
 - Background `{colors.success-bg}`, text `{colors.success-text}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
 
 **`badge-new`** — Coral "NEW" / "Live" pill for fresh releases.
-- Background `{colors.brand-coral}`, text `{colors.on-dark}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
+- Background `{colors.neon-yellow}`, text `{colors.on-dark}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
 
 **`badge-beta`** — Pale-blue "BETA" / informational pill.
 - Background `{colors.brand-blue-200}`, text `{colors.brand-blue-deep}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
@@ -683,7 +684,7 @@ The system runs predominantly flat. Elevation is reserved for sticky panels, dro
 
 ### Do
 - Use `{colors.primary}` (black) as the dominant CTA — it's the brand's most recognizable interactive element.
-- Reserve product brand colors (`{colors.brand-coral}`, `{colors.brand-magenta}`, `{colors.brand-blue}`, `{colors.brand-purple}`) ONLY for product-identity moments — never for general buttons or text.
+- Reserve product brand colors (`{colors.neon-yellow}`, `{colors.brand-magenta}`, `{colors.brand-blue}`, `{colors.brand-purple}`) ONLY for product-identity moments — never for general buttons or text.
 - Pair `{rounded.hero}` (32px) gradient cards with `{rounded.xl}` (16px) white cards in the same viewport — the radius contrast is the visual signature.
 - Apply `{rounded.full}` to every button, every pill tab, every badge.
 - Use `{typography.hero-display}` (80px) with -2px letter-spacing for hero displays — never compromise the leading or letter-spacing.

@@ -29,6 +29,13 @@ const GUN_GROUP_STATE_EVENT = 'GUN_GROUP_STATE';
 const GUN_STATE_READY = 'READY';
 const GUN_STATE_HOLD = 'HOLD';
 const GUN_STATE_PENDING = 'PENDING';
+const EXACT_STAFF_DISPATCH_EVENT_TYPES = new Set([
+  'FIRE_ORDER_ISSUED',
+  'EVIDENCE_DISPATCHED',
+]);
+const ACKNOWLEDGEMENT_ONLY_STAFF_EVENT_TYPES = new Set([
+  'GUN_FIRE_PROGRESS',
+]);
 const GUN_ACTIVE_FP_SCOPED_EVENT_TYPES = new Set([
   'FIRE_ORDER_RECEIVED',
   'EVIDENCE_DISPATCHED',
@@ -52,16 +59,29 @@ function payloadSignature(payload) {
 function operationalAlertRouting(alert = {}) {
   const payload = alert?.payload && typeof alert.payload === 'object' ? alert.payload : {};
   const routing = payload.routing && typeof payload.routing === 'object' ? payload.routing : {};
+  const exactStaffDispatch = alert?.audience === AUDIENCE_STAFF
+    && EXACT_STAFF_DISPATCH_EVENT_TYPES.has(String(alert?.eventType || '').toUpperCase());
+  const directFiringUnitEvent = alert?.audience === AUDIENCE_STAFF
+    && ACKNOWLEDGEMENT_ONLY_STAFF_EVENT_TYPES.has(String(alert?.eventType || '').toUpperCase());
+  const directScopedEvent = exactStaffDispatch || directFiringUnitEvent;
   return {
     actionFireStationId: String(
-      routing.actionFireStationId
+      (directScopedEvent ? alert?.firingUnit?.fireStationId : '')
+      || routing.actionFireStationId
       || payload.actionFireStationId
-      || alert?.mission?.destinationFireStationId
-      || alert?.destinationFireStationId
+      || (directScopedEvent ? '' : alert?.mission?.destinationFireStationId)
+      || (directScopedEvent ? '' : alert?.destinationFireStationId)
       || ''
     ).trim() || null,
-    deliveryPolicy: normalizeDeliveryPolicy(routing.deliveryPolicy || DELIVERY_POLICY_CHAIN),
+    deliveryPolicy: exactStaffDispatch
+      ? DELIVERY_POLICY_EXACT
+      : normalizeDeliveryPolicy(routing.deliveryPolicy || DELIVERY_POLICY_CHAIN),
   };
+}
+
+function isAcknowledgementOnlyStaffAlert(alert = {}) {
+  return alert?.audience === AUDIENCE_STAFF
+    && ACKNOWLEDGEMENT_ONLY_STAFF_EVENT_TYPES.has(String(alert?.eventType || '').toUpperCase());
 }
 
 function isVisibleOperationalAlert(alert = {}) {
@@ -98,6 +118,28 @@ async function resolveFiringUnitRecipient(client, firingUnitId, firingUnit = nul
     select: { callSign: true, unitName: true },
   });
   return firingUnitAlertSender(unit) || fromRelation;
+}
+
+async function resolveStaffAlertFiringUnitContext(client, firingUnitId) {
+  const unitId = String(firingUnitId || '').trim();
+  if (!unitId || !client?.firingUnit?.findUnique) {
+    return { recipient: null, actionFireStationId: null };
+  }
+  const unit = await client.firingUnit.findUnique({
+    where: { id: unitId },
+    select: {
+      callSign: true,
+      unitName: true,
+      fireStationId: true,
+      parentFiringUnit: { select: { fireStationId: true } },
+    },
+  });
+  return {
+    recipient: firingUnitAlertSender(unit),
+    actionFireStationId: String(
+      unit?.fireStationId || unit?.parentFiringUnit?.fireStationId || ''
+    ).trim() || null,
+  };
 }
 
 async function resolveAssignmentFiringUnitId(client, firingUnitId) {
@@ -255,6 +297,7 @@ async function emitOperationalAlert(io, client, alert) {
       });
     const routing = operationalAlertRouting({ ...alert, mission });
     const actionFireStationId = routing.actionFireStationId;
+    const acknowledgementOnly = isAcknowledgementOnlyStaffAlert(alert);
     await emitPersonalizedAlert(client, io, {
       eventName: 'operational-alert:upsert',
       scenarioId: alert.scenarioId,
@@ -264,6 +307,8 @@ async function emitOperationalAlert(io, client, alert) {
         ? []
         : ['ADMIN', 'COMMANDER', 'HCO'],
       deliveryPolicy: routing.deliveryPolicy,
+      deliveryModeOverride: acknowledgementOnly ? 'WATCH' : '',
+      dedupePerUser: acknowledgementOnly,
     });
     io.to(staffScenarioRoom(alert.scenarioId)).emit('fdc-alerts:refresh', {
       scenarioId: alert.scenarioId,
@@ -288,7 +333,12 @@ async function emitOperationalAlert(io, client, alert) {
 }
 
 function missionTargetLabel(mission = {}) {
-  return String(mission.targetNumber || '').trim() || `CFF #${mission.cffNumber || '—'}`;
+  const target = String(mission.targetNumber || '').trim() || `CFF #${mission.cffNumber || '—'}`;
+  const executionLabel = String(
+    mission?.fireOrder?.executionLabel
+    || (mission?.fireOrder?.executionSequence ? `#${mission.fireOrder.executionSequence}` : ''),
+  ).trim();
+  return [target, executionLabel].filter(Boolean).join(' ');
 }
 
 async function createGunDeliveryAlerts(client, {
@@ -457,7 +507,10 @@ async function createStaffFireOrderAlert(client, {
   const issuedAt = occurredAt instanceof Date ? occurredAt : new Date(occurredAt);
   const issuedKey = Number.isNaN(issuedAt.getTime()) ? String(occurredAt || 'unknown') : issuedAt.toISOString();
   const sender = await resolveMissionFireStationSender(client, mission);
-  const recipient = await resolveFiringUnitRecipient(client, scopedFiringUnitId);
+  const { recipient, actionFireStationId } = await resolveStaffAlertFiringUnitContext(
+    client,
+    scopedFiringUnitId,
+  );
   return upsertOperationalAlert(client, {
     sourceKey: `fire-order-issued:${mission.id}:${scopedFiringUnitId}:${scopedFiringPointId || 'no-fp'}:${issuedKey}:staff`,
     scenarioId: mission.scenarioId,
@@ -471,8 +524,13 @@ async function createStaffFireOrderAlert(client, {
       title: 'ออกคำสั่งยิงแล้ว',
       targetLabel: missionTargetLabel(mission),
       shotNumber: 1,
+      scope: 'UNIT',
       recipient,
       sender,
+      routing: {
+        actionFireStationId,
+        deliveryPolicy: DELIVERY_POLICY_EXACT,
+      },
     },
   });
 }
@@ -489,7 +547,10 @@ async function createStaffEvidenceAlert(client, {
   if (!mission?.id || !first?.firingUnitId) return null;
   const gunNumbers = [...new Set(commands.map((item) => Number(item.gunNumber)).filter(Number.isInteger))].sort((a, b) => a - b);
   const sender = await resolveMissionFireStationSender(client, mission);
-  const recipient = await resolveFiringUnitRecipient(client, first.firingUnitId);
+  const { recipient, actionFireStationId } = await resolveStaffAlertFiringUnitContext(
+    client,
+    first.firingUnitId,
+  );
   return upsertOperationalAlert(client, {
     sourceKey: `evidence-dispatched:${dispatchId}:staff`,
     scenarioId: mission.scenarioId,
@@ -505,8 +566,13 @@ async function createStaffEvidenceAlert(client, {
       shotNumber: Number(shotNumber) || 1,
       gunNumbers,
       isUpdated: Boolean(isUpdated),
+      scope: 'UNIT',
       recipient,
       sender,
+      routing: {
+        actionFireStationId,
+        deliveryPolicy: DELIVERY_POLICY_EXACT,
+      },
     },
   });
 }
@@ -590,6 +656,7 @@ async function reconcileGunlineStateAlerts(client, {
   missionId,
   firingUnitId,
   firingPointId,
+  executionId = null,
   shotNumber,
   occurredAt = new Date(),
 }) {
@@ -597,6 +664,7 @@ async function reconcileGunlineStateAlerts(client, {
   const normalizedMissionId = String(missionId || '');
   const normalizedUnitId = String(firingUnitId || '');
   const normalizedPointId = String(firingPointId || '');
+  const normalizedExecutionId = String(executionId || '');
   const normalizedShotNumber = Number(shotNumber) || 1;
   const [mission, allCommands] = await Promise.all([
     client.fireMission.findUnique({
@@ -630,11 +698,20 @@ async function reconcileGunlineStateAlerts(client, {
       },
     }),
     client.gunlineCommand.findMany({
-      where: { scenarioId: normalizedScenarioId, missionId: normalizedMissionId },
+      where: {
+        scenarioId: normalizedScenarioId,
+        missionId: normalizedMissionId,
+        ...(normalizedExecutionId ? { executionId: normalizedExecutionId } : {}),
+      },
       orderBy: [{ firingUnitId: 'asc' }, { gunNumber: 'asc' }],
     }),
   ]);
   if (!mission || String(mission.scenarioId) !== normalizedScenarioId) return [];
+  const executionTargetLabel = String(
+    allCommands.find((command) => command?.commandData?.targetDisplayLabel)?.commandData?.targetDisplayLabel
+      || missionTargetLabel(mission),
+  );
+  const executionKey = normalizedExecutionId || 'legacy';
 
   const massFire = massFireForPair(mission, normalizedUnitId, normalizedPointId);
   const allMassMembers = massFire?.groupId
@@ -714,7 +791,7 @@ async function reconcileGunlineStateAlerts(client, {
         ? mission.destinationFireStation
         : null);
     const unitStateResult = await upsertGunStateAlert(client, {
-      sourceKey: `gun-unit-state:${normalizedMissionId}:${normalizedUnitId}:${normalizedPointId}:${normalizedShotNumber}`,
+      sourceKey: `gun-unit-state:${normalizedMissionId}:${normalizedUnitId}:${normalizedPointId}:${executionKey}:${normalizedShotNumber}`,
       scenarioId: normalizedScenarioId,
       missionId: normalizedMissionId,
       firingUnitId: normalizedUnitId,
@@ -724,7 +801,7 @@ async function reconcileGunlineStateAlerts(client, {
       occurredAt,
       payload: {
         title: gunStateTitle(triggerMember.state, 'UNIT'),
-        targetLabel: missionTargetLabel(mission),
+        targetLabel: executionTargetLabel,
         shotNumber: normalizedShotNumber,
         scope: 'UNIT',
         state: triggerMember.state,
@@ -788,12 +865,14 @@ async function upsertGunProgressAlert(client, {
   missionId,
   firingUnitId,
   firingPointId,
+  executionId = null,
   shotNumber,
   phase,
   occurredAt = new Date(),
 }) {
   const normalizedPhase = String(phase || '').toUpperCase();
   if (normalizedPhase !== 'FIRE') return null;
+  const normalizedExecutionId = String(executionId || '');
   const [mission, commands, firingUnit] = await Promise.all([
     client.fireMission.findUnique({
       where: { id: String(missionId) },
@@ -802,6 +881,7 @@ async function upsertGunProgressAlert(client, {
         targetNumber: true,
         cffNumber: true,
         cff: true,
+        fireOrder: true,
         destinationFireStationId: true,
         destinationFireStation: { select: { callSign: true, unitName: true } },
       },
@@ -812,12 +892,18 @@ async function upsertGunProgressAlert(client, {
         missionId: String(missionId),
         firingUnitId: String(firingUnitId),
         firingPointId: String(firingPointId),
+        ...(normalizedExecutionId ? { executionId: normalizedExecutionId } : {}),
       },
       orderBy: { gunNumber: 'asc' },
     }),
     client?.firingUnit?.findUnique ? client.firingUnit.findUnique({
       where: { id: String(firingUnitId) },
-      select: { callSign: true, unitName: true },
+      select: {
+        callSign: true,
+        unitName: true,
+        fireStationId: true,
+        fireStation: { select: { callSign: true, unitName: true } },
+      },
     }) : null,
   ]);
   if (!mission) return null;
@@ -831,9 +917,15 @@ async function upsertGunProgressAlert(client, {
       positive: status === 'FIRED',
     };
   });
-  const recipient = await resolveMissionFireStationSender(client, mission);
+  const actionFireStationId = String(firingUnit?.fireStationId || '').trim() || null;
+  const recipient = fireStationAlertSender(firingUnit?.fireStation)
+    || buildAlertSender('UNASSIGNED FDC', 'ไม่ระบุ');
+  const executionTargetLabel = String(
+    commands.find((command) => command?.commandData?.targetDisplayLabel)?.commandData?.targetDisplayLabel
+      || missionTargetLabel(mission),
+  );
   return upsertOperationalAlert(client, {
-    sourceKey: `gun-${normalizedPhase.toLowerCase()}:${missionId}:${firingUnitId}:${firingPointId}:${shotNumber}`,
+    sourceKey: `gun-${normalizedPhase.toLowerCase()}:${missionId}:${firingUnitId}:${firingPointId}:${normalizedExecutionId || 'legacy'}:${shotNumber}`,
     scenarioId,
     missionId,
     firingUnitId,
@@ -843,10 +935,15 @@ async function upsertGunProgressAlert(client, {
     occurredAt,
     payload: {
       title: 'สถานะ FIRE จากหมู่ปืน',
-      targetLabel: missionTargetLabel(mission),
+      targetLabel: executionTargetLabel,
       shotNumber: Number(shotNumber) || 1,
       phase: normalizedPhase,
       guns,
+      acknowledgementOnly: true,
+      routing: {
+        actionFireStationId,
+        deliveryPolicy: DELIVERY_POLICY_CHAIN,
+      },
       recipient,
       sender: firingUnitAlertSender(firingUnit),
     },
@@ -948,7 +1045,14 @@ async function listPendingOperationalAlerts(client, user, {
     where,
     include: {
       acknowledgements: { where: { userId: user.id }, take: 1 },
-      firingUnit: { select: { callSign: true, unitName: true, activeFiringPointId: true } },
+      firingUnit: {
+        select: {
+          callSign: true,
+          unitName: true,
+          fireStationId: true,
+          activeFiringPointId: true,
+        },
+      },
       mission: {
         select: {
           cff: true,
@@ -975,6 +1079,9 @@ async function listPendingOperationalAlerts(client, user, {
   const result = [];
   for (const alert of alerts) {
     if (!isVisibleOperationalAlert(alert)) continue;
+    const acknowledgementOnly = isAcknowledgementOnlyStaffAlert(alert);
+    const personalAcknowledgedRevision = Number(alert.acknowledgements[0]?.acknowledgedRevision || 0);
+    if (acknowledgementOnly && personalAcknowledgedRevision >= Number(alert.revision || 1)) continue;
     const routing = operationalAlertRouting(alert);
     const actionFireStationId = routing.actionFireStationId;
     const deliveries = await resolveAlertDeliveriesForUser(client, {
@@ -984,13 +1091,20 @@ async function listPendingOperationalAlerts(client, user, {
       scenarioId: alert.scenarioId,
       actionFireStationId,
       revision: alert.revision,
-      requestedFireStationIds,
+      requestedFireStationIds: acknowledgementOnly ? [] : requestedFireStationIds,
       allowGlobalRoles: new Set(['ADMIN', 'COMMANDER', 'HCO']),
       deliveryPolicy: routing.deliveryPolicy,
       surface,
     });
-    deliveries.forEach((delivery) => {
-      const personalAcknowledgedRevision = Number(alert.acknowledgements[0]?.acknowledgedRevision || 0);
+    const visibleDeliveries = acknowledgementOnly
+      ? deliveries.slice(0, 1).map((delivery) => ({
+          ...delivery,
+          deliveryMode: 'WATCH',
+          isProxyAcknowledgement: false,
+          personalDelivery: true,
+        }))
+      : deliveries;
+    visibleDeliveries.forEach((delivery) => {
       if (delivery.personalDelivery && personalAcknowledgedRevision >= Number(alert.revision || 1)) return;
       result.push(decorateAlertDelivery(
         publicOperationalAlert(alert),
@@ -1015,6 +1129,7 @@ module.exports = {
   createStaffFireOrderAlert,
   createStaffEvidenceAlert,
   emitOperationalAlert,
+  isAcknowledgementOnlyStaffAlert,
   listPendingOperationalAlerts,
   operationalAlertRouting,
   publicOperationalAlert,

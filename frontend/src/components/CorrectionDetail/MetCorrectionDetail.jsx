@@ -51,7 +51,7 @@ export default function MetCorrectionDetail({ record, relatedConcurrentRecord = 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {isMetToTarget && !hasConcurrent && (
-        <div className="m-3 mb-2 shrink-0 border border-fdc-amber/35 bg-fdc-amber/5 px-3 py-2 text-detail font-bold uppercase tracking-wider text-fdc-amber">
+        <div className="m-3 mb-2 shrink-0 border border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-2 text-detail font-bold uppercase tracking-wider text-fdc-on-neon-yellow">
           CONC MET source not found
         </div>
       )}

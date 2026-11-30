@@ -3,7 +3,7 @@ import { checkDangerClose, dangerCloseThreshold, isTargetInZone } from './safety
 import { formatFuzeLabel, missionDisplayName } from '../../utils/military';
 
 const LABEL_CLS  = 'text-detail font-bold tracking-widest uppercase text-fdc-muted';
-const SELECT_CLS = 'h-7 w-full border border-lime-300/30 bg-[#0a100a] px-2 font-numeric text-xs text-fdc-text outline-none focus:border-lime-300/70';
+const SELECT_CLS = 'h-7 w-full border border-lime-300/30 bg-[#0a100a] px-2 font-numeric text-xs text-fdc-neon-yellow outline-none focus:border-lime-300/70';
 const SECTION_HDR = 'text-label font-bold tracking-widest uppercase text-fdc-lime/60 border-b border-fdc-lime/20 pb-1 mb-2';
 
 const CALIBER_OPTS = ['155', '105'];
@@ -107,7 +107,7 @@ function DangerCloseMonitor({ mission, observers, caliber, fuze }) {
           </thead>
           <tbody>
             {result.results.map((r, i) => (
-              <tr key={i} className={`border-b border-gray-800 ${r.isDangerClose ? 'text-red-400' : 'text-fdc-text'}`}>
+              <tr key={i} className={`border-b border-gray-800 ${r.isDangerClose ? 'text-red-400' : 'text-fdc-neon-yellow'}`}>
                 <td className="py-1 pr-3">{r.name}</td>
                 <td className="py-1 pr-3">{r.range}</td>
                 <td className="py-1">{r.isDangerClose ? '⚠ DC' : '✓'}</td>

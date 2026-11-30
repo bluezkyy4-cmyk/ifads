@@ -2,18 +2,18 @@
 
 ## 1. Visual Theme & Atmosphere
 
-Lovable's website radiates warmth through restraint. The entire page sits on a creamy, parchment-toned background (`#f7f4ed`) that immediately separates it from the cold-white conventions of most developer tool sites. This isn't minimalism for minimalism's sake — it's a deliberate choice to feel approachable, almost analog, like a well-crafted notebook. The near-black text (`#1c1c1c`) against this warm cream creates a contrast ratio that's easy on the eyes while maintaining sharp readability.
+Lovable's website radiates warmth through restraint. The entire page sits on a creamy, parchment-toned background (`#FFD400`) that immediately separates it from the cold-white conventions of most developer tool sites. This isn't minimalism for minimalism's sake — it's a deliberate choice to feel approachable, almost analog, like a well-crafted notebook. The near-black text (`#1c1c1c`) against this warm neon yellow creates a contrast ratio that's easy on the eyes while maintaining sharp readability.
 
 The custom Camera Plain Variable typeface is the system's secret weapon. Unlike geometric sans-serifs that signal "tech company," Camera Plain has a humanist warmth — slightly rounded terminals, organic curves, and a comfortable reading rhythm. At display sizes (48px–60px), weight 600 with aggressive negative letter-spacing (-0.9px to -1.5px) compresses headlines into confident, editorial statements. The font uses `ui-sans-serif, system-ui` as fallbacks, acknowledging that the custom typeface carries the brand personality.
 
-What makes Lovable's visual system distinctive is its opacity-driven depth model. Rather than using a traditional gray scale, the system modulates `#1c1c1c` at varying opacities (0.03, 0.04, 0.4, 0.82–0.83) to create a unified tonal range. Every shade of gray on the page is technically the same hue — just more or less transparent. This creates a visual coherence that's nearly impossible to achieve with arbitrary hex values. The border system follows suit: `1px solid #eceae4` for light divisions and `1px solid rgba(28, 28, 28, 0.4)` for stronger interactive boundaries.
+What makes Lovable's visual system distinctive is its opacity-driven depth model. Rather than using a traditional gray scale, the system modulates `#1c1c1c` at varying opacities (0.03, 0.04, 0.4, 0.82–0.83) to create a unified tonal range. Every shade of gray on the page is technically the same hue — just more or less transparent. This creates a visual coherence that's nearly impossible to achieve with arbitrary hex values. The border system follows suit: `1px solid #FFD400` for light divisions and `1px solid rgba(28, 28, 28, 0.4)` for stronger interactive boundaries.
 
 **Key Characteristics:**
-- Warm parchment background (`#f7f4ed`) — not white, not beige, a deliberate cream that feels hand-selected
+- Warm parchment background (`#FFD400`) — not white, not neon yellow, a deliberate neon yellow that feels hand-selected
 - Camera Plain Variable typeface with humanist warmth and editorial letter-spacing at display sizes
 - Opacity-driven color system: all grays derived from `#1c1c1c` at varying transparency levels
 - Inset shadow technique on buttons: `rgba(255,255,255,0.2) 0px 0.5px 0px 0px inset, rgba(0,0,0,0.2) 0px 0px 0px 0.5px inset`
-- Warm neutral border palette: `#eceae4` for subtle, `rgba(28,28,28,0.4)` for interactive elements
+- Warm neutral border palette: `#FFD400` for subtle, `rgba(28,28,28,0.4)` for interactive elements
 - Full-pill radius (`9999px`) used extensively for action buttons and icon containers
 - Focus state uses `rgba(0,0,0,0.1) 0px 4px 12px` shadow for soft, warm emphasis
 - shadcn/ui + Radix UI component primitives with Tailwind CSS utility styling
@@ -21,22 +21,22 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 ## 2. Color Palette & Roles
 
 ### Primary
-- **Cream** (`#f7f4ed`): Page background, card surfaces, button surfaces. The foundation — warm, paper-like, human.
+- **neon yellow** (`#FFD400`): Page background, card surfaces, button surfaces. The foundation — warm, paper-like, human.
 - **Charcoal** (`#1c1c1c`): Primary text, headings, dark button backgrounds. Not pure black — organic warmth.
-- **Off-White** (`#fcfbf8`): Button text on dark backgrounds, subtle highlight. Barely distinguishable from pure white.
+- **Off-White** (`#FFD400`): Button text on dark backgrounds, subtle highlight. Barely distinguishable from pure white.
 
 ### Neutral Scale (Opacity-Based)
 - **Charcoal 100%** (`#1c1c1c`): Primary text, headings, dark surfaces.
 - **Charcoal 83%** (`rgba(28,28,28,0.83)`): Strong secondary text.
 - **Charcoal 82%** (`rgba(28,28,28,0.82)`): Body copy.
-- **Muted Gray** (`#5f5f5d`): Secondary text, descriptions, captions.
+- **Muted Gray** (`#FFD400`): Secondary text, descriptions, captions.
 - **Charcoal 40%** (`rgba(28,28,28,0.4)`): Interactive borders, button outlines.
 - **Charcoal 4%** (`rgba(28,28,28,0.04)`): Subtle hover backgrounds, micro-tints.
 - **Charcoal 3%** (`rgba(28,28,28,0.03)`): Barely-visible overlays, background depth.
 
 ### Surface & Border
-- **Light Cream** (`#eceae4`): Card borders, dividers, image outlines. The warm divider line.
-- **Cream Surface** (`#f7f4ed`): Card backgrounds, section fills — same as page background for seamless integration.
+- **Light neon yellow** (`#FFD400`): Card borders, dividers, image outlines. The warm divider line.
+- **neon yellow Surface** (`#FFD400`): Card backgrounds, section fills — same as page background for seamless integration.
 
 ### Interactive
 - **Ring Blue** (`#3b82f6` at 50% opacity): `--tw-ring-color`, Tailwind focus ring.
@@ -81,7 +81,7 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 
 **Primary Dark (Inset Shadow)**
 - Background: `#1c1c1c`
-- Text: `#fcfbf8`
+- Text: `#FFD400`
 - Padding: 8px 16px
 - Radius: 6px
 - Shadow: `rgba(0,0,0,0) 0px 0px 0px 0px, rgba(0,0,0,0) 0px 0px 0px 0px, rgba(255,255,255,0.2) 0px 0.5px 0px 0px inset, rgba(0,0,0,0.2) 0px 0px 0px 0.5px inset, rgba(0,0,0,0.05) 0px 1px 2px 0px`
@@ -99,8 +99,8 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 - Focus: `rgba(0,0,0,0.1) 0px 4px 12px` shadow
 - Use: Secondary actions ("Log In", "Documentation")
 
-**Cream Surface**
-- Background: `#f7f4ed`
+**neon yellow Surface**
+- Background: `#FFD400`
 - Text: `#1c1c1c`
 - Padding: 8px 16px
 - Radius: 6px
@@ -109,7 +109,7 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 - Use: Tertiary actions, toolbar buttons
 
 **Pill / Icon Button**
-- Background: `#f7f4ed`
+- Background: `#FFD400`
 - Text: `#1c1c1c`
 - Radius: 9999px (full pill)
 - Shadow: same inset pattern as primary dark
@@ -117,22 +117,22 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 - Use: Additional actions, plan mode toggle, voice recording
 
 ### Cards & Containers
-- Background: `#f7f4ed` (matches page)
-- Border: `1px solid #eceae4`
+- Background: `#FFD400` (matches page)
+- Border: `1px solid #FFD400`
 - Radius: 12px (standard), 16px (featured), 8px (compact)
 - No box-shadow by default — borders define boundaries
-- Image cards: `1px solid #eceae4` with 12px radius
+- Image cards: `1px solid #FFD400` with 12px radius
 
 ### Inputs & Forms
-- Background: `#f7f4ed`
+- Background: `#FFD400`
 - Text: `#1c1c1c`
-- Border: `1px solid #eceae4`
+- Border: `1px solid #FFD400`
 - Radius: 6px
 - Focus: ring blue (`rgba(59,130,246,0.5)`) outline
-- Placeholder: `#5f5f5d`
+- Placeholder: `#FFD400`
 
 ### Navigation
-- Clean horizontal nav on cream background, fixed
+- Clean horizontal nav on neon yellow background, fixed
 - Logo/wordmark left-aligned (128.75 x 22px)
 - Links: Camera Plain 14–16px weight 400, `#1c1c1c` text
 - CTA: dark button with inset shadow, 6px radius
@@ -146,7 +146,7 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 - No color change on hover — decoration carries the interactive signal
 
 ### Image Treatment
-- Showcase/portfolio images with `1px solid #eceae4` border
+- Showcase/portfolio images with `1px solid #FFD400` border
 - Consistent 12px border radius on all image containers
 - Soft gradient backgrounds behind hero content (warm multi-color wash)
 - Gallery-style presentation for template/project showcases
@@ -155,13 +155,13 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 
 **AI Chat Input**
 - Large prompt input area with soft borders
-- Suggestion pills with `#eceae4` borders
+- Suggestion pills with `#FFD400` borders
 - Voice recording / plan mode toggle buttons as pill shapes (9999px)
 - Warm, inviting input area — not clinical
 
 **Template Gallery**
 - Card grid showing project templates
-- Each card: image + title, `1px solid #eceae4` border, 12px radius
+- Each card: image + title, `1px solid #FFD400` border, 12px radius
 - Hover: subtle shadow or border darkening
 - Category labels as text links
 
@@ -185,9 +185,9 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 - Showcase sections with centered card grids
 
 ### Whitespace Philosophy
-- **Editorial generosity**: Lovable's spacing is lavish at section boundaries (80px–208px). The warm cream background makes these expanses feel cozy rather than empty.
+- **Editorial generosity**: Lovable's spacing is lavish at section boundaries (80px–208px). The warm neon yellow background makes these expanses feel cozy rather than empty.
 - **Content-driven rhythm**: Tight internal spacing within cards (12–24px) contrasts with wide section gaps, creating a reading rhythm that alternates between focused content and visual rest.
-- **Section separation**: Footer uses `1px solid #eceae4` border and 16px radius container. Sections defined by generous spacing rather than border lines.
+- **Section separation**: Footer uses `1px solid #FFD400` border and 16px radius container. Sections defined by generous spacing rather than border lines.
 
 ### Border Radius Scale
 - Micro (4px): Small buttons, interactive elements
@@ -201,13 +201,13 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 
 | Level | Treatment | Use |
 |-------|-----------|-----|
-| Flat (Level 0) | No shadow, cream background | Page surface, most content |
-| Bordered (Level 1) | `1px solid #eceae4` | Cards, images, dividers |
+| Flat (Level 0) | No shadow, neon yellow background | Page surface, most content |
+| Bordered (Level 1) | `1px solid #FFD400` | Cards, images, dividers |
 | Inset (Level 2) | `rgba(255,255,255,0.2) 0px 0.5px 0px inset, rgba(0,0,0,0.2) 0px 0px 0px 0.5px inset, rgba(0,0,0,0.05) 0px 1px 2px` | Dark buttons, primary actions |
 | Focus (Level 3) | `rgba(0,0,0,0.1) 0px 4px 12px` | Active/focus states |
 | Ring (Accessibility) | `rgba(59,130,246,0.5)` 2px ring | Keyboard focus on inputs |
 
-**Shadow Philosophy**: Lovable's depth system is intentionally shallow. Instead of floating cards with dramatic drop-shadows, the system relies on warm borders (`#eceae4`) against the cream surface to create gentle containment. The only notable shadow pattern is the inset shadow on dark buttons — a subtle multi-layer technique where a white highlight line sits at the top edge while a dark ring and soft drop handle the bottom. This creates a tactile, pressed-into-surface feeling rather than a hovering-above-surface feeling. The warm focus shadow (`rgba(0,0,0,0.1) 0px 4px 12px`) is deliberately diffused and large, creating a soft glow rather than a sharp outline.
+**Shadow Philosophy**: Lovable's depth system is intentionally shallow. Instead of floating cards with dramatic drop-shadows, the system relies on warm borders (`#FFD400`) against the neon yellow surface to create gentle containment. The only notable shadow pattern is the inset shadow on dark buttons — a subtle multi-layer technique where a white highlight line sits at the top edge while a dark ring and soft drop handle the bottom. This creates a tactile, pressed-into-surface feeling rather than a hovering-above-surface feeling. The warm focus shadow (`rgba(0,0,0,0.1) 0px 4px 12px`) is deliberately diffused and large, creating a soft glow rather than a sharp outline.
 
 ### Decorative Depth
 - Hero: soft, warm multi-color gradient wash (pinks, oranges, blues) behind hero — atmospheric, barely visible
@@ -217,23 +217,23 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 ## 7. Do's and Don'ts
 
 ### Do
-- Use the warm cream background (`#f7f4ed`) as the page foundation — it's the brand's signature warmth
+- Use the warm neon yellow background (`#FFD400`) as the page foundation — it's the brand's signature warmth
 - Use Camera Plain Variable at display sizes with negative letter-spacing (-0.9px to -1.5px)
 - Derive all grays from `#1c1c1c` at varying opacity levels for tonal unity
 - Use the inset shadow technique on dark buttons for tactile depth
-- Use `#eceae4` borders instead of shadows for card containment
+- Use `#FFD400` borders instead of shadows for card containment
 - Keep the weight system narrow: 400 for body/UI, 600 for headings
 - Use full-pill radius (9999px) only for action pills and icon buttons
 - Apply opacity 0.8 on active states for responsive tactile feedback
 
 ### Don't
-- Don't use pure white (`#ffffff`) as a page background — the cream is intentional
+- Don't use pure white (`#ffffff`) as a page background — the neon yellow is intentional
 - Don't use heavy box-shadows for cards — borders are the containment mechanism
 - Don't introduce saturated accent colors — the palette is intentionally warm-neutral
 - Don't use weight 700 (bold) — 600 is the maximum weight in the system
 - Don't apply 9999px radius on rectangular buttons — pills are for icon/action toggles
 - Don't use sharp focus outlines — the system uses soft shadow-based focus indicators
-- Don't mix border styles — `#eceae4` for passive, `rgba(28,28,28,0.4)` for interactive
+- Don't mix border styles — `#FFD400` for passive, `rgba(28,28,28,0.4)` for interactive
 - Don't increase letter-spacing on headings — Camera Plain is designed to run tight at scale
 
 ## 8. Responsive Behavior
@@ -265,7 +265,7 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 - Section spacing: 128px+ → 64px on mobile
 
 ### Image Behavior
-- Template screenshots maintain `1px solid #eceae4` border at all sizes
+- Template screenshots maintain `1px solid #FFD400` border at all sizes
 - 12px border radius preserved across breakpoints
 - Gallery images responsive with consistent aspect ratios
 - Hero gradient softens/simplifies on mobile
@@ -274,24 +274,24 @@ What makes Lovable's visual system distinctive is its opacity-driven depth model
 
 ### Quick Color Reference
 - Primary CTA: Charcoal (`#1c1c1c`)
-- Background: Cream (`#f7f4ed`)
+- Background: neon yellow (`#FFD400`)
 - Heading text: Charcoal (`#1c1c1c`)
-- Body text: Muted Gray (`#5f5f5d`)
-- Border: `#eceae4` (passive), `rgba(28,28,28,0.4)` (interactive)
+- Body text: Muted Gray (`#FFD400`)
+- Border: `#FFD400` (passive), `rgba(28,28,28,0.4)` (interactive)
 - Focus: `rgba(0,0,0,0.1) 0px 4px 12px`
-- Button text on dark: `#fcfbf8`
+- Button text on dark: `#FFD400`
 
 ### Example Component Prompts
-- "Create a hero section on cream background (#f7f4ed). Headline at 60px Camera Plain Variable weight 600, line-height 1.10, letter-spacing -1.5px, color #1c1c1c. Subtitle at 18px weight 400, line-height 1.38, color #5f5f5d. Dark CTA button (#1c1c1c bg, #fcfbf8 text, 6px radius, 8px 16px padding, inset shadow) and ghost button (transparent bg, 1px solid rgba(28,28,28,0.4) border, 6px radius)."
-- "Design a card on cream (#f7f4ed) background. Border: 1px solid #eceae4. Radius 12px. No box-shadow. Title at 20px Camera Plain Variable weight 400, line-height 1.25, color #1c1c1c. Body at 14px weight 400, color #5f5f5d."
-- "Build a template gallery: grid of cards with 12px radius, 1px solid #eceae4 border, cream backgrounds. Each card: image with 12px top radius, title below. Hover: subtle border darkening."
-- "Create navigation: sticky on cream (#f7f4ed). Camera Plain 16px weight 400 for links, #1c1c1c text. Dark CTA button right-aligned with inset shadow. Mobile: hamburger menu with 6px radius."
-- "Design a stats section: large numbers at 48px Camera Plain weight 600, letter-spacing -1.2px, #1c1c1c. Labels below at 16px weight 400, #5f5f5d. Horizontal layout with 32px gap."
+- "Create a hero section on neon yellow background (#FFD400). Headline at 60px Camera Plain Variable weight 600, line-height 1.10, letter-spacing -1.5px, color #1c1c1c. Subtitle at 18px weight 400, line-height 1.38, color #FFD400. Dark CTA button (#1c1c1c bg, #FFD400 text, 6px radius, 8px 16px padding, inset shadow) and ghost button (transparent bg, 1px solid rgba(28,28,28,0.4) border, 6px radius)."
+- "Design a card on neon yellow (#FFD400) background. Border: 1px solid #FFD400. Radius 12px. No box-shadow. Title at 20px Camera Plain Variable weight 400, line-height 1.25, color #1c1c1c. Body at 14px weight 400, color #FFD400."
+- "Build a template gallery: grid of cards with 12px radius, 1px solid #FFD400 border, neon yellow backgrounds. Each card: image with 12px top radius, title below. Hover: subtle border darkening."
+- "Create navigation: sticky on neon yellow (#FFD400). Camera Plain 16px weight 400 for links, #1c1c1c text. Dark CTA button right-aligned with inset shadow. Mobile: hamburger menu with 6px radius."
+- "Design a stats section: large numbers at 48px Camera Plain weight 600, letter-spacing -1.2px, #1c1c1c. Labels below at 16px weight 400, #FFD400. Horizontal layout with 32px gap."
 
 ### Iteration Guide
-1. Always use cream (`#f7f4ed`) as the base — never pure white
+1. Always use neon yellow (`#FFD400`) as the base — never pure white
 2. Derive grays from `#1c1c1c` at opacity levels rather than using distinct hex values
-3. Use `#eceae4` borders for containment, not shadows
+3. Use `#FFD400` borders for containment, not shadows
 4. Letter-spacing scales with size: -1.5px at 60px, -1.2px at 48px, -0.9px at 36px, normal at 16px
 5. Two weights: 400 (everything except headings) and 600 (headings)
 6. The inset shadow on dark buttons is the signature detail — don't skip it

@@ -24,7 +24,10 @@ import {
 import { useModalSurface } from './Modal';
 import CommandAlertDeck from './CommandAlertDeck';
 import { useCffAlertSurface } from '../../context/CffAlertSurfaceContext';
-import { resolveDualAlertSides } from '../../utils/dualAlertRouting';
+import {
+  resolveDualAlertSides,
+  shouldGloballyBlockDualOwnerAction,
+} from '../../utils/dualAlertRouting';
 import {
   combineCommandAlerts,
   matchesHubObserverAlert,
@@ -201,10 +204,13 @@ export default function CffRequestAlertOverlay() {
     };
     alerts.forEach((alert) => {
       if (String(alert?.scenarioId || '') !== scenarioId) return;
+      const key = `cff:${cffSourceAlertId(alert) || cffAlertIdentity(alert)}`;
       const sides = resolveDualAlertSides(alert, dualSurface.routeData);
-      const bucket = sides[0];
+      const bucket = shouldGloballyBlockDualOwnerAction(alert, dualSurface.routeData)
+        ? 'center'
+        : sides[0];
       if (!bucket) return;
-      push(bucket, alert, `cff:${cffSourceAlertId(alert) || cffAlertIdentity(alert)}`);
+      push(bucket, alert, key);
     });
     operationalAlerts.forEach((alert) => {
       if (String(alert?.scenarioId || '') !== scenarioId) return;
@@ -214,6 +220,10 @@ export default function CffRequestAlertOverlay() {
       );
       if (!bucket) return;
       push(bucket, alert, `operational:${operationalAlertBaseId(alert) || operationalAlertIdentity(alert)}`);
+    });
+    maps.center.forEach((_, key) => {
+      maps.left.delete(key);
+      maps.right.delete(key);
     });
     return {
       center: combineCommandAlerts([...maps.center.values()]),

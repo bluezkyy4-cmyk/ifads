@@ -306,13 +306,16 @@ function getFiringSheetContextKey(fireOrder = {}) {
     return `mass-member:${groupId}:${firingUnitId}:${firingPointId}`;
   }
   const specialBatchId = textOrNull(fireOrder?.specialCorrection?.batchId);
+  const executionId = textOrNull(fireOrder?.executionId);
   if (specialBatchId) {
     const gunKey = textOrNull(
       fireOrder?.specialCorrection?.gunNumber || fireOrder?.gunNumber,
     ) || 'all';
-    return `special:${specialBatchId}:${firingUnitId}:${firingPointId}:${gunKey}`;
+    const baseKey = `special:${specialBatchId}:${firingUnitId}:${firingPointId}:${gunKey}`;
+    return executionId ? `${baseKey}:execution:${executionId}` : baseKey;
   }
-  return `normal:${firingUnitId}:${firingPointId}`;
+  const baseKey = `normal:${firingUnitId}:${firingPointId}`;
+  return executionId ? `${baseKey}:execution:${executionId}` : baseKey;
 }
 
 function getSpecialCorrectionRow(fireOrder = {}, gunNumber) {
@@ -1019,6 +1022,10 @@ function buildGunlineRecordRowsFromSheet(sheet, commandData = {}, rounds = []) {
 function selectFiringSheetForCommand(sheets = [], commandOrData = {}) {
   if (!Array.isArray(sheets) || !sheets.length) return null;
   const commandData = commandOrData.commandData || commandOrData;
+  const executionId = textOrNull(firstPresent(
+    commandOrData.executionId,
+    commandData.executionId,
+  ));
   const contextKey = textOrNull(firstPresent(
     commandOrData.firingSheetContextKey,
     commandData.firingSheetContextKey,
@@ -1043,6 +1050,7 @@ function selectFiringSheetForCommand(sheets = [], commandOrData = {}) {
     const relationalMatches = sheets.filter((sheet) => (
       sameId(sheet?.firingPointId, firingPointId)
       && sameId(sheet?.firingUnitId, firingUnitId)
+      && (!executionId || sameId(sheet?.executionId || sheet?.fireOrder?.executionId, executionId))
     ));
     if (relationalMatches.length === 1) return relationalMatches[0];
     if (relationalMatches.length > 1) {
@@ -1315,10 +1323,17 @@ function buildGunlineCommandData({ mission, fireOrder, firingUnit, firingPoint, 
     values.entryRange,
     values.chartRange,
   ));
+  const targetNumber = fireOrder.targetNumber || mission.targetNumber || mission.cff?.targetNumber || null;
+  const executionLabel = textOrNull(fireOrder?.executionLabel)
+    || (numberOrNull(fireOrder?.executionSequence) ? `#${numberOrNull(fireOrder.executionSequence)}` : null);
   let commandData = {
     missionId: mission.id,
+    executionId: textOrNull(fireOrder?.executionId),
+    executionSequence: numberOrNull(fireOrder?.executionSequence),
+    executionLabel,
     cffNumber: String(mission.cffNumber),
-    targetNumber: fireOrder.targetNumber || mission.targetNumber || mission.cff?.targetNumber || null,
+    targetNumber,
+    targetDisplayLabel: [targetNumber, executionLabel].filter(Boolean).join(' '),
     firingUnitId: firingUnit?.id || mission.cff?.firingUnit?.id || null,
     firingUnitCallSign: firingUnit?.callSign || mission.cff?.firingUnit?.callSign || null,
     firingPointId: firingPoint?.id || getFireOrderFiringPointId(fireOrder) || null,
@@ -1373,11 +1388,13 @@ function isGunlineCommandEndOfMission(command = {}, rounds = []) {
   const missionId = textOrNull(command.missionId || command.commandData?.missionId);
   const firingUnitId = textOrNull(command.firingUnitId || command.commandData?.firingUnitId);
   const firingPointId = textOrNull(command.firingPointId || command.commandData?.firingPointId);
+  const executionId = textOrNull(command.executionId || command.commandData?.executionId);
   if (!missionId || !firingUnitId || !firingPointId) return false;
   return (Array.isArray(rounds) ? rounds : []).some((round) => (
     sameId(round?.missionId, missionId)
     && sameId(round?.firingUnitId, firingUnitId)
     && sameId(round?.firingPointId, firingPointId)
+    && (!executionId || sameId(round?.executionId, executionId))
     && String(round?.corrections?.fireType || '').trim() === 'จบภารกิจ'
   ));
 }
@@ -1404,6 +1421,12 @@ async function createGunlineCommandsForMission(prisma, missionId, options = {}) 
   if (!issuedSetup
     || !sameId(getFireOrderFiringPointId(setupFireOrder || {}), firingPointId)
     || !sameId(getFireOrderFiringUnitId(setupFireOrder || {}), firingUnitId)) return [];
+  const executionId = textOrNull(
+    options.executionId
+    || fireOrder?.executionId
+    || issuedSetup?.activeFireOrderExecutionId
+    || issuedSetup?.latestFireOrderExecutionId,
+  );
   const [firingPoint, firingUnit] = await Promise.all([
     prisma.firingPoint.findFirst({
       where: { id: firingPointId, scenarioId: mission.scenarioId },
@@ -1417,11 +1440,14 @@ async function createGunlineCommandsForMission(prisma, missionId, options = {}) 
   const firingSheet = await findLatestFiringSheetForMission(prisma, mission.id, fireOrder);
   if (!firingSheet) return [];
   const rounds = await prisma.missionRound.findMany({
-    where: {
-      missionId: mission.id,
-      firingPointId,
-      firingUnitId,
-    },
+    where: executionId
+      ? { executionId }
+      : {
+          missionId: mission.id,
+          firingPointId,
+          firingUnitId,
+          executionId: null,
+        },
     orderBy: { roundSeq: 'asc' },
   });
   const requestedGunNumbers = Array.isArray(options.gunNumbers)
@@ -1437,7 +1463,9 @@ async function createGunlineCommandsForMission(prisma, missionId, options = {}) 
       : getGunNumbersForUnitToFire(fireOrder.unitToFire, firingUnit));
   const created = [];
   for (const gunNumber of gunNumbers) {
-    const commandKey = `${mission.id}:${firingPoint?.id || 'default'}:${firingUnit.id}:${gunNumber}`;
+    const commandKey = executionId
+      ? `${mission.id}:${firingPoint?.id || 'default'}:${firingUnit.id}:${executionId}:${gunNumber}`
+      : `${mission.id}:${firingPoint?.id || 'default'}:${firingUnit.id}:${gunNumber}`;
     const { df, qe, commandData } = buildGunlineCommandData({ mission, fireOrder, firingUnit, firingPoint, gunNumber, firingSheet, rounds });
     const record = await prisma.gunlineCommand.upsert({
       where: { commandKey },
@@ -1445,6 +1473,7 @@ async function createGunlineCommandsForMission(prisma, missionId, options = {}) 
         commandKey,
         scenarioId: mission.scenarioId,
         missionId: mission.id,
+        executionId,
         firingUnitId: firingUnit.id,
         firingPointId: firingPoint?.id || null,
         gunNumber,
@@ -1456,6 +1485,7 @@ async function createGunlineCommandsForMission(prisma, missionId, options = {}) 
       update: {
         scenarioId: mission.scenarioId,
         missionId: mission.id,
+        executionId,
         firingUnitId: firingUnit.id,
         firingPointId: firingPoint?.id || null,
         gunNumber,

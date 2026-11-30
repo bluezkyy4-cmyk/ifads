@@ -148,7 +148,7 @@ M17 card ใน Linear Target มีสาม frame สำหรับดูง�
 ใน `AOL` mode:
 - ไม่แสดง target attitude line, aimpoints, หรือ adjust lines
 - hover จุดปืนจะแสดง L-shape guide จากปืนหลัก:
-  - amber = หน้า/หลัง
+  - neon yellow = หน้า/หลัง
   - cyan = ซ้าย/ขวา
 - comment box แสดง `ระยะลดเหลื่อม` พร้อมค่า `SIDE` และ `RANGE`
 
@@ -310,8 +310,8 @@ Common POS constants
    - Converge ไม่มี `LINEAR AXIS`, `Target Attitude`, `Target Length`, หรือ `Lethal Radius`
    - Special Sheaf แสดง Target Attitude line แต่ไม่มี Linear aimpoint distribution หรือ Target Length
 9. Correction source workflow เลือกได้ว่าจะใช้ตัวแก้ใดกับ Special Correction:
-   - `NO CORR` ไม่ใช้ตัวแก้ RG/DF/FZ ใด ๆ
-   - `REG CORR` ใช้ Precision Registration factors `RK/TK/DK` กับ chart data รายปืน และ deflection correction ที่ใช้ยิงต้องเป็น `DRIFT + DK` โดย `DRIFT` มาจาก Table F ที่ firing range หลัง apply `RK`
+   - `NO CORR` ไม่ใช้ Registration/Met correction ของ RG/FZ แต่ยังใช้ Table F drift เป็นตัวแก้ทางทิศมาตรฐาน. ค่า interpolate 0.1 mil เป็น raw audit; ก่อนใช้ยิงต้อง express `DFT` nearest `1 mil` ด้วย Round Half to Even ตาม Ch.9 Table 9-9 แล้วใช้ `TOT DF CORR = expressed DFT`, `DF TO FIRE = CHT DF + TOT DF CORR` ตาม Ch.12 Table 12-10
+   - `REG CORR` ใช้ Precision Registration factors `RK/TK/DK` กับ chart data รายปืน และ deflection correction ที่ใช้ยิงต้องเป็น `DRIFT + DK` โดย `DRIFT` มาจาก Table F ที่ firing range หลัง apply `RK`; express ทั้ง `DRIFT` และ `DK` เป็น whole mil ก่อนรวมและเก็บ raw 0.1-mil source แยกไว้เพื่อ audit
    - `MET CORR > MET + VE` ใช้ raw Met Message คำนวณ Met+VE รายปืนโดยตรง
    - `MET CORR > SUBS MET` แยก **common POS constants** ออกจาก firing data รายปืน:
      - **Registration** ให้ registration basis คือ `ADJ ELEV + CHG RG` พร้อม charge/registration target
@@ -365,7 +365,7 @@ Common POS constants
    - M17 ใน Hub แสดงเส้น `Target Attitude` และ aimpoints จาก projection เดียวกับ Classic ไม่ใช่ preview แยก
    - Toggle `AOL` อยู่ล่างซ้ายของ M17 board และ `GTL` อยู่ล่างขวาของ M17 board
    - เมื่อ On, panel `CORRECTION` เปลี่ยนเป็น `SPECIAL CORRECTION` แบบ single surface และใต้ header มี underline toggle แถวเดียว: `NO CORR / REG CORR / MET CORR`
-   - `NO CORR` หมายถึงไม่ใช้ RG/DF/FZ correction; สร้างหลักฐานยิงรายปืนจาก Gun Direction to Aimpoint, Table F, SI/CAS, และ geometry ของปืนนั้น
+   - `NO CORR` หมายถึงไม่ใช้ Registration/Met source; สร้างหลักฐานยิงรายปืนจาก Gun Direction to Aimpoint, Table F, SI/CAS, และ geometry ของปืนนั้น โดยยังบวก Table F drift เข้ากับ CHT DF ก่อนออก `DF TO FIRE`
    - `REG CORR` แสดง DDL `Precision Registration`, ปุ่ม `Lazy Z` สำหรับเปิด saved Registration/Lazy Z detail เดิม, และ metric `RK / TK / DK` จริงจาก registration ที่เลือก; ถ้าขาด factor ใดต้อง block `Compute`
    - ใน `REG CORR`, firing data รายปืนใช้ `ENTRY RG = round(CHT RG x RK, nearest 10m)`, `TOT RG CORR = ENTRY RG - CHT RG`, `TI = Table F FS @ ENTRY RG x TK`, และ `DF TO FIRE = CHT DF + DRIFT + DK` ไม่ใช่บวก `DK` เดี่ยว ๆ
    - Mission/Setup evidence ของ `REG CORR` ต้องแสดง `RK` และ tile `ENTRY RG` แบบสั้น; ไม่ต้องแสดงบรรทัดสูตร `CHT RG x RK = ENTRY RG` หรือ `RG Δ AUDIT` รายปืนใน UI แต่ยังเก็บ metadata ไว้สำหรับ audit/restore
@@ -385,7 +385,8 @@ Common POS constants
    - ปุ่ม `Compute` ต้อง disabled จนข้อมูลของ source mode นั้นครบ; เมื่อพร้อมให้เป็นสีแดง และกดแล้ว recompute+save จาก source ที่เลือกปัจจุบันเสมอ
    - ปุ่ม `Apply` อยู่ข้าง `Compute` ใน footer และกินพื้นที่ครึ่ง panel เท่ากัน; `Apply` ใช้เลือก saved batch ที่ match กับ `missionId + firingPointId + specialMode + sourceKey` เป็นตัวแก้ที่ใช้จริงใน Hub/Primary Computation โดยไม่คำนวณซ้ำ และบันทึกใน `tb_spc_correction_applications`
    - ถ้า source policy ที่เลือกเคย `Compute` ไว้แล้ว โปรแกรมต้องดึง saved batch ที่ match กลับมาแสดง `To Fire` ทันที; ถ้าไม่มี batch ที่ match จึงแสดง `NEED COMPUTE`
-   - CORR source ที่ถูก `Apply` ต้อง highlight สีเหลืองอ่อนใน underline toggle และ `PRIMARY COMPUTATION` strip ต้องแสดงรายปืนเป็น `# / To Fire / DF / QE` จาก applied saved batch
+   - CORR source ที่ถูก `Apply` ต้อง highlight เหลืองนีออนใน underline toggle และ `PRIMARY COMPUTATION` strip ต้องแสดงรายปืนเป็น `# / To Fire / DF / QE` จาก applied saved batch
+   - เมื่อ Special Correction On แถวที่ 2 ของ `PRIMARY COMPUTATION` ต้องให้ per-gun strip กินเต็มความกว้าง. แต่ละ `#N / To Fire` ใช้กล่องพื้นดำ; identifier/label เป็นสีขาว และค่าข้อมูล `DF/QE` เป็นเขียวนีออน เพื่อแยก label กับ issued data โดยไม่พึ่งสีอย่างเดียว
    - รายปืนใน Hub right panel แสดงแบบ aligned text ไม่ใช่ table cell: `Gun / Adjust / To Fire / Fire Data`; `Gun Position` อยู่ใน `PRIMARY COMPUTATION` strip แทน
    - ปุ่ม `Fire Data` รายปืนเปิด modal `MISSION / SETUP · #gun` และ header มี toggle `FIRE DATA / MET WORKSHEET`; `MET WORKSHEET` เปิด DA4200 ของปืนนั้นสำหรับ `MET + VE` หรือ `SUBS MET` และ disabled ใน `NO CORR`/`REG CORR`
    - Direction abbreviations: lateral ใช้ `L/R`, gun position range ใช้ `F/B`, adjust range ใช้ `A/D`; ตัวเลขใช้สีตัดพื้นหลังเพื่ออ่านเร็ว
@@ -394,6 +395,20 @@ Common POS constants
    - ปุ่ม `Compute` ใน Hub เรียก Classic `SpecialCorrectionPanel` compute/save flow ผ่าน shared instance เพื่อให้ `Compute`, `Save Batch`, และ rule ล้าง mode ตรงข้ามใช้ source of truth เดียวกัน
 
 การแสดงผลที่ควรรักษา:
+
+### DUAL paired Special Correction สำหรับ Mass Fire
+
+ข้อกำหนดระบบนี้เป็น implementation contract ที่ต่อยอดจากหลัก Special Corrections ราย howitzer ใน Ch.12 และการจัด sheaf/mass fire ใน Ch.15:
+
+- บริบท canonical คือสองชุด exact `Unit + FP + CFF` และต้องเป็น CFF เดียวกัน; ห้ามอ่าน Unit จาก CFF.
+- Special mode/target geometry ใช้ร่วมกัน แต่ correction source และ firing-condition evidence คงแยกต่อ Unit.
+- ใช้ gun roster จริงของแต่ละ Unit เป็น `N + M`; Linear Target แจก aimpoint ต่อเนื่องหนึ่งครั้งตลอด formation รวม แล้วจึง split ผลราย Unit.
+- DUAL Linear Target เริ่มด้วย `Target Length = 400m` และ `Lethal Radius = 30m`; saved paired batch ที่มี input snapshot ต้อง restore ค่าที่บันทึกแทน default.
+- ภายในการ์ด M17 มุมบนซ้าย/ขวาแสดง Unit + สีฝั่งและ `ซ่อน/แสดง`; ล่างซ้ายเป็น `ภย.` (AOL) และล่างขวาเป็น `ปม.` (GTL). การซ่อน Unit เป็น display-only; computation ยังคงรวมปืนทุกกระบอกของทั้งสอง Unit. Target Attitude line แสดงเฉพาะ GTL และค่ามุม 4 หลักเหนือวงแสดงเฉพาะ active rail.
+- จุด plot ต้องคงพิกัดจริง. เมื่อ label ใกล้หรือทับกันให้ fan เฉพาะ label พร้อม leader line; gun label ใช้เลขในวงกลมสี Unit และ burst/aimpoint ใช้ `L1/L2/...` หรือ `R1/R2/...` ตาม physical plot side. Linear burst และ GTL adjust link ใช้สีแดง.
+- `Compute` สร้าง paired batch ของทั้งสอง Unit atomically และเปิด result modal เพื่อแสดง firing data/evidence รายปืนก่อน Fire Order; `Apply Both Units` ใน modal เลือก paired batch เดียว atomically และ modal คงเปิดพร้อมสถานะ applied.
+- Mass Fire Order ต้อง freeze canonical schema-version-2 snapshot จาก applied database pair ของแต่ละ Unit และตรวจว่าทั้งสอง application ยังชี้ pair เดียวกันพร้อม gun roster ครบก่อน issue. Snapshot ต้องคง identity, mode/source/geometry, firing conditions/inputs, correction-source evidence และ calculation/audit evidence เต็มรายปืน เพื่อเปิดย้อนหลังโดยไม่ recompute.
+- Firing Sheet สมาชิกบันทึก initial Special Correction หนึ่งแถวต่อปืนเรียงติดกันโดยไม่เว้นบรรทัด. Higher summary เรียงปืนของ Unit แรกทั้งหมด คั่น exactly 1 blank/separator row แล้วจึง Unit ที่สอง; formation `6 + 6` ใช้ 13 tracks เป็น `6 + 1 + 6` และ cumulative ammo เริ่มใหม่ต่อ Unit.
 
 | Field | Meaning |
 |------|---------|

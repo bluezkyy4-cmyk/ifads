@@ -43,6 +43,7 @@ import {
   resolveAssignedAdjustingElement,
 } from '../../utils/fireOrderIssueDefaults';
 import NumberAssignedModal from '../common/NumberAssignedModal';
+import ExecutionTargetLabel from '../common/ExecutionTargetLabel';
 import { getFiringUnitGunNumbers } from '../../utils/firingUnitGuns';
 
 const DEFAULT_ADJ_LOT_CHARGE = 'LOT A/H CHG 4';
@@ -187,7 +188,15 @@ function validateRoundCount(value) {
   return Number.isInteger(numeric) && numeric > 0;
 }
 
-export default function FireOrderPanel({ onSuccess = null, setupDefaults = null, computationSnapshot = null, missionOverride = null, firingUnitOverride = null }) {
+export default function FireOrderPanel({
+  onSuccess = null,
+  setupDefaults = null,
+  computationSnapshot = null,
+  missionOverride = null,
+  firingUnitOverride = null,
+  reissue = false,
+  previousExecutionId = '',
+}) {
   const { user } = useAuth();
   const { activeMission: scenarioActiveMission, scenario } = useScenario();
   const activeMission = missionOverride || scenarioActiveMission;
@@ -254,8 +263,12 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
   const lockedSpecialInstructionValues = getLockedSpecialInstructionValues(fireOrderControls);
   const lockedSpecialInstructionKey = lockedSpecialInstructionValues.join('|');
   const lockedSpecialInstructionSet = new Set(lockedSpecialInstructionValues);
-  const draftContextKey = `${activeMission?.id || ''}:${fireOrderFiringPointId || 'legacy'}:${selectedFiringUnitId || 'legacy-unit'}`;
+  const draftContextKey = `${activeMission?.id || ''}:${fireOrderFiringPointId || 'legacy'}:${selectedFiringUnitId || 'legacy-unit'}:${reissue ? `reissue:${previousExecutionId || currentPairFireOrder?.executionId || 'latest'}` : 'initial'}`;
   const initializedDraftKeyRef = React.useRef('');
+  const idempotencyKeyRef = React.useRef(
+    globalThis.crypto?.randomUUID?.()
+      || `fire-order-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
 
   function set(field) { return e => setFo(f => ({ ...f, [field]: e.target.value })); }
 
@@ -302,7 +315,8 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
   async function issueFireOrder(e) {
     e.preventDefault();
     if (!activeMission) { toast.error('เลือกภารกิจก่อน'); return; }
-    if (currentPairFireOrder) { toast.error('CFF นี้ออกคำสั่งยิงแล้ว'); return; }
+    if (!reissue && currentPairFireOrder) { toast.error('CFF นี้ออกคำสั่งยิงแล้ว'); return; }
+    if (reissue && !currentPairFireOrder) { toast.error('ไม่พบ Fire Order เดิมของ Unit/FP ที่เลือก'); return; }
     if (!hasSelectedCharge) {
       toast.error('เลือก CHG ก่อนออก Fire Order');
       return;
@@ -369,9 +383,20 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
         computationSetup: computationSnapshot?.controls || setupDefaults || null,
         computationSnapshot: computationSnapshot || null,
       };
-      const { data } = await api.put(`/missions/${activeMission.id}/fire-order`, {
+      const requestBody = {
         fireOrder: payload,
-      });
+        ...(reissue ? {
+          reissue: true,
+          previousExecutionId: previousExecutionId || currentPairFireOrder?.executionId || '',
+          idempotencyKey: idempotencyKeyRef.current,
+        } : {}),
+      };
+      const requestConfig = reissue
+        ? { headers: { 'Idempotency-Key': idempotencyKeyRef.current } }
+        : undefined;
+      const { data } = reissue
+        ? await api.post(`/missions/${activeMission.id}/fire-order-executions`, requestBody, requestConfig)
+        : await api.put(`/missions/${activeMission.id}/fire-order`, requestBody);
       setIssuedMission(data);
     } catch (err) {
       toast.error(err.response?.data?.error || 'เกิดข้อผิดพลาด');
@@ -389,6 +414,8 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
     }
     if (initializedDraftKeyRef.current === draftContextKey) return;
     initializedDraftKeyRef.current = draftContextKey;
+    idempotencyKeyRef.current = globalThis.crypto?.randomUUID?.()
+      || `fire-order-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const unitSop = selectedFiringUnit?.sop || scenario?.sop?.units?.[selectedFiringUnitId] || {};
     const sopFo = compactFireOrderDefaults(mapSopFireOrderToIssueDefaults(unitSop.fireOrder || {}));
     const setupFo = {
@@ -430,7 +457,11 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
   const requiresSelectedCharge = Object.prototype.hasOwnProperty.call(fireOrderControls || {}, 'selectedTableKey');
   const hasSelectedCharge = Boolean(fireOrderControls?.charge) && (!requiresSelectedCharge || Boolean(fireOrderControls?.selectedTableKey));
   const activeTargetNumber = activeMission?.targetNumber || activeMission?.cff?.targetNumber || '';
-  const targetNumberDisplay = activeTargetNumber || 'กำหนดเมื่อยืนยัน';
+  const priorExecutionSequence = Number(currentPairFireOrder?.executionSequence || 0);
+  const expectedExecutionSequence = reissue ? Math.max(1, priorExecutionSequence + 1) : 1;
+  const targetNumberDisplay = activeTargetNumber
+    ? `${activeTargetNumber} #${expectedExecutionSequence}`
+    : 'กำหนดเมื่อยืนยัน';
   const selectedFiringPoint = scenario?.firingPoints?.find((point) => (
     String(point.id) === String(fireOrderFiringPointId || '')
   )) || null;
@@ -447,9 +478,9 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
     <div className="max-w-3xl">
       {!activeMission ? (
         <div className="py-8 text-center text-fdc-muted">เลือกภารกิจจากแถบซ้ายก่อน</div>
-      ) : currentPairFireOrder ? (
+      ) : currentPairFireOrder && !reissue ? (
         <div className="py-8 text-center text-fdc-muted">
-          <div className="text-detail font-bold tracking-widest uppercase text-fdc-amber">ออกคำสั่งยิงแล้ว</div>
+          <div className="text-detail font-bold tracking-widest uppercase text-fdc-neon-yellow">ออกคำสั่งยิงแล้ว</div>
           <div className="mt-1 text-label">ลบคำสั่งยิงเดิมก่อน หากต้องการออกคำสั่งใหม่</div>
         </div>
       ) : (
@@ -533,7 +564,7 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
                       <div>
                         <label className="field-label">ส่วนบรรจุ</label>
                         <input
-                          className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-amber"
+                          className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-neon-yellow"
                           value={fo.adjCharge}
                           readOnly
                           aria-readonly="true"
@@ -608,10 +639,10 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
                         key={option.value}
                         className={`flex min-h-[2rem] items-center justify-between gap-2 border px-2 py-1 text-detail font-bold ${spansTwoColumns ? 'col-span-2' : ''} ${
                           locked
-                            ? 'border-fdc-amber/60 bg-fdc-amber/10 text-fdc-text'
+                            ? 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow'
                             : exclusiveBlocked
                               ? 'border-fdc-muted/20 bg-gray-700/20 text-fdc-muted/50'
-                              : 'border-fdc-olive/30 bg-black/20 text-fdc-text'
+                              : 'border-fdc-olive/30 bg-black/20 text-fdc-neon-yellow'
                         }`}
                         title={locked ? 'Locked by Primary Computation Panel' : undefined}
                       >
@@ -695,7 +726,7 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
                   <div>
                     <label className="field-label">ส่วนบรรจุ</label>
                     <input
-                      className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-amber"
+                      className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-neon-yellow"
                       value={fo.effectCharge}
                       readOnly
                       aria-readonly="true"
@@ -719,7 +750,9 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
               {/* 10. Target number (auto) */}
               <div className="grid grid-cols-3 gap-2 items-center">
                 <div className="text-xs text-fdc-lime font-bold">10. Target Number</div>
-                <div className="col-span-2 data-value text-lg">{targetNumberDisplay}</div>
+                <div className="col-span-2 data-value text-lg">
+                  <ExecutionTargetLabel value={targetNumberDisplay} />
+                </div>
               </div>
 
             </div>
@@ -735,7 +768,11 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
                     ? 'ต้อง match Gun User กับปืนก่อน'
                     : undefined}
               >
-                {submitting ? 'กำลังออกคำสั่ง...' : '⚡ ออกคำสั่งยิง (Issue Fire Order)'}
+                {submitting
+                  ? 'กำลังออกคำสั่ง...'
+                  : reissue
+                    ? `⚡ ออกคำสั่งยิงใหม่ #${expectedExecutionSequence}`
+                    : '⚡ ออกคำสั่งยิง (Issue Fire Order)'}
               </button>
             )}
           </form>
@@ -749,7 +786,9 @@ export default function FireOrderPanel({ onSuccess = null, setupDefaults = null,
           onSuccess?.(committedMission.fireOrder, committedMission);
         }}
         kind="TGT"
-        assignedNumber={issuedMission?.targetNumber || issuedMission?.cff?.targetNumber}
+        assignedNumber={issuedMission?.targetNumber
+          ? `${issuedMission.targetNumber} ${issuedMission?.fireOrder?.executionLabel || '#1'}`
+          : issuedMission?.cff?.targetNumber}
         details={[
           { label: 'CFF', value: issuedMission?.cffNumber ? `CFF #${issuedMission.cffNumber}` : '' },
           {

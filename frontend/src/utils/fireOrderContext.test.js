@@ -4,6 +4,7 @@ import {
   findFiringSheetForFiringContext,
   findFiringSheetForRequest,
   getMassFireFiringSheetTabs,
+  getFireOrderExecutionSheetTabs,
   getIssuedFireOrderForFiringContext,
   getIssuedFireOrderForFiringPoint,
   getMissionSetupForFiringContext,
@@ -320,6 +321,55 @@ test('Mass Fire Firing Sheet tabs stay LEFT, RIGHT, HIGHER and expose compact un
       { id: 'higher', label: 'HIGHER · พัน.1' },
     ],
   );
+});
+
+test('Firing Sheet execution tabs stay inside the exact Unit + FP context and sort by #N', () => {
+  const sheets = [
+    {
+      id: 'execution-2',
+      firingUnitId: 'unit-473',
+      firingPointId: 'fp-473',
+      fireOrder: { targetNumber: 'AA1054', executionSequence: 2, executionLabel: '#2' },
+    },
+    {
+      id: 'other-point',
+      firingUnitId: 'unit-473',
+      firingPointId: 'fp-472',
+      fireOrder: { targetNumber: 'AA1054', executionSequence: 1, executionLabel: '#1' },
+    },
+    {
+      id: 'execution-1',
+      firingUnitId: 'unit-473',
+      firingPointId: 'fp-473',
+      fireOrder: { targetNumber: 'AA1054', executionSequence: 1, executionLabel: '#1' },
+    },
+  ];
+
+  assert.deepEqual(
+    getFireOrderExecutionSheetTabs(sheets, sheets[0]).map(({ id, targetNumber, executionLabel }) => ({
+      id,
+      targetNumber,
+      executionLabel,
+    })),
+    [
+      { id: 'execution-1', targetNumber: 'AA1054', executionLabel: '#1' },
+      { id: 'execution-2', targetNumber: 'AA1054', executionLabel: '#2' },
+    ],
+  );
+});
+
+test('Mass Fire sheets do not expose normal Fire Order execution tabs', () => {
+  const sheet = {
+    id: 'mass-member',
+    firingUnitId: 'unit-473',
+    firingPointId: 'fp-473',
+    fireOrder: {
+      targetNumber: 'AA1054',
+      executionSequence: 1,
+      massFire: { groupId: 'mass-a', role: 'MEMBER' },
+    },
+  };
+  assert.deepEqual(getFireOrderExecutionSheetTabs([sheet], sheet), []);
 });
 
 test('Higher Mass Fire sheet stays read-only while authorized member sheets can dispatch evidence', () => {

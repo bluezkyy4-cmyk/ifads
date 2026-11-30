@@ -373,6 +373,83 @@ router.post('/stations/:id/firing-units', requireRole('ADMIN', 'FDO', 'COMPUTER'
   res.json(station);
 });
 
+router.delete('/stations/:id/firing-units/:firingUnitId', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
+  const firingUnitId = String(req.params.firingUnitId || '').trim();
+  if (!firingUnitId) {
+    return res.status(400).json({ error: 'กรุณาเลือก Firing Unit', code: 'FDC_FIRING_UNIT_REQUIRED' });
+  }
+  const existing = await prisma.fireStation.findUnique({
+    where: { id: req.params.id },
+    include: FIRE_STATION_OWNER_INCLUDE,
+  });
+  if (!existing) return res.status(404).json({ error: 'ไม่พบสถานี FDC' });
+  if (!await ensureRecordScenarioAccess(req, res, existing.scenarioId)) return;
+  if (!await ensureStationMutationAuthority(req, res, existing)) return;
+
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      const current = await tx.fireStation.findUnique({
+        where: { id: existing.id },
+        include: FIRE_STATION_OWNER_INCLUDE,
+      });
+      if (!current) {
+        const error = new Error('ไม่พบสถานี FDC');
+        error.status = 404;
+        error.code = 'FDC_NOT_FOUND';
+        throw error;
+      }
+      const currentIds = stationFiringUnitIds(current);
+      if (!currentIds.includes(firingUnitId)) {
+        const error = new Error('Firing Unit ไม่ได้ผูกตรงกับ FDC นี้');
+        error.status = 404;
+        error.code = 'FDC_FIRING_UNIT_NOT_ASSIGNED';
+        throw error;
+      }
+      const nextIds = currentIds.filter((unitId) => unitId !== firingUnitId);
+      const inheritedScope = nextIds.length === 0
+        ? await firingUnitScopeForStation(tx, current.scenarioId, current.id)
+        : [];
+      const hasLowerLevelFiringUnit = inheritedScope.some((unit) => (
+        unit.fireStationId && String(unit.fireStationId) !== String(current.id)
+      ));
+      await replaceStationFiringUnits(tx, {
+        stationId: current.id,
+        scenarioId: current.scenarioId,
+        firingUnitIds: nextIds,
+        expectedFiringUnitIds: req.body?.expectedFiringUnitIds,
+        allowEmpty: hasLowerLevelFiringUnit,
+      });
+      return tx.fireStation.findUnique({
+        where: { id: current.id },
+        include: FIRE_STATION_OWNER_INCLUDE,
+      });
+    }, { isolationLevel: 'Serializable' });
+  } catch (error) {
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({
+        error: error.code === 'P2034' ? 'FDC ถูกเปลี่ยนพร้อมกัน กรุณาโหลดใหม่' : error.message,
+        code: error.code === 'P2034' ? 'FDC_FIRING_UNIT_CONFLICT' : error.code,
+      });
+    }
+    throw error;
+  }
+
+  const station = serializeFireStation(updated);
+  req.io.to(existing.scenarioId).emit('chart:update', { action: 'station_updated', station });
+  req.io.to(existing.scenarioId).emit('fdc-hierarchy:updated', {
+    scenarioId: existing.scenarioId,
+    stationId: station.id,
+  });
+  res.locals.entityChange = {
+    scenarioId: existing.scenarioId,
+    entityType: 'fdc-firing-unit',
+    entityId: station.id,
+    action: 'firing-unit-removed',
+  };
+  return res.json(station);
+});
+
 router.put('/stations/:id/owners', requireRole('ADMIN', 'FDO'), async (req, res) => {
   const previous = await prisma.fireStation.findUnique({
     where: { id: req.params.id },

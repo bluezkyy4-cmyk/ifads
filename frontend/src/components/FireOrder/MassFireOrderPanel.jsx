@@ -65,6 +65,19 @@ function lockedInstructions(member) {
   ].filter(Boolean);
 }
 
+function pairedSpecialBasis(member) {
+  const fireData = member?.computationSnapshot?.specialCorrectionFireData || {};
+  const sourceMode = String(fireData.sourceMode || '').toLowerCase();
+  if (sourceMode === 'registration') return 'REGISTRATION';
+  if (sourceMode === 'met') return 'MET';
+  return 'NONE';
+}
+
+function pairedSpecialDistribution(member) {
+  const mode = String(member?.computationSnapshot?.specialCorrectionFireData?.specialMode || '');
+  return mode === 'converge' ? 'CONVERGED' : 'SPECIAL';
+}
+
 export default function MassFireOrderPanel({
   mission,
   higherStation,
@@ -79,6 +92,10 @@ export default function MassFireOrderPanel({
   const leftMember = members?.[0] || null;
   const rightMember = members?.[1] || null;
   const adjustFire = isAdjustFire(mission);
+  const pairedSpecial = Boolean(
+    members?.length === 2
+    && members.every((member) => member?.computationSnapshot?.controls?.specialCorrectionEnabled)
+  );
   const leftAssignments = useGunUserAssignments({
     scenarioId: mission?.scenarioId,
     firingUnitId: leftMember?.unit?.id,
@@ -113,6 +130,15 @@ export default function MassFireOrderPanel({
         : (adjustingOptions[0]?.key || '')
     ));
   }, [adjustFire, adjustingOptions]);
+
+  useEffect(() => {
+    if (!pairedSpecial) return;
+    setForm((current) => ({
+      ...current,
+      basisForCorrections: pairedSpecialBasis(leftMember),
+      distribution: pairedSpecialDistribution(leftMember),
+    }));
+  }, [leftMember, pairedSpecial]);
 
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
 
@@ -217,6 +243,10 @@ export default function MassFireOrderPanel({
               : '',
             lotChgAdj: adjustFire ? combineLotCharge(form.adjLot, charge) : '',
             lotChgEffect: combineLotCharge(form.effectLot, charge),
+            ...(pairedSpecial ? {
+              basisForCorrections: pairedSpecialBasis(member),
+              distribution: pairedSpecialDistribution(member),
+            } : {}),
             specialInstructions: instructions,
             ...(!adjustFire ? {
               adjustingElement: '', adjustRounds: '', projectileAdj: '', lotChgAdj: '', fuzeAdj: '',
@@ -317,12 +347,22 @@ export default function MassFireOrderPanel({
 
         <section className="mass-fire-order-line">
           <div className="mass-fire-order-label">3. Basis for Corrections</div>
-          <label className="mass-fire-field mass-fire-order-content"><span className="sr-only">Basis for Corrections</span><select value={form.basisForCorrections} onChange={set('basisForCorrections')}><option value="GFT">GFT</option><option value="REGISTRATION">REGISTRATION</option><option value="MET">MET</option><option value="NONE">ไม่ใช้ตัวแก้</option></select></label>
+          {pairedSpecial ? (
+            <div className="mass-fire-order-content mass-fire-special-locked-grid">
+              {members.map((member) => <div key={member.side} className="mass-fire-readout"><strong>{member.side}</strong> · {pairedSpecialBasis(member)}</div>)}
+            </div>
+          ) : (
+            <label className="mass-fire-field mass-fire-order-content"><span className="sr-only">Basis for Corrections</span><select value={form.basisForCorrections} onChange={set('basisForCorrections')}><option value="GFT">GFT</option><option value="REGISTRATION">REGISTRATION</option><option value="MET">MET</option><option value="NONE">ไม่ใช้ตัวแก้</option></select></label>
+          )}
         </section>
 
         <section className="mass-fire-order-line">
           <div className="mass-fire-order-label">4. Distribution (Sheaf)</div>
-          <label className="mass-fire-field mass-fire-order-content"><span className="sr-only">Distribution (Sheaf)</span><select value={form.distribution} onChange={set('distribution')}>{SHEAF_TYPES.map((value) => <option key={value} value={value}>{formatSheafLabel(value)}</option>)}</select></label>
+          {pairedSpecial ? (
+            <div className="mass-fire-order-content mass-fire-readout">LOCKED · {formatSheafLabel(pairedSpecialDistribution(leftMember))}</div>
+          ) : (
+            <label className="mass-fire-field mass-fire-order-content"><span className="sr-only">Distribution (Sheaf)</span><select value={form.distribution} onChange={set('distribution')}>{SHEAF_TYPES.map((value) => <option key={value} value={value}>{formatSheafLabel(value)}</option>)}</select></label>
+          )}
         </section>
 
         <section className="mass-fire-order-line">

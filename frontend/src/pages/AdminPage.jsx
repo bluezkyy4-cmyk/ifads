@@ -407,7 +407,7 @@ export default function AdminPage() {
         >
           ← กลับ
         </button>
-        <h1 className="text-fdc-yellow font-bold tracking-widest text-sm"
+        <h1 className="text-fdc-neon-yellow font-bold tracking-widest text-sm"
           style={{ fontFamily: 'var(--font-family-heading)' }}
         >
           ▶ ADMIN
@@ -417,35 +417,35 @@ export default function AdminPage() {
       <div className="mb-4 flex flex-wrap gap-2">
         <button
           type="button"
-          className={`btn-secondary text-xs ${activeTab === 'user-approval' ? 'border-fdc-yellow text-fdc-yellow' : ''}`}
+          className={`btn-secondary text-xs ${activeTab === 'user-approval' ? 'border-fdc-neon-yellow text-fdc-neon-yellow' : ''}`}
           onClick={() => setActiveTab('user-approval')}
         >
           User Approval
         </button>
         <button
           type="button"
-          className={`btn-secondary text-xs ${activeTab === 'firing-tables' ? 'border-fdc-yellow text-fdc-yellow' : ''}`}
+          className={`btn-secondary text-xs ${activeTab === 'firing-tables' ? 'border-fdc-neon-yellow text-fdc-neon-yellow' : ''}`}
           onClick={() => setActiveTab('firing-tables')}
         >
           Firing Tables
         </button>
         <button
           type="button"
-          className={`btn-secondary text-xs ${activeTab === 'gunline-devices' ? 'border-fdc-yellow text-fdc-yellow' : ''}`}
+          className={`btn-secondary text-xs ${activeTab === 'gunline-devices' ? 'border-fdc-neon-yellow text-fdc-neon-yellow' : ''}`}
           onClick={() => setActiveTab('gunline-devices')}
         >
           Gunline Devices
         </button>
         <button
           type="button"
-          className={`btn-secondary text-xs ${activeTab === 'observer-users' ? 'border-fdc-yellow text-fdc-yellow' : ''}`}
+          className={`btn-secondary text-xs ${activeTab === 'observer-users' ? 'border-fdc-neon-yellow text-fdc-neon-yellow' : ''}`}
           onClick={() => setActiveTab('observer-users')}
         >
           Observer Users
         </button>
         <button
           type="button"
-          className={`btn-secondary text-xs ${activeTab === 'xo-users' ? 'border-fdc-yellow text-fdc-yellow' : ''}`}
+          className={`btn-secondary text-xs ${activeTab === 'xo-users' ? 'border-fdc-neon-yellow text-fdc-neon-yellow' : ''}`}
           onClick={() => setActiveTab('xo-users')}
         >
           XO Users
@@ -484,7 +484,7 @@ export default function AdminPage() {
 
       {/* CSV Template hint */}
       <div className="panel mb-4 text-xs text-fdc-muted border-fdc-border/40">
-        <div className="font-bold text-fdc-yellow mb-1"
+        <div className="font-bold text-fdc-neon-yellow mb-1"
           style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}
         >
           ▶ CSV TEMPLATE — HEADERS:
@@ -499,7 +499,7 @@ export default function AdminPage() {
         {tables.map(ft => (
           <div key={ft.id} className="panel flex items-center justify-between hover:border-fdc-olive/60 transition-colors group">
             <div>
-              <div className="font-bold text-fdc-text group-hover:text-fdc-amber transition-colors"
+              <div className="font-bold text-fdc-neon-yellow group-hover:text-fdc-neon-yellow transition-colors"
                 style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}
               >
                 {ft.name}
@@ -543,7 +543,7 @@ export default function AdminPage() {
                   style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}
                 >
                   {columns.map((column, index) => (
-                    <th key={column} className="px-2 py-1.5 text-center whitespace-nowrap text-fdc-yellow">
+                    <th key={column} className="px-2 py-1.5 text-center whitespace-nowrap text-fdc-neon-yellow">
                       {index + 1}
                     </th>
                   ))}
@@ -562,7 +562,7 @@ export default function AdminPage() {
                 {rows.map((row, i) => (
                   <tr key={i} className="border-b border-fdc-grid hover:bg-fdc-panel transition-colors">
                     {columns.map((column) => (
-                      <td key={column} className="px-2 py-0.5 text-center text-fdc-text whitespace-nowrap">
+                      <td key={column} className="px-2 py-0.5 text-center text-fdc-neon-yellow whitespace-nowrap">
                         {formatValue(row[column])}
                       </td>
                     ))}
@@ -675,7 +675,7 @@ export default function AdminPage() {
             {gunlineDevices.map(device => (
               <div key={device.id} className="panel flex items-center justify-between gap-3">
                 <div>
-                  <div className="font-bold text-fdc-text" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}>
+                  <div className="font-bold text-fdc-neon-yellow" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}>
                     {device.user?.username} · Gun #{device.gunNumber}
                   </div>
                   <div className="text-xs text-fdc-muted">
@@ -782,7 +782,7 @@ export default function AdminPage() {
             {xoUsers.map(mapping => (
               <div key={mapping.id} className="panel flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="font-bold text-fdc-text" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}>
+                  <div className="font-bold text-fdc-neon-yellow" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}>
                     {mapping.user?.username} · XO
                   </div>
                   <div className="text-xs text-fdc-muted">
@@ -884,7 +884,7 @@ export default function AdminPage() {
               )}
             </div>
             {!selectedScenarioObservers.length && (
-              <div className="text-xs text-orange-300">Scenario นี้ยังไม่มี Observer record ให้ผูก user</div>
+              <div className="text-xs text-fdc-neon-yellow">Scenario นี้ยังไม่มี Observer record ให้ผูก user</div>
             )}
           </form>
 
@@ -892,7 +892,7 @@ export default function AdminPage() {
             {observerUsers.map(mapping => (
               <div key={mapping.id} className="panel flex items-center justify-between gap-3">
                 <div>
-                  <div className="font-bold text-fdc-text" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}>
+                  <div className="font-bold text-fdc-neon-yellow" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}>
                     {mapping.user?.username} · {mapping.observer?.callSign || 'Observer'}
                   </div>
                   <div className="text-xs text-fdc-muted">

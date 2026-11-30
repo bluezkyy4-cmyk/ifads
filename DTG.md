@@ -42,9 +42,9 @@ DDTTTTMMYY
 
 Program color rule:
 
-- `DD` = สีขาวนวล `#F5F7E8`
-- `TTTT` = สี amber `#FFD84D`
-- `MMYY` = สีขาวนวล `#F5F7E8`
+- `DD` = สีขาวนวล `#FFD400`
+- `TTTT` = สี neon yellow `#FFD400`
+- `MMYY` = สีขาวนวล `#FFD400`
 
 โปรแกรมควร render เป็น segment แยก 3 ช่วง:
 

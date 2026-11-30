@@ -132,7 +132,7 @@
 
 Firing Sheet หลักต้องอ่าน snapshot นี้เพื่อเขียน Initial Fire Data ของปืนหลักและ per-gun Fire Data ใน section `คำสั่งยิงขั้นต่อไป`; ห้าม recompute Special Correction ใหม่ตอนออก worksheet
 
-หลังออก Fire Order แล้ว snapshot นี้เป็น immutable Fire Data evidence ของคู่ `CFF + Firing Point`: `PRIMARY COMPUTATION`, Firing Sheet, และ Fire Data modal ใน issued context ต้องอ่านจาก snapshot นี้เท่านั้น แม้ผู้ใช้จะเปลี่ยน DDL/source toggle หรือ compute candidate ใหม่ภายหลัง
+หลังออก Fire Order แล้ว snapshot นี้เป็น immutable Fire Data evidence ของ exact `Firing Unit + Firing Point + CFF` (`Unit + FP + CFF`): `PRIMARY COMPUTATION`, Firing Sheet, และ Fire Data modal ใน issued context ต้องอ่านจาก snapshot นี้เท่านั้น แม้ผู้ใช้จะเปลี่ยน DDL/source toggle หรือ compute candidate ใหม่ภายหลัง. ก่อนออก Fire Order อนุญาตให้ Compute/save/apply Special Correction candidate โดยยังไม่มี setup ได้; ขั้น issue เป็นผู้สร้าง/update setup และ freeze candidate ที่ Apply แล้ว.
 
 ### Firing Tables ที่มีอยู่
 
@@ -341,7 +341,7 @@ Firing Sheet หลักต้องอ่าน snapshot นี้เพื่
 - ถ้า Mission เป็น `ADJUST FIRE`, Element 2 ต้องเป็น DDL รวมของ active Gun User assignments จาก LEFT และ RIGHT และเลือกได้เพียง 1 กระบอกต่อ Mass Fire group. Backend ต้อง revalidate exact `Unit + FP + gunNumber + active approved Gun User`, เก็บ canonical `massFire.adjustingContext` และใส่ `adjustingElement` เฉพาะ member ที่ถูกเลือก; member อีกหน่วยคงอยู่ใน group แต่ยังไม่เป็นผู้ยิงช่วงปรับการยิง.
 - Adjusting Element ที่เลือกเป็น authority เดียวตลอดช่วงปรับการยิงจนมี correction Record `ยิงหาผล`; หลังจากนั้น firing scope เปลี่ยนเป็นทุกกระบอกของทั้งสอง member. ข้อมูล legacy ที่ไม่มี `massFire.adjustingContext` คงพฤติกรรมเดิมเพื่อไม่ rewrite Fire Order ที่ออกไปแล้ว.
 - ลำดับสมาชิก canonical คือ LEFT แล้ว RIGHT. การยกเลิกต้องยกเลิกทั้ง group และต้องปฏิเสธเมื่อมี Record of Fire ของสมาชิกใดแล้ว; ห้ามลบ Fire Order เพียงฝั่งเดียว.
-- Higher Firing Sheet ต้องรวม frozen computation evidence ของสมาชิกทั้งสองหน่วยในแถว LEFT/RIGHT ของตนเอง โดยคง cumulative ammo ของภาพรวม; ห้ามซ่อนหลักฐานที่มีอยู่ใน member snapshot และห้ามเติมค่าที่ snapshot ไม่มี.
+- Higher Firing Sheet ต้องรวม frozen computation evidence ของสมาชิกทั้งสองหน่วยโดยคง cumulative ammo แยกต่อ Unit; ห้ามซ่อนหลักฐานที่มีอยู่ใน member snapshot และห้ามเติมค่าที่ snapshot ไม่มี. ถ้าเป็น DUAL Special Correction ให้ backend freeze snapshot เต็มจาก applied database pair, member sheet เรียงหลักฐานรายปืนติดกัน และ Higher คั่น exactly 1 blank row ระหว่างสอง Unit.
 
 ## Exact-context Issue Contract (2026-11-26)
 
@@ -349,3 +349,11 @@ Firing Sheet หลักต้องอ่าน snapshot นี้เพื่
 - Backend เป็นผู้สร้าง canonical Firing Sheet identity (`NORMAL`, `SPECIAL`, `MASS_MEMBER`, `MASS_HIGHER`) ใน transaction เดียวกับ issued setup และ Gun commands. Client อาจเติม presentation cells ภายหลัง แต่ห้ามเปลี่ยน Unit/FP/kind/context key ที่ server freeze แล้ว.
 - Command แต่ละกระบอกต้องมี Initial Fire Order evidence สำหรับ shot 1 จาก issued snapshot; ถ้า DF/QE/shot span/context บังคับขาด ให้ rollback Fire Order. การ re-issue ต้องสร้าง identity/revision ของ exact context เดิมโดยไม่ยืม sheet หรือ draft จาก Unit อื่น.
 - ผู้สั่งต้องมี authority จาก Owner FDC หรือ ancestor ที่ครอบ descendant นั้น; alert WATCH และ Destination FDC ไม่ใช่ authorization source.
+
+## Reissued Fire Order Execution Contract (2026-11-27)
+
+- Canonical setup context ยังคงเป็น `Mission/Target + Firing Unit + Firing Point` แต่ภายใน context เดียวกันมี Fire Order execution ได้หลายครั้ง โดยใช้ persisted `FireOrderExecution` และลำดับ local `#1`, `#2`, ...; `#N` ไม่ใช่ presentation-only label.
+- Issue ครั้งแรกเป็น `#1`. ปุ่มออกคำสั่งยิงใหม่สร้าง `#N+1` ได้เมื่อ execution ก่อนหน้าจบภารกิจแล้วเท่านั้น และใช้เฉพาะ Normal Fire Order; Mass Fire ใช้ group lifecycle เดิม.
+- Fire Order snapshot, Firing Sheet, MissionRound, GunlineCommand, evidence dispatch, READY/HOLD/FIRE, ammo count, alert และ EOM ต้องผูก `executionId` เดียวกัน. ห้ามอ่าน เขียน นับ หรือ fallback ข้าม execution แม้ Mission, Unit และ FP ซ้ำกันทั้งหมด.
+- Gunline sidebar และ Firing Sheet header ต้องเลือก persisted execution record จริง. การเปลี่ยน `#N` ต้องเปลี่ยน command/sheet/evidence/status/history context ไม่ใช่เปลี่ยนเฉพาะข้อความ.
+- แสดงหมายเลขเป็น `AA1054 #1`, `AA1054 #2` โดย `#N` ใช้ข้อความสีตัด ไม่มี badge หรือกรอบล้อม. DUAL MIRROR เป็น read-only และห้ามแสดง action ออกคำสั่งยิงใหม่.

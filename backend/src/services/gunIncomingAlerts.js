@@ -73,6 +73,7 @@ function buildGunIncomingAlert({
     gunNumber: scope.gunNumber,
     commandId: String(command.id),
     targetNumber: String(firstPresent(
+      command.commandData?.targetDisplayLabel,
       command.targetNumber,
       command.commandData?.targetNumber,
       mission?.targetNumber,

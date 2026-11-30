@@ -13,7 +13,7 @@ import { formatChargeCanonicalLabel } from '../../utils/military';
 
 const MODE_META = {
   concurrent: { label: 'CONC', title: 'CONCURRENT MET', tone: 'text-fdc-lime', border: 'border-fdc-lime/50', bg: 'bg-fdc-lime/10' },
-  metVE: { label: 'MET+VE', title: 'MET + VE', tone: 'text-fdc-amber', border: 'border-fdc-amber/50', bg: 'bg-fdc-amber/10' },
+  metVE: { label: 'MET+VE', title: 'MET + VE', tone: 'text-fdc-on-neon-yellow', border: 'border-fdc-neon-yellow', bg: 'bg-fdc-neon-yellow' },
   subsequent: { label: 'SUB', title: 'SUBSEQUENT MET', tone: 'text-sky-300', border: 'border-sky-400/50', bg: 'bg-sky-400/10' },
   special: { label: 'SPC', title: 'SPECIAL MET', tone: 'text-purple-300', border: 'border-purple-400/50', bg: 'bg-purple-400/10' },
 };
@@ -269,7 +269,7 @@ export function MetMessageIndexPanel() {
                     }
                   }}
                 >
-                  <div className="min-w-0 truncate font-numeric font-black text-fdc-amber" style={{ fontSize: 'var(--font-size-detail)' }}>
+                  <div className="min-w-0 truncate font-numeric font-black text-fdc-neon-yellow" style={{ fontSize: 'var(--font-size-detail)' }}>
                     {formatMetMessageTime(msg) || `MSG-${msg.id?.slice(0, 6)}`}
                   </div>
                   <div className="min-w-0 truncate text-fdc-muted" style={{ fontSize: 'var(--font-size-micro)' }}>
@@ -277,7 +277,7 @@ export function MetMessageIndexPanel() {
                   </div>
                   <input
                     type="text"
-                    className="min-h-[30px] min-w-0 border border-fdc-grid/70 bg-fdc-black/60 px-2 font-numeric font-bold text-fdc-text outline-none transition-colors placeholder:text-fdc-muted/45 focus:border-fdc-lime/70"
+                    className="min-h-[30px] min-w-0 border border-fdc-grid/70 bg-fdc-black/60 px-2 font-numeric font-bold text-fdc-neon-yellow outline-none transition-colors placeholder:text-fdc-muted/45 focus:border-fdc-lime/70"
                     style={{ fontSize: 'var(--font-size-label)' }}
                     value={draftComment}
                     placeholder="COMMENT"
@@ -313,7 +313,7 @@ export function MetMessageIndexPanel() {
                   </button>
                   <button
                     type="button"
-                    className="flex h-[30px] items-center justify-center border border-fdc-amber/50 px-2 font-bold text-fdc-amber hover:border-fdc-lime/60 hover:text-fdc-lime"
+                    className="flex h-[30px] items-center justify-center border border-fdc-neon-yellow px-2 font-bold text-fdc-neon-yellow hover:border-fdc-lime/60 hover:text-fdc-lime"
                     style={{ fontSize: 'var(--font-size-label)' }}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -446,11 +446,11 @@ export function MetRecordListPanel({ mode, records = [], onOpenRecord, onDeleteR
                     <span className={`inline-flex h-7 items-center justify-center border px-2 font-black tracking-widest ${recMeta.tone} ${recMeta.border} ${recMeta.bg}`} style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-micro)' }}>
                       {recMeta.label}
                     </span>
-                    <span className="min-w-0 truncate font-numeric font-bold text-fdc-amber" style={{ fontSize: 'var(--font-size-label)' }}>
+                    <span className="min-w-0 truncate font-numeric font-bold text-fdc-neon-yellow" style={{ fontSize: 'var(--font-size-label)' }}>
                       <DtgText value={record.savedAt || record.metDtg} />
                     </span>
                     <span className="min-w-0 font-numeric">
-                      <span className="block truncate font-black text-fdc-text" style={{ fontSize: 'var(--font-size-label)' }}>
+                      <span className="block truncate font-black text-fdc-neon-yellow" style={{ fontSize: 'var(--font-size-label)' }}>
                         {recordDisplayName(record, sequence)}
                       </span>
                       <span className="block truncate text-fdc-muted" style={{ fontSize: 'var(--font-size-micro)' }}>
@@ -463,13 +463,13 @@ export function MetRecordListPanel({ mode, records = [], onOpenRecord, onDeleteR
                       {resultCells(record).map(([label, value]) => (
                         <span key={label} className="min-w-0 truncate font-numeric">
                           <span className="mr-1 text-fdc-muted" style={{ fontSize: 'var(--font-size-micro)' }}>{label}</span>
-                          <span className="font-bold text-fdc-text" style={{ fontSize: 'var(--font-size-label)' }}>{value}</span>
+                          <span className="font-bold text-fdc-neon-yellow" style={{ fontSize: 'var(--font-size-label)' }}>{value}</span>
                         </span>
                       ))}
                     </span>
                     <input
                       type="text"
-                      className="min-h-[32px] min-w-0 border border-fdc-grid/70 bg-fdc-black/60 px-2 font-numeric font-bold text-fdc-text outline-none transition-colors placeholder:text-fdc-muted/45 focus:border-fdc-lime/70"
+                      className="min-h-[32px] min-w-0 border border-fdc-grid/70 bg-fdc-black/60 px-2 font-numeric font-bold text-fdc-neon-yellow outline-none transition-colors placeholder:text-fdc-muted/45 focus:border-fdc-lime/70"
                       style={{ fontSize: 'var(--font-size-label)' }}
                       value={draftComment}
                       placeholder="COMMENT"
@@ -556,7 +556,7 @@ export function MetRecordSheetView({ record, recordSequence = null, onBack }) {
         </div>
         <button
           type="button"
-          className="min-h-[34px] border border-fdc-amber/60 bg-fdc-amber/10 px-3 font-black uppercase tracking-widest text-fdc-amber hover:bg-fdc-amber/20"
+          className="min-h-[34px] border border-fdc-neon-yellow bg-fdc-neon-yellow px-3 font-black uppercase tracking-widest text-fdc-on-neon-yellow hover:bg-fdc-neon-yellow"
           style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-micro)' }}
           onClick={onBack}
         >

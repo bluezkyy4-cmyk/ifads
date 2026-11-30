@@ -1,31 +1,18 @@
 ---
 version: alpha
 name: ElevenLabs
-description: A voice-AI brand whose marketing surfaces read like a quietly editorial print magazine. The base canvas is off-white (`#f5f5f5`) holding warm near-black ink (`#292524`); the brand voltage is photographic, not chromatic — soft pastel atmospheric gradient orbs (mint → peach → lavender → sky) drift through the page as the only "color" moments. Display runs Waldenburg Light at weight 300 — the editorial signature. Inter carries body, navigation, captions. CTAs are subtle: a near-black ink pill is the primary, a transparent outline is the secondary. The brand trusts atmospheric photography and modest type weights to do all of the brand work; there is no neon accent, no saturated CTA color, no developer-tools dark canvas.
+description: A voice-AI brand whose marketing surfaces read like a quietly editorial print magazine. The base canvas is off-white (`#f5f5f5`) holding warm near-black ink (`#FFD400`); the brand voltage is photographic, not chromatic — soft pastel atmospheric gradient orbs (mint → neon yellow → lavender → sky) drift through the page as the only "color" moments. Display runs Waldenburg Light at weight 300 — the editorial signature. Inter carries body, navigation, captions. CTAs are subtle: a near-black ink pill is the primary, a transparent outline is the secondary. The brand trusts atmospheric photography and modest type weights to do all of the brand work; there is no neon accent, no saturated CTA color, no developer-tools dark canvas.
 
 colors:
-  primary: "#292524"
-  primary-active: "#0c0a09"
-  ink: "#0c0a09"
+  neon-yellow: "#FFD400"
+  on-neon-yellow: "#020603"
   body: "#4e4e4e"
-  body-strong: "#292524"
-  muted: "#777169"
-  muted-soft: "#a8a29e"
-  hairline: "#e7e5e4"
-  hairline-soft: "#f0efed"
-  hairline-strong: "#d6d3d1"
   canvas: "#f5f5f5"
   canvas-soft: "#fafafa"
-  canvas-deep: "#0c0a09"
   surface-card: "#ffffff"
-  surface-strong: "#f0efed"
-  surface-dark: "#0c0a09"
-  surface-dark-elevated: "#1c1917"
   on-primary: "#ffffff"
   on-dark: "#ffffff"
-  on-dark-soft: "#a8a29e"
   gradient-mint: "#a7e5d3"
-  gradient-peach: "#f4c5a8"
   gradient-lavender: "#c8b8e0"
   gradient-sky: "#a8c8e8"
   gradient-rose: "#e8b8c4"
@@ -144,90 +131,91 @@ spacing:
 components:
   top-nav:
     backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.nav-link}"
     height: 64px
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.button}"
     rounded: "{rounded.pill}"
     padding: 10px 20px
     height: 40px
   button-primary-active:
-    backgroundColor: "{colors.primary-active}"
-    textColor: "{colors.on-primary}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.pill}"
   button-outline:
     backgroundColor: transparent
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.button}"
     rounded: "{rounded.pill}"
     padding: 9px 19px
     height: 40px
   button-tertiary-text:
     backgroundColor: transparent
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.button}"
   hero-band:
     backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.display-mega}"
     padding: 96px
   gradient-orb-card:
     backgroundColor: "{colors.canvas-soft}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     rounded: "{rounded.xxl}"
     padding: 32px
   feature-card:
     backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.title-md}"
     rounded: "{rounded.xl}"
     padding: 24px
   product-card-stack:
     backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.body-md}"
     rounded: "{rounded.xl}"
     padding: 0
   voice-row:
     backgroundColor: transparent
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.body-md}"
     padding: 12px 0
   voice-icon-circular:
-    backgroundColor: "{colors.surface-strong}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     rounded: "{rounded.full}"
     size: 32px
   pricing-tier-card:
     backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.body-md}"
     rounded: "{rounded.xl}"
     padding: 32px
   pricing-tier-featured:
-    backgroundColor: "{colors.surface-dark}"
-    textColor: "{colors.on-dark}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.body-md}"
     rounded: "{rounded.xl}"
     padding: 32px
   text-input:
     backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.body-md}"
     rounded: "{rounded.md}"
     padding: 12px 16px
     height: 44px
   badge-pill:
-    backgroundColor: "{colors.surface-strong}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.neon-yellow}"
+    textColor: "{colors.on-neon-yellow}"
     typography: "{typography.caption-uppercase}"
     rounded: "{rounded.pill}"
     padding: 4px 10px
   cta-band:
     backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     typography: "{typography.display-lg}"
     padding: 96px
   testimonial-card:
@@ -238,7 +226,7 @@ components:
     padding: 32px
   audio-waveform-card:
     backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.neon-yellow}"
     rounded: "{rounded.xl}"
     padding: 24px
   footer:
@@ -254,7 +242,7 @@ components:
 
 ## Overview
 
-ElevenLabs reads like a quietly editorial print magazine that happens to be a voice-AI product. The base canvas is off-white `{colors.canvas}` (#f5f5f5) holding warm near-black ink `{colors.ink}` (#0c0a09). The brand voltage is **photographic, not chromatic**: soft pastel atmospheric gradient orbs (mint, peach, lavender, sky, rose) drift through the page as the only "color" moments. There is no neon accent, no saturated CTA color, no dark-canvas dev-tools atmosphere.
+ElevenLabs reads like a quietly editorial print magazine that happens to be a voice-AI product. The base canvas is off-white `{colors.canvas}` (#f5f5f5) holding warm near-black ink `{colors.neon-yellow}` (#FFD400). The brand voltage is **photographic, not chromatic**: soft pastel atmospheric gradient orbs (mint, neon yellow, lavender, sky, rose) drift through the page as the only "color" moments. There is no neon accent, no saturated CTA color, no dark-canvas dev-tools atmosphere.
 
 Type pairs **Waldenburg Light** (custom serif at weight 300) for display with **Inter** for body, navigation, captions. The display weight at 300 is the editorial signature — never bold, never heavy.
 
@@ -265,43 +253,43 @@ CTAs are subtle: a near-black ink pill (`{component.button-primary}`) is the pri
 - Single primary action: ink pill at `{rounded.pill}`. Atmospheric gradients carry visual brand voltage.
 - Display runs Waldenburg Light at weight 300 — editorial magazine voice.
 - Body runs Inter at 400 with subtle letter-spacing (+0.15-0.18px).
-- Pastel gradient orbs (5 tokens: mint, peach, lavender, sky, rose) used as atmospheric brand decoration only.
+- Pastel gradient orbs (5 tokens: mint, neon yellow, lavender, sky, rose) used as atmospheric brand decoration only.
 - Soft pill geometry (`{rounded.pill}` for CTAs, `{rounded.xl}` for cards).
 - 96px section rhythm.
 
 ## Colors
 
 ### Brand & Accent
-- **Ink Primary** (`{colors.primary}` — #292524): The primary action color — warm near-black pill. Used scarcely.
-- **Ink Primary Active** (`{colors.primary-active}` — #0c0a09): Press state.
+- **Ink Primary** (`{colors.neon-yellow}` — #FFD400): The primary action color — warm near-black pill. Used scarcely.
+- **Ink Primary Active** (`{colors.neon-yellow}` — #FFD400): Press state.
 
 ### Surface
 - **Canvas** (`{colors.canvas}` — #f5f5f5): Off-white page floor.
 - **Canvas Soft** (`{colors.canvas-soft}` — #fafafa): Lighter band for subtle alternating sections.
-- **Canvas Deep** (`{colors.canvas-deep}` — #0c0a09): Same as ink — used for the rare dark-mode hero (Agents page).
+- **Canvas Deep** (`{colors.neon-yellow}` — #FFD400): Same as ink — used for the rare dark-mode hero (Agents page).
 - **Surface Card** (`{colors.surface-card}` — #ffffff): Pure white card.
-- **Surface Strong** (`{colors.surface-strong}` — #f0efed): Badges, voice-icon plates.
-- **Surface Dark** (`{colors.surface-dark}` — #0c0a09): Dark hero/CTA band canvas.
-- **Surface Dark Elevated** (`{colors.surface-dark-elevated}` — #1c1917): Cards on dark canvas.
+- **Surface Strong** (`{colors.neon-yellow}` — #FFD400): Badges, voice-icon plates.
+- **Surface Dark** (`{colors.neon-yellow}` — #FFD400): Dark hero/CTA band canvas.
+- **Surface Dark Elevated** (`{colors.neon-yellow}` — #FFD400): Cards on dark canvas.
 
 ### Hairlines
-- **Hairline** (`{colors.hairline}` — #e7e5e4): Default 1px divider.
-- **Hairline Soft** (`{colors.hairline-soft}` — #f0efed): Lighter divider.
-- **Hairline Strong** (`{colors.hairline-strong}` — #d6d3d1): Stronger panel outline.
+- **Hairline** (`{colors.neon-yellow}` — #FFD400): Default 1px divider.
+- **Hairline Soft** (`{colors.neon-yellow}` — #FFD400): Lighter divider.
+- **Hairline Strong** (`{colors.neon-yellow}` — #FFD400): Stronger panel outline.
 
 ### Text
-- **Ink** (`{colors.ink}` — #0c0a09): Display, primary text.
+- **Ink** (`{colors.neon-yellow}` — #FFD400): Display, primary text.
 - **Body** (`{colors.body}` — #4e4e4e): Default running-text.
-- **Body Strong** (`{colors.body-strong}` — #292524): Same as primary — emphasis.
-- **Muted** (`{colors.muted}` — #777169): Sub-titles.
-- **Muted Soft** (`{colors.muted-soft}` — #a8a29e): Disabled text.
+- **Body Strong** (`{colors.neon-yellow}` — #FFD400): Same as primary — emphasis.
+- **Muted** (`{colors.neon-yellow}` — #FFD400): Sub-titles.
+- **Muted Soft** (`{colors.neon-yellow}` — #FFD400): Disabled text.
 - **On Primary** (`{colors.on-primary}` — #ffffff): White text on ink pill.
 - **On Dark** (`{colors.on-dark}` — #ffffff): White text on dark hero.
-- **On Dark Soft** (`{colors.on-dark-soft}` — #a8a29e): Muted off-white on dark.
+- **On Dark Soft** (`{colors.neon-yellow}` — #FFD400): Muted off-white on dark.
 
 ### Atmospheric Gradient Stops (signature)
 - **Gradient Mint** (`{colors.gradient-mint}` — #a7e5d3): Mint green orb.
-- **Gradient Peach** (`{colors.gradient-peach}` — #f4c5a8): Peach orb.
+- **Gradient neon yellow** (`{colors.neon-yellow}` — #FFD400): neon yellow orb.
 - **Gradient Lavender** (`{colors.gradient-lavender}` — #c8b8e0): Lavender orb.
 - **Gradient Sky** (`{colors.gradient-sky}` — #a8c8e8): Sky-blue orb.
 - **Gradient Rose** (`{colors.gradient-rose}` — #e8b8c4): Rose orb.
@@ -368,12 +356,12 @@ The system uses **hairline + soft drop**. Cards float above the off-white canvas
 |---|---|---|
 | Flat (canvas) | `{colors.canvas}` (#f5f5f5) | Body bands, footer |
 | Card | `{colors.surface-card}` (#ffffff) | Content cards |
-| Hairline border | 1px `{colors.hairline}` | Card outlines |
+| Hairline border | 1px `{colors.neon-yellow}` | Card outlines |
 | Soft drop | `0 4px 16px rgba(0, 0, 0, 0.04)` | Hovered cards (single shadow tier) |
 | Gradient orb | Radial gradient with one of `{colors.gradient-*}` | Atmospheric depth — never a card surface |
 
 ### Decorative Depth
-- **Pastel gradient orbs** are the brand's strongest atmospheric pattern. Soft radial blooms in mint, peach, lavender, sky, or rose drift through hero bands and feature sections without containing any content — they are pure atmosphere.
+- **Pastel gradient orbs** are the brand's strongest atmospheric pattern. Soft radial blooms in mint, neon yellow, lavender, sky, or rose drift through hero bands and feature sections without containing any content — they are pure atmosphere.
 
 ## Shapes
 
@@ -395,15 +383,15 @@ The system uses **hairline + soft drop**. Cards float above the off-white canvas
 
 ### Top Navigation
 
-**`top-nav`** — Background `{colors.canvas}`, text `{colors.ink}`, height 64px. Layout: ElevenLabs wordmark left, primary horizontal menu (Creative / Agents / Video / Pricing / Enterprise / Docs), Sign In + "Try free" primary CTA right.
+**`top-nav`** — Background `{colors.canvas}`, text `{colors.neon-yellow}`, height 64px. Layout: ElevenLabs wordmark left, primary horizontal menu (Creative / Agents / Video / Pricing / Enterprise / Docs), Sign In + "Try free" primary CTA right.
 
 ### Buttons
 
-**`button-primary`** — Near-black ink pill. Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.button}` (15px / 500), padding 10px × 20px, height 40px, rounded `{rounded.pill}`.
+**`button-primary`** — Near-black ink pill. Background `{colors.neon-yellow}`, text `{colors.on-primary}`, type `{typography.button}` (15px / 500), padding 10px × 20px, height 40px, rounded `{rounded.pill}`.
 
-**`button-primary-active`** — Press state. Background `{colors.primary-active}`.
+**`button-primary-active`** — Press state. Background `{colors.neon-yellow}`.
 
-**`button-outline`** — Transparent pill with 1px ink border. Background transparent, text `{colors.ink}`, 1px `{colors.hairline-strong}` border.
+**`button-outline`** — Transparent pill with 1px ink border. Background transparent, text `{colors.neon-yellow}`, 1px `{colors.neon-yellow}` border.
 
 **`button-tertiary-text`** — Inline ink text link.
 
@@ -411,13 +399,13 @@ The system uses **hairline + soft drop**. Cards float above the off-white canvas
 
 **`hero-band`** — Background `{colors.canvas}`, full-width display headline in `{typography.display-mega}` (64px / 300 / -1.92px), subhead in `{typography.body-md}`, two CTAs, and an atmospheric gradient orb behind the centered headline.
 
-**`gradient-orb-card`** — A large card with a soft radial-gradient orb behind centered display copy. Background `{colors.canvas-soft}`, rounded `{rounded.xxl}` (24px), padding 32px. Each variant uses one of the five gradient tokens (`gradient-mint`, `gradient-peach`, `gradient-lavender`, `gradient-sky`, `gradient-rose`).
+**`gradient-orb-card`** — A large card with a soft radial-gradient orb behind centered display copy. Background `{colors.canvas-soft}`, rounded `{rounded.xxl}` (24px), padding 32px. Each variant uses one of the five gradient tokens (`gradient-mint`, `gradient-neon-yellow`, `gradient-lavender`, `gradient-sky`, `gradient-rose`).
 
 **`audio-waveform-card`** — A waveform visualization card. Background `{colors.surface-card}`, rounded `{rounded.xl}`, padding 24px. Holds a play button + waveform glyph + voice metadata.
 
 ### Cards
 
-**`feature-card`** — 2-up or 3-up grids. Background `{colors.surface-card}`, text `{colors.ink}`, rounded `{rounded.xl}`, padding 24px, 1px hairline border.
+**`feature-card`** — 2-up or 3-up grids. Background `{colors.surface-card}`, text `{colors.neon-yellow}`, rounded `{rounded.xl}`, padding 24px, 1px hairline border.
 
 **`product-card-stack`** — Stacked product preview cards. Background `{colors.surface-card}`, rounded `{rounded.xl}`, no padding (children fill the card edge-to-edge).
 
@@ -427,19 +415,19 @@ The system uses **hairline + soft drop**. Cards float above the off-white canvas
 
 **`voice-row`** — Horizontal row in voice list. Background transparent, 1px hairline divider. Layout: 32px circular voice icon (`{component.voice-icon-circular}`) left, voice name + accent stack, optional preview button right.
 
-**`voice-icon-circular`** — Background `{colors.surface-strong}`, rounded `{rounded.full}`, 32px diameter. Holds initials or voice glyph.
+**`voice-icon-circular`** — Background `{colors.neon-yellow}`, rounded `{rounded.full}`, 32px diameter. Holds initials or voice glyph.
 
 ### Pricing
 
 **`pricing-tier-card`** — Background `{colors.surface-card}`, rounded `{rounded.xl}`, padding 32px, 1px hairline border.
 
-**`pricing-tier-featured`** — Featured tier inverts. Background `{colors.surface-dark}`, text `{colors.on-dark}`. Same shape, dark inversion.
+**`pricing-tier-featured`** — Featured tier inverts. Background `{colors.neon-yellow}`, text `{colors.on-dark}`. Same shape, dark inversion.
 
 ### Forms & Tags
 
-**`text-input`** — Background `{colors.surface-card}`, text `{colors.ink}`, rounded `{rounded.md}` (8px), padding 12px × 16px, height 44px, 1px `{colors.hairline-strong}` border. On focus, border thickens to 2px ink.
+**`text-input`** — Background `{colors.surface-card}`, text `{colors.neon-yellow}`, rounded `{rounded.md}` (8px), padding 12px × 16px, height 44px, 1px `{colors.neon-yellow}` border. On focus, border thickens to 2px ink.
 
-**`badge-pill`** — Background `{colors.surface-strong}`, text `{colors.ink}`, type `{typography.caption-uppercase}`, rounded `{rounded.pill}`, padding 4px × 10px.
+**`badge-pill`** — Background `{colors.neon-yellow}`, text `{colors.neon-yellow}`, type `{typography.caption-uppercase}`, rounded `{rounded.pill}`, padding 4px × 10px.
 
 ### CTA / Footer
 
@@ -452,10 +440,10 @@ The system uses **hairline + soft drop**. Cards float above the off-white canvas
 ## Do's and Don'ts
 
 ### Do
-- Reserve `{colors.primary}` (ink pill) for primary CTAs.
+- Reserve `{colors.neon-yellow}` (ink pill) for primary CTAs.
 - Use Waldenburg Light at weight 300 for every display headline. Never bold.
 - Use Inter at +0.15-0.18px tracking for body — the editorial dialect.
-- Use atmospheric gradient orbs (mint/peach/lavender/sky/rose) as decoration only.
+- Use atmospheric gradient orbs (mint/neon yellow/lavender/sky/rose) as decoration only.
 - Use the pill shape for every CTA and badge.
 
 ### Don't

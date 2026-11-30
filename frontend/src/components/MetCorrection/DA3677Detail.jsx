@@ -68,7 +68,7 @@ export default function DA3677Detail({ metMessage }) {
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        <div className="text-center text-fdc-yellow font-bold tracking-widest py-1 mb-2"
+        <div className="text-center text-fdc-neon-yellow font-bold tracking-widest py-1 mb-2"
           style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}>
           COMPUTER MET MESSAGE
         </div>
@@ -80,8 +80,8 @@ export default function DA3677Detail({ metMessage }) {
                 const meta = GROUP_DETAILS.find(item => item.key === key);
                 return (
                   <div key={key} className="min-w-0">
-                    <div className="text-fdc-yellow font-bold truncate" style={{ fontSize: 'var(--font-size-detail)' }}>{meta.label}</div>
-                    <div className="font-numeric font-bold text-fdc-amber truncate"
+                    <div className="text-fdc-neon-yellow font-bold truncate" style={{ fontSize: 'var(--font-size-detail)' }}>{meta.label}</div>
+                    <div className="font-numeric font-bold text-fdc-neon-yellow truncate"
                       style={{ fontSize: 'var(--font-size-h2)', lineHeight: 1.25, letterSpacing: 'var(--letter-spacing-tight)' }}>
                       {cleanGroup(groups[key])}
                     </div>
@@ -131,7 +131,7 @@ export default function DA3677Detail({ metMessage }) {
             </table>
             {metMessage.validAt && (
               <div className="text-fdc-muted text-center mt-2" style={{ fontSize: 'var(--font-size-label)' }}>
-                สร้างข่าว: <span className="text-fdc-amber font-numeric font-bold"><DtgText value={metMessage.validAt} /></span>
+                สร้างข่าว: <span className="text-fdc-neon-yellow font-numeric font-bold"><DtgText value={metMessage.validAt} /></span>
               </div>
             )}
           </div>

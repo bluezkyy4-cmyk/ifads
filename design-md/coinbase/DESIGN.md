@@ -25,8 +25,9 @@ colors:
   on-dark-soft: "#a8acb3"
   semantic-up: "#05b169"
   semantic-down: "#cf202f"
-  accent-yellow: "#f4b000"
+  neon-yellow: "#FFD400"
 
+  on-neon-yellow: "#020603"
 typography:
   display-mega:
     fontFamily: "'Coinbase Display', -apple-system, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
@@ -321,7 +322,7 @@ The page rhythm rotates three modes: bright white editorial sections, soft-gray 
 - **Coinbase Blue** (`{colors.primary}` — #0052ff): The single brand color. Every primary CTA pill, the Coinbase wordmark, and inline brand links.
 - **Coinbase Blue Active** (`{colors.primary-active}` — #003ecc): Press-state darken on the primary pill.
 - **Coinbase Blue Disabled** (`{colors.primary-disabled}` — #a8b8cc): Faded-blue tint for disabled CTAs.
-- **Accent Yellow** (`{colors.accent-yellow}` — #f4b000): A small sub-brand accent used very sparingly on Bitcoin/asset glyph fills inside feature cards. Illustrative-only, not an action color.
+- **Accent neon yellow** (`{colors.neon-yellow}` — #FFD400): A small sub-brand accent used very sparingly on Bitcoin/asset glyph fills inside feature cards. Illustrative-only, not an action color.
 
 ### Surface
 - **Canvas** (`{colors.canvas}` — #ffffff): The default page floor.
@@ -567,4 +568,4 @@ Pill for interactive, card-radius (24px) for containers, full circle for icons. 
 - In-product trading surfaces (order book, charts, order forms) are behind login walls — this document covers marketing only.
 - Animation timings out of scope.
 - Form validation states beyond focus not visible on captured surfaces.
-- Accent yellow appears only inside Bitcoin asset glyph illustrations; documented as illustrative-only.
+- Accent neon yellow appears only inside Bitcoin asset glyph illustrations; documented as illustrative-only.

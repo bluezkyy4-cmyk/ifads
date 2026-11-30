@@ -14,6 +14,7 @@ import RecordEvidenceModalContent, {
   getRecordEvidenceRangeCorrection,
 } from '../components/AdjustFire/RecordEvidence';
 import Modal, { useModalSurface } from '../components/common/Modal';
+import DtgText from '../components/common/DtgText';
 import ObserverFireAlertOverlay from '../components/common/ObserverFireAlertOverlay';
 import { ScenarioProvider, useScenario } from '../context/ScenarioContext';
 import { useAuth } from '../context/AuthContext';
@@ -53,6 +54,19 @@ import {
   observerHasUsableCoordinates,
   observerPositionModalTitle,
 } from '../utils/observerCoordinates';
+import {
+  buildObserverExecutionMission,
+  findObserverExecution,
+  getObserverExecutionCount,
+  hasMultipleObserverExecutions,
+  observerExecutionContextPayload,
+  observerExecutionRangeLabel,
+  observerExecutionSequenceLabel,
+} from '../utils/observerExecutionHistory';
+import {
+  formatObserverMessageSummary,
+  selectObserverMessages,
+} from '../utils/observerMessages';
 import GridCoordinateInput from '../components/common/GridCoordinateInput';
 import {
   buildObserverRecordDisplayEntries,
@@ -212,9 +226,47 @@ function getStatusLabel(status) {
 function getStatusTone(status) {
   const key = String(status || '').toUpperCase();
   if (key === 'END_OF_MISSION') return 'border-lime-300/70 bg-lime-300/10 text-lime-200';
-  if (key === 'FIRE_ORDER_ISSUED') return 'border-fdc-yellow/70 bg-fdc-yellow/10 text-fdc-yellow';
+  if (key === 'FIRE_ORDER_ISSUED') return 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow';
   if (key === 'CANCELLED') return 'border-red-400/70 bg-red-500/10 text-red-200';
-  return 'border-fdc-border bg-black/25 text-fdc-text';
+  return 'border-fdc-border bg-black/25 text-fdc-neon-yellow';
+}
+
+function getObserverExecutionStatusLabel(status) {
+  const key = String(status || '').trim().toUpperCase();
+  if (key === 'END_OF_MISSION') return 'จบภารกิจ';
+  if (key === 'ACTION_REQUIRED') return 'รอบันทึกผล';
+  if (key === 'FIRED') return 'ยิงแล้ว';
+  if (key === 'WAITING_FIRE') return 'รอ FIRE';
+  if (key === 'LEGACY') return 'ข้อมูลเดิม';
+  return 'บันทึกแล้ว';
+}
+
+function observerExecutionUnitLabel(execution = {}) {
+  const unit = execution.firingUnit || {};
+  return [unit.callSign, unit.shortName || unit.unitName].filter(Boolean).join(' · ') || '-';
+}
+
+function observerExecutionStationLabel(execution = {}) {
+  const station = execution.fireStation || {};
+  return [station.callSign, station.unitName].filter(Boolean).join(' · ') || '-';
+}
+
+function observerExecutionShotLabel(execution = {}) {
+  const start = Number(execution.shotStart);
+  const end = Number(execution.shotEnd);
+  if (Number.isInteger(start) && start > 0 && Number.isInteger(end) && end > start) return `นัด ${start}–${end}`;
+  if (Number.isInteger(start) && start > 0) return `นัด ${start}`;
+  return `${Number(execution.recordCount) || 0} Record`;
+}
+
+function observerRecordSubtitle(mission = {}) {
+  const parts = [missionDisplayName(mission)];
+  const execution = mission.observerExecution;
+  const executionLabel = observerExecutionSequenceLabel(execution, mission.observerExecutionCount || mission.executionCount);
+  if (executionLabel) parts.push(executionLabel);
+  if (execution?.firingUnit) parts.push(observerExecutionUnitLabel(execution));
+  if (execution?.firingPoint?.name) parts.push(execution.firingPoint.name);
+  return parts.filter(Boolean).join(' · ');
 }
 
 function getObserverRecordMode(mission) {
@@ -509,10 +561,10 @@ const OBSERVER_RECORD_LIST_COLUMNS = 'min-w-0 grid-cols-[3.5rem_minmax(0,1fr)_mi
 
 function ObserverRecordSummaryCell({ label, value, tone = 'data', numeric = false }) {
   const valueTone = tone === 'round'
-    ? 'text-fdc-yellow'
+    ? 'text-fdc-neon-yellow'
     : tone === 'count'
       ? 'text-lime-200'
-      : 'text-fdc-text';
+      : 'text-fdc-neon-yellow';
 
   return (
     <span className="flex min-w-0 flex-col justify-center px-2 py-2 sm:px-3">
@@ -554,7 +606,7 @@ function ObserverShell({
       >
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-fdc-border px-4 py-3">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-h3 font-bold text-fdc-yellow">{title}</h2>
+            <h2 id={titleId} className="text-h3 font-bold text-fdc-neon-yellow">{title}</h2>
             {subtitle ? <div className="mt-1 text-detail text-fdc-muted">{subtitle}</div> : null}
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -562,7 +614,7 @@ function ObserverShell({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-11 shrink-0 border border-fdc-border px-4 text-button font-bold text-fdc-text transition-colors active:bg-fdc-olive/30"
+              className="min-h-11 shrink-0 border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow transition-colors active:bg-fdc-olive/30"
             >
               ปิด
             </button>
@@ -647,7 +699,7 @@ function ObserverPositionManager({ mapping, onMappingChange, autoStart = false, 
     <section className={`space-y-3 ${className}`.trim()} aria-labelledby={`${fieldId}-title`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 id={`${fieldId}-title`} className="text-panel-title font-bold text-fdc-yellow">พิกัดของฉัน</h3>
+          <h3 id={`${fieldId}-title`} className="text-panel-title font-bold text-fdc-neon-yellow">พิกัดของฉัน</h3>
           <p className="mt-1 text-detail text-fdc-muted">CFF ใหม่จะใช้พิกัดที่มีสถานะ ACTIVE</p>
         </div>
         <button
@@ -661,9 +713,9 @@ function ObserverPositionManager({ mapping, onMappingChange, autoStart = false, 
       </div>
 
       {positionDraft ? (
-        <form onSubmit={savePosition} className="space-y-3 border-y border-fdc-yellow/60 py-4">
+        <form onSubmit={savePosition} className="space-y-3 border-y border-fdc-neon-yellow py-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-body font-bold text-fdc-yellow">{positionDraft.id ? 'แก้ไขพิกัด' : 'เพิ่มพิกัด'}</div>
+            <div className="text-body font-bold text-fdc-neon-yellow">{positionDraft.id ? 'แก้ไขพิกัด' : 'เพิ่มพิกัด'}</div>
             <button
               type="button"
               onClick={() => setPositionDraft(null)}
@@ -740,10 +792,10 @@ function ObserverPositionManager({ mapping, onMappingChange, autoStart = false, 
               <div className="flex min-w-0 items-start gap-3">
                 <MapPin className={`mt-0.5 h-5 w-5 shrink-0 ${isActive ? 'text-lime-300' : 'text-fdc-muted'}`} aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <div className="break-words text-value font-bold text-fdc-text">{position.label}</div>
+                  <div className="break-words text-value font-bold text-fdc-neon-yellow">{position.label}</div>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-detail text-fdc-muted">
-                    <span className="font-numeric text-fdc-text">{formatGrid(position.easting, position.northing)}</span>
-                    <span>ALT <b className="font-numeric text-fdc-text">{text(position.altitude)}</b></span>
+                    <span className="font-numeric text-fdc-neon-yellow">{formatGrid(position.easting, position.northing)}</span>
+                    <span>ALT <b className="font-numeric text-fdc-neon-yellow">{text(position.altitude)}</b></span>
                   </div>
                 </div>
               </div>
@@ -752,7 +804,7 @@ function ObserverPositionManager({ mapping, onMappingChange, autoStart = false, 
                   type="button"
                   disabled={Boolean(busyAction)}
                   onClick={() => setPositionDraft(observerPositionDraft(position))}
-                  className="flex min-h-11 items-center justify-center gap-2 border border-fdc-border px-3 text-button font-bold text-fdc-text disabled:opacity-45 active:bg-fdc-olive/20"
+                  className="flex min-h-11 items-center justify-center gap-2 border border-fdc-border px-3 text-button font-bold text-fdc-neon-yellow disabled:opacity-45 active:bg-fdc-olive/20"
                 >
                   <Pencil className="h-4 w-4" aria-hidden="true" /> แก้ไข
                 </button>
@@ -812,7 +864,7 @@ function ObserverProfileSheet({ mapping, onClose, onMappingChange }) {
     >
       <div>
         <form onSubmit={saveProfile} className="space-y-3 border-b border-fdc-border pb-5">
-          <div className="text-panel-title font-bold text-fdc-yellow">ข้อมูลประจำตัว</div>
+          <div className="text-panel-title font-bold text-fdc-neon-yellow">ข้อมูลประจำตัว</div>
           <div>
             <label className="field-label" htmlFor="observer-profile-call-sign">Call Sign</label>
             <input
@@ -895,7 +947,7 @@ function SummaryGridCell({ label, value, children, mono = false, className = '' 
   return (
     <div className={`flex min-h-[3.5rem] min-w-0 flex-col items-center justify-center border-l border-fdc-border/50 px-2 text-center first:border-l-0 ${className}`}>
       <div className="break-words text-center text-label font-bold uppercase leading-tight text-fdc-muted">{label}</div>
-      <div className={`mt-1 min-w-0 break-words text-center text-value font-bold leading-snug text-fdc-text ${mono ? 'font-numeric' : ''}`}>
+      <div className={`mt-1 min-w-0 break-words text-center text-value font-bold leading-snug text-fdc-neon-yellow ${mono ? 'font-numeric' : ''}`}>
         {children ?? text(value)}
       </div>
     </div>
@@ -906,7 +958,7 @@ function SummaryInlineCell({ label, value, accessory = null, mono = false, class
   return (
     <div className={`flex min-h-[3.5rem] min-w-0 items-center justify-center border-l border-fdc-border/50 px-2 text-center first:border-l-0 ${className}`}>
       <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1">
-        <span className="min-w-0 break-words text-h3 font-bold leading-tight text-fdc-yellow">
+        <span className="min-w-0 break-words text-h3 font-bold leading-tight text-fdc-neon-yellow">
           <span className="text-label font-bold uppercase text-fdc-muted">{label} : </span>
           <span className={mono ? 'font-numeric' : ''}>{text(value)}</span>
         </span>
@@ -922,7 +974,7 @@ function SummaryValueOnlyCell({ value, mono = false, className = '', ariaLabel }
       className={`flex min-h-[3.5rem] min-w-0 items-center justify-center border-l border-fdc-border/50 px-2 text-center first:border-l-0 ${className}`}
       aria-label={ariaLabel}
     >
-      <div className={`min-w-0 break-words text-center text-h3 font-bold leading-snug text-fdc-yellow ${mono ? 'font-numeric' : ''}`}>
+      <div className={`min-w-0 break-words text-center text-h3 font-bold leading-snug text-fdc-neon-yellow ${mono ? 'font-numeric' : ''}`}>
         {text(value)}
       </div>
     </div>
@@ -961,7 +1013,7 @@ function getRecordToggleTone(value) {
   if (key === 'ไม่แก้') return 'border-lime-300/70 bg-lime-300/15 text-lime-100 active:bg-lime-300/25';
   if (['ซ้าย', 'เพิ่ม', 'สูงขึ้น', 'หน้า', 'สูง'].includes(key)) return 'border-lime-300/70 bg-lime-300/15 text-lime-100 active:bg-lime-300/25';
   if (['ขวา', 'ลด', 'ต่ำลง', 'หลัง', 'ต่ำ'].includes(key)) return 'border-red-400/70 bg-red-500/15 text-red-100 active:bg-red-500/25';
-  if (key === 'ยิงซ้ำ') return 'border-fdc-amber/70 bg-fdc-amber/15 text-fdc-amber active:bg-fdc-amber/25';
+  if (key === 'ยิงซ้ำ') return 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow active:bg-fdc-neon-yellow';
   if (key === 'ยิงหาผล') return 'border-lime-300/70 bg-lime-300/15 text-lime-100 active:bg-lime-300/25';
   return 'border-fdc-olive/70 bg-fdc-olive/15 text-lime-200 active:bg-fdc-olive/30';
 }
@@ -1025,7 +1077,7 @@ function CountStepper({ value, onChange, disabled = false, compact = false }) {
         type="button"
         disabled={disabled || count <= 1}
         onClick={() => adjust(-1)}
-        className="flex min-h-12 items-center justify-center border border-fdc-border text-h3 font-bold text-fdc-text transition-colors disabled:opacity-40 active:bg-fdc-olive/30"
+        className="flex min-h-12 items-center justify-center border border-fdc-border text-h3 font-bold text-fdc-neon-yellow transition-colors disabled:opacity-40 active:bg-fdc-olive/30"
         aria-label="ลดจำนวนนัด"
       >
         -
@@ -1044,7 +1096,7 @@ function CountStepper({ value, onChange, disabled = false, compact = false }) {
         type="button"
         disabled={disabled}
         onClick={() => adjust(1)}
-        className="flex min-h-12 items-center justify-center border border-fdc-border text-h3 font-bold text-fdc-text transition-colors disabled:opacity-40 active:bg-fdc-olive/30"
+        className="flex min-h-12 items-center justify-center border border-fdc-border text-h3 font-bold text-fdc-neon-yellow transition-colors disabled:opacity-40 active:bg-fdc-olive/30"
         aria-label="เพิ่มจำนวนนัด"
       >
         +
@@ -1057,7 +1109,7 @@ function RecordRowPart({ label, value, mono = false }) {
   return (
     <span className="inline-flex shrink-0 items-baseline gap-1">
       <span className="text-label font-bold text-fdc-muted">{label}</span>
-      <span className={`text-detail font-bold text-fdc-text ${mono ? 'font-numeric' : ''}`}>{text(value)}</span>
+      <span className={`text-detail font-bold text-fdc-neon-yellow ${mono ? 'font-numeric' : ''}`}>{text(value)}</span>
     </span>
   );
 }
@@ -1220,7 +1272,7 @@ function ObservationCorrectionPairRow({ label, observation, correction, error = 
         {correction}
       </div>
       {error ? (
-        <div className="col-start-2 col-end-4 border-l border-t border-fdc-amber/40 bg-fdc-amber/5 px-3 py-2 text-detail font-bold text-fdc-amber" role="status">
+        <div className="col-start-2 col-end-4 border-l border-t border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-2 text-detail font-bold text-fdc-on-neon-yellow" role="status">
           {error}
         </div>
       ) : null}
@@ -1239,10 +1291,10 @@ function WarningOrderSheet({ onSelect, onClose }) {
             onClick={() => onSelect(warningOrder)}
             className="flex min-h-16 w-full items-center gap-3 border border-fdc-border bg-black/25 px-4 py-3 text-left touch-manipulation transition-colors active:bg-fdc-olive/30"
           >
-            <span className="flex h-11 w-14 shrink-0 items-center justify-center border border-fdc-yellow/70 font-numeric text-value font-bold text-fdc-yellow">
+            <span className="flex h-11 w-14 shrink-0 items-center justify-center border border-fdc-neon-yellow font-numeric text-value font-bold text-fdc-neon-yellow">
               {formatWarningOrderAbbr(warningOrder)}
             </span>
-            <span className="min-w-0 flex-1 text-body font-bold text-fdc-text">{warningOrder}</span>
+            <span className="min-w-0 flex-1 text-body font-bold text-fdc-neon-yellow">{warningOrder}</span>
           </button>
         ))}
       </div>
@@ -1254,7 +1306,6 @@ function ObserverListPanel({
   open,
   cffMissions,
   selectedMission,
-  mapping,
   onSelectMission,
   onClose,
 }) {
@@ -1271,13 +1322,13 @@ function ObserverListPanel({
       <aside className="absolute inset-y-0 left-0 flex w-[min(86vw,360px)] max-w-full flex-col border-r border-fdc-olive bg-fdc-black shadow-2xl shadow-black/80">
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-fdc-border px-3 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
           <div className="min-w-0">
-            <h2 className="text-panel-title font-bold text-fdc-yellow">CFF LIST</h2>
+            <h2 className="text-panel-title font-bold text-fdc-neon-yellow">CFF LIST</h2>
             <div className="mt-1 text-detail text-fdc-muted">{cffMissions.length} CFF</div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex min-h-11 w-11 shrink-0 items-center justify-center border border-fdc-border text-fdc-text active:bg-fdc-olive/30"
+            className="flex min-h-11 w-11 shrink-0 items-center justify-center border border-fdc-border text-fdc-neon-yellow active:bg-fdc-olive/30"
             aria-label="ปิดรายการ"
             title="ปิดรายการ"
           >
@@ -1289,21 +1340,18 @@ function ObserverListPanel({
           <div className="divide-y divide-fdc-border/70">
             {cffMissions.length ? cffMissions.map((mission) => {
               const selected = mission.id === selectedMission?.id;
-              const own = isMissionOwnedByMappedObserver(mission, mapping);
+              const executionRange = observerExecutionRangeLabel(mission);
               return (
                 <button
                   type="button"
                   key={mission.id}
-                  onClick={() => {
-                    onSelectMission(mission);
-                    onClose();
-                  }}
-                  className={`grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-1.5 py-2 text-left touch-manipulation transition-colors active:bg-fdc-olive/25 ${selected ? 'border-b-2 border-fdc-yellow bg-fdc-yellow/5' : 'border-b-2 border-transparent'}`}
+                  onClick={() => onSelectMission(mission)}
+                  className={`grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-1.5 py-2 text-left touch-manipulation transition-colors active:bg-fdc-olive/25 ${selected ? 'border-b-2 border-fdc-neon-yellow bg-fdc-neon-yellow' : 'border-b-2 border-transparent'}`}
                 >
                   <span className="min-w-0">
                     <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-body font-bold text-fdc-yellow">{missionDisplayName(mission)}</span>
-                      {own ? <span className="shrink-0 border border-lime-300/70 px-1.5 py-0.5 text-micro font-bold text-lime-200">OWN</span> : null}
+                      <span className="truncate text-body font-bold text-fdc-neon-yellow">{missionDisplayName(mission)}</span>
+                      {executionRange ? <span className="shrink-0 font-numeric text-label font-bold text-lime-200">{executionRange}</span> : null}
                     </span>
                     <span className="mt-1 block truncate text-detail text-fdc-muted">
                       WO {text(mission.cff?.warningOrder)} | METHOD {text(mission.cff?.locMethod)} | {text(mission.cff?.targetDescription)}
@@ -1319,6 +1367,92 @@ function ObserverListPanel({
         </div>
       </aside>
     </div>
+  );
+}
+
+function ObserverExecutionHistorySheet({
+  mission,
+  histories,
+  loading,
+  error,
+  onRetry,
+  onSelect,
+  onClose,
+}) {
+  if (!mission) return null;
+  const rows = Array.isArray(histories) ? histories : [];
+  return (
+    <ObserverShell
+      title={`ประวัติการยิง · ${missionDisplayName(mission)}`}
+      subtitle={`${getObserverExecutionCount(mission) || rows.length} ชุดการยิง`}
+      onClose={onClose}
+      size="xl"
+      placement="center"
+      fillHeight
+      bodyClassName="min-h-0 overflow-y-auto p-3 sm:p-4"
+      panelStyle={{ width: 'min(92vw, 860px)', maxWidth: '860px', height: 'min(84dvh, 760px)' }}
+    >
+      {loading && !rows.length ? (
+        <div className="flex min-h-32 items-center justify-center text-body font-bold text-fdc-muted" role="status">
+          กำลังโหลดประวัติการยิง...
+        </div>
+      ) : error ? (
+        <div className="flex min-h-32 flex-col items-center justify-center border border-red-400/60 bg-red-950/20 p-4 text-center">
+          <div className="text-body font-bold text-red-200">{error}</div>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-3 min-h-11 border border-red-300/70 px-4 text-button font-bold text-red-100 active:bg-red-950/40"
+          >
+            โหลดอีกครั้ง
+          </button>
+        </div>
+      ) : (
+        <div className="divide-y divide-fdc-border/80 border border-fdc-border">
+          {rows.map((execution) => {
+            const sequenceLabel = observerExecutionSequenceLabel(execution, rows.length) || '#1';
+            return (
+              <button
+                type="button"
+                key={execution.executionKey}
+                onClick={() => onSelect(execution)}
+                className="grid min-h-28 w-full grid-cols-[4rem_minmax(0,1fr)] text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-lime-300 active:bg-fdc-olive/30 sm:grid-cols-[5rem_minmax(0,1fr)_auto]"
+              >
+                <span className="flex items-center justify-center font-numeric text-h3 font-bold text-lime-200">
+                  {sequenceLabel}
+                </span>
+                <span className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-2 px-3 py-3 sm:grid-cols-2 sm:px-4">
+                  <span className="min-w-0">
+                    <span className="block text-micro font-bold text-fdc-muted">ศอย. ควบคุม</span>
+                    <span className="mt-0.5 block truncate text-body font-bold text-fdc-neon-yellow">{observerExecutionStationLabel(execution)}</span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-micro font-bold text-fdc-muted">หน่วยยิง · ที่ตั้งยิง</span>
+                    <span className="mt-0.5 block truncate text-body font-bold text-fdc-neon-yellow">
+                      {observerExecutionUnitLabel(execution)} · {text(execution.firingPoint?.name)}
+                    </span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-micro font-bold text-fdc-muted">FIRE แรก</span>
+                    <DtgText value={execution.firstFiredAt} className="font-numeric text-detail font-bold text-fdc-neon-yellow" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-micro font-bold text-fdc-muted">FIRE ล่าสุด</span>
+                    <DtgText value={execution.lastFiredAt} className="font-numeric text-detail font-bold text-fdc-neon-yellow" />
+                  </span>
+                </span>
+                <span className="col-span-2 flex items-center justify-between gap-3 border-t border-fdc-border px-3 py-2 sm:col-span-1 sm:flex-col sm:justify-center sm:border-l sm:border-t-0 sm:px-4">
+                  <span className="font-numeric text-detail font-bold text-lime-200">{observerExecutionShotLabel(execution)}</span>
+                  <span className={`whitespace-nowrap border px-2 py-1 text-micro font-bold ${execution.legacy ? 'border-fdc-border text-fdc-muted' : getStatusTone(execution.status)}`}>
+                    {getObserverExecutionStatusLabel(execution.status)}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </ObserverShell>
   );
 }
 
@@ -1422,7 +1556,7 @@ function EditCffSheet({ mission, onClose, onSaved, onAccessDenied }) {
           type="button"
           disabled={saving}
           onClick={handleSave}
-          className="min-h-14 w-full bg-fdc-yellow px-4 text-button font-bold text-black transition-opacity disabled:opacity-45 active:bg-fdc-amber"
+          className="min-h-14 w-full bg-fdc-neon-yellow px-4 text-button font-bold text-black transition-opacity disabled:opacity-45 active:bg-fdc-neon-yellow"
         >
           {saving ? 'กำลังบันทึก...' : 'บันทึก CFF'}
         </button>
@@ -1520,6 +1654,7 @@ function SequentialRecordSheet({
   const recordMode = getObserverRecordMode(mission);
   const isFireForEffectWorkflow = recordMode === 'FIRE_FOR_EFFECT';
   const nextActionOptions = getObserverNextActionOptions(recordMode);
+  const executionContextPayload = observerExecutionContextPayload(fireSignal);
   const firedShotNumbers = Array.isArray(fireSignal?.firedShotNumbers) ? fireSignal.firedShotNumbers : [];
   const evidenceMission = useMemo(() => ({
     ...mission,
@@ -1735,6 +1870,7 @@ function SequentialRecordSheet({
     try {
       const observationShot = Number(activeObservationShot);
       await api.put(`/missions/${mission.id}/observer-records/${observationShot + 1}`, {
+        ...executionContextPayload,
         observation: buildObservationPayload(draft, observationShot, observationAxisPolicy),
         correction: null,
         noFire: false,
@@ -1793,9 +1929,8 @@ function SequentialRecordSheet({
     setSaving(true);
     try {
       await api.put(`/missions/${mission.id}/status`, {
+        ...executionContextPayload,
         status: 'END_OF_MISSION',
-        firingPointId: fireSignal?.firingPointId,
-        firingUnitId: fireSignal?.firingUnitId,
       });
       toast.success('บันทึก END OF MISSION แล้ว');
       await onSaved?.();
@@ -1872,6 +2007,7 @@ function SequentialRecordSheet({
         );
         if (!result.valid) throw new Error('เลือกข้อมูล ช.เวลา ให้ครบตามเงื่อนไข');
         await api.put(`/missions/${mission.id}/observations`, {
+          ...executionContextPayload,
           observations: selectedValues.map(({ record, shot }) => ({
             shotNumber: record.shotNumber,
             mode: 'TIME',
@@ -1910,6 +2046,7 @@ function SequentialRecordSheet({
         const range = getRecordEvidenceRangeCorrection(evidenceRangeSign, evidenceRangeAmount);
         const deflection = computeRecordEvidenceDeflection(selectedRecords, evidenceSelectedDeflections, evidenceData.otFactor);
         await api.put(`/missions/${mission.id}/observations`, {
+          ...executionContextPayload,
           observations: selectedRecords.map((record) => ({
             shotNumber: record.shotNumber,
             mode: 'Q',
@@ -1959,6 +2096,7 @@ function SequentialRecordSheet({
     setFormError('');
     try {
       await api.put(`/missions/${mission.id}/observer-records/${correctionShot}`, {
+        ...executionContextPayload,
         observation: null,
         correction: buildCorrectionPayload(correctionDraft, null, DEFAULT_CORRECTION_SEND_MODES, correctionAxisPolicy),
         roundId: null,
@@ -1997,7 +2135,7 @@ function SequentialRecordSheet({
     <>
       <ObserverShell
         title="บันทึกผลการยิง"
-        subtitle={missionDisplayName(mission)}
+        subtitle={observerRecordSubtitle(mission)}
         onClose={requestClose}
         size="lg"
         placement="center"
@@ -2008,7 +2146,7 @@ function SequentialRecordSheet({
           <button
             type="button"
             onClick={onOpenHistory}
-            className="min-h-11 shrink-0 border border-fdc-border px-3 text-button font-bold text-fdc-text transition-colors active:bg-fdc-olive/25"
+            className="min-h-11 shrink-0 border border-fdc-border px-3 text-button font-bold text-fdc-neon-yellow transition-colors active:bg-fdc-olive/25"
           >
             ประวัติ
           </button>
@@ -2084,21 +2222,21 @@ function SequentialRecordSheet({
                   </RecordField>
                 </div>
                 {!repeatFireAction ? (
-                  <div className="bg-fdc-panel/25 px-3 py-2 text-center text-panel-title font-bold text-fdc-yellow">
+                  <div className="bg-fdc-panel/25 px-3 py-2 text-center text-panel-title font-bold text-fdc-neon-yellow">
                     ส่งผลการแก้
                   </div>
                 ) : null}
                 {!repeatFireAction && deflectionNeedsOtFactor ? (
-                  <div className="border-b border-amber-400/50 bg-amber-950/20 px-3 py-2 text-center text-detail font-bold text-amber-100" role="alert">
+                  <div className="border-b border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-2 text-center text-detail font-bold text-fdc-on-neon-yellow" role="alert">
                     คำนวณผลการแก้ทางทิศไม่ได้ เนื่องจากไม่มี ฟตม. กรุณากรอกผลการแก้ทางทิศเอง
                   </div>
                 ) : null}
                 {repeatFireAction ? (
-                  <div className="border-t border-fdc-border/70 bg-black/35 px-3 py-3 text-center text-detail font-bold text-fdc-text" role="status">
+                  <div className="border-t border-fdc-border/70 bg-black/35 px-3 py-3 text-center text-detail font-bold text-fdc-neon-yellow" role="status">
                     ยิงซ้ำใช้หลักฐานยิงเดิม · แก้ไขได้เฉพาะจำนวนนัด · ไม่ส่งผลการแก้เดิมซ้ำ
                   </div>
                 ) : correctionAxisPolicy.isTime ? (
-                  <div className="border-t border-fdc-border/70 bg-fdc-panel/25 px-3 py-2 text-detail font-bold text-fdc-text" role="status">
+                  <div className="border-t border-fdc-border/70 bg-fdc-panel/25 px-3 py-2 text-detail font-bold text-fdc-neon-yellow" role="status">
                     {correctionAxisPolicy.firstTimeTransition
                       ? 'เปลี่ยนเป็น ช.เวลา นัดแรก · ยังส่งผลการแก้ทางทิศและทางระยะได้'
                       : 'ช.เวลา · ส่งผลการแก้เฉพาะ สกต.'}
@@ -2126,7 +2264,7 @@ function SequentialRecordSheet({
               </div>
             ) : (
               <div className="flex min-h-full flex-col items-center justify-center gap-3 px-5 py-10 text-center">
-                <div className="text-h2 font-bold text-fdc-yellow">
+                <div className="text-h2 font-bold text-fdc-neon-yellow">
                   {stage === 'ended' ? 'จบภารกิจแล้ว' : stage === 'action' ? 'การปฏิบัติต่อไป' : 'รอสัญญาณ FIRE'}
                 </div>
                 <div className="max-w-lg text-body text-fdc-muted">
@@ -2137,7 +2275,7 @@ function SequentialRecordSheet({
                       : `เมื่อ Gun ยิงนัดที่ ${fireSignal?.requiredShotNumber || 1} ปุ่มบันทึกผลการยิงจะแจ้งเตือนอีกครั้ง`}
                 </div>
                 {stage === 'action' ? (
-                  <button type="button" onClick={() => setActionOpen(true)} className="min-h-12 border border-fdc-yellow bg-fdc-yellow/10 px-5 text-button font-bold text-fdc-yellow active:bg-fdc-yellow/20">
+                  <button type="button" onClick={() => setActionOpen(true)} className="min-h-12 border border-fdc-neon-yellow bg-fdc-neon-yellow px-5 text-button font-bold text-fdc-on-neon-yellow active:bg-fdc-neon-yellow">
                     การปฏิบัติต่อไป
                   </button>
                 ) : null}
@@ -2154,7 +2292,7 @@ function SequentialRecordSheet({
             </footer>
           ) : stage === 'correction' ? (
             <footer className={`grid shrink-0 gap-2 border-t border-fdc-border bg-fdc-dark/95 p-3 ${actionType === RECORD_EVIDENCE_FIRE_TYPE ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'}`} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-              <button type="button" disabled={saving} onClick={() => { setStage('action'); setActionOpen(true); }} className="min-h-14 border border-fdc-border px-4 text-button font-bold text-fdc-text disabled:opacity-45 active:bg-fdc-olive/25">กลับ</button>
+              <button type="button" disabled={saving} onClick={() => { setStage('action'); setActionOpen(true); }} className="min-h-14 border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow disabled:opacity-45 active:bg-fdc-olive/25">กลับ</button>
               <button type="button" disabled={saving} onClick={() => saveCorrection(false)} className="min-h-14 border border-lime-300/80 bg-lime-300/15 px-4 text-button font-bold text-lime-100 disabled:opacity-45 active:bg-lime-300/25">
                 {saving ? 'กำลังบันทึก...' : actionType === RECORD_EVIDENCE_FIRE_TYPE ? 'บันทึกหลักฐานฯ' : repeatFireAction ? 'บันทึกยิงซ้ำ' : 'บันทึกผลการแก้'}
               </button>
@@ -2185,21 +2323,21 @@ function SequentialRecordSheet({
                   role="radio"
                   aria-checked={actionType === type}
                   onClick={() => chooseAction(type)}
-                  className={`min-h-14 border px-2 text-button font-bold transition-colors ${actionType === type ? 'border-fdc-yellow bg-fdc-yellow/15 text-fdc-yellow' : 'border-fdc-border text-fdc-text active:bg-fdc-olive/25'}`}
+                  className={`min-h-14 border px-2 text-button font-bold transition-colors ${actionType === type ? 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow' : 'border-fdc-border text-fdc-on-neon-yellow active:bg-fdc-olive/25'}`}
                 >
                   {type}
                 </button>
               ))}
             </div>
             {!isFireForEffectWorkflow ? (
-              <button type="button" onClick={openRecordEvidence} className="min-h-14 w-full border border-fdc-border bg-black/70 px-4 text-button font-bold text-fdc-text transition-colors active:bg-black/90">
+              <button type="button" onClick={openRecordEvidence} className="min-h-14 w-full border border-fdc-border bg-black/70 px-4 text-button font-bold text-fdc-neon-yellow transition-colors active:bg-black/90">
                 บันทึกหลักฐานฯ
               </button>
             ) : null}
             {formError ? <div className="border border-red-400/50 bg-red-950/20 px-3 py-2 text-detail font-bold text-red-200" role="alert">{formError}</div> : null}
           </div>
           <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-fdc-border bg-fdc-dark/95 p-4" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-            <button type="button" disabled={saving} onClick={() => setActionOpen(false)} className="min-h-12 border border-fdc-border px-4 text-button font-bold text-fdc-text disabled:opacity-45 active:bg-fdc-olive/25">ยกเลิก</button>
+            <button type="button" disabled={saving} onClick={() => setActionOpen(false)} className="min-h-12 border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow disabled:opacity-45 active:bg-fdc-olive/25">ยกเลิก</button>
             <button type="button" disabled={saving || !actionType} onClick={proceedFromAction} className={`min-h-12 border px-4 text-button font-bold disabled:opacity-40 ${actionType === 'จบภารกิจ' ? 'border-red-400/80 bg-red-950/30 text-red-200' : 'border-lime-300/80 bg-lime-300/15 text-lime-100'}`}>
               {saving ? 'กำลังบันทึก...' : actionType === 'จบภารกิจ' ? 'ยืนยัน จภ.' : 'ถัดไป · ผลการแก้'}
             </button>
@@ -2288,6 +2426,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
   const firedShotNumbers = Array.isArray(fireSignal?.firedShotNumbers)
     ? fireSignal.firedShotNumbers
     : [];
+  const executionContextPayload = observerExecutionContextPayload(fireSignal);
   const displayRoundEntries = useMemo(() => {
     const actualEntries = buildObserverFiredShotEntries(roundEntries, firedShotNumbers, {
       includePendingCorrection: mission?.status !== 'END_OF_MISSION',
@@ -2612,6 +2751,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
         throw new Error('เลือกข้อมูล ช.เวลา ให้ครบตามเงื่อนไข');
       }
       await api.put(`/missions/${mission.id}/observations`, {
+        ...executionContextPayload,
         observations: selectedValues.map(({ record, shot }) => ({
           shotNumber: record.shotNumber,
           mode: 'TIME',
@@ -2653,6 +2793,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
         evidenceData.otFactor,
       );
       await api.put(`/missions/${mission.id}/observations`, {
+        ...executionContextPayload,
         observations: selectedRecords.map((record) => ({
           shotNumber: record.shotNumber,
           mode: 'Q',
@@ -2706,6 +2847,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
       const { data } = await api.put(
         `/missions/${mission.id}/observer-records/${selectedCorrectionShotNumber}`,
         {
+          ...executionContextPayload,
           observation: canEditObservation
             ? buildObservationPayload(draft, observedShotNumber)
             : null,
@@ -2770,6 +2912,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
           roundLabel: correctionRoundLabel,
         };
         await api.put(`/missions/${mission.id}/observer-records/${selectedCorrectionShotNumber}`, {
+          ...executionContextPayload,
           observation: canEditObservation
             ? buildObservationPayload(draft, observedShotNumber)
             : null,
@@ -2780,7 +2923,10 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
         });
         toast.success('บันทึกหลักฐานกะกำหนดและ END OF MISSION แล้ว');
       } else {
-        await api.put(`/missions/${mission.id}/status`, { status: 'END_OF_MISSION' });
+        await api.put(`/missions/${mission.id}/status`, {
+          ...executionContextPayload,
+          status: 'END_OF_MISSION',
+        });
         toast.success('บันทึก END OF MISSION แล้ว');
       }
       await onSaved?.();
@@ -2815,7 +2961,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
     <>
       <ObserverShell
         title={historyOnly ? 'ประวัติผลการยิง' : 'บันทึกผลการยิง'}
-        subtitle={missionDisplayName(mission)}
+        subtitle={observerRecordSubtitle(mission)}
         onClose={onClose}
         size="xl"
         fillHeight
@@ -2825,7 +2971,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
         <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 overflow-hidden md:grid-cols-[minmax(19rem,0.8fr)_minmax(0,1.35fr)]">
           <section className={`${inputOpen ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 flex-col border-fdc-border md:border-r`} aria-label="รายการ Record">
             <div className="flex min-h-11 shrink-0 items-center justify-between border-b border-fdc-border px-3 py-2">
-              <div className="text-panel-title font-bold text-fdc-yellow">Record</div>
+              <div className="text-panel-title font-bold text-fdc-neon-yellow">Record</div>
               <div className="text-detail font-bold text-fdc-muted">{countedDisplayRoundEntries.length} นัด</div>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -2862,16 +3008,16 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                           type="button"
                           onClick={() => startEdit(entry, Number(entry.correctionShot), 'view')}
                           aria-pressed={active}
-                          className={`grid ${OBSERVER_RECORD_LIST_COLUMNS} min-h-16 w-full cursor-pointer border-b border-fdc-border/60 text-left touch-manipulation transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fdc-yellow ${active ? 'bg-fdc-yellow/10' : isNoFire ? 'bg-fdc-amber/10' : index % 2 === 0 ? 'bg-fdc-olive/10' : 'bg-transparent'} active:bg-fdc-olive/25`}
+                          className={`grid ${OBSERVER_RECORD_LIST_COLUMNS} min-h-16 w-full cursor-pointer border-b border-fdc-border/60 text-left touch-manipulation transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fdc-neon-yellow ${active ? 'bg-fdc-neon-yellow' : isNoFire ? 'bg-fdc-neon-yellow' : index % 2 === 0 ? 'bg-fdc-olive/10' : 'bg-transparent'} active:bg-fdc-olive/25`}
                           aria-label={`เลือกนัดที่ ${entry.correctionShot}`}
                         >
                           <ObserverRecordSummaryCell label="นัด" value={isNoFire ? `${entry.label} · ไม่ยิง` : entry.label} tone="round" numeric />
                           <div className="flex min-w-0 flex-col justify-center gap-1 px-2 py-2 sm:px-3">
-                            <span className="text-label font-bold text-fdc-text">
+                            <span className="text-label font-bold text-fdc-neon-yellow">
                               {round ? getRoundAmmoLabel(round) : 'ยิงแล้ว'} · {isNoFire ? '⓪' : formatCircledNumber(entry.displayCount)}
                             </span>
                             {round?.corrections?.postFireAmendment ? (
-                              <span className="text-label font-bold text-fdc-amber">แก้ไขหลัง FIRE</span>
+                              <span className="text-label font-bold text-fdc-neon-yellow">แก้ไขหลัง FIRE</span>
                             ) : null}
                             <span className="font-numeric text-detail text-fdc-muted">{round ? correctionSummary : 'ไม่มีผลการแก้'}</span>
                           </div>
@@ -2906,7 +3052,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                           ].map(([label, observedValue, correctionValue], index) => (
                             <div key={label} className={`flex min-h-11 items-center justify-between gap-2 px-3 py-2 ${index ? 'border-t border-red-400/20 min-[420px]:border-l min-[420px]:border-t-0' : ''}`}>
                               <span className="text-label font-bold text-fdc-muted">{label}</span>
-                              <span className="min-w-0 text-right font-numeric text-detail font-bold text-fdc-text">
+                              <span className="min-w-0 text-right font-numeric text-detail font-bold text-fdc-neon-yellow">
                                 ตรวจ {observedValue} · แก้ {correctionValue}
                               </span>
                             </div>
@@ -2933,7 +3079,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex min-h-14 w-full items-center justify-center border border-fdc-border px-4 text-button font-bold text-fdc-text transition-colors active:bg-fdc-olive/25 sm:col-span-2 md:col-span-1 xl:col-span-2"
+                  className="flex min-h-14 w-full items-center justify-center border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow transition-colors active:bg-fdc-olive/25 sm:col-span-2 md:col-span-1 xl:col-span-2"
                 >
                   กลับงานปัจจุบัน
                 </button>
@@ -2953,7 +3099,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                 disabled={saving || readOnly || mission?.status === 'END_OF_MISSION'}
                 onClick={handleEom}
                 aria-label="จบภารกิจ"
-                className="min-h-14 border border-fdc-yellow bg-fdc-yellow/10 px-4 text-button font-bold text-fdc-yellow transition-opacity disabled:opacity-40 active:bg-fdc-yellow/20"
+                className="min-h-14 border border-fdc-neon-yellow bg-fdc-neon-yellow px-4 text-button font-bold text-fdc-on-neon-yellow transition-opacity disabled:opacity-40 active:bg-fdc-neon-yellow"
               >
                 {mission?.status === 'END_OF_MISSION' ? 'จภ. แล้ว' : 'จภ.'}
               </button>
@@ -2967,10 +3113,10 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
               <>
                 <div className="flex min-h-12 shrink-0 items-center justify-between gap-3 border-b border-fdc-border px-3 py-2">
                   <div className="min-w-0">
-                    <div className="text-panel-title font-bold text-fdc-yellow">รายละเอียด</div>
-                    <div className="font-numeric text-detail text-fdc-text">ผลการยิง · นัดที่ {selectedCorrectionShotNumber}</div>
+                    <div className="text-panel-title font-bold text-fdc-neon-yellow">รายละเอียด</div>
+                    <div className="font-numeric text-detail text-fdc-neon-yellow">ผลการยิง · นัดที่ {selectedCorrectionShotNumber}</div>
                     {editingRound?.corrections?.postFireAmendment ? (
-                      <div className="text-label font-bold text-fdc-amber">แก้ไขหลัง FIRE · หลักฐาน Gun เดิม</div>
+                      <div className="text-label font-bold text-fdc-neon-yellow">แก้ไขหลัง FIRE · หลักฐาน Gun เดิม</div>
                     ) : null}
                   </div>
                   <button
@@ -2979,7 +3125,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                       setEvidenceOpen(false);
                       setInputOpen(false);
                     }}
-                    className="min-h-11 shrink-0 border border-fdc-border px-3 text-button font-bold text-fdc-text transition-colors active:bg-fdc-olive/25 md:hidden"
+                    className="min-h-11 shrink-0 border border-fdc-border px-3 text-button font-bold text-fdc-neon-yellow transition-colors active:bg-fdc-olive/25 md:hidden"
                     aria-label="กลับไปยังรายการ Record"
                   >
                     กลับ Record
@@ -3023,7 +3169,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                     aria-checked={noFireArmed}
                     aria-label={`สถานะการยิง ${noFireArmed ? 'ไม่ยิง' : 'ยิง'}`}
                     onClick={toggleNoFire}
-                    className="min-h-12 min-w-0 cursor-pointer border border-fdc-border bg-fdc-olive/10 px-2 text-button font-bold text-fdc-text transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-yellow active:bg-fdc-olive/25"
+                    className="min-h-12 min-w-0 cursor-pointer border border-fdc-border bg-fdc-olive/10 px-2 text-button font-bold text-fdc-neon-yellow transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-neon-yellow active:bg-fdc-olive/25"
                   >
                     <span className="block truncate">{noFireArmed ? 'ไม่ยิง' : 'ยิง'}</span>
                   </button>
@@ -3056,18 +3202,18 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                       {observerOtFactor ? `ฟตม. ${observerOtFactor}` : 'ฟตม. —'}
                     </div>
                     <div
-                      className="flex min-h-12 min-w-0 flex-col items-center justify-center border-l border-fdc-border px-2 py-2 text-center font-bold text-fdc-yellow"
+                      className="flex min-h-12 min-w-0 flex-col items-center justify-center border-l border-fdc-border px-2 py-2 text-center font-bold text-fdc-neon-yellow"
                       aria-label={`ผลการตรวจ นัดที่ ${observedShotNumber}`}
                     >
                       <span className="text-panel-title">ผลการตรวจ</span>
-                      <span className="font-numeric text-label text-fdc-text">นัดที่ {observedShotNumber}</span>
+                      <span className="font-numeric text-label text-fdc-neon-yellow">นัดที่ {observedShotNumber}</span>
                     </div>
                     <div
-                      className="flex min-h-12 min-w-0 flex-col items-center justify-center border-l border-fdc-border px-2 py-2 text-center font-bold text-fdc-yellow"
+                      className="flex min-h-12 min-w-0 flex-col items-center justify-center border-l border-fdc-border px-2 py-2 text-center font-bold text-fdc-neon-yellow"
                       aria-label={`ผลการแก้ นัดที่ ${selectedCorrectionShotNumber}`}
                     >
                       <span className="text-panel-title">ผลการแก้</span>
-                      <span className="font-numeric text-label text-fdc-text">นัดที่ {selectedCorrectionShotNumber}</span>
+                      <span className="font-numeric text-label text-fdc-neon-yellow">นัดที่ {selectedCorrectionShotNumber}</span>
                     </div>
                   </div>
                   <ObservationCorrectionPairRow
@@ -3173,7 +3319,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                       disabled={saving || readOnly}
                       onClick={beginRecordEdit}
                       aria-label="แก้ไข Record"
-                      className="flex min-h-14 w-full items-center justify-center border border-fdc-yellow/75 bg-fdc-yellow/10 px-4 py-2 text-center text-button font-bold text-fdc-yellow transition-colors disabled:cursor-not-allowed disabled:opacity-45 active:bg-fdc-yellow/20"
+                      className="flex min-h-14 w-full items-center justify-center border border-fdc-neon-yellow bg-fdc-neon-yellow px-4 py-2 text-center text-button font-bold text-fdc-on-neon-yellow transition-colors disabled:cursor-not-allowed disabled:opacity-45 active:bg-fdc-neon-yellow"
                     >
                       แก้ไข
                     </button>
@@ -3193,7 +3339,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                         disabled={saving}
                         onClick={cancelRecordEdit}
                         aria-label="ยกเลิกการแก้ไข Record"
-                        className="flex min-h-14 items-center justify-center border border-fdc-border bg-transparent px-4 py-2 text-center text-button font-bold text-fdc-text transition-colors disabled:cursor-not-allowed disabled:opacity-45 active:bg-fdc-olive/20"
+                        className="flex min-h-14 items-center justify-center border border-fdc-border bg-transparent px-4 py-2 text-center text-button font-bold text-fdc-neon-yellow transition-colors disabled:cursor-not-allowed disabled:opacity-45 active:bg-fdc-olive/20"
                       >
                         ยกเลิก
                       </button>
@@ -3204,7 +3350,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
                       disabled={saving || !canSaveRound}
                       onClick={handleSaveRound}
                       aria-label={saving ? 'กำลังบันทึกผลการแก้' : 'บันทึกผลการแก้'}
-                      className={`flex min-h-14 w-full items-center justify-center px-4 py-2 text-center font-bold transition-colors disabled:cursor-not-allowed ${canSaveRound ? 'border border-lime-300/80 bg-lime-300/15 text-lime-100 active:bg-lime-300/25' : 'border border-fdc-amber/65 bg-fdc-amber/10 text-fdc-amber disabled:opacity-70'}`}
+                      className={`flex min-h-14 w-full items-center justify-center px-4 py-2 text-center font-bold transition-colors disabled:cursor-not-allowed ${canSaveRound ? 'border border-lime-300/80 bg-lime-300/15 text-lime-100 active:bg-lime-300/25' : 'border border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow disabled:opacity-70'}`}
                     >
                       <span className="text-button">
                         {saving ? 'กำลังบันทึก...' : 'บันทึกผลการแก้'}
@@ -3215,7 +3361,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
               </>
             ) : (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-                <div className="text-panel-title font-bold text-fdc-yellow">รายละเอียด</div>
+                <div className="text-panel-title font-bold text-fdc-neon-yellow">รายละเอียด</div>
                 <div className="max-w-md text-body text-fdc-muted">
                   เลือก Record ทางซ้ายเพื่อดูหรือบันทึกผลการยิงของนัดนั้น
                 </div>
@@ -3235,7 +3381,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
     >
       {eomFlowStep === 'choice' ? (
         <div className="space-y-3 p-4">
-          <div className="text-body text-fdc-text">
+          <div className="text-body text-fdc-neon-yellow">
             ภารกิจปรับการยิงนี้ต้องการจบภารกิจแบบใด
           </div>
           <button
@@ -3245,9 +3391,9 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
               setEomChoice('eom-only');
               setEomFlowStep('confirm');
             }}
-            className="flex min-h-14 w-full flex-col justify-center border border-fdc-border bg-fdc-panel/25 px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-yellow active:bg-fdc-olive/20"
+            className="flex min-h-14 w-full flex-col justify-center border border-fdc-border bg-fdc-panel/25 px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-neon-yellow active:bg-fdc-olive/20"
           >
-            <span className="text-button font-bold text-fdc-text">จภ. อย่างเดียว</span>
+            <span className="text-button font-bold text-fdc-neon-yellow">จภ. อย่างเดียว</span>
             <span className="text-detail text-fdc-muted">จบภารกิจทันทีโดยไม่บันทึกหลักฐานกะกำหนดเพิ่ม</span>
           </button>
           <button
@@ -3257,15 +3403,15 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
               setEomEvidenceCalculated(false);
               setEomFlowStep('record-evidence');
             }}
-            className="flex min-h-14 w-full flex-col justify-center border border-fdc-olive bg-fdc-olive/10 px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-yellow active:bg-fdc-olive/25"
+            className="flex min-h-14 w-full flex-col justify-center border border-fdc-olive bg-fdc-olive/10 px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-neon-yellow active:bg-fdc-olive/25"
           >
-            <span className="text-button font-bold text-fdc-yellow">บันทึกหลักฐานกะกำหนดและ จภ.</span>
+            <span className="text-button font-bold text-fdc-neon-yellow">บันทึกหลักฐานกะกำหนดและ จภ.</span>
             <span className="text-detail text-fdc-muted">คำนวณหลักฐานจากนัดที่ยิงแล้วก่อนยืนยันจบภารกิจ</span>
           </button>
           <button
             type="button"
             onClick={closeEomFlow}
-            className="min-h-12 w-full border border-fdc-border px-4 text-button font-bold text-fdc-text transition-colors active:bg-fdc-olive/20"
+            className="min-h-12 w-full border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow transition-colors active:bg-fdc-olive/20"
           >
             ยกเลิก
           </button>
@@ -3273,7 +3419,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
       ) : eomFlowStep === 'record-evidence' ? (
         <div className="space-y-4 p-4">
           <div className="border border-fdc-border bg-fdc-panel/20 p-3">
-            <div className="text-button font-bold text-fdc-yellow">บันทึกหลักฐานกะกำหนดและ จภ.</div>
+            <div className="text-button font-bold text-fdc-neon-yellow">บันทึกหลักฐานกะกำหนดและ จภ.</div>
             <div className="mt-1 text-detail text-fdc-muted">
               เลือกนัดและคำนวณหลักฐานให้เสร็จก่อนเข้าสู่ขั้นยืนยัน
             </div>
@@ -3291,7 +3437,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
               คำนวณหลักฐานกะกำหนดแล้ว พร้อมไปขั้นยืนยัน
             </div>
           ) : !firedShotNumbers.length ? (
-            <div className="border border-fdc-amber/50 bg-fdc-amber/10 px-3 py-2 text-detail font-bold text-fdc-amber" role="status">
+            <div className="border border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-2 text-detail font-bold text-fdc-on-neon-yellow" role="status">
               ยังไม่มีนัดที่ยืนยัน FIRE สำหรับคำนวณหลักฐานกะกำหนด
             </div>
           ) : null}
@@ -3299,7 +3445,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
             <button
               type="button"
               onClick={() => setEomFlowStep('choice')}
-              className="min-h-12 border border-fdc-border px-4 text-button font-bold text-fdc-text transition-colors active:bg-fdc-olive/20"
+              className="min-h-12 border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow transition-colors active:bg-fdc-olive/20"
             >
               กลับ
             </button>
@@ -3307,7 +3453,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
               type="button"
               disabled={!eomEvidenceCalculated}
               onClick={() => setEomFlowStep('confirm')}
-              className="min-h-12 border border-fdc-yellow bg-fdc-yellow/10 px-4 text-button font-bold text-fdc-yellow transition-colors disabled:cursor-not-allowed disabled:opacity-40 active:bg-fdc-yellow/20"
+              className="min-h-12 border border-fdc-neon-yellow bg-fdc-neon-yellow px-4 text-button font-bold text-fdc-on-neon-yellow transition-colors disabled:cursor-not-allowed disabled:opacity-40 active:bg-fdc-neon-yellow"
             >
               ไปยืนยัน
             </button>
@@ -3315,9 +3461,9 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
         </div>
       ) : (
         <div className="space-y-4 p-4">
-          <div className="border border-fdc-amber/55 bg-fdc-amber/10 p-3">
-            <div className="text-button font-bold text-fdc-amber">ยืนยันการจบภารกิจ</div>
-            <div className="mt-1 text-body text-fdc-text">
+          <div className="border border-fdc-neon-yellow bg-fdc-neon-yellow p-3">
+            <div className="text-button font-bold text-fdc-neon-yellow">ยืนยันการจบภารกิจ</div>
+            <div className="mt-1 text-body text-fdc-neon-yellow">
               {eomChoice === 'record-evidence'
                 ? 'ระบบจะบันทึกหลักฐานกะกำหนดที่คำนวณไว้ และจบภารกิจนี้'
                 : 'ระบบจะจบภารกิจนี้โดยไม่บันทึกหลักฐานกะกำหนดเพิ่ม'}
@@ -3331,7 +3477,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
               type="button"
               disabled={saving}
               onClick={() => setEomFlowStep(eomChoice === 'record-evidence' ? 'record-evidence' : 'choice')}
-              className="min-h-12 border border-fdc-border px-4 text-button font-bold text-fdc-text transition-colors disabled:cursor-not-allowed disabled:opacity-40 active:bg-fdc-olive/20"
+              className="min-h-12 border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow transition-colors disabled:cursor-not-allowed disabled:opacity-40 active:bg-fdc-olive/20"
             >
               กลับ
             </button>
@@ -3411,6 +3557,12 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [acknowledgedFirePrompts, setAcknowledgedFirePrompts] = useState(() => new Set());
+  const [selectedExecution, setSelectedExecution] = useState(null);
+  const [executionPickerMission, setExecutionPickerMission] = useState(null);
+  const [executionPickerHistories, setExecutionPickerHistories] = useState([]);
+  const [executionPickerLoading, setExecutionPickerLoading] = useState(false);
+  const [executionPickerError, setExecutionPickerError] = useState('');
+  const executionPickerRequestRef = useRef(0);
 
   const observer = mapping?.observer || {};
   const observerCoordinatesMissing = !observerHasUsableCoordinates(observer);
@@ -3422,17 +3574,32 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
     [missions, mapping],
   );
 
-  const selectedMission = useMemo(
+  const selectedMissionSource = useMemo(
     () => cffMissions.find((mission) => mission.id === selectedMissionId) || (!selectedMissionId ? cffMissions[0] : null) || null,
     [cffMissions, selectedMissionId],
   );
+  const selectedMission = useMemo(() => {
+    if (!selectedMissionSource) return null;
+    const executionCount = getObserverExecutionCount(selectedMissionSource);
+    if (selectedExecution?.missionId === selectedMissionSource.id) {
+      return buildObserverExecutionMission(selectedMissionSource, selectedExecution, executionCount);
+    }
+    const currentSummary = (selectedMissionSource.executionSummaries || []).find((execution) => execution?.isCurrent);
+    if (!currentSummary || executionCount <= 1) return selectedMissionSource;
+    return {
+      ...selectedMissionSource,
+      observerExecution: currentSummary,
+      observerExecutionCount: executionCount,
+    };
+  }, [selectedMissionSource, selectedExecution]);
   const selectedOwnMission = isMissionOwnedByMappedObserver(selectedMission, mapping);
   const selectedRecordMode = getObserverRecordMode(selectedMission);
-  const selectedMissionEnded = String(selectedMission?.status || '').trim().toUpperCase() === 'END_OF_MISSION';
+  const selectedMissionEnded = String(selectedMission?.observerExecution?.status || selectedMission?.status || '').trim().toUpperCase() === 'END_OF_MISSION';
   const canOpenRecordSelectedMission = Boolean(selectedOwnMission && selectedRecordMode);
   const selectedFireSignal = selectedMission?.fireSignal || null;
   const canCreateRecordSelectedMission = Boolean(
     canOpenRecordSelectedMission
+    && !selectedMission?.observerExecution?.readOnly
     && (selectedFireSignal?.canSubmitObservation || selectedFireSignal?.canSubmitCorrection),
   );
   const selectedFireButtonStatus = getObserverFireButtonStatus(selectedFireSignal);
@@ -3445,6 +3612,14 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
   const selectedLocationGrid = selectedMission ? getLocationGrid(selectedMission) : { line3: [], line31: [] };
   const selectedFrom = selectedMission?.cff?.observer?.callSign || selectedMission?.cff?.observer?.name;
   const selectedTo = selectedMission?.cff?.destination?.callSign || selectedMission?.cff?.destination?.unitName;
+  const selectedExecutionLabel = observerExecutionSequenceLabel(
+    selectedMission?.observerExecution,
+    selectedMission?.observerExecutionCount || selectedMission?.executionCount,
+  );
+  const selectedObserverMessages = useMemo(
+    () => selectObserverMessages(selectedMission || {}),
+    [selectedMission],
+  );
 
   useEffect(() => {
     if (observerCoordinatesMissing) {
@@ -3458,10 +3633,12 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
   useEffect(() => {
     if (selectedMissionId && !cffMissions.some((mission) => mission.id === selectedMissionId)) {
       setSheet((current) => ['edit', 'record', 'cff', 'warning'].includes(current) ? '' : current);
+      setSelectedExecution(null);
       setActiveMissionId?.(null);
     }
     if (!cffMissions.length) {
       setSelectedMissionId('');
+      setSelectedExecution(null);
       return;
     }
     if (!cffMissions.some((mission) => mission.id === selectedMissionId)) {
@@ -3478,15 +3655,103 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
     }
   }, [loadScenario, onRefreshMapping]);
 
-  function selectMission(mission) {
+  function selectMission(mission, execution = null) {
     if (!isMissionOwnedByMappedObserver(mission, mapping)) return;
     setSelectedMissionId(mission.id);
+    setSelectedExecution(execution ? {
+      ...execution,
+      missionId: mission.id,
+      executionCount: getObserverExecutionCount(mission),
+    } : null);
     setActiveMissionId?.(mission.id);
   }
 
+  async function loadExecutionPicker(mission) {
+    if (!mission?.id) return;
+    const requestId = executionPickerRequestRef.current + 1;
+    executionPickerRequestRef.current = requestId;
+    setExecutionPickerMission(mission);
+    setExecutionPickerHistories([]);
+    setExecutionPickerError('');
+    setExecutionPickerLoading(true);
+    try {
+      const { data } = await api.get(`/missions/${mission.id}`, {
+        params: { includeExecutions: 'true' },
+      });
+      if (executionPickerRequestRef.current !== requestId) return;
+      const histories = Array.isArray(data?.executionHistories) ? data.executionHistories : [];
+      setExecutionPickerMission(data || mission);
+      setExecutionPickerHistories(histories);
+      if (!histories.length) setExecutionPickerError('ไม่พบประวัติการยิงของเป้าหมายนี้');
+    } catch (error) {
+      if (executionPickerRequestRef.current !== requestId) return;
+      if (isObserverAccessError(error)) {
+        handleMissionAccessDenied();
+        setExecutionPickerMission(null);
+      } else {
+        setExecutionPickerError(error.response?.data?.error || 'โหลดประวัติการยิงไม่ได้');
+      }
+    } finally {
+      if (executionPickerRequestRef.current === requestId) setExecutionPickerLoading(false);
+    }
+  }
+
+  function handleMissionListSelect(mission) {
+    if (!isMissionOwnedByMappedObserver(mission, mapping)) return;
+    if (hasMultipleObserverExecutions(mission)) {
+      setSidebarOpen(false);
+      loadExecutionPicker(mission);
+      return;
+    }
+    selectMission(mission);
+    setSidebarOpen(false);
+  }
+
+  function closeExecutionPicker() {
+    executionPickerRequestRef.current += 1;
+    setExecutionPickerMission(null);
+    setExecutionPickerHistories([]);
+    setExecutionPickerError('');
+    setSidebarOpen(true);
+  }
+
+  function selectExecutionHistory(execution) {
+    const mission = executionPickerMission;
+    if (!mission || !execution) return;
+    selectMission(mission, {
+      ...execution,
+      executionCount: executionPickerHistories.length || getObserverExecutionCount(mission),
+    });
+    executionPickerRequestRef.current += 1;
+    setExecutionPickerMission(null);
+    setExecutionPickerHistories([]);
+    setExecutionPickerError('');
+    setSheet('record');
+  }
+
+  async function handleRecordSaved() {
+    await loadScenario?.();
+    if (!selectedExecution?.missionId || !selectedExecution?.executionKey) return;
+    try {
+      const { data } = await api.get(`/missions/${selectedExecution.missionId}`, {
+        params: { includeExecutions: 'true' },
+      });
+      const histories = Array.isArray(data?.executionHistories) ? data.executionHistories : [];
+      const refreshed = findObserverExecution(histories, selectedExecution.executionKey);
+      if (refreshed) {
+        setSelectedExecution({ ...refreshed, missionId: data.id, executionCount: histories.length });
+      }
+    } catch (error) {
+      if (isObserverAccessError(error)) handleMissionAccessDenied();
+    }
+  }
+
   function handleMissionAccessDenied() {
+    executionPickerRequestRef.current += 1;
     setSheet('');
     setSelectedMissionId('');
+    setSelectedExecution(null);
+    setExecutionPickerMission(null);
     setActiveMissionId?.(null);
     loadScenario?.().catch(() => {});
     onRefreshMapping?.().catch(() => {});
@@ -3510,7 +3775,7 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
   ].filter((value) => value != null && String(value).trim() !== '').join(' ') || 'OBSERVER';
 
   return (
-    <main className="min-h-dvh overflow-x-hidden bg-fdc-black pb-[calc(11rem+env(safe-area-inset-bottom))] text-fdc-text">
+    <main className="min-h-dvh overflow-x-hidden bg-fdc-black pb-[calc(11rem+env(safe-area-inset-bottom))] text-fdc-neon-yellow">
       <ObserverFireAlertOverlay socket={socket} />
       <Modal
         open={coordinateGateView === 'warning'}
@@ -3521,11 +3786,11 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
         panelClassName="max-w-md"
         bodyClassName="p-4 sm:p-5"
       >
-        <div className="flex min-w-0 flex-col items-center border border-fdc-yellow/45 bg-fdc-yellow/5 px-4 py-6 text-center sm:px-6">
-          <span className="flex h-14 w-14 items-center justify-center border border-fdc-yellow/70 text-fdc-yellow" aria-hidden="true">
+        <div className="flex min-w-0 flex-col items-center border border-fdc-neon-yellow bg-fdc-neon-yellow px-4 py-6 text-center sm:px-6">
+          <span className="flex h-14 w-14 items-center justify-center border border-fdc-neon-yellow text-fdc-neon-yellow" aria-hidden="true">
             <MapPin className="h-7 w-7" strokeWidth={2} />
           </span>
-          <div className="mt-4 text-h3 font-bold text-fdc-text">
+          <div className="mt-4 text-h3 font-bold text-fdc-neon-yellow">
             กรุณาใส่พิกัดที่อยู่ของตนเอง
           </div>
           <div className="mt-2 max-w-sm text-body text-fdc-muted">
@@ -3553,7 +3818,7 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="flex min-h-11 w-11 shrink-0 items-center justify-center border border-fdc-border text-fdc-text active:bg-fdc-olive/30"
+            className="flex min-h-11 w-11 shrink-0 items-center justify-center border border-fdc-border text-fdc-neon-yellow active:bg-fdc-olive/30"
             aria-label="เปิด CFF list"
             title="เปิด CFF list"
           >
@@ -3567,14 +3832,14 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
             title="แก้ไขข้อมูลและพิกัดผู้ตรวจการณ์"
           >
             <div className="flex min-w-0 items-center gap-2">
-              <div className="truncate text-label font-bold text-fdc-yellow">{headerTitle}</div>
+              <div className="truncate text-label font-bold text-fdc-neon-yellow">{headerTitle}</div>
               <Pencil className="h-4 w-4 shrink-0 text-fdc-muted" aria-hidden="true" />
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-detail">
               <span className="font-bold text-lime-200">ต.</span>
-              <span className="font-numeric text-fdc-text">{formatGrid(observer.easting, observer.northing)}</span>
+              <span className="font-numeric text-fdc-neon-yellow">{formatGrid(observer.easting, observer.northing)}</span>
               <span className="text-fdc-muted">ความสูง</span>
-              <span className="font-numeric text-fdc-text">{text(observer.altitude)}</span>
+              <span className="font-numeric text-fdc-neon-yellow">{text(observer.altitude)}</span>
             </div>
           </button>
           <div className="flex shrink-0 items-center gap-2">
@@ -3607,7 +3872,18 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
                   label="Target Number"
                   value={getMissionTargetNumber(selectedMission)}
                   mono
-                  accessory={<span className={`shrink-0 border px-2 py-1 text-micro font-bold ${getStatusTone(selectedMission.status)}`}>{getStatusLabel(selectedMission.status)}</span>}
+                  accessory={(
+                    <span className="flex shrink-0 items-center gap-2">
+                      {selectedExecutionLabel ? (
+                        <span className="px-1 font-numeric text-label font-bold text-lime-200">
+                          {selectedExecutionLabel}
+                        </span>
+                      ) : null}
+                      <span className={`border px-2 py-1 text-micro font-bold ${getStatusTone(selectedMission.status)}`}>
+                        {getStatusLabel(selectedMission.status)}
+                      </span>
+                    </span>
+                  )}
                 />
               </SummaryGridLine>
               <SummaryGridLine columns={2}>
@@ -3649,6 +3925,14 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
               <SummaryGridLine>
                 <SummaryGridCell label="Fuze" value={formatFuzeLabel(selectedMission.cff?.fuze)} />
               </SummaryGridLine>
+              {selectedObserverMessages.length ? (
+                <div className="observer-message-inline" aria-label="ข่าวถึงผู้ตรวจการณ์" role="status">
+                  <div className="observer-message-inline-title">ข่าวถึงผู้ตรวจการณ์</div>
+                  <div className="observer-message-inline-value">
+                    {formatObserverMessageSummary(selectedObserverMessages[0])}
+                  </div>
+                </div>
+              ) : null}
               {selectedMissionEnded ? (
                 <SummaryGridLine className="pt-3">
                   <span
@@ -3674,7 +3958,7 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
                       setSheet('record');
                     }}
                     aria-label={`บันทึกผลการยิง — ${selectedFireButtonStatus.summaryLabel}`}
-                    className={`mx-auto flex min-h-14 w-full max-w-sm flex-col items-center justify-center border px-4 py-2 text-center font-bold transition-colors ${fireRecordNeedsAttention ? 'observer-fire-record-attention' : ''} ${canCreateRecordSelectedMission ? 'border-lime-300/80 bg-lime-300/15 text-lime-100 active:bg-lime-300/25' : 'border-fdc-amber/65 bg-fdc-amber/10 text-fdc-amber active:bg-fdc-amber/20'}`}
+                    className={`mx-auto flex min-h-14 w-full max-w-sm flex-col items-center justify-center border px-4 py-2 text-center font-bold transition-colors ${fireRecordNeedsAttention ? 'observer-fire-record-attention' : ''} ${canCreateRecordSelectedMission ? 'border-lime-300/80 bg-lime-300/15 text-lime-100 active:bg-lime-300/25' : 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow active:bg-fdc-neon-yellow'}`}
                   >
                     <span className="text-button">บันทึกผลการยิง</span>
                     <span className="mt-0.5 text-detail font-bold" role="status" aria-live="polite">
@@ -3712,10 +3996,21 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
         open={sidebarOpen}
         cffMissions={cffMissions}
         selectedMission={selectedMission}
-        mapping={mapping}
-        onSelectMission={selectMission}
+        onSelectMission={handleMissionListSelect}
         onClose={() => setSidebarOpen(false)}
       />
+
+      {executionPickerMission ? (
+        <ObserverExecutionHistorySheet
+          mission={executionPickerMission}
+          histories={executionPickerHistories}
+          loading={executionPickerLoading}
+          error={executionPickerError}
+          onRetry={() => loadExecutionPicker(executionPickerMission)}
+          onSelect={selectExecutionHistory}
+          onClose={closeExecutionPicker}
+        />
+      ) : null}
 
       {sheet === 'warning' ? (
         <WarningOrderSheet onSelect={handleWarningOrderSelect} onClose={() => setSheet('')} />
@@ -3735,6 +4030,7 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
               }, { immediate: true });
               if (submittedMissionId) {
                 setSelectedMissionId(submittedMissionId);
+                setSelectedExecution(null);
                 setActiveMissionId?.(submittedMissionId);
               }
             } catch {
@@ -3759,14 +4055,14 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
       ) : null}
       {sheet === 'record' && canOpenRecordSelectedMission ? (
         <ObserverRecordWorkflow
-          key={selectedMission.id}
+          key={`${selectedMission.id}:${selectedMission?.observerExecution?.executionKey || 'current'}`}
           onAccessDenied={handleMissionAccessDenied}
           mission={selectedMission}
-          readOnly={!selectedOwnMission}
+          readOnly={!selectedOwnMission || Boolean(selectedMission?.observerExecution?.readOnly)}
           canCreateRound={canCreateRecordSelectedMission}
           fireSignal={selectedFireSignal}
           onClose={() => setSheet('')}
-          onSaved={loadScenario}
+          onSaved={handleRecordSaved}
         />
       ) : null}
       {sheet === 'profile' ? (
@@ -3794,7 +4090,7 @@ function LogoutSheet({ onClose }) {
         <button
           type="button"
           onClick={onClose}
-          className="min-h-14 border border-fdc-border px-4 text-button font-bold text-fdc-text active:bg-fdc-olive/30"
+          className="min-h-14 border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow active:bg-fdc-olive/30"
         >
           ยกเลิก
         </button>
@@ -3903,9 +4199,9 @@ export default function ObserverPage() {
 
   if (error || !mapping?.scenarioId) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-fdc-black p-6 text-fdc-text">
+      <div className="flex min-h-dvh items-center justify-center bg-fdc-black p-6 text-fdc-neon-yellow">
         <div className="w-full max-w-md border border-fdc-border bg-fdc-dark/90 p-4 text-center">
-          <div className="text-panel-title font-bold text-fdc-yellow">OBSERVER</div>
+          <div className="text-panel-title font-bold text-fdc-neon-yellow">OBSERVER</div>
           <div className="mt-3 text-body text-red-200">{error || 'ไม่พบ Scenario mapping สำหรับ Observer นี้'}</div>
           <button
             type="button"
@@ -3913,7 +4209,7 @@ export default function ObserverPage() {
               logout();
               navigate('/login', { replace: true });
             }}
-            className="mt-4 min-h-14 w-full border border-fdc-border px-4 text-button font-bold text-fdc-text active:bg-fdc-olive/30"
+            className="mt-4 min-h-14 w-full border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow active:bg-fdc-olive/30"
           >
             กลับหน้า Login
           </button>

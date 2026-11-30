@@ -60,7 +60,7 @@ export default function App() {
     <AuthProvider>
       <CffAlertSurfaceProvider>
         <Toaster position="top-right" toastOptions={{
-          style: { background: '#1f2a12', color: '#c8b89a', border: '1px solid #4a5e3a', fontFamily: 'var(--font-family-body)' },
+          style: { background: '#1f2a12', color: '#FFD400', border: '1px solid #4a5e3a', fontFamily: 'var(--font-family-body)' },
         }} />
         <CffRequestAlertOverlay />
         <AppRoutes />

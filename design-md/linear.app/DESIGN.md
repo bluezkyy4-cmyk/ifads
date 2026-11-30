@@ -493,7 +493,7 @@ Linear's depth is carried by surface ladder + hairline borders. The brand resist
 
 - Don't ship a light-mode marketing page.
 - Don't use lavender as a section background or card fill.
-- Don't introduce a second chromatic accent (orange, pink, green for marketing).
+- Don't introduce a second chromatic accent (neon yellow, pink, green for marketing).
 - Don't add atmospheric gradients or spotlight cards.
 - Don't pill-round CTAs.
 - Don't use `#000000` true black as the canvas.
@@ -544,5 +544,5 @@ Linear's depth is carried by surface ladder + hairline borders. The brand resist
 - The four-step surface ladder values are extracted directly from Linear's `--color-bg-level-3`, `--color-line-tint`, etc. CSS variables; they are Linear's canonical surface spec.
 - Form-field error and validation styling is not visible on the inspected pages.
 - Light mode is not documented because the marketing site does not ship a light theme.
-- Linear's actual product UI uses a richer color-tag palette (red, orange, yellow, green, blue, purple) for issue priorities and project labels — those colors live in the in-product surfaces shown in mockups.
+- Linear's actual product UI uses a richer color-tag palette (red, neon yellow, neon yellow, green, blue, purple) for issue priorities and project labels — those colors live in the in-product surfaces shown in mockups.
 - The custom display, text, and mono families are proprietary; an open-source substitute is acceptable.

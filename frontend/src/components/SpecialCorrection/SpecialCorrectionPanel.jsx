@@ -12,6 +12,12 @@ import {
 import { formatDtgStamp } from '../../utils/dtg';
 import { isLegacyBadMetTemperatureEvidence, normalizeMetTemperature } from '../../utils/metTemperature';
 import { expressRange10m, formatFiringUnitName, formatFuzeLabel, formatProjectileLabel, formatScenarioGridCoord, formatWarningOrderAbbr, missionDisplayName, pol, rec } from '../../utils/military';
+import { resolvePlotToTarget } from '../../utils/specialCorrectionPlotting';
+import {
+  buildSpecialCorrectionContextQuery,
+  resolveSelectedSpecialCorrectionContext,
+} from '../../utils/specialCorrectionContext';
+import { computeDirectSpecialCorrectionDeflection } from '../../utils/specialCorrectionFireData';
 import Modal from '../common/Modal';
 import DtgText from '../common/DtgText';
 import DA4200Sheet, { buildDa4200MetVeEvidence } from '../MetCorrection/DA4200Sheet';
@@ -952,15 +958,23 @@ function getConcurrentWorksheetSource(record, fallbackRow) {
 const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   metRecords = [],
   onRecordsChanged = null,
-  firingSheets = [],
   onSheetsChanged = null,
   onWorkflowStateChange = null,
+  activeMissionOverride = null,
+  activeFiringUnitId = null,
   activeFiringPointId = null,
   primaryCharge = null,
   primaryFiringConditions = null,
+  controlledSpecialMode = null,
+  controlledLinearInputs = null,
+  externalAimpointsByGun = null,
+  plottingIndexMilsOverride = null,
+  plotToTargetOverride = null,
 }, ref) {
-  const { activeMission, scenario, missions } = useScenario();
+  const { activeMission: scenarioActiveMission, scenario, missions } = useScenario();
+  const activeMission = activeMissionOverride || scenarioActiveMission;
   const [plotToTarget, setPlotToTarget] = useState(false);
+  const effectivePlotToTarget = resolvePlotToTarget(plotToTarget, plotToTargetOverride);
   const [specialMode, setSpecialMode] = useState('converge');
   const [manualModeSelection, setManualModeSelection] = useState(false);
   const [alignLinearAxis, setAlignLinearAxis] = useState(false);
@@ -996,8 +1010,18 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   const subsequentRunRef = useRef('');
   const suppressResetRef = useRef(false);
   const loadedBatchRef = useRef('');
+  const prepareBatchRef = useRef(null);
   const cff = activeMission?.cff || null;
-  const activeSpecialFiringPointId = activeFiringPointId || activeMission?.computedData?.config?.firingPointId || null;
+  const activeSpecialFiringUnitId = activeFiringUnitId || null;
+  const activeSpecialFiringPointId = activeFiringPointId || null;
+  const selectedSpecialCorrectionContext = useMemo(() => (
+    resolveSelectedSpecialCorrectionContext({
+      scenario,
+      firingUnitId: activeSpecialFiringUnitId,
+      firingPointId: activeSpecialFiringPointId,
+    })
+  ), [activeSpecialFiringPointId, activeSpecialFiringUnitId, scenario?.firingPoints, scenario?.firingUnits]);
+  const firingUnit = selectedSpecialCorrectionContext.firingUnit;
   const regCorrections = scenario?.registrationCorrections || [];
   const selectedRegCorr = regCorrections.find((item) => item.id === selectedRegCorrId) || null;
   const selectedSpecialRegCorr = regCorrections.find((item) => item.id === selectedSpecialRegCorrId) || null;
@@ -1012,6 +1036,31 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   const selectedConcurrentReport = useMemo(() => getConcurrentRecordValues(selectedConcurrentRecord), [selectedConcurrentRecord]);
   const subMetMsg = metMessages.find((item) => item.id === subMetMsgId) || null;
   const metVeMetMsg = metMessages.find((item) => item.id === metVeMetMsgId) || null;
+
+  useEffect(() => () => {
+    const pending = prepareBatchRef.current;
+    prepareBatchRef.current = null;
+    pending?.reject(new Error('Special Correction context ถูกปิดก่อนคำนวณเสร็จ'));
+  }, []);
+
+  useEffect(() => {
+    if (!controlledSpecialMode) return;
+    const nextMode = normalizeSpecialMode(controlledSpecialMode);
+    setSpecialMode((current) => current === nextMode ? current : nextMode);
+  }, [controlledSpecialMode]);
+
+  useEffect(() => {
+    if (!controlledLinearInputs || typeof controlledLinearInputs !== 'object') return;
+    setLinearInputs((current) => {
+      const next = {
+        ...current,
+        ...Object.fromEntries(['targetAttitude', 'targetLength', 'lethalRadius']
+          .filter((field) => controlledLinearInputs[field] !== undefined)
+          .map((field) => [field, controlledLinearInputs[field]])),
+      };
+      return JSON.stringify(next) === JSON.stringify(current) ? current : next;
+    });
+  }, [controlledLinearInputs]);
 
   useEffect(() => {
     if (!scenario?.id) return;
@@ -1029,15 +1078,13 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   }, [scenario?.id]);
 
   const refreshDedicatedSpecialCorrections = useCallback(async () => {
-    if (!activeMission?.id) {
+    if (!activeMission?.id || !selectedSpecialCorrectionContext.ready) {
       setDedicatedSpecialBatches([]);
       setDedicatedSpecialApplied(null);
       return;
     }
     try {
-      const params = new URLSearchParams();
-      if (activeSpecialFiringPointId) params.set('firingPointId', activeSpecialFiringPointId);
-      const query = params.toString();
+      const query = buildSpecialCorrectionContextQuery(selectedSpecialCorrectionContext);
       const { data } = await api.get(`/missions/${activeMission.id}/special-corrections${query ? `?${query}` : ''}`);
       setDedicatedSpecialBatches(Array.isArray(data?.batches) ? data.batches : []);
       setDedicatedSpecialApplied(data?.applied || null);
@@ -1049,7 +1096,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         console.warn('load dedicated special corrections failed', error);
       }
     }
-  }, [activeMission?.id, activeSpecialFiringPointId]);
+  }, [activeMission?.id, selectedSpecialCorrectionContext]);
 
   useEffect(() => {
     refreshDedicatedSpecialCorrections();
@@ -1072,34 +1119,16 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     subsequentRunRef.current = '';
   }, [
     activeMission?.id,
+    activeSpecialFiringPointId,
+    activeSpecialFiringUnitId,
     specialMode,
   ]);
-
-  const firingUnit = useMemo(() => {
-    const unitId = cff?.firingUnit?.id;
-    const unit = (scenario?.firingUnits || []).find((item) => item.id === unitId) || cff?.firingUnit || null;
-    const activePoint = unit?.activeFiringPoint
-      || (Array.isArray(unit?.firingPoints)
-        ? unit.firingPoints.find((point) => String(point.id || '') === String(activeFiringPointId || unit?.activeFiringPointId || ''))
-        : null);
-    if (!unit || !activePoint) return unit;
-    return {
-      ...unit,
-      easting: activePoint.easting ?? unit.easting,
-      northing: activePoint.northing ?? unit.northing,
-      altitude: activePoint.altitude ?? unit.altitude,
-      azimuthOfLay: activePoint.azimuthOfLay ?? unit.azimuthOfLay,
-      deflection: activePoint.deflection ?? unit.deflection,
-      activeFiringPointId: activePoint.id ?? unit.activeFiringPointId,
-      activeFiringPoint: activePoint,
-    };
-  }, [activeFiringPointId, cff?.firingUnit, scenario?.firingUnits]);
 
   const concurrentRecordOptions = useMemo(() => {
     const selectedFc = selectedRegCorr?.data?.firingConditions || {};
     const activeFc = activeMission?.computedData?.config || activeMission?.computedData || {};
     const expected = {
-      firingUnitId: firingUnit?.id || cff?.firingUnit?.id || null,
+      firingUnitId: firingUnit?.id || null,
       weaponType: firstPresent(activeFc.weaponType, selectedFc.weaponType),
       charge: firstPresent(activeFc.charge, selectedFc.charge),
       curve: firstPresent(activeFc.curve, selectedFc.curve),
@@ -1117,7 +1146,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         return true;
       })
       .sort((a, b) => new Date(b.updatedAt || b.savedAt || b.createdAt || 0) - new Date(a.updatedAt || a.savedAt || a.createdAt || 0));
-  }, [activeMission?.computedData, cff?.firingUnit?.id, firingUnit?.id, metRecords, selectedRegCorr]);
+  }, [activeMission?.computedData, firingUnit?.id, metRecords, selectedRegCorr]);
 
   useEffect(() => {
     if (!selectedConcurrentRecordId) return;
@@ -1174,23 +1203,29 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   const isLinearMode = specialMode === 'linear';
   const isSpecialSheafMode = specialMode === 'specialSheaf';
   const isTargetAttitudeMode = isLinearMode || isSpecialSheafMode;
-  const showLinearOverlay = isLinearMode && (plotToTarget || alignLinearAxis);
-  const showSpecialSheafOverlay = isSpecialSheafMode && plotToTarget && chartDirection != null;
+  const showLinearOverlay = isLinearMode && (effectivePlotToTarget || alignLinearAxis);
+  const showSpecialSheafOverlay = isSpecialSheafMode && effectivePlotToTarget && chartDirection != null;
   const effectiveTargetAttitude = Number.isFinite(Number(linearInputs.targetAttitude))
     ? normalizeMils(linearInputs.targetAttitude)
     : chartDirection != null
       ? normalizeMils(chartDirection)
       : azimuthOfLay;
-  const plottingIndexMils = isLinearMode && alignLinearAxis && effectiveTargetAttitude != null
-    ? effectiveTargetAttitude
-    : plotToTarget && chartDirection != null
-      ? normalizeMils(chartDirection)
-      : azimuthOfLay;
-  const plottingIndexLabel = isLinearMode && alignLinearAxis && effectiveTargetAttitude != null
-    ? 'LINEAR AXIS'
-    : plotToTarget && chartDirection != null
-      ? 'GTL DIR'
-      : 'AOL';
+  const hasPlottingIndexOverride = plottingIndexMilsOverride != null
+    && Number.isFinite(Number(plottingIndexMilsOverride));
+  const plottingIndexMils = hasPlottingIndexOverride
+    ? normalizeMils(plottingIndexMilsOverride)
+    : isLinearMode && alignLinearAxis && effectiveTargetAttitude != null
+      ? effectiveTargetAttitude
+      : effectivePlotToTarget && chartDirection != null
+        ? normalizeMils(chartDirection)
+        : azimuthOfLay;
+  const plottingIndexLabel = hasPlottingIndexOverride
+    ? 'DUAL RAIL'
+    : isLinearMode && alignLinearAxis && effectiveTargetAttitude != null
+      ? 'LINEAR AXIS'
+      : effectivePlotToTarget && chartDirection != null
+        ? 'GTL DIR'
+        : 'AOL';
   const boardGunRows = useMemo(() => (
     gunRows.map((row) => projectAolOffsetToFrame(row, azimuthOfLay, plottingIndexMils))
   ), [azimuthOfLay, gunRows, plottingIndexMils]);
@@ -1245,8 +1280,10 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     const coveredWidth = count > 1 ? spacing * (count - 1) : 0;
     const shortCoverage = count > 1 && linearTargetLength > 0 && coveredWidth < linearTargetLength;
     const points = gunRows.map((row, index) => {
-      const offset = (index - (count - 1) / 2) * spacing;
-      const position = rec(targetCenter.easting, targetCenter.northing, effectiveTargetAttitude, offset);
+      const external = externalAimpointsByGun?.[row.gun] || null;
+      const offset = external?.offset ?? ((index - (count - 1) / 2) * spacing);
+      const position = external?.position
+        || rec(targetCenter.easting, targetCenter.northing, effectiveTargetAttitude, offset);
       const frame = projectGridDeltaToFrame(targetCenter, position, plottingIndexMils);
       return {
         ...row,
@@ -1256,11 +1293,11 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         position,
         along: frame?.range ?? 0,
         right: frame?.lateral ?? 0,
-        radius: linearLethalRadius / 2,
+        radius: external?.radius ?? (linearLethalRadius / 2),
       };
     });
     return { points, spacing, coveredWidth, shortCoverage };
-  }, [effectiveTargetAttitude, gunRows, linearLethalRadius, linearTargetLength, plottingIndexMils, targetCenter]);
+  }, [effectiveTargetAttitude, externalAimpointsByGun, gunRows, linearLethalRadius, linearTargetLength, plottingIndexMils, targetCenter]);
   const linearImpactLine = useMemo(() => {
     if (!targetCenter || effectiveTargetAttitude == null || plottingIndexMils == null || linearTargetLength <= 0) return null;
     const startPosition = rec(targetCenter.easting, targetCenter.northing, effectiveTargetAttitude, -linearTargetLength / 2);
@@ -1429,7 +1466,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       ? boardGunRows.map((row) => ({ ...row, plotLabel: `2-${row.gun}` }))
       : boardGunRows
   ), [boardGunRows, isTargetAttitudeMode]);
-  const showConvergeAdjustLinks = !isTargetAttitudeMode && plotToTarget && chartDirection != null;
+  const showConvergeAdjustLinks = !isTargetAttitudeMode && effectivePlotToTarget && chartDirection != null;
   const specialGunRows = isLinearMode ? linearGunRows : isSpecialSheafMode ? specialSheafGunRows : gunPlotRows;
   const geometryReady = Boolean(
     activeMission?.id
@@ -1618,7 +1655,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     loadedBatchRef.current = '';
     setManualModeSelection(false);
     setManualCorrectionPolicySelection(false);
-  }, [activeMission?.id]);
+  }, [activeMission?.id, activeSpecialFiringPointId, activeSpecialFiringUnitId]);
 
   const currentCorrectionPolicySnapshot = useMemo(() => ({
     sourceMode: correctionSourceMode,
@@ -1638,6 +1675,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   ]);
   const currentGeometryKey = useMemo(() => stableJsonStringify({
     mode: specialMode,
+    firingUnitId: activeSpecialFiringUnitId || null,
     firingPointId: activeSpecialFiringPointId || null,
     linearInputs: specialMode === 'linear' ? {
       targetAttitude: linearInputs.targetAttitude ?? '',
@@ -1653,6 +1691,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     specialSheafBurstsByGun: specialMode === 'specialSheaf' ? specialSheafBurstsByGun : null,
   }), [
     activeSpecialFiringPointId,
+    activeSpecialFiringUnitId,
     effectiveTargetAttitude,
     linearInputs.lethalRadius,
     linearInputs.targetAttitude,
@@ -1676,14 +1715,18 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   const legacyLatestSavedBatch = useMemo(() => {
     return getLatestSpecialCorrectionBatch(activeMission, metRecords, {
       mode: manualModeSelection ? specialMode : null,
+      firingUnitId: activeSpecialFiringUnitId,
+      firingPointId: activeSpecialFiringPointId,
     });
-  }, [activeMission?.id, manualModeSelection, metRecords, specialMode]);
+  }, [activeMission?.id, activeSpecialFiringPointId, activeSpecialFiringUnitId, manualModeSelection, metRecords, specialMode]);
   const legacyMatchingSavedBatch = useMemo(() => (
     getLatestSpecialCorrectionBatch(activeMission, metRecords, {
       mode: specialMode,
       policy: currentCorrectionPolicySnapshot,
+      firingUnitId: activeSpecialFiringUnitId,
+      firingPointId: activeSpecialFiringPointId,
     })
-  ), [activeMission?.id, currentCorrectionPolicySnapshot, metRecords, specialMode]);
+  ), [activeMission?.id, activeSpecialFiringPointId, activeSpecialFiringUnitId, currentCorrectionPolicySnapshot, metRecords, specialMode]);
   const latestSavedBatch = latestDedicatedBatch || legacyLatestSavedBatch;
   const matchingSavedBatch = matchingDedicatedBatch || legacyMatchingSavedBatch;
   const displaySavedBatch = manualCorrectionPolicySelection ? matchingSavedBatch : latestSavedBatch;
@@ -1739,6 +1782,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     if (matchingSavedBatch.id) {
       const { data } = await api.put(`/missions/${activeMission.id}/special-corrections/apply`, {
         batchId: matchingSavedBatch.id,
+        firingUnitId: matchingSavedBatch.firingUnitId || activeSpecialFiringUnitId || null,
         firingPointId: matchingSavedBatch.firingPointId || activeSpecialFiringPointId || null,
       });
       await refreshDedicatedSpecialCorrections();
@@ -1749,6 +1793,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     const applied = {
       batchId: matchingSavedBatch.batchId,
       missionId: activeMission.id,
+      firingUnitId: matchingSavedBatch.firingUnitId || activeSpecialFiringUnitId || null,
       firingPointId: matchingSavedBatch.firingPointId || activeSpecialFiringPointId || null,
       specialMode: matchingSavedBatch.mode,
       correctionPolicy: matchingSavedBatch.correctionPolicy || currentCorrectionPolicySnapshot,
@@ -1765,7 +1810,11 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         specialCorrectionApplied: applied,
       },
     };
-    await api.put(`/missions/${activeMission.id}/computed`, { computedData });
+    await api.put(`/missions/${activeMission.id}/computed`, {
+      computedData,
+      firingUnitId: activeSpecialFiringUnitId,
+      firingPointId: activeSpecialFiringPointId,
+    });
     toast.success('Apply Special Correction แล้ว');
     return applied;
   }
@@ -1864,23 +1913,31 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       });
 
       suppressResetRef.current = true;
-      if (!manualModeSelection) setSpecialMode(batchMode);
-      if (batchMode === 'linear') {
-        setSpecialSheafBurstsByGun({});
-        setLinearInputs({
-          targetAttitude: savedLinearInputs.targetAttitude ?? savedLinearInputs.effectiveTargetAttitude ?? '',
-          targetLength: savedLinearInputs.targetLength ?? 150,
-          lethalRadius: savedLinearInputs.lethalRadius ?? 30,
-        });
-      } else if (batchMode === 'specialSheaf') {
-        setLinearInputs((next) => ({
-          ...next,
-          targetAttitude: savedSpecialSheafInputs.targetAttitude ?? savedSpecialSheafInputs.effectiveTargetAttitude ?? '',
-          lethalRadius: savedSpecialSheafInputs.lethalRadius ?? 30,
-        }));
-        setSpecialSheafBurstsByGun(savedBursts || {});
-      } else {
-        setSpecialSheafBurstsByGun({});
+      const shouldRestoreBatchModeState = !controlledSpecialMode
+        || normalizeSpecialMode(controlledSpecialMode) === batchMode;
+      if (!controlledSpecialMode && !manualModeSelection) setSpecialMode(batchMode);
+      if (shouldRestoreBatchModeState) {
+        if (batchMode === 'linear') {
+          setSpecialSheafBurstsByGun({});
+          if (!controlledLinearInputs) {
+            setLinearInputs({
+              targetAttitude: savedLinearInputs.targetAttitude ?? savedLinearInputs.effectiveTargetAttitude ?? '',
+              targetLength: savedLinearInputs.targetLength ?? 150,
+              lethalRadius: savedLinearInputs.lethalRadius ?? 30,
+            });
+          }
+        } else if (batchMode === 'specialSheaf') {
+          if (!controlledLinearInputs) {
+            setLinearInputs((next) => ({
+              ...next,
+              targetAttitude: savedSpecialSheafInputs.targetAttitude ?? savedSpecialSheafInputs.effectiveTargetAttitude ?? '',
+              lethalRadius: savedSpecialSheafInputs.lethalRadius ?? 30,
+            }));
+          }
+          setSpecialSheafBurstsByGun(savedBursts || {});
+        } else {
+          setSpecialSheafBurstsByGun({});
+        }
       }
 
       const restoredPolicy = dedicatedBatchPolicy(displaySavedBatch);
@@ -2047,35 +2104,43 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     });
 
     suppressResetRef.current = true;
-    if (!manualModeSelection) {
+    const shouldRestoreBatchModeState = !controlledSpecialMode
+      || normalizeSpecialMode(controlledSpecialMode) === batchMode;
+    if (!controlledSpecialMode && !manualModeSelection) {
       setSpecialMode(batchMode);
     }
-    if (batchMode === 'linear') {
-      setSpecialSheafBurstsByGun({});
-      setLinearInputs({
-        targetAttitude: savedLinearInputs.targetAttitude ?? savedLinearInputs.effectiveTargetAttitude ?? '',
-        targetLength: savedLinearInputs.targetLength ?? 150,
-        lethalRadius: savedLinearInputs.lethalRadius ?? 30,
-      });
-    } else if (batchMode === 'specialSheaf') {
-      setLinearInputs((next) => ({
-        ...next,
-        targetAttitude: savedSpecialSheafInputs.targetAttitude ?? savedSpecialSheafInputs.effectiveTargetAttitude ?? '',
-        lethalRadius: savedSpecialSheafInputs.lethalRadius ?? 30,
-      }));
-      const nextBursts = {};
-      subsequentRecords.forEach((record) => {
-        const sc = record.computeMeta?.specialCorrection || {};
-        const gun = Number(sc.gun) || Number(record.regLabel?.match(/กบ\.(\d+)/)?.[1]);
-        if (!gun || !sc.specialSheafBurst) return;
-        nextBursts[gun] = {
-          range: Number(sc.specialSheafBurst.range) || 0,
-          lateral: Number(sc.specialSheafBurst.lateral) || 0,
-        };
-      });
-      setSpecialSheafBurstsByGun(nextBursts);
-    } else {
-      setSpecialSheafBurstsByGun({});
+    if (shouldRestoreBatchModeState) {
+      if (batchMode === 'linear') {
+        setSpecialSheafBurstsByGun({});
+        if (!controlledLinearInputs) {
+          setLinearInputs({
+            targetAttitude: savedLinearInputs.targetAttitude ?? savedLinearInputs.effectiveTargetAttitude ?? '',
+            targetLength: savedLinearInputs.targetLength ?? 150,
+            lethalRadius: savedLinearInputs.lethalRadius ?? 30,
+          });
+        }
+      } else if (batchMode === 'specialSheaf') {
+        if (!controlledLinearInputs) {
+          setLinearInputs((next) => ({
+            ...next,
+            targetAttitude: savedSpecialSheafInputs.targetAttitude ?? savedSpecialSheafInputs.effectiveTargetAttitude ?? '',
+            lethalRadius: savedSpecialSheafInputs.lethalRadius ?? 30,
+          }));
+        }
+        const nextBursts = {};
+        subsequentRecords.forEach((record) => {
+          const sc = record.computeMeta?.specialCorrection || {};
+          const gun = Number(sc.gun) || Number(record.regLabel?.match(/กบ\.(\d+)/)?.[1]);
+          if (!gun || !sc.specialSheafBurst) return;
+          nextBursts[gun] = {
+            range: Number(sc.specialSheafBurst.range) || 0,
+            lateral: Number(sc.specialSheafBurst.lateral) || 0,
+          };
+        });
+        setSpecialSheafBurstsByGun(nextBursts);
+      } else {
+        setSpecialSheafBurstsByGun({});
+      }
     }
     const restoredPolicy = firstSubSc.correctionPolicy || {};
     const restoredSourceMode = [SPECIAL_CORRECTION_SOURCE_NONE, SPECIAL_CORRECTION_SOURCE_REGISTRATION, SPECIAL_CORRECTION_SOURCE_MET].includes(restoredPolicy.sourceMode)
@@ -2106,6 +2171,8 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   }, [
     activeMission?.id,
     correctionSourceMode,
+    controlledLinearInputs,
+    controlledSpecialMode,
     displaySavedBatch,
     manualCorrectionPolicySelection,
     manualModeSelection,
@@ -2422,13 +2489,16 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     const totalFuzeCorrection = adjustedFuze != null && Number.isFinite(baseTi) ? roundTo(adjustedFuze - baseTi, 0.1) : 0;
     const drift = tableFRow.drift_mils == null
       ? null
-      : roundTo(normalizeDeflectionCorrectionValue(tableFRow.drift_mils, { defaultDirection: 'left' }), 0.1);
-    if (isRegistrationCorrection && drift == null) {
-      throw new Error(`Table F DRIFT ของ ${gunLabel(row.gun)} ไม่พร้อมสำหรับ REG CORR`);
+      : normalizeDeflectionCorrectionValue(tableFRow.drift_mils, { defaultDirection: 'left' });
+    const directionSolution = computeDirectSpecialCorrectionDeflection({
+      chartDeflection: chartDeflectionValue,
+      drift,
+      registrationDk: isRegistrationCorrection ? dk : 0,
+    });
+    if (!directionSolution) {
+      throw new Error(`Table F DRIFT ของ ${gunLabel(row.gun)} ไม่พร้อมสำหรับ Special Correction`);
     }
-    const totalDeflectionCorrection = isRegistrationCorrection
-      ? roundTo(Number(drift) + Number(dk), 0.1)
-      : 0;
+    const totalDeflectionCorrection = directionSolution.totalDeflectionCorrection;
     const elevation = tableFRow.elevation_mils == null ? null : roundTo(tableFRow.elevation_mils, 1);
     const qe = elevation != null && siteData.site != null ? Number(elevation) + Number(siteData.site) : null;
     const finalData = {
@@ -2445,15 +2515,17 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       registrationRkDisplay: isRegistrationCorrection ? factorDisplay.rkDisplay : null,
       registrationDkDisplay: isRegistrationCorrection ? factorDisplay.dkDisplay : null,
       totalDeflectionCorrection,
-      drift: isRegistrationCorrection ? drift : null,
-      registrationDk: isRegistrationCorrection ? dk : null,
-      directionCorrectionLabel: isRegistrationCorrection ? 'DFT+DK' : 'NO CORR',
+      tableFDriftRaw: directionSolution.driftRaw,
+      drift: directionSolution.drift,
+      registrationDkRaw: isRegistrationCorrection ? directionSolution.registrationDkRaw : null,
+      registrationDk: isRegistrationCorrection ? directionSolution.registrationDk : null,
+      directionCorrectionLabel: isRegistrationCorrection ? 'DFT+DK' : 'DFT',
       directionCorrectionToFire: totalDeflectionCorrection,
       elevation,
       site: siteData.site,
       siteData,
       qe,
-      deflection: normalizeMils(chartDeflectionValue + totalDeflectionCorrection),
+      deflection: directionSolution.deflection,
       fuzeSetting: adjustedFuze,
     };
     const totalReport = makeTotalReport({
@@ -2462,6 +2534,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       fuze: totalFuzeCorrection,
       elevation,
     });
+    totalReport.totDfCorr.display = signed(totalDeflectionCorrection, 0);
     const result = {
       chartRange: chartRangeValue,
       chartDeflection: chartDeflectionValue,
@@ -2475,9 +2548,11 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       registrationRk: isRegistrationCorrection ? rk : null,
       registrationRkDisplay: isRegistrationCorrection ? factorDisplay.rkDisplay : null,
       registrationDkDisplay: isRegistrationCorrection ? factorDisplay.dkDisplay : null,
-      driftMils: isRegistrationCorrection ? drift : null,
-      registrationDkMils: isRegistrationCorrection ? dk : null,
-      directionCorrectionLabel: isRegistrationCorrection ? 'DFT+DK' : 'NO CORR',
+      tableFDriftRaw: directionSolution.driftRaw,
+      driftMils: directionSolution.drift,
+      registrationDkRaw: isRegistrationCorrection ? directionSolution.registrationDkRaw : null,
+      registrationDkMils: isRegistrationCorrection ? directionSolution.registrationDk : null,
+      directionCorrectionLabel: isRegistrationCorrection ? 'DFT+DK' : 'DFT',
       directionCorrectionToFire: totalDeflectionCorrection,
       adjElevation: elevation,
       adjQe: qe,
@@ -2625,7 +2700,9 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         registrationRk: result?.registrationRk ?? null,
         registrationRkDisplay: result?.registrationRkDisplay ?? null,
         registrationDkDisplay: result?.registrationDkDisplay ?? null,
+        driftRaw: result?.tableFDriftRaw ?? null,
         drift: result?.driftMils ?? null,
+        dkRaw: result?.registrationDkRaw ?? null,
         dk: result?.registrationDkMils ?? null,
         directionCorrectionLabel: result?.directionCorrectionLabel ?? null,
         directionCorrectionToFire: result?.directionCorrectionToFire ?? result?.totDfCorr ?? null,
@@ -3058,7 +3135,14 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       if (saveAfter) setPendingAutoSaveRunId(runId);
       toast.success('ใช้ Concurrent Met ที่บันทึกไว้แล้ว กำลังสร้าง Subsequent รายปืน');
     } catch (error) {
-      toast.error(error.response?.data?.error || error.message || 'คำนวณ Special Correction ไม่ได้');
+      const message = error.response?.data?.error || error.message || 'คำนวณ Special Correction ไม่ได้';
+      const pending = prepareBatchRef.current;
+      if (pending) {
+        prepareBatchRef.current = null;
+        pending.reject(error instanceof Error ? error : new Error(message));
+      } else {
+        toast.error(message);
+      }
     } finally {
       setComputingSpecial(false);
     }
@@ -3252,7 +3336,14 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         if (!cancelled) {
           setPendingSubsequentRunId('');
           subsequentRunRef.current = '';
-          toast.error(error.response?.data?.error || error.message || 'คำนวณ Subsequent Met รายปืนไม่ได้');
+          const message = error.response?.data?.error || error.message || 'คำนวณ Subsequent Met รายปืนไม่ได้';
+          const pending = prepareBatchRef.current;
+          if (pending) {
+            prepareBatchRef.current = null;
+            pending.reject(error instanceof Error ? error : new Error(message));
+          } else {
+            toast.error(message);
+          }
         }
       } finally {
         if (!cancelled) setComputingSubsequent(false);
@@ -3275,54 +3366,15 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     return !sameNumberText(inputTemp, computedTemp);
   }, [getComputedSubPropTemp, getSubPropTemp]);
 
-  async function handleSaveBatch() {
+  async function handleSaveBatch({ persist = true } = {}) {
     const rows = specialResults.filter((row) => row.subsequent);
     if (!rows.length || rows.some((row) => !row.finalData || !reportedTotals[reportKey(row.runId, row.gun, 'subsequent')])) {
-      toast.error('ต้อง Compute ให้ได้ Subsequent ครบทุกปืนก่อน Save Batch');
-      return;
+      const error = new Error('ต้อง Compute ให้ได้ Subsequent ครบทุกปืนก่อน Save Batch');
+      if (persist) toast.error(error.message);
+      throw error;
     }
-    setSavingBatch(true);
+    if (persist) setSavingBatch(true);
     try {
-      const missionLabel = missionDisplayName(activeMission);
-      const oppositeRecords = (metRecords || []).filter((record) => {
-        if (!String(record?.mode || '').startsWith('special-')) return false;
-        const sc = record.computeMeta?.specialCorrection || {};
-        const recordMissionMatches = sc.missionId
-          ? sc.missionId === activeMission?.id
-          : String(record.regLabel || '').includes(missionLabel);
-        if (!recordMissionMatches) return false;
-        const recordMode = sc.specialMode
-          || sc.mode
-          || (String(record.regLabel || '').includes('Special Sheaf') ? 'specialSheaf' : null)
-          || (String(record.regLabel || '').includes('Linear Target') ? 'linear' : null)
-          || (String(record.regLabel || '').includes('Converge') ? 'converge' : null);
-        return recordMode && recordMode !== specialMode;
-      });
-      const oppositeSheets = (firingSheets || []).filter((sheet) => {
-        const sc = sheet.fireOrder?.specialCorrection || {};
-        const sheetMode = sc.mode
-          || (String(sheet.name || '').includes('Special Sheaf') ? 'specialSheaf' : null)
-          || (String(sheet.name || '').includes('Linear Target') ? 'linear' : null)
-          || (String(sheet.name || '').includes('Converge') ? 'converge' : null);
-        const sheetMissionMatches = sc.missionId
-          ? sc.missionId === activeMission?.id
-          : String(sheet.name || '').startsWith(`SPC ${missionLabel} `);
-        return sheetMissionMatches && sheetMode && sheetMode !== specialMode;
-      });
-
-      for (const sheet of oppositeSheets) {
-        await api.delete(`/missions/firing-sheets/${sheet.id}`);
-      }
-      const recordsDeleteOrder = [...oppositeRecords].sort((a, b) => {
-        const aConcurrent = String(a?.mode || '') === 'special-concurrent';
-        const bConcurrent = String(b?.mode || '') === 'special-concurrent';
-        if (aConcurrent === bConcurrent) return 0;
-        return aConcurrent ? 1 : -1;
-      });
-      for (const record of recordsDeleteOrder) {
-        await api.delete(`/scenarios/${scenario.id}/met-records/${record.id}`);
-      }
-
       const fc = rows[0]?.subsequent?.meta?.firingConditions || rows[0]?.concurrent?.meta?.firingConditions || {};
       const shell = firstPresent(activeMission?.cff?.projectile, activeMission?.computedData?.config?.selectedShell);
       const fuze = firstPresent(fc.fuze, activeMission?.cff?.fuze, activeMission?.computedData?.config?.selectedFuze);
@@ -3331,8 +3383,8 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       const batchSnapshot = {
         batchId,
         missionId: activeMission?.id,
-        firingPointId: activeFiringPointId || activeMission?.computedData?.config?.firingPointId || null,
-        firingUnitId: firingUnit?.id || null,
+        firingPointId: activeSpecialFiringPointId || null,
+        firingUnitId: activeSpecialFiringUnitId || null,
         specialMode,
         linearInputs: {
           targetAttitude: linearInputs.targetAttitude,
@@ -3526,6 +3578,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             specialCorrection: {
               batchId,
               missionId: activeMission?.id,
+              firingUnitId: activeSpecialFiringUnitId || null,
               firingPointId: activeSpecialFiringPointId || null,
               gun: row.gun,
               mode: specialMode,
@@ -3558,7 +3611,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         };
       });
 
-      await api.post(`/missions/${activeMission.id}/special-corrections/batches`, {
+      const payload = {
         batch: {
           ...batchSnapshot,
           specialMode,
@@ -3580,7 +3633,9 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         },
         source: makeSourcePayload(),
         gunResults,
-      });
+      };
+      if (!persist) return payload;
+      const { data } = await api.post(`/missions/${activeMission.id}/special-corrections/batches`, payload);
       await refreshDedicatedSpecialCorrections();
       if (typeof onRecordsChanged === 'function') {
         await onRecordsChanged();
@@ -3590,34 +3645,56 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       }
       setManualCorrectionPolicySelection(false);
       toast.success('บันทึก Special Correction Batch แล้ว');
+      return data;
     } catch (error) {
-      toast.error(error.response?.data?.error || 'Save Batch ไม่สำเร็จ');
+      if (!persist) throw error;
+      toast.error(error.response?.data?.error || error.message || 'Save Batch ไม่สำเร็จ');
+      return null;
     } finally {
-      setSavingBatch(false);
+      if (persist) setSavingBatch(false);
     }
   }
 
-  async function handleComputeAndSave() {
+  function validateSpecialComputeRequest() {
     if (chargeCheck.blocksCompute) {
-      toast.error('CHG MISMATCH');
-      return;
+      return 'CHG MISMATCH';
     }
     if (regCorrectionFactorsMissing) {
-      toast.error('Precision Registration ต้องมี RK / TK / DK ครบก่อน Compute');
-      return;
+      return 'Precision Registration ต้องมี RK / TK / DK ครบก่อน Compute';
     }
     if (!batchReady) {
-      toast.error('เลือกข้อมูล Special Correction ให้ครบก่อน');
-      return;
+      return 'เลือกข้อมูล Special Correction ให้ครบก่อน';
     }
     if (correctionSourceMode === SPECIAL_CORRECTION_SOURCE_MET) {
       const invalidSubTempRow = specialGunRows.find((row) => !isValidNumberText(getSubPropTemp(row.gun)));
       if (invalidSubTempRow) {
-        toast.error(`กรอก SUB TEMP ${gunLabel(invalidSubTempRow.gun)} ก่อน`);
-        return;
+        return `กรอก SUB TEMP ${gunLabel(invalidSubTempRow.gun)} ก่อน`;
       }
     }
-    await handleComputeSpecial({ saveAfter: true });
+    return '';
+  }
+
+  async function handleComputeAndSave() {
+    const errorMessage = validateSpecialComputeRequest();
+    if (errorMessage) {
+      toast.error(errorMessage);
+      return null;
+    }
+    return handleComputeSpecial({ saveAfter: true });
+  }
+
+  async function handlePrepareBatch() {
+    const errorMessage = validateSpecialComputeRequest();
+    if (errorMessage) throw new Error(errorMessage);
+    if (prepareBatchRef.current) throw new Error('กำลังคำนวณ Special Correction อยู่');
+    return new Promise((resolve, reject) => {
+      prepareBatchRef.current = { resolve, reject };
+      Promise.resolve(handleComputeSpecial({ saveAfter: false })).catch((error) => {
+        const pending = prepareBatchRef.current;
+        prepareBatchRef.current = null;
+        pending?.reject(error);
+      });
+    });
   }
 
   const resultByGun = useMemo(() => {
@@ -3659,6 +3736,14 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     handleSaveBatch();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingAutoSaveRunId, savingBatch, computingSpecial, computingSubsequent, allSpecialResultsReady, specialResults]);
+
+  useEffect(() => {
+    if (!prepareBatchRef.current || savingBatch || computingSpecial || computingSubsequent || !allSpecialResultsReady) return;
+    const pending = prepareBatchRef.current;
+    prepareBatchRef.current = null;
+    Promise.resolve(handleSaveBatch({ persist: false })).then(pending.resolve, pending.reject);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savingBatch, computingSpecial, computingSubsequent, allSpecialResultsReady, specialResults]);
   const concurrentWorksheetRow = specialResults.find((row) => row.concurrent && row.gun === getConcurrentReportGun(row))
     || specialResults.find((row) => row.concurrent)
     || null;
@@ -3703,7 +3788,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     const registrationBasis = selectedConcurrentMeta?.specialCorrection?.registrationBasis || getRegistrationBasis(selectedRegCorr);
     const registrationTi = getRegistrationTi(selectedRegCorr);
     const hubShowLinearOverlay = isLinearMode;
-    const hubShowSpecialSheafOverlay = isSpecialSheafMode && plotToTarget && chartDirection != null;
+    const hubShowSpecialSheafOverlay = isSpecialSheafMode && effectivePlotToTarget && chartDirection != null;
     return {
       regOptions: regCorrections.map((item) => ({ id: item.id, label: regLabel(item), group: 'Precision' })),
       metOptions: metMessages.map((item) => ({ id: item.id, label: msgLabel(item), comment: metMessageComment(item), dtg: msgLabel(item) })),
@@ -3730,6 +3815,11 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       },
       m17Projection: {
         guns: boardPlotRows,
+        azimuthOfLay,
+        chartDirection,
+        firingUnitId: activeSpecialFiringUnitId,
+        firingPointId: activeSpecialFiringPointId,
+        firingUnitLabel: formatFiringUnitName(firingUnit, activeSpecialFiringUnitId || '—'),
         gunPositions: gunRows.map((row) => ({
           gun: row.gun,
           mvv: row.mvv,
@@ -3741,7 +3831,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         targetRight: isTargetAttitudeMode ? ((hubShowLinearOverlay || hubShowSpecialSheafOverlay) ? 0 : null) : (showConvergeAdjustLinks ? 0 : null),
         indexMils: plottingIndexMils,
         indexLabel: plottingIndexLabel,
-        hotPlot: plotToTarget && chartDirection != null && !(isLinearMode && alignLinearAxis),
+        hotPlot: effectivePlotToTarget && chartDirection != null && !(isLinearMode && alignLinearAxis),
         aimpoints: hubShowLinearOverlay
           ? linearAimpointData.points
           : hubShowSpecialSheafOverlay
@@ -3771,6 +3861,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
       canApply: canApplyMatchingBatch,
       appliedBatchId: dedicatedSpecialApplied?.batchId || appliedSpecialCorrection?.batchId || '',
       appliedCorrectionPolicy: dedicatedSpecialApplied?.batch?.metadata?.correctionPolicy || appliedSpecialCorrection?.correctionPolicy || null,
+      activeFiringUnitId: activeSpecialFiringUnitId,
       activeFiringPointId: activeSpecialFiringPointId,
       savedFiringPointId: displaySavedBatch?.firingPointId || null,
       firingPointEvidenceStale,
@@ -3799,6 +3890,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   }, [
     batchReady,
     alignLinearAxis,
+    azimuthOfLay,
     boardPlotRows,
     chartDirection,
     chargeCheck,
@@ -3823,6 +3915,8 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     linearInputs.targetAttitude,
     linearInputs.targetLength,
     activeSpecialFiringPointId,
+    activeSpecialFiringUnitId,
+    firingUnit,
     correctionPolicyEvidenceStale,
     firingPointEvidenceStale,
     metTemperatureEvidenceStale,
@@ -3841,7 +3935,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     metCorrectionSubtype,
     metVeMetMsgId,
     pendingAutoSaveRunId,
-    plotToTarget,
+    effectivePlotToTarget,
     plottingIndexLabel,
     plottingIndexMils,
     regCorrections,
@@ -3912,7 +4006,9 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
 
   useImperativeHandle(ref, () => ({
     computeAndSave: handleComputeAndSave,
+    prepareBatch: handlePrepareBatch,
     applyCurrentBatch: handleApplyCurrentBatch,
+    refresh: refreshDedicatedSpecialCorrections,
     setSelectedRegCorrId,
     setSpecialMode: (mode) => {
       setManualModeSelection(true);
@@ -3963,7 +4059,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   const renderSetupTile = (label, value, className = '') => (
     <div className={`rounded border border-fdc-grid/50 bg-fdc-black/35 px-3 py-2 ${className}`.trim()}>
       <div className="text-micro font-bold uppercase tracking-widest text-fdc-muted">{label}</div>
-      <div className="mt-1 font-numeric text-lg font-bold text-fdc-text">{value ?? '—'}</div>
+      <div className="mt-1 font-numeric text-lg font-bold text-fdc-neon-yellow">{value ?? '—'}</div>
     </div>
   );
   const setupDisplay = (value) => (value == null || value === '' ? '—' : value);
@@ -3979,12 +4075,12 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     const rounded = roundHalfToEvenStep(Number(value), 1);
     return rounded == null ? '—' : String(rounded);
   };
-  const setupEvidenceTile = (label, value, tone = 'text-fdc-text', comment = '') => (
+  const setupEvidenceTile = (label, value, tone = 'text-fdc-neon-yellow', comment = '') => (
     <div className="group relative flex min-h-[52px] flex-col items-center justify-center rounded border border-fdc-grid/55 bg-fdc-black/35 px-1.5 py-1.5 text-center font-numeric">
       <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
       <div className={`mt-0.5 max-w-full break-words text-sm font-bold leading-tight ${tone}`}>{setupDisplay(value)}</div>
       {comment && (
-        <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-72 -translate-x-1/2 rounded border border-fdc-lime/60 bg-fdc-black px-3 py-2 text-left text-label font-bold leading-relaxed text-fdc-text shadow-[0_0_18px_rgba(128,255,96,0.2)] group-hover:block">
+        <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-72 -translate-x-1/2 rounded border border-fdc-lime/60 bg-fdc-black px-3 py-2 text-left text-label font-bold leading-relaxed text-fdc-neon-yellow shadow-[0_0_18px_rgba(128,255,96,0.2)] group-hover:block">
           {comment}
         </div>
       )}
@@ -4000,14 +4096,14 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           }`}
         >
           <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">{item.label}</div>
-          <div className={`mt-0.5 max-w-full break-words text-sm font-bold leading-tight ${item.tone || 'text-fdc-text'}`}>
+          <div className={`mt-0.5 max-w-full break-words text-sm font-bold leading-tight ${item.tone || 'text-fdc-neon-yellow'}`}>
             {setupDisplay(item.value)}
           </div>
         </div>
       ))}
     </div>
   );
-  const setupInlineMetric = (label, value, tone = 'text-fdc-text') => (
+  const setupInlineMetric = (label, value, tone = 'text-fdc-neon-yellow') => (
     <span className="inline-flex min-w-0 max-w-full items-baseline gap-1 overflow-hidden whitespace-nowrap">
       <span className="shrink-0 text-micro font-bold uppercase tracking-wider text-fdc-muted">{label}</span>
       <span className={`min-w-0 truncate text-value font-bold ${tone}`} title={String(setupDisplay(value))}>{setupDisplay(value)}</span>
@@ -4122,7 +4218,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           <div className="space-y-0.5">
             <div className="text-cyan-300">DF {reportDisplay(concReport, 'posDfCorr')}</div>
             <div className="text-fdc-lime">VE {reportDisplay(concReport, 'posVe')}</div>
-            <div className="text-fdc-amber">FZ {reportDisplay(concReport, 'posFuzeCorr')}</div>
+            <div className="text-fdc-neon-yellow">FZ {reportDisplay(concReport, 'posFuzeCorr')}</div>
           </div>
         </div>
         {showSubTemp ? (
@@ -4151,14 +4247,14 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           <div className="space-y-0.5">
             <div className="text-cyan-300">RG {reportDisplay(totalReport, 'totRangeCorr', resultRow?.subsequent?.result?.totalRgCorr == null ? '—' : signed(resultRow.subsequent.result.totalRgCorr, 0))}</div>
             <div className="text-fdc-lime">DF {reportDisplay(totalReport, 'totDfCorr', resultRow?.subsequent?.result?.totDfCorr == null ? '—' : signed(resultRow.subsequent.result.totDfCorr, 1))}</div>
-            <div className="text-fdc-amber">FZ {reportDisplay(totalReport, 'totFuzeCorr', resultRow?.subsequent?.result?.totFuzeCorr == null ? '—' : signed(resultRow.subsequent.result.totFuzeCorr, 1))}</div>
+            <div className="text-fdc-neon-yellow">FZ {reportDisplay(totalReport, 'totFuzeCorr', resultRow?.subsequent?.result?.totFuzeCorr == null ? '—' : signed(resultRow.subsequent.result.totFuzeCorr, 1))}</div>
           </div>
         </div>
         <div>
           <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Met Flow</div>
           <button
             type="button"
-            className="mt-0.5 w-full rounded border border-fdc-grid/70 bg-fdc-black/40 px-2 py-1 text-micro font-bold uppercase tracking-wide text-fdc-text hover:border-fdc-lime hover:text-fdc-lime disabled:opacity-40"
+            className="mt-0.5 w-full rounded border border-fdc-grid/70 bg-fdc-black/40 px-2 py-1 text-micro font-bold uppercase tracking-wide text-fdc-neon-yellow hover:border-fdc-lime hover:text-fdc-lime disabled:opacity-40"
             disabled={!hasMetWorksheet}
             onClick={() => {
               setSetupModalView('metWorksheet');
@@ -4174,7 +4270,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <div className="grid grid-cols-3 gap-1 text-center">
               <span className="rounded bg-sky-400/10 px-1 py-0.5 text-sky-300">RG {finalData?.range == null ? '—' : expressRange10m(finalData.range)}</span>
               <span className="rounded bg-fdc-lime/10 px-1 py-0.5 text-fdc-lime">DF {finalData?.deflection ?? '—'}</span>
-              <span className="rounded bg-fdc-amber/10 px-1 py-0.5 text-fdc-amber">QE {finalData?.qe ?? '—'}</span>
+              <span className="rounded bg-fdc-neon-yellow px-1 py-0.5 text-fdc-on-neon-yellow">QE {finalData?.qe ?? '—'}</span>
             </div>
           </div>
           {specialEvidenceStale && <div className="mt-1 text-micro font-bold uppercase tracking-wider text-red-300">NEED COMPUTE</div>}
@@ -4183,7 +4279,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Fire Data</div>
           <button
             type="button"
-            className="mt-0.5 w-full rounded border border-fdc-amber/70 bg-fdc-amber/10 px-2 py-1 text-micro font-bold uppercase tracking-wide text-fdc-amber hover:border-fdc-amber hover:bg-fdc-amber/20 disabled:cursor-not-allowed disabled:border-fdc-grid/70 disabled:bg-fdc-black/35 disabled:text-fdc-muted disabled:opacity-50"
+            className="mt-0.5 w-full rounded border border-fdc-neon-yellow bg-fdc-neon-yellow px-2 py-1 text-micro font-bold uppercase tracking-wide text-fdc-on-neon-yellow hover:border-fdc-neon-yellow hover:bg-fdc-neon-yellow disabled:cursor-not-allowed disabled:border-fdc-grid/70 disabled:bg-fdc-black/35 disabled:text-fdc-muted disabled:opacity-50"
             disabled={!resultRow?.finalData}
             onClick={() => {
               setSetupModalView('fireData');
@@ -4201,7 +4297,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     const registrationTi = getRegistrationTi(selectedRegCorr);
     const displayValue = (value) => (value == null || value === '' ? '—' : value);
     const displayRange = (value) => (Number.isFinite(Number(value)) ? `${expressRange10m(value)} m` : '—');
-    const metricTile = (label, value, tone = 'text-fdc-text') => (
+    const metricTile = (label, value, tone = 'text-fdc-neon-yellow') => (
       <div className="flex min-h-[58px] flex-col items-center justify-center bg-fdc-black/25 px-2 py-1.5 text-center font-numeric text-xs">
         <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
         <div className={`font-bold ${tone}`}>{displayValue(value)}</div>
@@ -4215,7 +4311,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <label className="block min-w-0">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Precision Registration</span>
               <select
-                className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-text outline-none focus:border-fdc-lime"
+                className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-neon-yellow outline-none focus:border-fdc-lime"
                 value={selectedRegCorrId}
                 onChange={(event) => setSelectedRegCorrId(event.target.value)}
               >
@@ -4232,7 +4328,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <div className="mt-2 grid grid-cols-3 gap-2">
               {metricTile('CHT RG', displayRange(registrationBasis.chgRange), 'text-cyan-300')}
               {metricTile('ADJ ELEV', registrationBasis.adjElevation, 'text-fdc-lime')}
-              {metricTile('TI', registrationTi, 'text-fdc-amber')}
+              {metricTile('TI', registrationTi, 'text-fdc-neon-yellow')}
             </div>
           </div>
           <div className="min-w-0 border-b border-fdc-grid/50 pb-2 md:border-b-0 md:border-r md:pb-0 md:pr-2">
@@ -4245,7 +4341,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
               <label className="block min-w-0">
                 <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Concurrent Met</span>
                 <select
-                  className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-text outline-none focus:border-fdc-lime"
+                  className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-neon-yellow outline-none focus:border-fdc-lime"
                   value={selectedConcurrentRecordId}
                   onChange={(event) => selectConcurrentRecordId(event.target.value)}
                 >
@@ -4274,7 +4370,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <div className="mt-2 grid grid-cols-3 gap-2">
               {metricTile('POS DF', reportDisplay(workflowConcurrentReport, 'posDfCorr'), 'text-cyan-300')}
               {metricTile('POS VE', reportDisplay(workflowConcurrentReport, 'posVe'), 'text-fdc-lime')}
-              {metricTile('POS FZ', reportDisplay(workflowConcurrentReport, 'posFuzeCorr'), 'text-fdc-amber')}
+              {metricTile('POS FZ', reportDisplay(workflowConcurrentReport, 'posFuzeCorr'), 'text-fdc-neon-yellow')}
             </div>
           </div>
           <div className="min-w-0">
@@ -4282,7 +4378,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <label className="block min-w-0">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Met Message</span>
               <select
-                className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-text outline-none focus:border-sky-300"
+                className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-neon-yellow outline-none focus:border-sky-300"
                 value={subMetMsgId}
                 onChange={(event) => selectSubMetMsgId(event.target.value)}
               >
@@ -4346,10 +4442,10 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         <div className="min-w-0">
           <div className="text-detail font-bold uppercase tracking-widest text-fdc-lime">Special Correction</div>
           <div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 font-numeric text-xs">
-            <span className="text-sm font-bold text-fdc-text">{missionDisplayName(activeMission)}</span>
+            <span className="text-sm font-bold text-fdc-neon-yellow">{missionDisplayName(activeMission)}</span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Firing Unit</span>
-              <span className="font-bold text-fdc-text">{formatFiringUnitName(firingUnit, '—')}</span>
+              <span className="font-bold text-fdc-neon-yellow">{formatFiringUnitName(firingUnit, '—')}</span>
             </span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">CHT RG</span>
@@ -4357,15 +4453,15 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             </span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">DEFL</span>
-              <span className="font-bold text-fdc-amber">{formatMils4(chartDeflection)}</span>
+              <span className="font-bold text-fdc-neon-yellow">{formatMils4(chartDeflection)}</span>
             </span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">AOL</span>
-              <span className="font-bold text-fdc-text">{formatMils4(azimuthOfLay)}</span>
+              <span className="font-bold text-fdc-neon-yellow">{formatMils4(azimuthOfLay)}</span>
             </span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">GTL</span>
-              <span className="font-bold text-fdc-text">{formatMils4(chartDirection)}</span>
+              <span className="font-bold text-fdc-neon-yellow">{formatMils4(chartDirection)}</span>
             </span>
           </div>
         </div>
@@ -4375,7 +4471,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             className={`border-b-2 pb-1 transition-colors ${
               !isLinearMode
                 ? 'border-fdc-lime text-fdc-lime'
-                : 'border-transparent text-fdc-muted hover:border-fdc-lime/60 hover:text-fdc-text'
+                : 'border-transparent text-fdc-muted hover:border-fdc-lime/60 hover:text-fdc-neon-yellow'
             }`}
             onClick={() => {
               setManualModeSelection(true);
@@ -4388,8 +4484,8 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             type="button"
             className={`border-b-2 pb-1 transition-colors ${
               isLinearMode
-                ? 'border-fdc-amber text-fdc-amber'
-                : 'border-transparent text-fdc-muted hover:border-fdc-amber/60 hover:text-fdc-text'
+                ? 'border-fdc-neon-yellow text-fdc-neon-yellow'
+                : 'border-transparent text-fdc-muted hover:border-fdc-neon-yellow hover:text-fdc-neon-yellow'
             }`}
             onClick={() => {
               setManualModeSelection(true);
@@ -4403,7 +4499,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             className={`border-b-2 pb-1 transition-colors ${
               isSpecialSheafMode
                 ? 'border-red-400 text-red-300'
-                : 'border-transparent text-fdc-muted hover:border-red-400/60 hover:text-fdc-text'
+                : 'border-transparent text-fdc-muted hover:border-red-400/60 hover:text-fdc-neon-yellow'
             }`}
             onClick={() => {
               setManualModeSelection(true);
@@ -4432,7 +4528,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         type="number"
                         min="0"
                         max="6399"
-                        className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-text outline-none focus:border-fdc-amber"
+                        className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-neon-yellow outline-none focus:border-fdc-neon-yellow"
                         value={linearInputs.targetAttitude}
                         placeholder={chartDirection == null ? 'mils' : String(chartDirection)}
                         onChange={(event) => setLinearInputs((next) => ({ ...next, targetAttitude: event.target.value }))}
@@ -4444,7 +4540,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         <input
                           type="number"
                           min="0"
-                          className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-text outline-none focus:border-fdc-amber"
+                          className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-neon-yellow outline-none focus:border-fdc-neon-yellow"
                           value={linearInputs.targetLength}
                           onChange={(event) => setLinearInputs((next) => ({ ...next, targetLength: event.target.value }))}
                         />
@@ -4455,7 +4551,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                       <input
                         type="number"
                         min="0"
-                        className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-text outline-none focus:border-fdc-amber"
+                        className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-neon-yellow outline-none focus:border-fdc-neon-yellow"
                         value={linearInputs.lethalRadius}
                         onChange={(event) => setLinearInputs((next) => ({ ...next, lethalRadius: event.target.value }))}
                       />
@@ -4467,7 +4563,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                 <button
                   type="button"
                   className={`absolute left-0 top-0 z-10 min-h-[60px] min-w-[240px] rounded border px-8 py-3 text-3xl font-bold uppercase tracking-wider transition-colors ${
-                    !plotToTarget && !(isLinearMode && alignLinearAxis)
+                    !effectivePlotToTarget && !(isLinearMode && alignLinearAxis)
                       ? 'border-fdc-lime bg-fdc-lime/15 text-fdc-lime shadow-[0_0_14px_rgba(122,154,58,0.18)]'
                       : 'border-fdc-grid/70 bg-fdc-black/35 text-fdc-muted hover:border-fdc-lime/60 hover:text-fdc-lime'
                   }`}
@@ -4485,7 +4581,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                     targetRight={isTargetAttitudeMode ? ((showLinearOverlay || showSpecialSheafOverlay) ? 0 : null) : (showConvergeAdjustLinks ? 0 : null)}
                     indexMils={plottingIndexMils}
                     indexLabel={plottingIndexLabel}
-                    hotPlot={plotToTarget && chartDirection != null && !(isLinearMode && alignLinearAxis)}
+                    hotPlot={effectivePlotToTarget && chartDirection != null && !(isLinearMode && alignLinearAxis)}
                     aimpoints={showLinearOverlay ? linearAimpointData.points : showSpecialSheafOverlay ? specialSheafBursts.map((point) => ({ ...point, visible: false })) : (showConvergeAdjustLinks ? convergeAimpointData : [])}
                     bursts={showSpecialSheafOverlay ? specialSheafBursts : []}
                     editableBurstMode={showSpecialSheafOverlay}
@@ -4498,7 +4594,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                 <button
                   type="button"
                   className={`absolute right-0 top-0 z-10 min-h-[60px] min-w-[240px] rounded border px-8 py-3 text-3xl font-bold uppercase tracking-wider transition-colors ${
-                    plotToTarget && chartDirection != null && !(isLinearMode && alignLinearAxis)
+                    effectivePlotToTarget && chartDirection != null && !(isLinearMode && alignLinearAxis)
                       ? 'border-red-400 bg-red-500/20 text-red-200 shadow-[0_0_14px_rgba(248,113,113,0.25)]'
                       : 'border-fdc-grid/70 bg-fdc-black/35 text-fdc-muted hover:border-red-400/80 hover:text-red-200'
                   } ${chartDirection == null ? 'cursor-not-allowed opacity-50' : ''}`}
@@ -4522,7 +4618,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
 	                    const gunGrid = row.position
 	                      ? `${formatScenarioGridCoord(row.position.easting, scenario?.llhcEasting)} ${formatScenarioGridCoord(row.position.northing, scenario?.llhcNorthing)}`
 	                      : '—';
-	                    const col = row.isPrimaryGun ? 'text-fdc-lime' : 'text-fdc-text';
+	                    const col = row.isPrimaryGun ? 'text-fdc-lime' : 'text-fdc-neon-yellow';
 	                    return (
 	                      <div key={row.gun} className="grid gap-2 rounded border border-fdc-grid/60 bg-fdc-black/30 px-2 py-2 font-numeric text-xs md:grid-cols-[78px_1.1fr_0.9fr_1.05fr_0.8fr_80px_0.8fr_0.75fr_1fr_90px]">
                         <div className="flex items-center gap-2">
@@ -4531,12 +4627,12 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
 	                        </div>
 	                        <div>
 	                          <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Gun Position (Mode AOL)</div>
-                          <div className="text-fdc-text">{gunGrid}</div>
+                          <div className="text-fdc-neon-yellow">{gunGrid}</div>
                           <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
                             <span className="text-cyan-300">
                               {formatSignedAxis(row.gunPositionInAol?.lateral, 'ขวา', 'ซ้าย')}
                             </span>
-                            <span className="text-fdc-amber">
+                            <span className="text-fdc-neon-yellow">
                               {formatSignedAxis(row.gunPositionInAol?.range, 'หน้า', 'หลัง')}
                             </span>
                           </div>
@@ -4547,7 +4643,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                             <span className="text-cyan-300">
                               {formatSignedAxis(row.convergedAdjust?.lateral, 'ขวา', 'ซ้าย')}
                             </span>
-                            <span className="text-fdc-amber">
+                            <span className="text-fdc-neon-yellow">
                               {formatConvergeRangeAdjust(row.convergedAdjust?.range)}
                             </span>
                           </div>
@@ -4555,7 +4651,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         <div>
                           <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Gun Direction to Aimpoint</div>
                           <div className="grid grid-cols-2 gap-1 text-center">
-                            <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-amber">RG {row.range == null ? '—' : expressRange10m(row.range)}</span>
+                            <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-neon-yellow">RG {row.range == null ? '—' : expressRange10m(row.range)}</span>
                             <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-lime">DF {row.deflection ?? '—'}</span>
                           </div>
                         </div>
@@ -4573,29 +4669,29 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                       return (
 	                        <div key={row.gun} className="grid gap-2 rounded border border-fdc-grid/60 bg-fdc-black/30 px-2 py-2 font-numeric text-xs md:grid-cols-[78px_1.1fr_0.9fr_1.05fr_0.8fr_80px_0.8fr_0.75fr_1fr_90px]">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-fdc-amber">{gunLabel(row.gun)}</span>
+                            <span className="font-bold text-fdc-neon-yellow">{gunLabel(row.gun)}</span>
                             {row.isPrimaryGun && <span className="rounded border border-fdc-lime/50 px-1 py-0.5 text-micro text-fdc-lime">หลัก</span>}
                           </div>
                           <div>
                             <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Gun Position (Mode AOL)</div>
-                            <div className="text-fdc-text">{gunGrid}</div>
+                            <div className="text-fdc-neon-yellow">{gunGrid}</div>
                             <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
                               <span className="text-cyan-300">{formatLateralOffset(row.gunPositionAol?.lateral)}</span>
-                              <span className="text-fdc-amber">{formatRangeOffset(row.gunPositionAol?.range)}</span>
+                              <span className="text-fdc-neon-yellow">{formatRangeOffset(row.gunPositionAol?.range)}</span>
                             </div>
                           </div>
                           <div>
                             <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">{isSpecialSheafMode ? 'Adjust To Burst' : 'Adjust To Linear'}</div>
-                            <div className="text-fdc-text">{isSpecialSheafMode ? 'Burst Adjust' : 'G-T Adjust'}</div>
+                            <div className="text-fdc-neon-yellow">{isSpecialSheafMode ? 'Burst Adjust' : 'G-T Adjust'}</div>
                             <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
                               <span className="text-cyan-300">{formatLateralOffset((isSpecialSheafMode ? row.specialSheafAdjust : row.linearAdjust)?.lateral)}</span>
-                              <span className="text-fdc-amber">{formatRangeMove((isSpecialSheafMode ? row.specialSheafAdjust : row.linearAdjust)?.range)}</span>
+                              <span className="text-fdc-neon-yellow">{formatRangeMove((isSpecialSheafMode ? row.specialSheafAdjust : row.linearAdjust)?.range)}</span>
                             </div>
                           </div>
                           <div>
                             <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Gun Direction to Aimpoint</div>
                             <div className="grid grid-cols-2 gap-1 text-center">
-                              <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-amber">RG {row.range == null ? '—' : expressRange10m(row.range)}</span>
+                              <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-neon-yellow">RG {row.range == null ? '—' : expressRange10m(row.range)}</span>
                               <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-lime">DF {row.deflection ?? '—'}</span>
                             </div>
                           </div>
@@ -4607,7 +4703,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                 )}
 	                <button
 	                  type="button"
-	                  className="mt-2 w-full rounded border border-fdc-amber/70 bg-fdc-amber/10 px-3 py-2 text-xs font-bold uppercase tracking-wider text-fdc-amber transition-colors hover:bg-fdc-amber/20 disabled:cursor-not-allowed disabled:border-fdc-grid/70 disabled:bg-fdc-black/35 disabled:text-fdc-muted disabled:opacity-60"
+	                  className="mt-2 w-full rounded border border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-2 text-xs font-bold uppercase tracking-wider text-fdc-on-neon-yellow transition-colors hover:bg-fdc-neon-yellow disabled:cursor-not-allowed disabled:border-fdc-grid/70 disabled:bg-fdc-black/35 disabled:text-fdc-muted disabled:opacity-60"
 	                  disabled={!setupRows.length}
 	                  onClick={() => {
 	                    const firstSetupRow = setupRows[0];
@@ -4682,7 +4778,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           }}
           title={`MISSION / SETUP · ${gunLabel(selectedSetupRow?.gun)}`}
           headerContent={(
-            <span className="font-condensed text-label tracking-widest uppercase text-fdc-yellow">
+            <span className="font-condensed text-label tracking-widest uppercase text-fdc-neon-yellow">
               ▶ MISSION / SETUP · {gunLabel(selectedSetupRow?.gun)}
             </span>
           )}
@@ -4692,8 +4788,8 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                 type="button"
                 className={`px-3 py-1.5 transition-colors ${
                   effectiveSetupModalView === 'fireData'
-                    ? 'bg-fdc-amber/20 text-fdc-yellow'
-                    : 'text-fdc-muted hover:text-fdc-text'
+                    ? 'bg-fdc-neon-yellow text-fdc-on-neon-yellow'
+                    : 'text-fdc-muted hover:text-fdc-neon-yellow'
                 }`}
                 onClick={() => setSetupModalView('fireData')}
               >
@@ -4734,15 +4830,15 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           ) : selectedSetupRow?.finalData && (
             <div className="h-full overflow-auto bg-fdc-black/60 p-3 font-numeric text-xs">
               <div className="flex max-w-full flex-nowrap items-center gap-x-4 overflow-hidden rounded border border-fdc-grid/60 bg-fdc-black/25 px-3 py-2">
-                {setupInlineMetric('CFF', activeMission?.targetNumber || missionDisplayName(activeMission), 'text-fdc-text')}
-                {setupInlineMetric('Mission', activeMission?.cff?.warningOrder || activeMission?.missionType || 'ADJUST FIRE', 'text-fdc-text')}
-                {setupInlineMetric('Fire Unit', formatFiringUnitName(firingUnit), 'text-fdc-text')}
-                {setupInlineMetric('Charge', setupReferenceRow?.subsequent?.meta?.firingConditions?.charge || activeMission?.computedData?.charge, 'text-fdc-amber')}
-                {setupInlineMetric('Shell', formatProjectileLabel(firstPresent(activeMission?.cff?.projectile, activeMission?.computedData?.config?.selectedShell)), 'text-fdc-text')}
-                {setupInlineMetric('Fuze', formatFuzeLabel(firstPresent(setupReferenceRow?.subsequent?.meta?.firingConditions?.fuze, activeMission?.cff?.fuze)), 'text-fdc-text')}
+                {setupInlineMetric('CFF', activeMission?.targetNumber || missionDisplayName(activeMission), 'text-fdc-neon-yellow')}
+                {setupInlineMetric('Mission', activeMission?.cff?.warningOrder || activeMission?.missionType || 'ADJUST FIRE', 'text-fdc-neon-yellow')}
+                {setupInlineMetric('Fire Unit', formatFiringUnitName(firingUnit), 'text-fdc-neon-yellow')}
+                {setupInlineMetric('Charge', setupReferenceRow?.subsequent?.meta?.firingConditions?.charge || activeMission?.computedData?.charge, 'text-fdc-neon-yellow')}
+                {setupInlineMetric('Shell', formatProjectileLabel(firstPresent(activeMission?.cff?.projectile, activeMission?.computedData?.config?.selectedShell)), 'text-fdc-neon-yellow')}
+                {setupInlineMetric('Fuze', formatFuzeLabel(firstPresent(setupReferenceRow?.subsequent?.meta?.firingConditions?.fuze, activeMission?.cff?.fuze)), 'text-fdc-neon-yellow')}
                 {setupInlineMetric('CHT RG', chartRange == null ? '—' : `${expressRange10m(chartRange)} m`, 'text-cyan-300')}
                 {setupInlineMetric('GTL', formatMils4(chartDirection), 'text-fdc-lime')}
-                {setupInlineMetric('CHT DEFL', formatMils4(chartDeflection), 'text-fdc-amber')}
+                {setupInlineMetric('CHT DEFL', formatMils4(chartDeflection), 'text-fdc-neon-yellow')}
               </div>
 
               <div className="mt-3 space-y-3">
@@ -4824,15 +4920,15 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                     row.subsequent?.result?.directionCorrectionToFire,
                     row.subsequent?.meta?.specialCorrection?.directionCorrectionToFire
                   );
-                  const dkSigned = normalizeDeflectionCorrectionValue(firstPresent(dkSourceDisplay, dkRaw));
+                  const dkSigned = normalizeDeflectionCorrectionValue(firstPresent(dkRaw, dkSourceDisplay));
                   const driftSigned = normalizeDeflectionCorrectionValue(driftRaw, { defaultDirection: 'left' });
                   const directionCorrectionSigned = dkSigned != null && driftSigned != null
-                    ? roundTo(Number(driftSigned) + Number(dkSigned), 0.1)
+                    ? roundHalfToEvenStep(Number(driftSigned) + Number(dkSigned), 1)
                     : normalizeDeflectionCorrectionValue(directionCorrectionRaw);
-                  const dkDisplay = dkSigned != null ? signed(dkSigned, 1) : setupDisplay(dkRaw);
-                  const driftDisplay = driftSigned != null ? signed(driftSigned, 1) : setupDisplay(driftRaw);
+                  const dkDisplay = dkSigned != null ? signed(dkSigned, 0) : setupDisplay(dkRaw);
+                  const driftDisplay = driftSigned != null ? signed(driftSigned, 0) : setupDisplay(driftRaw);
                   const directionCorrectionDisplay = directionCorrectionSigned != null
-                    ? signed(directionCorrectionSigned, 1)
+                    ? signed(directionCorrectionSigned, 0)
                     : totalDeflectionCorrection;
                   const site = firingData?.siteData || {};
                   const elevation = Number.isFinite(Number(firingData?.elevation)) ? Number(firingData.elevation) : null;
@@ -4852,9 +4948,9 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                               ? setupInlineMetric('ENTRY RG', entryRangeValue == null ? '—' : expressRange10m(entryRangeValue), 'text-cyan-300')
                               : setupInlineMetric('TOT RG', totalRangeCorrection, 'text-cyan-300')}
 	                        {setupInlineMetric(isRegistrationRangeCorrection ? 'DFT+DK' : 'TOT DF', isRegistrationRangeCorrection ? directionCorrectionDisplay : totalDeflectionCorrection, 'text-fdc-lime')}
-	                        {setupInlineMetric('TOT TI', totalFuzeCorrection, 'text-fdc-amber')}
-	                        {setupInlineMetric('ELEV', setupMil01(elevation), 'text-fdc-text')}
-	                        {setupInlineMetric('QE', setupQe(qeRaw), 'text-fdc-amber')}
+	                        {setupInlineMetric('TOT TI', totalFuzeCorrection, 'text-fdc-neon-yellow')}
+	                        {setupInlineMetric('ELEV', setupMil01(elevation), 'text-fdc-neon-yellow')}
+	                        {setupInlineMetric('QE', setupQe(qeRaw), 'text-fdc-neon-yellow')}
 	                      </div>
 	                      <div className={`grid gap-2 ${isRegistrationRangeCorrection ? 'md:grid-cols-5' : 'md:grid-cols-6'}`}>
 	                        {setupEvidenceTile('CHT RG', chartRangeValue == null ? '—' : `${expressRange10m(chartRangeValue)} m`, 'text-cyan-300')}
@@ -4865,7 +4961,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         {setupEvidenceTile('CHT DF', chartDeflectionValue ?? '—', 'text-fdc-lime')}
                         {isRegistrationRangeCorrection
                           ? setupSplitEvidenceTile([
-                            { label: 'DK', value: dkDisplay, tone: 'text-fdc-amber' },
+                            { label: 'DK', value: dkDisplay, tone: 'text-fdc-neon-yellow' },
                             { label: 'DRIFT', value: driftDisplay, tone: 'text-sky-300' },
                             { label: 'TOT DF CORR', value: directionCorrectionDisplay, tone: 'text-fdc-lime' },
                           ])
@@ -4873,12 +4969,12 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         {setupEvidenceTile('DF TO FIRE', firingData?.deflection ?? '—', 'text-fdc-lime')}
                       </div>
 	                      <div className="grid gap-2 md:grid-cols-6">
-                        {setupEvidenceTile('VI', site.vi ?? '—', 'text-fdc-text')}
-                        {setupEvidenceTile('∠SI', setupMil01(site.angleSi), 'text-fdc-text')}
-                        {setupEvidenceTile('CAS', setupMil01(site.cas), 'text-fdc-amber', casComment)}
+                        {setupEvidenceTile('VI', site.vi ?? '—', 'text-fdc-neon-yellow')}
+                        {setupEvidenceTile('∠SI', setupMil01(site.angleSi), 'text-fdc-neon-yellow')}
+                        {setupEvidenceTile('CAS', setupMil01(site.cas), 'text-fdc-neon-yellow', casComment)}
                         {setupEvidenceTile('SI', setupMil01(siteValue), 'text-fdc-lime')}
-                        {setupEvidenceTile('ELEV', setupMil01(elevation), 'text-fdc-text')}
-                        {setupEvidenceTile('QE', setupQe(qeRaw), 'text-fdc-amber', qeComment)}
+                        {setupEvidenceTile('ELEV', setupMil01(elevation), 'text-fdc-neon-yellow')}
+                        {setupEvidenceTile('QE', setupQe(qeRaw), 'text-fdc-neon-yellow', qeComment)}
                       </div>
                     </div>
                   );

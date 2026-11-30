@@ -23,6 +23,7 @@ import M17AdjustFiringPanel from '../components/M17/M17AdjustFiringPanel';
 import Modal from '../components/common/Modal';
 import FireAlertOverlay from '../components/common/FireAlertOverlay';
 import GunOperationalAlertOverlay from '../components/common/GunOperationalAlertOverlay';
+import ExecutionTargetLabel from '../components/common/ExecutionTargetLabel';
 import { matchesXoFireAlert } from '../utils/fireAlert';
 import {
   formatGunlineReadyActionDetail,
@@ -104,7 +105,13 @@ function getDisplayQe(command, record) {
 }
 
 function cleanTargetNumber(command) {
-  return text(command?.targetNumber || command?.commandData?.targetNumber, 'NO TARGET');
+  const targetNumber = text(command?.targetNumber || command?.commandData?.targetNumber, 'NO TARGET');
+  const sequence = Number(command?.executionSequence || command?.commandData?.executionSequence || 0);
+  const executionLabel = String(
+    command?.commandData?.executionLabel
+      || (Number.isInteger(sequence) && sequence > 0 ? `#${sequence}` : ''),
+  ).trim();
+  return [targetNumber, executionLabel].filter(Boolean).join(' ');
 }
 
 function cleanCffTargetNumber(mission) {
@@ -193,7 +200,7 @@ function getGunResponsibilityTone(command, record) {
   }
   if (command.commandData?.fireAllowedForGun === false) {
     return {
-      cardClass: 'border-fdc-yellow bg-fdc-yellow',
+      cardClass: 'border-fdc-neon-yellow bg-fdc-neon-yellow',
       labelClass: 'text-black/70',
       valueClass: 'text-black',
     };
@@ -212,11 +219,11 @@ function ModalShell({ title, children, onClose, placement = 'bottom', size = 'de
     <div className={`fixed inset-0 z-50 flex ${overlayAlign} justify-center overscroll-contain bg-black/80 ${wide ? 'p-2 sm:p-3' : 'p-3'}`}>
       <div className={`${wide ? 'flex h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col sm:h-[calc(100dvh-1.5rem)]' : 'w-full max-w-md'} border border-fdc-olive bg-fdc-dark shadow-2xl shadow-black/70`}>
         <div className="flex items-center justify-between border-b border-fdc-border px-4 py-3">
-          <h2 className="text-h3 font-bold text-fdc-yellow">{title}</h2>
+          <h2 className="text-h3 font-bold text-fdc-neon-yellow">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 min-w-16 border border-fdc-border px-4 text-button font-bold text-fdc-text transition-colors active:bg-fdc-olive/30"
+            className="min-h-11 min-w-16 border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow transition-colors active:bg-fdc-olive/30"
           >
             ปิด
           </button>
@@ -235,7 +242,7 @@ function GunRecordTable({ sheet, command, activeRecord, onSelect }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       {sheet.incompleteFireHistory ? (
-        <div className="border border-fdc-yellow/70 bg-fdc-yellow/10 px-3 py-2 text-center text-detail font-bold text-fdc-yellow" role="status">
+        <div className="border border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-2 text-center text-detail font-bold text-fdc-on-neon-yellow" role="status">
           ข้อมูล FIRE รายลูกไม่ครบ — ยอดจำหน่ายนับเฉพาะ FIRE ที่ยืนยันได้
         </div>
       ) : null}
@@ -246,7 +253,7 @@ function GunRecordTable({ sheet, command, activeRecord, onSelect }) {
       ) : null}
 
       <div
-        className="min-h-0 flex-1 overflow-auto border border-fdc-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-yellow"
+        className="min-h-0 flex-1 overflow-auto border border-fdc-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fdc-neon-yellow"
         tabIndex={0}
         aria-label="ตารางแผ่นบันทึกการยิง เลื่อนแนวนอนเพื่อดูทุกคอลัมน์"
       >
@@ -263,7 +270,7 @@ function GunRecordTable({ sheet, command, activeRecord, onSelect }) {
                 <th
                   key={label}
                   scope="col"
-                  className={`sticky top-0 z-20 h-12 border-b border-r border-fdc-border bg-fdc-dark px-2 text-center text-label font-bold text-fdc-yellow last:border-r-0 ${index === 0 ? 'left-0 z-30' : ''}`}
+                  className={`sticky top-0 z-20 h-12 border-b border-r border-fdc-border bg-fdc-dark px-2 text-center text-label font-bold text-fdc-neon-yellow last:border-r-0 ${index === 0 ? 'left-0 z-30' : ''}`}
                 >
                   {label}
                 </th>
@@ -287,29 +294,29 @@ function GunRecordTable({ sheet, command, activeRecord, onSelect }) {
                   onClick={() => {
                     if (!endOfMissionRow) onSelect(row);
                   }}
-                  className={`${endOfMissionRow ? 'cursor-default bg-red-950/45' : `cursor-pointer active:bg-fdc-olive/30 ${selected ? 'bg-fdc-yellow/10' : 'bg-black/20'}`} transition-colors`}
+                  className={`${endOfMissionRow ? 'cursor-default bg-red-950/45' : `cursor-pointer active:bg-fdc-olive/30 ${selected ? 'bg-fdc-neon-yellow' : 'bg-black/20'}`} transition-colors`}
                 >
-                  <td className={`sticky left-0 z-10 h-14 border-b border-r border-fdc-border p-0 text-center ${endOfMissionRow ? 'bg-red-950/70' : 'bg-fdc-dark'} ${selected ? 'shadow-[inset_3px_0_0_#facc15]' : ''}`}>
+                  <td className={`sticky left-0 z-10 h-14 border-b border-r border-fdc-border p-0 text-center ${endOfMissionRow ? 'bg-red-950/70' : 'bg-fdc-dark'} ${selected ? 'shadow-[inset_3px_0_0_#FFD400]' : ''}`}>
                     <button
                       type="button"
                       disabled={endOfMissionRow}
                       aria-current={selected ? 'true' : undefined}
                       aria-label={endOfMissionRow ? `บรรทัดที่ ${item.lineNumber} จบภารกิจ` : `เลือกบรรทัดที่ ${item.lineNumber} นัด ${shotLabel}`}
-                      className={`min-h-12 w-full px-2 text-center font-numeric text-body font-bold touch-manipulation ${endOfMissionRow ? 'text-red-200' : selected ? 'text-fdc-yellow' : 'text-fdc-text'}`}
+                      className={`min-h-12 w-full px-2 text-center font-numeric text-body font-bold touch-manipulation ${endOfMissionRow ? 'text-red-200' : selected ? 'text-fdc-neon-yellow' : 'text-fdc-neon-yellow'}`}
                     >
                       {item.lineNumber}
                     </button>
                   </td>
-                  <td className={`h-14 border-b border-r border-fdc-border px-2 text-center text-label font-bold ${endOfMissionRow ? 'text-red-200' : 'text-fdc-text'}`}>
+                  <td className={`h-14 border-b border-r border-fdc-border px-2 text-center text-label font-bold ${endOfMissionRow ? 'text-red-200' : 'text-fdc-neon-yellow'}`}>
                     {text(row.recordFireType || row.fireType, '-')}
                   </td>
-                  <td className="h-14 border-b border-r border-fdc-border px-2 text-center text-body font-bold text-fdc-text">{endOfMissionRow ? '' : item.shell}</td>
-                  <td className={`h-14 border-b border-r border-fdc-border px-2 text-center text-body font-bold ${timeFuze ? 'text-lime-300' : 'text-fdc-text'}`}>{endOfMissionRow ? '' : item.fuze}</td>
-                  <td className="h-14 border-b border-r border-fdc-border px-2 text-center font-numeric text-body font-bold text-fdc-yellow">{endOfMissionRow ? '' : text(row.count)}</td>
+                  <td className="h-14 border-b border-r border-fdc-border px-2 text-center text-body font-bold text-fdc-neon-yellow">{endOfMissionRow ? '' : item.shell}</td>
+                  <td className={`h-14 border-b border-r border-fdc-border px-2 text-center text-body font-bold ${timeFuze ? 'text-lime-300' : 'text-fdc-neon-yellow'}`}>{endOfMissionRow ? '' : item.fuze}</td>
+                  <td className="h-14 border-b border-r border-fdc-border px-2 text-center font-numeric text-body font-bold text-fdc-neon-yellow">{endOfMissionRow ? '' : text(row.count)}</td>
                   <td className="h-14 border-b border-r border-fdc-border px-2 text-center font-numeric text-body font-bold text-lime-300">{endOfMissionRow ? '' : timeSetting ?? ''}</td>
                   <td className="h-14 border-b border-r border-fdc-border px-2 text-center font-numeric text-body font-bold text-lime-300">{endOfMissionRow ? '' : padMil(row.df)}</td>
                   <td className="h-14 border-b border-r border-fdc-border px-2 text-center font-numeric text-body font-bold text-lime-300">{endOfMissionRow ? '' : padMil(row.qe)}</td>
-                  <td className="h-14 border-b border-fdc-border px-2 text-center font-numeric text-h3 font-bold text-fdc-yellow">{item.cumulativeExpended ?? ''}</td>
+                  <td className="h-14 border-b border-fdc-border px-2 text-center font-numeric text-h3 font-bold text-fdc-neon-yellow">{item.cumulativeExpended ?? ''}</td>
                 </tr>
               );
             })}
@@ -317,13 +324,13 @@ function GunRecordTable({ sheet, command, activeRecord, onSelect }) {
         </table>
 
         <table className="mt-4 w-full min-w-[62rem] table-fixed border-collapse font-ui" aria-label="สรุปจำหน่ายกระสุนแยกชนิด">
-          <caption className="border-b border-fdc-border bg-fdc-olive/20 px-3 py-3 text-center text-h3 font-bold text-fdc-yellow">
+          <caption className="border-b border-fdc-border bg-fdc-olive/20 px-3 py-3 text-center text-h3 font-bold text-fdc-neon-yellow">
             สรุปจำหน่ายกระสุน
           </caption>
           <thead>
             <tr>
               {['กส.', 'ชนวน', 'รวมจำหน่าย'].map((label) => (
-                <th key={label} scope="col" className="h-11 border-b border-r border-fdc-border bg-fdc-dark px-3 text-center text-label font-bold text-fdc-yellow last:border-r-0">
+                <th key={label} scope="col" className="h-11 border-b border-r border-fdc-border bg-fdc-dark px-3 text-center text-label font-bold text-fdc-neon-yellow last:border-r-0">
                   {label}
                 </th>
               ))}
@@ -332,9 +339,9 @@ function GunRecordTable({ sheet, command, activeRecord, onSelect }) {
           <tbody>
             {sheet.totals.map((total) => (
               <tr key={total.key} className="bg-black/20">
-                <td className="h-12 border-b border-r border-fdc-border px-3 text-center text-body font-bold text-fdc-text">{total.shell}</td>
-                <td className="h-12 border-b border-r border-fdc-border px-3 text-center text-body font-bold text-fdc-text">{total.fuze}</td>
-                <td className="h-12 border-b border-fdc-border px-3 text-center font-numeric text-h3 font-bold text-fdc-yellow">{total.expended}</td>
+                <td className="h-12 border-b border-r border-fdc-border px-3 text-center text-body font-bold text-fdc-neon-yellow">{total.shell}</td>
+                <td className="h-12 border-b border-r border-fdc-border px-3 text-center text-body font-bold text-fdc-neon-yellow">{total.fuze}</td>
+                <td className="h-12 border-b border-fdc-border px-3 text-center font-numeric text-h3 font-bold text-fdc-neon-yellow">{total.expended}</td>
               </tr>
             ))}
           </tbody>
@@ -995,7 +1002,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
           : 'pb-[calc(1rem+env(safe-area-inset-bottom))]';
 
   return (
-    <main className={`min-h-dvh overflow-x-hidden bg-fdc-black text-fdc-text ${endOfMission ? 'gunline-eom-glow' : ''} ${bottomPaddingClass}`}>
+    <main className={`min-h-dvh overflow-x-hidden bg-fdc-black text-fdc-neon-yellow ${endOfMission ? 'gunline-eom-glow' : ''} ${bottomPaddingClass}`}>
       {isXo ? (
         <FireAlertOverlay
           socket={socket}
@@ -1047,16 +1054,16 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
             ) : null}
           </button>
           <div className="min-w-0 flex-1">
-            <div className="text-label font-bold text-fdc-yellow">
+            <div className="text-label font-bold text-fdc-neon-yellow">
               {isXo ? `XO ${unitName}` : `Gun#${gunNo} ${unitName}`}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-detail">
               <span className="text-fdc-muted">|</span>
-              <span className={`font-bold ${selectedFiringPoint ? 'text-lime-200' : 'text-fdc-yellow'}`}>{pointName}</span>
+              <span className={`font-bold ${selectedFiringPoint ? 'text-lime-200' : 'text-fdc-neon-yellow'}`}>{pointName}</span>
               {selectedFiringPoint ? (
-                <span className="font-numeric text-fdc-text">{formatFiringPointGrid(selectedFiringPoint)} ALT {text(pointAlt)}</span>
+                <span className="font-numeric text-fdc-neon-yellow">{formatFiringPointGrid(selectedFiringPoint)} ALT {text(pointAlt)}</span>
               ) : null}
-              <span className={connectionState === 'online' ? 'text-lime-200' : connectionState === 'connecting' ? 'text-fdc-yellow' : 'text-red-300'}>
+              <span className={connectionState === 'online' ? 'text-lime-200' : connectionState === 'connecting' ? 'text-fdc-neon-yellow' : 'text-red-300'}>
                 {connectionState === 'online' ? 'ONLINE' : connectionState === 'connecting' ? 'SYNC' : 'OFFLINE'}
               </span>
               {endOfMission ? (
@@ -1124,7 +1131,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
           <aside className="relative z-10 flex h-dvh w-[86vw] max-w-[360px] flex-col border-r border-fdc-olive bg-fdc-dark shadow-2xl shadow-black/70">
             <div className="flex items-center justify-between border-b border-fdc-border px-4 py-3">
               <div className="min-w-0">
-                <h2 className="text-panel-title font-bold text-fdc-yellow">TARGET LIST</h2>
+                <h2 className="text-panel-title font-bold text-fdc-neon-yellow">TARGET LIST</h2>
                 <div className="mt-1 text-detail text-fdc-muted">
                   {loading ? 'SYNC...' : `${filteredCommands.length} รายการ`}
                 </div>
@@ -1133,7 +1140,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                 type="button"
                 aria-label="ปิด Target List"
                 onClick={() => setShowTargetSidebar(false)}
-                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center border border-fdc-border text-fdc-text transition-colors touch-manipulation active:bg-fdc-olive/30"
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center border border-fdc-border text-fdc-neon-yellow transition-colors touch-manipulation active:bg-fdc-olive/30"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -1166,10 +1173,10 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                         }
                         setShowTargetSidebar(false);
                       }}
-                      className={`grid min-h-12 w-full grid-cols-[minmax(0,1fr)_4.75rem_4.75rem] items-center gap-1.5 px-1.5 py-2 text-body touch-manipulation transition-colors active:bg-fdc-olive/25 ${selected ? 'border-b-2 border-fdc-yellow bg-fdc-yellow/5' : 'border-b-2 border-transparent'}`}
+                      className={`grid min-h-12 w-full grid-cols-[minmax(0,1fr)_4.75rem_4.75rem] items-center gap-1.5 px-1.5 py-2 text-body touch-manipulation transition-colors active:bg-fdc-olive/25 ${selected ? 'border-b-2 border-fdc-neon-yellow bg-fdc-neon-yellow' : 'border-b-2 border-transparent'}`}
                     >
-                      <span className="flex min-w-0 items-center gap-1.5 text-left font-bold text-fdc-yellow">
-                        <span className="min-w-0 truncate">{cleanTargetNumber(command)}</span>
+                      <span className="flex min-w-0 items-center gap-1.5 text-left font-bold text-fdc-neon-yellow">
+                        <ExecutionTargetLabel value={cleanTargetNumber(command)} className="min-w-0 truncate" />
                         {commandEnded ? <span className="gunline-target-eom-tag">EOM</span> : null}
                         {!commandEnded && hasTimeFuze ? <span className="gunline-target-time-fuze-tag">ช.เวลา</span> : null}
                         {!commandEnded && hasUnreadEvidence ? <span className="gunline-target-new-tag">NEW</span> : null}
@@ -1194,7 +1201,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
           <div className="mb-3 text-center">
             <div className="min-w-0">
               <div className="break-words text-h2 font-bold">
-                <span className="text-fdc-yellow">{targetLabel}</span>
+                <ExecutionTargetLabel value={targetLabel} className="text-fdc-neon-yellow" />
                 <span className="px-2 text-fdc-muted">:</span>
                 <span className="text-cyan-100">{noCommand ? '-' : headerMethodLabel}</span>
               </div>
@@ -1202,7 +1209,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                 <div className="mt-2 text-detail font-bold text-fdc-muted">
                   GUN #{gunNo}
                   <span className="px-2">·</span>
-                  <span className={activeStatus === 'FIRED' ? 'text-red-300' : activeStatus === 'READY' ? 'text-lime-200' : 'text-fdc-yellow'}>
+                  <span className={activeStatus === 'FIRED' ? 'text-red-300' : activeStatus === 'READY' ? 'text-lime-200' : 'text-fdc-neon-yellow'}>
                     {noCommand ? 'NO COMMAND' : activeStatus}
                   </span>
                 </div>
@@ -1240,7 +1247,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                   className={`min-h-16 border px-2 py-2 text-center ${loadOnlyCueActive ? responsibilityTone.cardClass : `border-fdc-border bg-black/20 ${timeFuzeActive ? 'gunline-time-fuze-card' : ''}`}`}
                 >
                   <div className={`gunline-command-detail-label text-label font-bold ${loadOnlyCueActive ? responsibilityTone.labelClass : 'text-fdc-muted'}`}>{item.label}</div>
-                  <div className={`gunline-command-detail-value mt-1 break-words text-value font-bold ${loadOnlyCueActive ? responsibilityTone.valueClass : 'text-fdc-text'}`}>{text(item.value)}</div>
+                  <div className={`gunline-command-detail-value mt-1 break-words text-value font-bold ${loadOnlyCueActive ? responsibilityTone.valueClass : 'text-fdc-neon-yellow'}`}>{text(item.value)}</div>
                 </div>
               );
             })}
@@ -1260,7 +1267,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
               aria-label={`เลือกเป้าหมาย ${targetLabel} และส่วนบรรจุ ${selectedXoCharge || 'ยังไม่เลือก'}`}
             >
               <span className="min-w-0 truncate text-right">
-                เป้าหมาย <strong className="text-fdc-yellow">{targetLabel}</strong>
+                เป้าหมาย <strong className="text-fdc-neon-yellow">{targetLabel}</strong>
               </span>
               <span className="text-fdc-muted" aria-hidden="true">|</span>
               <span className="min-w-0 truncate text-left">
@@ -1279,7 +1286,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
               type="button"
               onClick={openM17}
               disabled={!selectedXoMission}
-              className="min-h-16 border border-fdc-yellow bg-fdc-yellow/10 text-button font-bold text-fdc-yellow transition-colors touch-manipulation disabled:opacity-35 active:bg-fdc-yellow/20"
+              className="min-h-16 border border-fdc-neon-yellow bg-fdc-neon-yellow text-button font-bold text-fdc-on-neon-yellow transition-colors touch-manipulation disabled:opacity-35 active:bg-fdc-neon-yellow"
             >
               M17
             </button>
@@ -1305,7 +1312,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                     ? `${activeStatus === 'READY' ? 'HOLD' : 'READY'} รอคำสั่งจากศูนย์อำนวยการยิง`
                     : undefined}
                   onClick={() => runCommandAction(activeStatus === 'READY' ? 'hold' : 'ready', activeShotNumber)}
-                  className={`min-h-16 text-button font-bold text-black transition-colors disabled:bg-lime-950 disabled:text-lime-200 disabled:opacity-100 ${activeStatus === 'READY' ? 'bg-fdc-yellow active:bg-fdc-amber' : 'bg-lime-400 active:bg-lime-300'}`}
+                  className={`min-h-16 text-button font-bold text-black transition-colors disabled:bg-lime-950 disabled:text-lime-200 disabled:opacity-100 ${activeStatus === 'READY' ? 'bg-fdc-neon-yellow active:bg-fdc-neon-yellow' : 'bg-lime-400 active:bg-lime-300'}`}
                 >
                   <span className="block">{activeStatus === 'READY' ? 'HOLD' : 'READY'}</span>
                   <span className={`mt-1 block px-1 ${canUseReady ? 'font-numeric text-detail leading-none' : 'text-label leading-tight'}`}>
@@ -1344,10 +1351,10 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                   setSelectedFiringPointId(point.id);
                   setShowFiringPointModal(false);
                 }}
-                className={`min-h-16 w-full border px-3 py-2 text-left touch-manipulation active:bg-fdc-olive/30 ${point.id === selectedFiringPointId ? 'border-fdc-yellow bg-fdc-yellow/10' : 'border-fdc-border bg-black/20'}`}
+                className={`min-h-16 w-full border px-3 py-2 text-left touch-manipulation active:bg-fdc-olive/30 ${point.id === selectedFiringPointId ? 'border-fdc-neon-yellow bg-fdc-neon-yellow' : 'border-fdc-border bg-black/20'}`}
               >
                 <div className="text-body font-bold text-lime-200">{text(point.name, 'FP -')}</div>
-                <div className="mt-1 font-numeric text-detail text-fdc-text">{formatFiringPointGrid(point)} ALT {text(point.altitude)}</div>
+                <div className="mt-1 font-numeric text-detail text-fdc-neon-yellow">{formatFiringPointGrid(point)} ALT {text(point.altitude)}</div>
               </button>
             )) : (
               <div className="py-6 text-center text-fdc-muted">ไม่พบ FP ของหน่วยยิง</div>
@@ -1367,7 +1374,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
               return (
                 <div
                   key={gun}
-                  className={`gun-user-xo-card border p-2 ${Number(gun) === Number(selectedGunNumber) ? 'border-fdc-yellow bg-fdc-yellow/10' : 'border-fdc-border bg-black/20'}`}
+                  className={`gun-user-xo-card border p-2 ${Number(gun) === Number(selectedGunNumber) ? 'border-fdc-neon-yellow bg-fdc-neon-yellow' : 'border-fdc-border bg-black/20'}`}
                 >
                   <button
                     type="button"
@@ -1375,7 +1382,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                       setSelectedGunNumber(gun);
                       setShowGunModal(false);
                     }}
-                    className={`min-h-12 w-full px-3 py-2 text-center font-numeric text-h3 font-bold touch-manipulation active:bg-fdc-olive/30 ${Number(gun) === Number(selectedGunNumber) ? 'text-fdc-yellow' : 'text-lime-200'}`}
+                    className={`min-h-12 w-full px-3 py-2 text-center font-numeric text-h3 font-bold touch-manipulation active:bg-fdc-olive/30 ${Number(gun) === Number(selectedGunNumber) ? 'text-fdc-neon-yellow' : 'text-lime-200'}`}
                   >
                     GUN #{gun}
                   </button>
@@ -1409,7 +1416,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
         <ModalShell title="เลือกเป้าหมาย / ส่วนบรรจุ" onClose={() => setShowTargetChargeModal(false)} placement="center">
           <div className="space-y-5">
             <section aria-labelledby="xo-target-selector-label">
-              <h3 id="xo-target-selector-label" className="mb-2 text-label font-bold text-fdc-yellow">CFF / เป้าหมาย</h3>
+              <h3 id="xo-target-selector-label" className="mb-2 text-label font-bold text-fdc-neon-yellow">CFF / เป้าหมาย</h3>
               <div className="space-y-2" role="listbox" aria-label="CFF เป้าหมาย XO">
                 {xoCffOptions.length ? xoCffOptions.map((mission) => {
                   const active = String(mission.id) === String(draftXoMissionId);
@@ -1429,10 +1436,10 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                         );
                         if (commandCharge) setDraftXoCharge(commandCharge);
                       }}
-                      className={`grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border px-3 py-2 text-left transition-colors touch-manipulation active:bg-fdc-olive/30 ${active ? 'border-fdc-yellow bg-fdc-yellow/10' : 'border-fdc-border bg-black/20'}`}
+                      className={`grid min-h-16 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border px-3 py-2 text-left transition-colors touch-manipulation active:bg-fdc-olive/30 ${active ? 'border-fdc-neon-yellow bg-fdc-neon-yellow' : 'border-fdc-border bg-black/20'}`}
                     >
                       <span className="min-w-0">
-                        <span className="block break-words text-body font-bold text-fdc-yellow">
+                        <span className="block break-words text-body font-bold text-fdc-neon-yellow">
                           {cleanCffTargetNumber(mission)}
                         </span>
                         <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-detail text-fdc-muted">
@@ -1466,7 +1473,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
                       aria-selected={active}
                       key={charge}
                       onClick={() => setDraftXoCharge(charge)}
-                      className={`min-h-12 border px-2 font-numeric text-button font-bold transition-colors touch-manipulation active:bg-fdc-olive/30 ${active ? 'border-lime-300 bg-lime-400/15 text-lime-100' : 'border-fdc-border bg-black/20 text-fdc-text'}`}
+                      className={`min-h-12 border px-2 font-numeric text-button font-bold transition-colors touch-manipulation active:bg-fdc-olive/30 ${active ? 'border-lime-300 bg-lime-400/15 text-lime-100' : 'border-fdc-border bg-black/20 text-fdc-neon-yellow'}`}
                     >
                       {charge}
                     </button>
@@ -1483,7 +1490,7 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
               <button
                 type="button"
                 onClick={() => setShowTargetChargeModal(false)}
-                className="min-h-12 border border-fdc-border px-3 text-button font-bold text-fdc-text transition-colors touch-manipulation active:bg-fdc-olive/30"
+                className="min-h-12 border border-fdc-border px-3 text-button font-bold text-fdc-neon-yellow transition-colors touch-manipulation active:bg-fdc-olive/30"
               >
                 ยกเลิก
               </button>
@@ -1569,14 +1576,14 @@ export default function GunlineMobilePage({ operator = 'gunline', initialMapping
       {showLogoutModal ? (
         <ModalShell title="ยืนยันออกจากระบบ" onClose={() => setShowLogoutModal(false)} placement="center">
           <div className="space-y-4">
-            <div className="border border-fdc-border bg-black/25 px-4 py-4 text-center text-body text-fdc-text">
+            <div className="border border-fdc-border bg-black/25 px-4 py-4 text-center text-body text-fdc-neon-yellow">
               ต้องการออกจากระบบ{isXo ? ' XO' : 'เครื่องปืนนี้'}หรือไม่
             </div>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setShowLogoutModal(false)}
-                className="min-h-14 border border-fdc-border px-4 text-button font-bold text-fdc-text transition-colors touch-manipulation active:bg-fdc-olive/30"
+                className="min-h-14 border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow transition-colors touch-manipulation active:bg-fdc-olive/30"
               >
                 ยกเลิก
               </button>

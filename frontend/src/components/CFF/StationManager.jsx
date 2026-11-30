@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { GitBranch, Plus, Trash2, X } from 'lucide-react';
+import { Crosshair, GitBranch, RadioTower, Trash2, UserPlus, X } from 'lucide-react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 import {
@@ -10,7 +10,6 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { canMatchFdcStation } from '../../utils/roleCapabilities';
 import FdcStationHierarchyEditor from './FdcStationHierarchyEditor';
-import Modal from '../common/Modal';
 import { getFireStationOwnerIds, getFireStationOwners } from '../../utils/fdoWorkspace';
 import { directFiringUnitIds, firingUnitScopeEntries } from '../../utils/fdcFiringUnitScope';
 
@@ -33,6 +32,19 @@ function ownerSummary(station) {
   return `${owners.length} OWNERS`;
 }
 
+function StationDetailCard({ index, title, Icon, children, className = '' }) {
+  return (
+    <section className={`fdc-station-detail-card ${className}`.trim()} aria-label={`${index}. ${title}`}>
+      <header className="fdc-station-detail-card-header">
+        <span className="fdc-station-detail-card-index">{String(index).padStart(2, '0')}</span>
+        <Icon size={18} aria-hidden="true" />
+        <h3>{title}</h3>
+      </header>
+      <div className="fdc-station-detail-card-body">{children}</div>
+    </section>
+  );
+}
+
 export default function StationManager({ scenarioId, scenario, stations, firingUnits, onUpdate, onOpenHierarchy, hierarchy }) {
   const { user } = useAuth();
   const safeStations = Array.isArray(stations) ? stations : [];
@@ -42,13 +54,14 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
   const [mode, setMode] = useState('empty');
   const [saving, setSaving] = useState(false);
   const [sourceMissing, setSourceMissing] = useState(false);
-  const [addUnitStationId, setAddUnitStationId] = useState('');
   const [assigningUnitId, setAssigningUnitId] = useState('');
+  const [removingUnitId, setRemovingUnitId] = useState('');
   const selectedSignatureRef = useRef('');
   const baselineFormRef = useRef(EMPTY);
   const createReturnIdRef = useRef(null);
   const editable = mode === 'edit' || mode === 'create';
   const canMatchUser = canMatchFdcStation(user?.role);
+  const canManageFiringUnits = ['ADMIN', 'FDO', 'COMPUTER'].includes(String(user?.role || '').toUpperCase());
   const hierarchyStations = Array.isArray(hierarchy?.projection?.stations)
     ? hierarchy.projection.stations
     : [];
@@ -75,21 +88,32 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
     || getFireStationOwners(effectiveStation).find((candidate) => String(candidate.id) === String(ownerId))
     || { id: ownerId, displayName: 'Unknown user', role: 'FDO' }
   ));
-  const matchCandidates = hierarchyUsers.filter((candidate) => (
-    candidate.status === 'APPROVED'
-    && (!candidate.ownerFireStationId || String(candidate.ownerFireStationId) === String(selectedId || ''))
-    && !effectiveOwnerUserIds.includes(String(candidate.id))
-  ));
+  const matchCandidates = hierarchyUsers.filter((candidate) => {
+    const liveOwnerStation = hierarchyStations.find((station) => (
+      getFireStationOwnerIds(station).includes(String(candidate.id))
+    ));
+    const ownerFireStationId = hierarchyStations.length
+      ? liveOwnerStation?.id
+      : candidate.ownerFireStationId;
+    return candidate.status === 'APPROVED'
+      && (!ownerFireStationId || String(ownerFireStationId) === String(selectedId || ''))
+      && !effectiveOwnerUserIds.includes(String(candidate.id));
+  });
   const effectiveFiringUnitIds = Array.isArray(form.firingUnitIds) ? form.firingUnitIds : [];
   const firingUnitStationById = new Map();
   safeStations.forEach((station) => {
     directFiringUnitIds(station).forEach((unitId) => firingUnitStationById.set(String(unitId), station));
   });
-  safeFiringUnits.forEach((unit) => {
-    if (!unit?.fireStationId || firingUnitStationById.has(String(unit.id))) return;
-    const assignedStation = safeStations.find((station) => String(station.id) === String(unit.fireStationId));
-    if (assignedStation) firingUnitStationById.set(String(unit.id), assignedStation);
-  });
+  const stationAssignmentsHydrated = safeStations.every((station) => (
+    Array.isArray(station?.firingUnits) || Array.isArray(station?.firingUnitIds)
+  ));
+  if (!stationAssignmentsHydrated) {
+    safeFiringUnits.forEach((unit) => {
+      if (!unit?.fireStationId || firingUnitStationById.has(String(unit.id))) return;
+      const assignedStation = safeStations.find((station) => String(station.id) === String(unit.fireStationId));
+      if (assignedStation) firingUnitStationById.set(String(unit.id), assignedStation);
+    });
+  }
   const effectiveFiringUnits = effectiveFiringUnitIds.map((unitId) => (
     safeFiringUnits.find((unit) => String(unit.id) === String(unitId))
     || effectiveStation?.firingUnits?.find((unit) => String(unit.id) === String(unitId))
@@ -107,13 +131,9 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
     ? firingUnitScopeEntries(scopeScenario, effectiveStation.id)
     : [];
   const inheritedFiringUnitEntries = effectiveScopeEntries.filter((entry) => entry.inherited);
-  const addUnitStation = displayStations.find((station) => (
-    String(station.id) === String(addUnitStationId)
-  )) || null;
-  const addUnitDirectIds = new Set(directFiringUnitIds(addUnitStation));
-  const addUnitCandidates = safeFiringUnits.filter((unit) => {
+  const firingUnitCandidates = safeFiringUnits.filter((unit) => {
     const unitId = String(unit?.id || '');
-    return unitId && !addUnitDirectIds.has(unitId) && !firingUnitStationById.has(unitId);
+    return unitId && !effectiveFiringUnitIds.includes(unitId) && !firingUnitStationById.has(unitId);
   });
 
   function selectRecord(station) {
@@ -251,11 +271,9 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
         callSign: form.callSign.trim(),
         unitName: form.unitName.trim(),
         massFireUnitName: form.massFireUnitName.trim() || null,
-        firingUnitIds: effectiveFiringUnitIds,
       };
       let saved;
       if (mode === 'edit' && selectedId) {
-        payload.expectedFiringUnitIds = baselineFormRef.current.firingUnitIds || [];
         const { data } = await api.put(`/stations/${selectedId}`, payload);
         saved = data;
         onUpdate(safeStations.map((station) => (station.id === selectedId ? data : station)));
@@ -267,6 +285,7 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
           return;
         }
         if (canMatchUser) payload.ownerUserIds = form.ownerUserIds;
+        payload.firingUnitIds = effectiveFiringUnitIds;
         const { data } = await api.post(`/scenarios/${scenarioId}/stations`, payload);
         saved = data;
         onUpdate([...safeStations, data]);
@@ -344,64 +363,83 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
   function removeOwner(owner) {
     const nextIds = effectiveOwnerUserIds.filter((id) => String(id) !== String(owner.id));
     if (mode === 'create') {
+      if (!window.confirm(`ถอด ${owner.displayName || owner.username || 'Owner'} ออกจาก FDC นี้หรือไม่?`)) return;
       setForm((current) => ({ ...current, ownerUserIds: nextIds }));
       return;
     }
     handleOwnersChange(nextIds, `ถอด ${owner.displayName || owner.username || 'Owner'} ออกจาก FDC นี้หรือไม่?`);
   }
 
-  function addFiringUnit(nextUnitId) {
+  function applySavedFiringUnitStation(saved) {
+    const nextIds = directFiringUnitIds(saved);
+    onUpdate(safeStations.map((station) => (
+      String(station.id) === String(saved.id) ? saved : station
+    )));
+    setForm((current) => ({ ...current, firingUnitIds: nextIds }));
+    baselineFormRef.current = { ...baselineFormRef.current, firingUnitIds: nextIds };
+    selectedSignatureRef.current = unitDetailRecordSignature(saved);
+    hierarchy?.reload?.({ quiet: true }).catch(() => {});
+  }
+
+  async function addFiringUnit(nextUnitId) {
     const normalizedId = String(nextUnitId || '');
-    if (!editable || !normalizedId || effectiveFiringUnitIds.includes(normalizedId)) return;
+    if (!normalizedId || effectiveFiringUnitIds.includes(normalizedId) || assigningUnitId || removingUnitId) return;
     const assignedStation = firingUnitStationById.get(normalizedId);
     if (assignedStation && String(assignedStation.id) !== String(selectedId || '')) return;
-    setForm((current) => ({
-      ...current,
-      firingUnitIds: [...(current.firingUnitIds || []), normalizedId],
-    }));
-  }
-
-  function removeFiringUnit(unitId) {
-    const removesLastDirect = effectiveFiringUnitIds.length <= 1;
-    if (!editable || (removesLastDirect && !inheritedFiringUnitEntries.length)) return;
-    setForm((current) => ({
-      ...current,
-      firingUnitIds: (current.firingUnitIds || []).filter((id) => String(id) !== String(unitId)),
-    }));
-  }
-
-  function openAddFiringUnit(event, stationId) {
-    event?.preventDefault();
-    event?.stopPropagation();
-    setAddUnitStationId(String(stationId || ''));
-  }
-
-  async function assignFiringUnit(unitId) {
-    if (!addUnitStation || !unitId || assigningUnitId) return;
-    const currentDirectIds = directFiringUnitIds(addUnitStation);
-    setAssigningUnitId(String(unitId));
+    if (mode === 'create') {
+      setForm((current) => ({
+        ...current,
+        firingUnitIds: [...(current.firingUnitIds || []), normalizedId],
+      }));
+      return;
+    }
+    if (!selectedId || !canManageFiringUnits) return;
+    setAssigningUnitId(normalizedId);
     try {
-      const { data } = await api.post(`/stations/${addUnitStation.id}/firing-units`, {
-        firingUnitId: unitId,
-        expectedFiringUnitIds: currentDirectIds,
+      const { data } = await api.post(`/stations/${selectedId}/firing-units`, {
+        firingUnitId: normalizedId,
+        expectedFiringUnitIds: effectiveFiringUnitIds,
       });
-      const nextStations = safeStations.map((station) => (
-        String(station.id) === String(data.id) ? data : station
-      ));
-      onUpdate(nextStations);
-      if (String(selectedId || '') === String(data.id)) {
-        const nextIds = directFiringUnitIds(data);
-        setForm((current) => ({ ...current, firingUnitIds: nextIds }));
-        baselineFormRef.current = { ...baselineFormRef.current, firingUnitIds: nextIds };
-        selectedSignatureRef.current = unitDetailRecordSignature(data);
-      }
-      hierarchy?.reload?.({ quiet: true }).catch(() => {});
-      toast.success(`เพิ่ม ${data.firingUnits?.find((unit) => String(unit.id) === String(unitId))?.callSign || 'Firing Unit'} แล้ว`);
+      applySavedFiringUnitStation(data);
+      toast.success(`เพิ่ม ${data.firingUnits?.find((unit) => String(unit.id) === normalizedId)?.callSign || 'Firing Unit'} แล้ว`);
     } catch (error) {
       if (error.response?.status === 409) hierarchy?.reload?.({ quiet: true }).catch(() => {});
       toast.error(error.response?.data?.error || 'เพิ่ม Firing Unit ไม่สำเร็จ');
     } finally {
       setAssigningUnitId('');
+    }
+  }
+
+  async function removeFiringUnit(unit) {
+    const unitId = String(unit?.id || '');
+    if (!unitId || assigningUnitId || removingUnitId) return;
+    const removesLastDirect = effectiveFiringUnitIds.length <= 1;
+    if (mode !== 'create' && removesLastDirect && !inheritedFiringUnitEntries.length) {
+      toast.error('FDC ต้องมี Firing Unit อย่างน้อย 1 หน่วยใน operational scope');
+      return;
+    }
+    const unitLabel = [unit.callSign, unit.unitName || unit.shortName].filter(Boolean).join(' · ') || unitId;
+    if (!window.confirm(`ถอด ${unitLabel} ออกจาก FDC นี้หรือไม่?`)) return;
+    if (mode === 'create') {
+      setForm((current) => ({
+        ...current,
+        firingUnitIds: (current.firingUnitIds || []).filter((id) => String(id) !== unitId),
+      }));
+      return;
+    }
+    if (!selectedId || !canManageFiringUnits) return;
+    setRemovingUnitId(unitId);
+    try {
+      const { data } = await api.delete(`/stations/${selectedId}/firing-units/${unitId}`, {
+        data: { expectedFiringUnitIds: effectiveFiringUnitIds },
+      });
+      applySavedFiringUnitStation(data);
+      toast.success(`ถอด ${unit.callSign || 'Firing Unit'} แล้ว`);
+    } catch (error) {
+      if (error.response?.status === 409) hierarchy?.reload?.({ quiet: true }).catch(() => {});
+      toast.error(error.response?.data?.error || 'ถอด Firing Unit ไม่สำเร็จ');
+    } finally {
+      setRemovingUnitId('');
     }
   }
 
@@ -445,14 +483,6 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
                     {stationScope.length > 1 && <strong>+{stationScope.length - 1}</strong>}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="fdc-station-row-add-unit"
-                  onClick={(event) => openAddFiringUnit(event, station.id)}
-                  aria-label={`เพิ่มหน่วยยิงให้ ${station.callSign}`}
-                >
-                  <Plus size={14} aria-hidden="true" /> เพิ่มหน่วยยิง
-                </button>
                 <button type="button" className="unit-manager-delete-button" onClick={(event) => { event.stopPropagation(); handleDelete(station.id); }} aria-label={`ลบสถานี ${station.callSign}`} title="ลบ">
                   <Trash2 size={16} aria-hidden="true" />
                 </button>
@@ -474,172 +504,154 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
         ) : (
           <form onSubmit={(event) => event.preventDefault()} className="unit-manager-detail-form">
             <div className="unit-manager-form-scroll">
-              <div className="unit-manager-form-title">{mode === 'create' ? 'เพิ่มสถานีใหม่' : 'รายละเอียดสถานี'}</div>
-              {sourceMissing && <div className="mb-2 border border-red-500/60 bg-red-950/30 px-3 py-2 text-detail text-red-200">สถานีนี้ถูกลบจากระบบแล้ว กรุณายกเลิกเพื่อโหลดข้อมูลล่าสุด</div>}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                <div>
-                  <label className="field-label">Call Sign *</label>
-                  <input className="input-field text-xs" value={form.callSign} readOnly={!editable} onChange={(event) => setForm((current) => ({ ...current, callSign: event.target.value }))} placeholder="K38, FALCON" />
-                </div>
-                <div>
-                  <label className="field-label">ชื่อหน่วย *</label>
-                  <input className="input-field text-xs" value={form.unitName} readOnly={!editable} onChange={(event) => setForm((current) => ({ ...current, unitName: event.target.value }))} placeholder="FDC กองพัน 1" />
-                </div>
-              </div>
-              {selectedHasLowerLevel && (
-                <div className="mt-2">
-                  <label className="field-label" htmlFor={`station-mass-fire-name-${selectedId || 'new'}`}>นามหน่วยยิง *</label>
-                  <input
-                    id={`station-mass-fire-name-${selectedId || 'new'}`}
-                    className="input-field text-xs"
-                    value={form.massFireUnitName}
-                    readOnly={!editable}
-                    onChange={(event) => setForm((current) => ({ ...current, massFireUnitName: event.target.value }))}
-                    placeholder="เช่น พัน.ป.47"
-                    aria-required="true"
-                  />
-                  <div className="fdc-station-mass-fire-help">ใช้เป็น Unit To Fire กลางเมื่อ Higher FDC ออกคำสั่ง Mass Fire</div>
-                </div>
-              )}
-              <div className="mt-2">
-                <label className="field-label">Match to User</label>
-                <div className="fdc-station-owner-list" aria-label="FDC Owners">
-                  {effectiveOwners.length === 0 && (
-                    <div className="fdc-station-owner-empty">UNASSIGNED</div>
-                  )}
-                  {effectiveOwners.map((owner) => (
-                    <div key={owner.id} className="fdc-station-owner-row">
-                      <span className="fdc-hierarchy-role-badge">{owner.role}</span>
-                      <span><strong>{owner.displayName || owner.username}</strong><small>@{owner.username || '—'}</small></span>
-                      {canMatchUser && (mode === 'create' || selectedId) && (
-                        <button
-                          type="button"
-                          onClick={() => removeOwner(owner)}
-                          disabled={mode !== 'create' && hierarchy?.busyKey === `owners:${selectedId}`}
-                          aria-label={`ถอด ${owner.displayName || owner.username} ออกจาก Owner`}
-                          title="Remove owner"
-                        >
-                          <X size={16} aria-hidden="true" />
-                        </button>
-                      )}
+              <div className="fdc-station-detail-stack">
+                {sourceMissing && <div className="fdc-station-detail-error" role="alert">สถานีนี้ถูกลบจากระบบแล้ว กรุณายกเลิกเพื่อโหลดข้อมูลล่าสุด</div>}
+
+                <StationDetailCard index={1} title="รายละเอียดสถานี" Icon={RadioTower}>
+                  {mode === 'create' && <div className="fdc-station-detail-card-state">เพิ่มสถานีใหม่</div>}
+                  <div className="fdc-station-identity-grid">
+                    <div>
+                      <label className="field-label" htmlFor={`station-call-sign-${selectedId || 'new'}`}>Call Sign *</label>
+                      <input id={`station-call-sign-${selectedId || 'new'}`} className="input-field text-xs" value={form.callSign} readOnly={!editable} onChange={(event) => setForm((current) => ({ ...current, callSign: event.target.value }))} placeholder="K38, FALCON" aria-required="true" />
                     </div>
-                  ))}
-                </div>
-                {canMatchUser && (mode === 'create' || selectedId) ? (
-                  <select
-                    className="select-field text-xs fdc-station-match-select"
-                    value=""
-                    onChange={(event) => addOwner(event.target.value)}
-                    disabled={(mode !== 'create' && hierarchy?.busyKey === `owners:${selectedId}`) || matchCandidates.length === 0}
-                    aria-label="เพิ่ม Match to User"
-                  >
-                    <option value="">{matchCandidates.length ? '+ เพิ่ม FDO หรือ Computer' : 'ไม่มี User ที่เพิ่มได้'}</option>
-                    {matchCandidates.map((candidate) => (
-                      <option key={candidate.id} value={candidate.id}>
-                        {candidate.role} · {candidate.displayName || candidate.username} · {candidate.username}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
-              </div>
-              <div className="fdc-station-hierarchy-divider" aria-hidden="true" />
-              <div className="fdc-station-firing-unit-field">
-                <label className="field-label">Firing Unit {mode === 'create' ? '*' : ''}</label>
-                <div className="fdc-station-firing-unit-list" aria-label="Firing Units assigned directly to this FDC">
-                  {effectiveFiringUnits.length > 0 && (
-                    <div className="fdc-station-firing-unit-group-label">DIRECT ASSIGNMENT</div>
+                    <div>
+                      <label className="field-label" htmlFor={`station-unit-name-${selectedId || 'new'}`}>ชื่อหน่วย *</label>
+                      <input id={`station-unit-name-${selectedId || 'new'}`} className="input-field text-xs" value={form.unitName} readOnly={!editable} onChange={(event) => setForm((current) => ({ ...current, unitName: event.target.value }))} placeholder="FDC กองพัน 1" aria-required="true" />
+                    </div>
+                  </div>
+                  {selectedHasLowerLevel && (
+                    <div className="fdc-station-mass-fire-field">
+                      <label className="field-label" htmlFor={`station-mass-fire-name-${selectedId || 'new'}`}>นามหน่วยยิง *</label>
+                      <input
+                        id={`station-mass-fire-name-${selectedId || 'new'}`}
+                        className="input-field text-xs"
+                        value={form.massFireUnitName}
+                        readOnly={!editable}
+                        onChange={(event) => setForm((current) => ({ ...current, massFireUnitName: event.target.value }))}
+                        placeholder="เช่น พัน.ป.47"
+                        aria-required="true"
+                      />
+                      <div className="fdc-station-mass-fire-help">ใช้เป็น Unit To Fire กลางเมื่อ Higher FDC ออกคำสั่ง Mass Fire</div>
+                    </div>
                   )}
-                  {effectiveFiringUnits.length === 0 && inheritedFiringUnitEntries.length > 0 && (
-                    <div className="fdc-station-firing-unit-direct-empty">ไม่มีหน่วยยิงที่ผูกตรงกับ FDC นี้</div>
-                  )}
-                  {effectiveFiringUnits.map((unit) => {
-                    const unitLabel = [unit.callSign, unit.unitName].filter(Boolean).join(' · ') || unit.id;
-                    const lastUnitWithoutInherited = effectiveFiringUnits.length <= 1
-                      && inheritedFiringUnitEntries.length === 0;
-                    return (
-                      <div key={unit.id} className="fdc-station-firing-unit-row" title={unitLabel}>
-                        <span><strong>{unit.callSign || 'FIRING UNIT'}</strong><small>{unit.unitName || unit.shortName || '—'}</small></span>
-                        <span className="fdc-station-firing-unit-origin is-direct">ผูกตรง</span>
-                        {editable && (
+                </StationDetailCard>
+
+                <StationDetailCard index={2} title="เพิ่มผู้ใช้เข้าสถานี" Icon={UserPlus}>
+                  <div className="fdc-station-owner-list" aria-label="FDC Owners" aria-live="polite">
+                    {effectiveOwners.length === 0 && <div className="fdc-station-owner-empty">UNASSIGNED</div>}
+                    {effectiveOwners.map((owner) => (
+                      <div key={owner.id} className="fdc-station-owner-row">
+                        <span className="fdc-hierarchy-role-badge">{owner.role}</span>
+                        <span><strong>{owner.displayName || owner.username}</strong><small>@{owner.username || '—'}</small></span>
+                        {canMatchUser && (mode === 'create' || selectedId) && (
                           <button
                             type="button"
-                            onClick={() => removeFiringUnit(unit.id)}
-                            disabled={lastUnitWithoutInherited}
-                            aria-label={`ถอด ${unitLabel} จาก FDC`}
-                            title={lastUnitWithoutInherited ? 'FDC ต้องมี Firing Unit อย่างน้อย 1 หน่วยใน operational scope' : 'Remove Firing Unit'}
+                            onClick={() => removeOwner(owner)}
+                            disabled={mode !== 'create' && hierarchy?.busyKey === `owners:${selectedId}`}
+                            aria-label={`ถอด ${owner.displayName || owner.username} ออกจาก Owner`}
+                            title="ถอดผู้ใช้ออกจากสถานี"
                           >
                             <X size={16} aria-hidden="true" />
                           </button>
                         )}
                       </div>
-                    );
-                  })}
-                  {inheritedFiringUnitEntries.length > 0 && (
-                    <div className="fdc-station-firing-unit-group-label is-inherited">
-                      <GitBranch size={15} aria-hidden="true" /> ดึงจากหน่วยรอง
+                    ))}
+                  </div>
+                  {canMatchUser && (mode === 'create' || selectedId) && (
+                    <div className="fdc-station-detail-selector">
+                      <label className="field-label" htmlFor={`station-owner-select-${selectedId || 'new'}`}>เลือกผู้ใช้</label>
+                      <select
+                        id={`station-owner-select-${selectedId || 'new'}`}
+                        className="select-field text-xs fdc-station-match-select"
+                        value=""
+                        onChange={(event) => addOwner(event.target.value)}
+                        disabled={(mode !== 'create' && hierarchy?.busyKey === `owners:${selectedId}`) || matchCandidates.length === 0}
+                      >
+                        <option value="">{matchCandidates.length ? '+ เพิ่ม FDO หรือ Computer' : 'ไม่มี User ที่เพิ่มได้'}</option>
+                        {matchCandidates.map((candidate) => (
+                          <option key={candidate.id} value={candidate.id}>
+                            {candidate.role} · {candidate.displayName || candidate.username} · {candidate.username}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   )}
-                  {inheritedFiringUnitEntries.map(({ unit, sourceStation }) => {
-                    const unitLabel = [unit.callSign, unit.unitName].filter(Boolean).join(' · ') || unit.id;
-                    const sourceLabel = [sourceStation?.callSign, sourceStation?.unitName].filter(Boolean).join(' · ') || 'Lower Level FDC';
-                    return (
-                      <div key={`inherited:${unit.id}`} className="fdc-station-firing-unit-row is-inherited" title={`${unitLabel} · จาก ${sourceLabel}`}>
-                        <span>
-                          <strong>{unit.callSign || 'FIRING UNIT'}</strong>
-                          <small>{unit.unitName || unit.shortName || '—'} · จาก {sourceLabel}</small>
-                        </span>
-                        <span className="fdc-station-firing-unit-origin is-inherited">
-                          <GitBranch size={14} aria-hidden="true" /> ดึงจากหน่วยรอง
-                        </span>
-                      </div>
-                    );
-                  })}
-                  {effectiveFiringUnits.length === 0 && inheritedFiringUnitEntries.length === 0 && (
-                    <div className="fdc-station-firing-unit-empty">NO FIRING UNIT</div>
-                  )}
-                </div>
-                {editable && (
-                  <select
-                    className="select-field text-xs fdc-station-firing-unit-select"
-                    value=""
-                    onChange={(event) => addFiringUnit(event.target.value)}
-                    aria-label="เพิ่ม Firing Unit"
-                  >
-                    <option value="">+ เพิ่ม Firing Unit</option>
-                    {safeFiringUnits.map((unit) => {
-                      const unitId = String(unit.id);
-                      const assignedStation = firingUnitStationById.get(unitId);
-                      const selected = effectiveFiringUnitIds.includes(unitId);
-                      const assignedElsewhere = assignedStation
-                        && String(assignedStation.id) !== String(selectedId || '');
+                </StationDetailCard>
+
+                <StationDetailCard index={3} title="เพิ่มหน่วยยิงเข้าสถานี" Icon={Crosshair}>
+                  <div className="fdc-station-firing-unit-list" aria-label="Firing Units assigned directly to this FDC" aria-live="polite" aria-busy={Boolean(assigningUnitId || removingUnitId)}>
+                    {effectiveFiringUnits.map((unit) => {
                       const unitLabel = [unit.callSign, unit.unitName].filter(Boolean).join(' · ') || unit.id;
-                      const stationLabel = assignedStation
-                        ? assignedStation.callSign || assignedStation.unitName || assignedStation.id
-                        : '';
+                      const lastUnitWithoutInherited = mode !== 'create' && effectiveFiringUnits.length <= 1 && inheritedFiringUnitEntries.length === 0;
+                      const busy = assigningUnitId === String(unit.id) || removingUnitId === String(unit.id);
                       return (
-                        <option key={unit.id} value={unit.id} disabled={selected || assignedElsewhere}>
-                          {unitLabel}{assignedElsewhere ? ` — ${stationLabel}` : selected ? ' — SELECTED' : ''}
-                        </option>
+                        <div key={unit.id} className="fdc-station-firing-unit-row" title={unitLabel}>
+                          <span><strong>{unit.callSign || 'FIRING UNIT'}</strong><small>{unit.unitName || unit.shortName || '—'}</small></span>
+                          <span className="fdc-station-firing-unit-origin is-direct">ผูกตรง</span>
+                          {canManageFiringUnits && (mode === 'create' || selectedId) && (
+                            <button
+                              type="button"
+                              onClick={() => removeFiringUnit(unit)}
+                              disabled={busy || Boolean(assigningUnitId || removingUnitId) || lastUnitWithoutInherited}
+                              aria-label={`ถอด ${unitLabel} จาก FDC`}
+                              title={lastUnitWithoutInherited ? 'FDC ต้องมี Firing Unit อย่างน้อย 1 หน่วยใน operational scope' : 'ถอด Firing Unit'}
+                            >
+                              <X size={16} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
                       );
                     })}
-                  </select>
-                )}
+                    {effectiveFiringUnits.length === 0 && (
+                      <div className={inheritedFiringUnitEntries.length ? 'fdc-station-firing-unit-direct-empty' : 'fdc-station-firing-unit-empty'}>
+                        {inheritedFiringUnitEntries.length ? 'ไม่มีหน่วยยิงที่ผูกตรงกับ FDC นี้' : 'NO FIRING UNIT'}
+                      </div>
+                    )}
+                  </div>
+                  {inheritedFiringUnitEntries.length > 0 && (
+                    <div className="fdc-station-inherited-note">
+                      <GitBranch size={16} aria-hidden="true" />
+                      <span>มีหน่วยยิงจากหน่วยรอง {inheritedFiringUnitEntries.length} หน่วย · ดูรายละเอียดใน Card 4</span>
+                    </div>
+                  )}
+                  {canManageFiringUnits && (mode === 'create' || selectedId) && (
+                    <div className="fdc-station-detail-selector">
+                      <label className="field-label" htmlFor={`station-firing-unit-select-${selectedId || 'new'}`}>เลือกหน่วยยิง</label>
+                      <select
+                        id={`station-firing-unit-select-${selectedId || 'new'}`}
+                        className="select-field text-xs fdc-station-firing-unit-select"
+                        value=""
+                        onChange={(event) => addFiringUnit(event.target.value)}
+                        disabled={Boolean(assigningUnitId || removingUnitId) || firingUnitCandidates.length === 0}
+                      >
+                        <option value="">{assigningUnitId ? 'กำลังเพิ่ม...' : firingUnitCandidates.length ? '+ เพิ่ม Firing Unit' : 'ไม่มี Firing Unit ที่เพิ่มได้'}</option>
+                        {firingUnitCandidates.map((unit) => (
+                          <option key={unit.id} value={unit.id}>
+                            {[unit.callSign, unit.unitName].filter(Boolean).join(' · ') || unit.id}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </StationDetailCard>
+
+                <StationDetailCard index={4} title="เลือกหน่วยรอง" Icon={GitBranch}>
+                  {mode === 'create' ? (
+                    <div className="fdc-station-lower-chooser is-disabled" aria-label="Choose Lower Level">
+                      <label htmlFor="station-lower-level-create">Choose Lower Level</label>
+                      <select id="station-lower-level-create" className="select-field text-xs" disabled>
+                        <option>บันทึกสถานีก่อนเลือก FDC</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <FdcStationHierarchyEditor
+                      rootFireStationId={selectedId}
+                      hierarchy={hierarchy}
+                      actor={user}
+                    />
+                  )}
+                </StationDetailCard>
               </div>
-              <div className="fdc-station-hierarchy-divider" aria-hidden="true" />
-              {mode === 'create' ? (
-                <div className="fdc-station-lower-chooser is-disabled" aria-label="Choose Lower Level">
-                  <label htmlFor="station-lower-level-create">Choose Lower Level</label>
-                  <select id="station-lower-level-create" className="select-field text-xs" disabled>
-                    <option>บันทึกสถานีก่อนเลือก FDC</option>
-                  </select>
-                </div>
-              ) : (
-                <FdcStationHierarchyEditor
-                  rootFireStationId={selectedId}
-                  hierarchy={hierarchy}
-                  actor={user}
-                />
-              )}
             </div>
             <div className="unit-manager-detail-footer">
               {mode === 'view' ? (
@@ -655,44 +667,6 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
         )}
       </div>
     </div>
-    <Modal
-      open={Boolean(addUnitStation)}
-      onClose={() => !assigningUnitId && setAddUnitStationId('')}
-      title={`เพิ่มหน่วยยิง · ${addUnitStation?.callSign || ''}`}
-      accessible
-      panelClassName="fdc-add-unit-modal-panel"
-      bodyClassName="fdc-add-unit-modal-body"
-    >
-      <div className="fdc-add-unit-modal-content">
-        <div className="fdc-add-unit-modal-context">
-          <span>FDC</span>
-          <strong>{addUnitStation?.callSign || '—'} · {addUnitStation?.unitName || '—'}</strong>
-          <small>เลือกแล้วระบบจะเพิ่มทันที และหน้าต่างจะเปิดค้างเพื่อเพิ่มหน่วยถัดไป</small>
-        </div>
-        <div className="fdc-add-unit-modal-list" aria-live="polite">
-          {addUnitCandidates.length === 0 && (
-            <div className="fdc-add-unit-modal-empty">ไม่มี Firing Unit ที่ยังไม่ถูกกำหนดให้ FDC</div>
-          )}
-          {addUnitCandidates.map((unit) => {
-            const unitLabel = [unit.callSign, unit.unitName || unit.shortName].filter(Boolean).join(' · ') || unit.id;
-            const busy = assigningUnitId === String(unit.id);
-            return (
-              <button
-                key={unit.id}
-                type="button"
-                className="fdc-add-unit-modal-row"
-                onClick={() => assignFiringUnit(unit.id)}
-                disabled={Boolean(assigningUnitId)}
-                aria-label={`เพิ่ม ${unitLabel} ให้ ${addUnitStation?.callSign || 'FDC'}`}
-              >
-                <span><strong>{unit.callSign || 'FIRING UNIT'}</strong><small>{unit.unitName || unit.shortName || '—'}</small></span>
-                <span>{busy ? 'กำลังเพิ่ม...' : <><Plus size={16} aria-hidden="true" /> เพิ่ม</>}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </Modal>
     </>
   );
 }

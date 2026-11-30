@@ -601,8 +601,44 @@ function buildEntityRelationshipModel(scenario = {}, missions = []) {
   };
 }
 
+function applyEntityNodeDismissals(model = {}, dismissedNodeKeys = []) {
+  const dismissed = new Set(rows(dismissedNodeKeys).map(entityId).filter(Boolean));
+  if (!dismissed.size) return model;
+  const hiddenIds = new Set(rows(model.nodes)
+    .filter((node) => node?.orphan && dismissed.has(entityId(node.id)))
+    .map((node) => entityId(node.id)));
+  if (!hiddenIds.size) return model;
+  const nodes = rows(model.nodes).filter((node) => !hiddenIds.has(entityId(node.id)));
+  const visibleIds = new Set(nodes.map((node) => entityId(node.id)));
+  const edges = rows(model.edges).filter((edge) => visibleIds.has(entityId(edge.from)) && visibleIds.has(entityId(edge.to)));
+  const targetAssociations = new Map();
+  (model.targetAssociations instanceof Map ? model.targetAssociations : new Map()).forEach((associations, targetNodeId) => {
+    if (!visibleIds.has(entityId(targetNodeId))) return;
+    targetAssociations.set(targetNodeId, rows(associations).filter((association) => (
+      visibleIds.has(entityId(association.targetNodeId))
+      && visibleIds.has(entityId(association.pointNodeId))
+      && (!association.unitNodeId || visibleIds.has(entityId(association.unitNodeId)))
+    )));
+  });
+  const counts = Object.fromEntries(ENTITY_TYPES.map((type) => [
+    type,
+    nodes.filter((node) => node.type === type && !node.orphan).length,
+  ]));
+  counts.UNLINKED = nodes.filter((node) => node.unlinked && node.type === 'TGT').length;
+  counts.ORPHAN = nodes.filter((node) => node.orphan).length;
+  return {
+    ...model,
+    nodes,
+    edges,
+    targetAssociations,
+    counts,
+    orphanIds: rows(model.orphanIds).filter((id) => !hiddenIds.has(entityId(id))),
+  };
+}
+
 export {
   ENTITY_TYPES,
+  applyEntityNodeDismissals,
   buildEntityRelationshipModel,
   formatGrid,
   isEntityNodeNew,

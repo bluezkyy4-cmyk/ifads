@@ -80,6 +80,7 @@ function mappingForCommand(mapping, command) {
 function publicCommand(command) {
   return {
     id: command.id,
+    executionId: command.executionId || command.commandData?.executionId || null,
     scenarioId: command.scenarioId,
     missionId: command.missionId,
     firingUnitId: command.firingUnitId,
@@ -124,7 +125,11 @@ async function enrichCommandsWithRecordRows(commands, client = prisma) {
   });
 
   return commands.map((command) => {
-    const missionRounds = roundsByMission.get(command.missionId) || [];
+    const allMissionRounds = roundsByMission.get(command.missionId) || [];
+    const executionId = String(command.executionId || command.commandData?.executionId || '').trim();
+    const missionRounds = executionId
+      ? allMissionRounds.filter((round) => String(round.executionId || '') === executionId)
+      : allMissionRounds;
     const matchingSheet = selectFiringSheetForCommand(sheetsByMission.get(command.missionId) || [], command);
     return {
       ...command,
@@ -164,12 +169,34 @@ async function loadMissionFireState(client, missionId, commandWhere = {}) {
     },
   });
   if (!mission) throw httpError(404, 'Mission not found', 'MISSION_NOT_FOUND');
+  const exactSetup = commandWhere.firingUnitId && commandWhere.firingPointId
+    ? (mission.firingPointSetups || []).find((setup) => (
+        String(setup.firingUnitId || '') === String(commandWhere.firingUnitId)
+        && String(setup.firingPointId || '') === String(commandWhere.firingPointId)
+      ))
+    : null;
+  const executionId = String(
+    commandWhere.executionId
+    || exactSetup?.activeFireOrderExecutionId
+    || exactSetup?.controls?.issuedFireOrder?.executionId
+    || '',
+  ).trim();
+  const effectiveCommandWhere = executionId
+    ? { ...commandWhere, executionId }
+    : commandWhere;
   const commands = await client.gunlineCommand.findMany({
-    where: { missionId: mission.id, ...commandWhere },
+    where: { missionId: mission.id, ...effectiveCommandWhere },
     orderBy: [{ gunNumber: 'asc' }, { createdAt: 'desc' }],
   });
   const enrichedCommands = await enrichCommandsWithRecordRows(commands, client);
-  return { mission, commands: enrichedCommands };
+  const scopedMission = executionId
+    ? {
+        ...mission,
+        rounds: (mission.rounds || []).filter((round) => String(round.executionId || '') === executionId),
+        fireEvents: (mission.fireEvents || []).filter((event) => String(event.executionId || '') === executionId),
+      }
+    : mission;
+  return { mission: scopedMission, commands: enrichedCommands };
 }
 
 function findIssuedMassFireOrder(mission = {}, groupId = '') {
@@ -234,6 +261,7 @@ async function confirmCompletedGunFire(client, command, shotNumber, confirmedByI
   const { mission, commands } = await loadMissionFireState(client, command.missionId, {
     firingUnitId: command.firingUnitId,
     firingPointId: command.firingPointId,
+    ...(command.executionId ? { executionId: command.executionId } : {}),
   });
   const action = buildFireAction({
     mission,
@@ -249,16 +277,18 @@ async function confirmCompletedGunFire(client, command, shotNumber, confirmedByI
     && action.eligibleGunNumbers.length
     && action.firedCount === action.eligibleGunNumbers.length
   ) {
+    if (!command.executionId) {
+      throw httpError(409, 'Fire Order นี้ไม่มี execution context กรุณารีเฟรชคำสั่งยิง', 'FIRE_ORDER_EXECUTION_REQUIRED');
+    }
     fireEvent = await client.missionFireEvent.upsert({
       where: {
-        missionId_firingPointId_firingUnitId_shotNumber: {
-          missionId: command.missionId,
-          firingPointId: command.firingPointId,
-          firingUnitId: command.firingUnitId,
+        executionId_shotNumber: {
+          executionId: command.executionId,
           shotNumber: action.shotNumber,
         },
       },
       create: {
+        executionId: command.executionId,
         scenarioId: command.scenarioId,
         missionId: command.missionId,
         firingUnitId: command.firingUnitId,
@@ -729,6 +759,7 @@ async function updateCommandForGunUser(req, res, status) {
         missionId: command.missionId,
         firingUnitId: command.firingUnitId,
         firingPointId: command.firingPointId,
+        executionId: command.executionId || command.commandData?.executionId || null,
         shotNumber,
         occurredAt: now,
       });
@@ -792,6 +823,7 @@ async function updateCommandForGunUser(req, res, status) {
         missionId: visibleCommand.missionId,
         firingUnitId: visibleCommand.firingUnitId,
         firingPointId: visibleCommand.firingPointId,
+        executionId: visibleCommand.executionId || visibleCommand.commandData?.executionId || null,
         shotNumber,
         phase: 'FIRE',
         occurredAt: now,
@@ -990,6 +1022,7 @@ router.post('/status/mass-fire/fire', requireRole('ADMIN', 'FDO'), async (req, r
           missionId: mission.id,
           firingUnitId: memberResult.memberAction.firingUnitId,
           firingPointId: memberResult.memberAction.firingPointId,
+          executionId: memberResult.rows?.[0]?.executionId || memberResult.rows?.[0]?.commandData?.executionId || null,
           shotNumber: normalizedShotNumber,
           phase: 'FIRE',
           occurredAt: now,
@@ -1158,6 +1191,7 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
       const fireEvent = completed
         ? await tx.missionFireEvent.create({
             data: {
+              executionId: updated[0]?.executionId || commands[0]?.executionId || null,
               scenarioId: mission.scenarioId,
               missionId: mission.id,
               firingUnitId: String(expectedFiringUnitId),
@@ -1227,6 +1261,7 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
         missionId: String(missionId),
         firingUnitId: String(expectedFiringUnitId),
         firingPointId: String(expectedFiringPointId),
+        executionId: result.commands?.[0]?.executionId || result.commands?.[0]?.commandData?.executionId || null,
         shotNumber: result.fireAction.shotNumber,
         phase: 'FIRE',
         occurredAt: result.firedAt,
@@ -1414,6 +1449,7 @@ router.post('/status/ready', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req
         missionId: String(missionId),
         firingUnitId: String(firingUnitId),
         firingPointId: String(firingPointId),
+        executionId: command.executionId || command.commandData?.executionId || null,
         shotNumber: normalizedShotNumber,
         occurredAt: now,
       });
@@ -1566,6 +1602,7 @@ router.post('/status/hold', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
           missionId: String(missionId),
           firingUnitId: String(firingUnitId),
           firingPointId: String(firingPointId),
+          executionId: commands[0]?.executionId || commands[0]?.commandData?.executionId || null,
           shotNumber: normalizedShotNumber,
           occurredAt: now,
         })
@@ -1689,6 +1726,7 @@ router.post('/status/reset', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req
           missionId: scope.missionId,
           firingUnitId: scope.firingUnitId,
           firingPointId: String(fireAction.firingPointId || firingPointId || ''),
+          executionId: commands[0]?.executionId || commands[0]?.commandData?.executionId || null,
           shotNumber: fireAction.shotNumber,
           occurredAt: now,
         })
@@ -1776,11 +1814,43 @@ router.get('/status', async (req, res) => {
   } catch (error) {
     return res.status(error.status || 403).json({ error: error.message, code: error.code, ...error.details });
   }
+  const mission = await prisma.fireMission.findUnique({
+    where: { id: String(missionId) },
+    include: {
+      rounds: { orderBy: { roundSeq: 'asc' } },
+      fireEvents: { orderBy: [{ shotNumber: 'desc' }, { firedAt: 'desc' }] },
+      firingPointSetups: true,
+    },
+  });
+  if (!mission || String(mission.scenarioId) !== String(scenarioId)) {
+    return res.status(409).json({
+      error: 'Mission ไม่อยู่ใน Scenario ที่เลือก',
+      code: 'GUNLINE_STATUS_CONTEXT_MISMATCH',
+    });
+  }
+  const exactSetup = mission.firingPointSetups.find((setup) => (
+    String(setup.firingUnitId || '') === String(firingUnitId)
+    && String(setup.firingPointId || '') === String(firingPointId)
+    && setup?.controls?.issuedFireOrder
+  ));
+  if (!exactSetup) {
+    return res.status(409).json({
+      error: 'ไม่พบ Fire Order ของ Unit/FP ที่เลือก',
+      code: 'GUNLINE_STATUS_CONTEXT_MISMATCH',
+    });
+  }
+  const executionId = String(
+    exactSetup.activeFireOrderExecutionId
+    || exactSetup.controls?.issuedFireOrder?.executionId
+    || exactSetup.latestFireOrderExecutionId
+    || '',
+  ).trim();
   const commandWhere = {
     scenarioId: String(scenarioId),
     firingUnitId: String(firingUnitId),
     firingPointId: String(firingPointId),
     missionId: String(missionId),
+    ...(executionId ? { executionId } : {}),
   };
   const mappings = await prisma.gunlineDeviceMapping.findMany({
     where: {
@@ -1803,42 +1873,23 @@ router.get('/status', async (req, res) => {
   let fireAction = null;
   let endOfMission = false;
   if (missionId) {
-    const mission = await prisma.fireMission.findUnique({
-      where: { id: String(missionId) },
-      include: {
-        rounds: { orderBy: { roundSeq: 'asc' } },
-        fireEvents: { orderBy: [{ shotNumber: 'desc' }, { firedAt: 'desc' }] },
-        firingPointSetups: true,
-      },
-    });
-    if (mission) {
-      if (String(mission.scenarioId) !== String(scenarioId)) {
-        return res.status(409).json({
-          error: 'Mission ไม่อยู่ใน Scenario ที่เลือก',
-          code: 'GUNLINE_STATUS_CONTEXT_MISMATCH',
-        });
-      }
-      const exactSetup = mission.firingPointSetups.find((setup) => (
-        String(setup.firingUnitId || '') === String(firingUnitId)
-        && String(setup.firingPointId || '') === String(firingPointId)
-        && setup?.controls?.issuedFireOrder
-      ));
-      if (!exactSetup) {
-        return res.status(409).json({
-          error: 'ไม่พบ Fire Order ของ Unit/FP ที่เลือก',
-          code: 'GUNLINE_STATUS_CONTEXT_MISMATCH',
-        });
-      }
+      const scopedRounds = executionId
+        ? mission.rounds.filter((round) => String(round.executionId || '') === executionId)
+        : mission.rounds;
+      const scopedFireEvents = executionId
+        ? mission.fireEvents.filter((event) => String(event.executionId || '') === executionId)
+        : mission.fireEvents;
       endOfMission = isGunlineCommandEndOfMission({
         missionId: String(missionId),
+        executionId,
         firingUnitId: String(firingUnitId),
         firingPointId: firingPointId ? String(firingPointId) : null,
-      }, mission.rounds);
+      }, scopedRounds);
       const enrichedCommands = await enrichCommandsWithRecordRows(commands);
       fireAction = buildFireAction({
-        mission,
+        mission: { ...mission, rounds: scopedRounds, fireEvents: scopedFireEvents },
         commands: enrichedCommands,
-        fireEvents: mission.fireEvents,
+        fireEvents: scopedFireEvents,
         expectedFiringUnitId: firingUnitId,
         expectedFiringPointId: firingPointId,
       });
@@ -1851,7 +1902,6 @@ router.get('/status', async (req, res) => {
         };
       }
       enrichedCommands.forEach((command) => latestByGun.set(command.gunNumber, command));
-    }
   }
   const mappingsByGun = new Map(mappings.map((mapping) => [Number(mapping.gunNumber), mapping]));
   const gunNumbers = assignedGunNumber
