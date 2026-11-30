@@ -88,7 +88,9 @@ function buildPlatoonUnitData(source, platoonKey) {
     : {};
   return {
     scenarioId: source.scenarioId,
-    fireStationId: source.fireStationId || null,
+    // A split platoon receives a dedicated Lower Level FDC in the same
+    // transaction. Never leave a new platoon attached to the source FDC.
+    fireStationId: null,
     parentFiringUnitId: source.id,
     platoonKey,
     callSign: appendPlatoonLabel(source.callSign, platoonKey),

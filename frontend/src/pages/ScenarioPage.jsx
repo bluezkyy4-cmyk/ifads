@@ -60,6 +60,7 @@ import DtgText from '../components/common/DtgText';
 import GridCoordinateInput from '../components/common/GridCoordinateInput';
 import FireAlertOverlay from '../components/common/FireAlertOverlay';
 import ExecutionTargetLabel from '../components/common/ExecutionTargetLabel';
+import AlertSoundSettingsButton from '../components/common/AlertSoundSettingsButton';
 import MissionContextPanel from '../components/MissionContextPanel';
 import MetCorrectionPanel from '../components/MetCorrection/MetCorrectionPanel';
 import MetSidebar from '../components/MetCorrection/MetSidebar';
@@ -106,7 +107,7 @@ import SharedRecordEvidenceModalContent, {
 } from '../components/AdjustFire/RecordEvidence';
 import SafetyPanel from '../components/Safety/SafetyPanel';
 import { resolveSafetyPointAol } from '../components/Safety/safetyMath';
-import { Eye, EyeOff, Link2 } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Link2, Trash2 } from 'lucide-react';
 import { matchesAnyFireContext } from '../utils/fireAlert';
 import {
   hasMissionRoundContext,
@@ -132,8 +133,8 @@ const TABS = [
   { id: 'safety',       label: 'Safety',       icon: '⚠',  roles: ['ADMIN', 'FDO', 'COMPUTER', 'HCO'] },
 ];
 
-const ROLE_COLOR  = { ADMIN: 'text-fdc-neon-yellow', FDO: 'text-blue-400', COMPUTER: 'text-fdc-lime', HCO: 'text-purple-400', GUN: 'text-fdc-neon-yellow', OBSERVER: 'text-cyan-300' };
-const ROLE_BG     = { ADMIN: 'bg-fdc-neon-yellow border-fdc-neon-yellow', FDO: 'bg-blue-900/20 border-blue-700/40', COMPUTER: 'bg-fdc-olive/20 border-fdc-olive/50', HCO: 'bg-purple-900/20 border-purple-700/40', GUN: 'bg-fdc-neon-yellow border-fdc-neon-yellow', OBSERVER: 'bg-cyan-900/20 border-cyan-700/40' };
+const ROLE_COLOR  = { ADMIN: 'text-fdc-yellow-text', FDO: 'text-blue-400', COMPUTER: 'text-fdc-lime', HCO: 'text-purple-400', GUN: 'text-fdc-yellow-text', OBSERVER: 'text-cyan-300' };
+const ROLE_BG     = { ADMIN: 'bg-fdc-yellow-accent border-fdc-yellow-border', FDO: 'bg-blue-900/20 border-blue-700/40', COMPUTER: 'bg-fdc-olive/20 border-fdc-olive/50', HCO: 'bg-purple-900/20 border-purple-700/40', GUN: 'bg-fdc-yellow-accent border-fdc-yellow-border', OBSERVER: 'bg-cyan-900/20 border-cyan-700/40' };
 function recordContextDisplay(context = {}) {
   const unit = context?.firingUnitLabel || context?.firingUnitId || '—';
   const point = context?.firingPointLabel || context?.firingPointId || '—';
@@ -499,7 +500,7 @@ function ReadOnlyField({ label, value, mono = false }) {
   return (
     <div className="min-w-0">
       <div className="text-xs font-bold tracking-wide text-gray-500 uppercase">{label}</div>
-      <div className={`flex min-h-[38px] items-center pt-1 text-xs text-fdc-neon-yellow ${mono ? 'font-numeric' : ''}`}>
+      <div className={`flex min-h-[38px] items-center pt-1 text-xs text-fdc-yellow-text ${mono ? 'font-numeric' : ''}`}>
         {value === '' || value == null ? '—' : value}
       </div>
     </div>
@@ -535,7 +536,7 @@ function CompactReadOnlyField({ label, value }) {
       >
         {label}
       </div>
-      <div className="mt-0.5 truncate font-numeric text-xs text-fdc-neon-yellow">
+      <div className="mt-0.5 truncate font-numeric text-xs text-fdc-yellow-text">
         {value === '' || value == null ? '—' : value}
       </div>
     </div>
@@ -554,13 +555,13 @@ function CompactEditField({ label, value, onChange, type = 'text', grid = false 
       </div>
       {grid ? (
         <GridCoordinateInput
-          className="mt-0.5 h-7 w-full min-w-0 border border-lime-300/50 bg-lime-300/5 px-1 font-numeric text-xs text-fdc-neon-yellow shadow-[0_0_10px_rgba(190,242,100,0.14)] outline-none transition-colors focus:border-lime-200/80 focus:bg-lime-300/10 focus:shadow-[0_0_14px_rgba(190,242,100,0.22)]"
+          className="mt-0.5 h-7 w-full min-w-0 border border-lime-300/50 bg-lime-300/5 px-1 font-numeric text-xs text-fdc-yellow-text shadow-[0_0_10px_rgba(190,242,100,0.14)] outline-none transition-colors focus:border-lime-200/80 focus:bg-lime-300/10 focus:shadow-[0_0_14px_rgba(190,242,100,0.22)]"
           value={value}
           onValueChange={onChange}
         />
       ) : (
         <input
-          className="mt-0.5 h-7 w-full min-w-0 border border-lime-300/50 bg-lime-300/5 px-1 font-numeric text-xs text-fdc-neon-yellow shadow-[0_0_10px_rgba(190,242,100,0.14)] outline-none transition-colors focus:border-lime-200/80 focus:bg-lime-300/10 focus:shadow-[0_0_14px_rgba(190,242,100,0.22)]"
+          className="mt-0.5 h-7 w-full min-w-0 border border-lime-300/50 bg-lime-300/5 px-1 font-numeric text-xs text-fdc-yellow-text shadow-[0_0_10px_rgba(190,242,100,0.14)] outline-none transition-colors focus:border-lime-200/80 focus:bg-lime-300/10 focus:shadow-[0_0_14px_rgba(190,242,100,0.22)]"
           type={isNumeric ? 'text' : type}
           inputMode={isNumeric ? 'numeric' : undefined}
           value={value ?? ''}
@@ -581,7 +582,7 @@ function CompactEditSelect({ label, value, onChange, options }) {
         {label}
       </div>
       <select
-        className="mt-0.5 h-7 w-full min-w-0 border border-lime-300/50 bg-lime-300/5 px-1 font-numeric text-xs text-fdc-neon-yellow shadow-[0_0_10px_rgba(190,242,100,0.14)] outline-none transition-colors focus:border-lime-200/80 focus:bg-lime-300/10 focus:shadow-[0_0_14px_rgba(190,242,100,0.22)]"
+        className="mt-0.5 h-7 w-full min-w-0 border border-lime-300/50 bg-lime-300/5 px-1 font-numeric text-xs text-fdc-yellow-text shadow-[0_0_10px_rgba(190,242,100,0.14)] outline-none transition-colors focus:border-lime-200/80 focus:bg-lime-300/10 focus:shadow-[0_0_14px_rgba(190,242,100,0.22)]"
         value={value ?? ''}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -604,7 +605,7 @@ function CompactEditCombo({ label, selectValue, onSelectChange, options, inputVa
       </div>
       <div className="mt-0.5 flex h-7 min-w-0 border border-lime-300/50 bg-lime-300/5 shadow-[0_0_10px_rgba(190,242,100,0.14)] transition-colors focus-within:border-lime-200/80 focus-within:bg-lime-300/10 focus-within:shadow-[0_0_14px_rgba(190,242,100,0.22)]">
         <select
-          className="min-w-0 shrink-0 basis-[42%] bg-transparent px-1 font-numeric text-xs text-fdc-neon-yellow outline-none focus:border-fdc-olive"
+          className="min-w-0 shrink-0 basis-[42%] bg-transparent px-1 font-numeric text-xs text-fdc-yellow-text outline-none focus:border-fdc-olive"
           value={selectValue ?? ''}
           onChange={(event) => onSelectChange(event.target.value)}
         >
@@ -613,7 +614,7 @@ function CompactEditCombo({ label, selectValue, onSelectChange, options, inputVa
           ))}
         </select>
         <input
-          className="min-w-0 flex-1 bg-transparent px-1 font-numeric text-xs text-fdc-neon-yellow outline-none"
+          className="min-w-0 flex-1 bg-transparent px-1 font-numeric text-xs text-fdc-yellow-text outline-none"
           type={inputType === 'number' ? 'text' : inputType}
           inputMode={inputType === 'number' ? 'numeric' : undefined}
           value={inputValue ?? ''}
@@ -635,7 +636,7 @@ function CompactEditToggle({ label, checked, onChange }) {
       </div>
       <button
         type="button"
-        className={`mt-0.5 h-7 w-full border px-1 font-numeric text-xs shadow-[0_0_10px_rgba(190,242,100,0.14)] transition-colors ${checked ? 'border-red-400/70 bg-red-400/10 text-red-300' : 'border-lime-300/50 bg-lime-300/5 text-fdc-muted hover:text-fdc-neon-yellow'}`}
+        className={`mt-0.5 h-7 w-full border px-1 font-numeric text-xs shadow-[0_0_10px_rgba(190,242,100,0.14)] transition-colors ${checked ? 'border-red-400/70 bg-red-400/10 text-red-300' : 'border-lime-300/50 bg-lime-300/5 text-fdc-muted hover:text-fdc-yellow-text'}`}
         onClick={() => onChange(!checked)}
       >
         {checked ? 'YES' : 'NO'}
@@ -687,7 +688,7 @@ function IssuedComputationFocus({ snapshot, locked = false }) {
         {items.map(([label, value]) => (
           <div key={label} className="min-h-[58px] border border-fdc-grid/70 bg-black/20 px-2.5 py-2">
             <div className="text-label font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
-            <div className="mt-1 truncate font-numeric text-sm font-bold text-fdc-neon-yellow">{value == null || value === '' ? '—' : value}</div>
+            <div className="mt-1 truncate font-numeric text-sm font-bold text-fdc-yellow-text">{value == null || value === '' ? '—' : value}</div>
           </div>
         ))}
       </div>
@@ -696,7 +697,7 @@ function IssuedComputationFocus({ snapshot, locked = false }) {
           <div className="mb-2 text-label font-bold uppercase tracking-widest text-fdc-muted">
             Correction Used — {correction?.type === 'registration' ? 'REGISTRATION' : correction?.type === 'met' ? 'MET + VE' : 'CORRECTION'}
           </div>
-          <div className="mb-1 font-numeric text-detail text-fdc-neon-yellow">{snapshot?.correctionLabel || '—'}</div>
+          <div className="mb-1 font-numeric text-detail text-fdc-yellow-text">{snapshot?.correctionLabel || '—'}</div>
           {correctionItems.length > 0 && (
             <div className="mt-2 grid grid-cols-3 gap-2">
               {correctionItems.map(([label, value]) => (
@@ -710,7 +711,7 @@ function IssuedComputationFocus({ snapshot, locked = false }) {
         </div>
       )}
       {locked && (
-        <div className="mt-3 border border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-2 text-detail font-bold uppercase tracking-wider text-fdc-on-neon-yellow">
+        <div className="mt-3 border border-fdc-yellow-border bg-fdc-yellow-accent px-3 py-2 text-detail font-bold uppercase tracking-wider text-fdc-on-yellow">
           Primary computation locked after initial fire order. ลบคำสั่งยิงก่อนหากต้องการคำนวณและออกคำสั่งใหม่
         </div>
       )}
@@ -782,12 +783,12 @@ function CffDetailPanel({
     >
       <div className="cff-detail-surface-header flex shrink-0 items-center justify-between border-b border-fdc-border px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-value font-bold uppercase tracking-widest text-fdc-neon-yellow" style={{ fontFamily: 'var(--font-family-heading)' }}>
+          <span className="truncate text-value font-bold uppercase tracking-widest text-fdc-yellow-text" style={{ fontFamily: 'var(--font-family-heading)' }}>
             Call For Fire
           </span>
         </div>
         {mission && (
-          <span className="font-numeric text-sm font-bold text-fdc-neon-yellow">{missionDisplayName(mission)}</span>
+          <span className="font-numeric text-sm font-bold text-fdc-yellow-text">{missionDisplayName(mission)}</span>
         )}
       </div>
 
@@ -999,7 +1000,7 @@ function CircleReadOnlyField({ label, value }) {
     <div className="min-w-0">
       <div className="text-xs font-bold tracking-wide text-gray-500 uppercase">{label}</div>
       <div className="pt-1">
-        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive bg-gray-900 text-xs font-bold text-fdc-neon-yellow">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive bg-gray-900 text-xs font-bold text-fdc-yellow-text">
           {value === '' || value == null ? '—' : value}
         </div>
       </div>
@@ -1009,7 +1010,7 @@ function CircleReadOnlyField({ label, value }) {
 
 function RegistrationChip({ children, tone = 'default' }) {
   const toneClass = tone === 'accent'
-    ? 'border-fdc-olive/40 bg-fdc-olive/10 text-fdc-neon-yellow'
+    ? 'border-fdc-olive/40 bg-fdc-olive/10 text-fdc-yellow-text'
     : tone === 'danger'
       ? 'border-red-700/40 bg-red-950/30 text-red-200'
       : 'border-gray-700 bg-gray-900/80 text-gray-300';
@@ -1026,7 +1027,7 @@ function InlineRegistrationField({ label, value, onChange, mono = false, as = 'i
       <span className="shrink-0 text-xs font-bold uppercase tracking-widest text-gray-500">{label}</span>
       {as === 'select' ? (
         <select
-          className={`h-8 min-w-0 rounded border border-gray-700 bg-gray-900 px-2 text-center text-xs text-fdc-neon-yellow ${mono ? 'font-numeric' : ''}`}
+          className={`h-8 min-w-0 rounded border border-gray-700 bg-gray-900 px-2 text-center text-xs text-fdc-yellow-text ${mono ? 'font-numeric' : ''}`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         >
@@ -1036,7 +1037,7 @@ function InlineRegistrationField({ label, value, onChange, mono = false, as = 'i
         </select>
       ) : (
         <input
-          className={`h-8 min-w-0 rounded border border-gray-700 bg-gray-900 px-2 text-center text-xs text-fdc-neon-yellow ${mono ? 'font-numeric' : ''}`}
+          className={`h-8 min-w-0 rounded border border-gray-700 bg-gray-900 px-2 text-center text-xs text-fdc-yellow-text ${mono ? 'font-numeric' : ''}`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -1051,7 +1052,7 @@ function SelectField({ label, value, onChange, options = [], mono = false }) {
       <div className="text-xs font-bold tracking-wide text-gray-500 uppercase">{label}</div>
       <div className="pt-1">
         <select
-          className={`h-8 w-full rounded border border-gray-700 bg-gray-900 px-2 text-xs text-fdc-neon-yellow ${mono ? 'font-numeric' : ''}`}
+          className={`h-8 w-full rounded border border-gray-700 bg-gray-900 px-2 text-xs text-fdc-yellow-text ${mono ? 'font-numeric' : ''}`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         >
@@ -1067,7 +1068,7 @@ function SelectField({ label, value, onChange, options = [], mono = false }) {
 function EditableLabelCell({ value, onChange, circle = false, mono = false, editable = true, ariaLabel }) {
   if (!editable) {
     return (
-      <div className={`flex h-8 w-full max-w-[42px] items-center justify-center rounded px-1 text-center align-middle text-xs leading-8 text-fdc-neon-yellow ${circle ? 'mx-auto w-8 max-w-[32px] rounded-full border border-fdc-olive px-0 font-bold' : ''} ${mono ? 'font-numeric' : ''}`}>
+      <div className={`flex h-8 w-full max-w-[42px] items-center justify-center rounded px-1 text-center align-middle text-xs leading-8 text-fdc-yellow-text ${circle ? 'mx-auto w-8 max-w-[32px] rounded-full border border-fdc-olive px-0 font-bold' : ''} ${mono ? 'font-numeric' : ''}`}>
         {value === '' || value == null ? '—' : value}
       </div>
     );
@@ -1078,7 +1079,7 @@ function EditableLabelCell({ value, onChange, circle = false, mono = false, edit
       suppressContentEditableWarning
       role="textbox"
       aria-label={ariaLabel}
-      className={`flex h-8 w-full max-w-[42px] items-center justify-center rounded px-1 text-center align-middle text-xs leading-8 text-fdc-neon-yellow outline-none transition-colors hover:bg-white/5 focus:bg-white/5 focus:ring-1 focus:ring-fdc-olive/50 ${circle ? 'mx-auto w-8 max-w-[32px] rounded-full border border-fdc-olive px-0 font-bold' : ''} ${mono ? 'font-numeric' : ''}`}
+      className={`flex h-8 w-full max-w-[42px] items-center justify-center rounded px-1 text-center align-middle text-xs leading-8 text-fdc-yellow-text outline-none transition-colors hover:bg-white/5 focus:bg-white/5 focus:ring-1 focus:ring-fdc-olive/50 ${circle ? 'mx-auto w-8 max-w-[32px] rounded-full border border-fdc-olive px-0 font-bold' : ''} ${mono ? 'font-numeric' : ''}`}
       onBlur={(e) => onChange(e.currentTarget.textContent || '')}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
@@ -1097,7 +1098,7 @@ function RoundStepperCell({ value, onStep, disabled = false }) {
   return (
     <button
       type="button"
-      className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-fdc-olive bg-fdc-black/40 px-0 text-center font-numeric text-sm font-bold text-fdc-neon-yellow transition-colors hover:border-fdc-neon-yellow hover:bg-fdc-olive/20 disabled:cursor-not-allowed disabled:opacity-50"
+      className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-fdc-olive bg-fdc-black/40 px-0 text-center font-numeric text-sm font-bold text-fdc-yellow-text transition-colors hover:border-fdc-yellow-border hover:bg-fdc-olive/20 disabled:cursor-not-allowed disabled:opacity-50"
       onClick={() => onStep(1)}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -1116,7 +1117,7 @@ function CycleLabelCell({ value, onChange, options = [], mono = false, editable 
   const current = options[currentIndex] || options[0];
   if (!editable) {
     return (
-      <div className={`adjust-toggle-equal flex h-8 w-full items-center justify-center rounded px-2 text-center text-xs text-fdc-neon-yellow ${mono ? 'font-numeric' : ''} ${className}`}>
+      <div className={`adjust-toggle-equal flex h-8 w-full items-center justify-center rounded px-2 text-center text-xs text-fdc-yellow-text ${mono ? 'font-numeric' : ''} ${className}`}>
         {current?.label || value || '—'}
       </div>
     );
@@ -1124,7 +1125,7 @@ function CycleLabelCell({ value, onChange, options = [], mono = false, editable 
   return (
     <button
       type="button"
-      className={`adjust-toggle-equal flex h-8 w-full items-center justify-center rounded px-2 text-center text-xs text-fdc-neon-yellow transition-colors hover:bg-white/5 focus:outline-none focus:ring-1 focus:ring-fdc-olive/50 ${mono ? 'font-numeric' : ''} ${className}`}
+      className={`adjust-toggle-equal flex h-8 w-full items-center justify-center rounded px-2 text-center text-xs text-fdc-yellow-text transition-colors hover:bg-white/5 focus:outline-none focus:ring-1 focus:ring-fdc-olive/50 ${mono ? 'font-numeric' : ''} ${className}`}
       aria-label={ariaLabel}
       onClick={() => {
         const next = options[(currentIndex + 1) % options.length];
@@ -1143,7 +1144,7 @@ function ToggleEditableLabelCell({ toggleValue, onToggleChange, toggleOptions = 
   if (!editable) {
     return (
       <div className="flex h-8 min-w-0 items-center gap-1 rounded">
-        <div className={`shrink-0 min-w-[42px] text-center text-xs font-bold text-fdc-neon-yellow ${getDeflectionSideToneClass(toggleValue)}`}>
+        <div className={`shrink-0 min-w-[42px] text-center text-xs font-bold text-fdc-yellow-text ${getDeflectionSideToneClass(toggleValue)}`}>
           {activeOption?.label || '—'}
         </div>
         <EditableLabelCell value={value} onChange={() => {}} mono={mono} editable={false} />
@@ -1206,7 +1207,7 @@ function ObservedDeflectionCell({
       >
         <button
           type="button"
-          className="flex h-8 min-w-0 flex-1 items-center justify-center rounded font-numeric text-value font-bold text-fdc-neon-yellow transition-colors hover:bg-white/5 focus:outline-none focus:ring-1 focus:ring-fdc-olive/50"
+          className="flex h-8 min-w-0 flex-1 items-center justify-center rounded font-numeric text-value font-bold text-fdc-yellow-text transition-colors hover:bg-white/5 focus:outline-none focus:ring-1 focus:ring-fdc-olive/50"
           disabled={!editable}
           onClick={() => {
             onSideChange('ซ้าย');
@@ -1372,7 +1373,7 @@ function DirectDeflectionCorrectionCell({ value, onChange, editable = true, disa
 function DirectRangeCorrectionCell({ side, value, onSideChange, onValueChange, editable = true }) {
   if (!editable) {
     return (
-      <div className="flex h-8 w-full items-center justify-center px-2 text-center text-xs text-fdc-neon-yellow">
+      <div className="flex h-8 w-full items-center justify-center px-2 text-center text-xs text-fdc-yellow-text">
         {formatCorrectionRangeDisplay('', value, side)}
       </div>
     );
@@ -1421,7 +1422,7 @@ function buildBurstCorrection(direction, value) {
 function DirectBurstCorrectionCell({ value, onChange, editable = true }) {
   if (!editable) {
     return (
-      <div className="flex h-8 w-full items-center justify-center px-2 text-center text-xs text-fdc-neon-yellow">
+      <div className="flex h-8 w-full items-center justify-center px-2 text-center text-xs text-fdc-yellow-text">
         {value || '—'}
       </div>
     );
@@ -1894,20 +1895,20 @@ function RecordEvidenceModalContent({
   );
 }
 
-const ADJUSTMENT_ZONE_DIVIDER = 'border-l border-[#FFD400]/45';
+const ADJUSTMENT_ZONE_DIVIDER = 'border-l border-fdc-yellow-border/45';
 const ADJUSTMENT_CORRECTION_DIVIDER = `${ADJUSTMENT_ZONE_DIVIDER} adjust-fire-correction-divider`;
 const ADJUSTMENT_ZONE_HEADER = {
   fireType: 'bg-gray-900/35',
-  observed: 'bg-[#FFD400]/14',
+  observed: 'bg-fdc-yellow-accent/14',
   correction: 'bg-[#4c644f]/14',
-  ammo: 'bg-[#FFD400]/14',
+  ammo: 'bg-fdc-yellow-accent/14',
   actions: 'bg-gray-700/18',
 };
 const ADJUSTMENT_ZONE_CELL = {
   fireType: 'bg-gray-900/18',
-  observed: 'bg-[#FFD400]/9',
+  observed: 'bg-fdc-yellow-accent/9',
   correction: 'bg-[#4c644f]/9',
-  ammo: 'bg-[#FFD400]/9',
+  ammo: 'bg-fdc-yellow-accent/9',
   actions: 'bg-gray-700/12',
 };
 
@@ -1970,7 +1971,7 @@ export class ScenarioRenderBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-fdc-black text-fdc-neon-yellow">
+        <div className="flex min-h-screen items-center justify-center bg-fdc-black text-fdc-yellow-text">
           <div className="rounded border border-red-800/60 bg-red-950/20 px-5 py-4 text-center max-w-lg">
             <div className="text-sm font-bold text-red-200">Scenario render failed</div>
             {this.state.errorMessage && (
@@ -3139,6 +3140,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const [tab, setTab] = useState('chart');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [openModal, setOpenModal] = useState(null);
+  const [targetClearConfirmation, setTargetClearConfirmation] = useState('');
+  const [targetClearError, setTargetClearError] = useState('');
+  const [targetClearBusy, setTargetClearBusy] = useState(false);
   const [chartModalContext, setChartModalContext] = useState(null);
   const [pendingComputeSnapshot, setPendingComputeSnapshot] = useState(null);
   const [pendingComputeMissionId, setPendingComputeMissionId] = useState('');
@@ -4868,6 +4872,74 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     } catch { /* Keep the open sheet visible when a background refresh fails. */ }
   }, [activeMission?.id]);
 
+  const openTargetClearModal = useCallback(() => {
+    if (user?.role !== 'ADMIN') return;
+    setTargetClearConfirmation('');
+    setTargetClearError('');
+    setOpenModal('clear-targets');
+  }, [user?.role]);
+
+  const closeTargetClearModal = useCallback(() => {
+    if (targetClearBusy) return;
+    setTargetClearConfirmation('');
+    setTargetClearError('');
+    setOpenModal(null);
+  }, [targetClearBusy]);
+
+  const handleClearScenarioTargets = useCallback(async () => {
+    if (!scenario?.id || user?.role !== 'ADMIN' || targetClearBusy) return;
+    if (targetClearConfirmation.trim() !== String(scenario.name || '').trim()) {
+      setTargetClearError('พิมพ์ชื่อ Scenario ให้ตรงกันก่อนยืนยัน');
+      return;
+    }
+    setTargetClearBusy(true);
+    setTargetClearError('');
+    try {
+      const { data } = await api.post(`/scenarios/${scenario.id}/targets/clear`, {
+        confirmation: targetClearConfirmation.trim(),
+      });
+      setActiveMissionId(null);
+      setSelectedCffMission(null);
+      setHubSummaryOpen(false);
+      setEditingCff(false);
+      setFiringSheets([]);
+      setSelectedFiringSheetId(null);
+      setDualWorksheet(null);
+      setPendingFireOrderMissionId('');
+      setPendingFireOrderFiringUnitId('');
+      setPendingFireOrderComputation(null);
+      const deletedMetIds = new Set((data?.deletedMetRecordIds || []).map(String));
+      if (deletedMetIds.size) {
+        setMetRecords((current) => current.filter((record) => !deletedMetIds.has(String(record.id))));
+      }
+      setOpenModal(null);
+      setTargetClearConfirmation('');
+      await Promise.all([
+        loadScenario({ source: 'manual', eventName: 'targets:cleared', entityType: 'scenario' }, { immediate: true }),
+        loadMetRecords(),
+      ]);
+      const missionCount = Number(data?.summary?.missions || 0);
+      const targetCount = Number(data?.summary?.targetPositions || 0);
+      toast.success(`เคลียเป้าหมายแล้ว · CFF ${missionCount} · TGT ${targetCount}`);
+      if (Array.isArray(data?.warnings) && data.warnings.length) {
+        toast(data.warnings[0], { duration: 6500 });
+      }
+    } catch (error) {
+      setTargetClearError(error.response?.data?.error || 'เคลียเป้าหมายไม่สำเร็จ');
+    } finally {
+      setTargetClearBusy(false);
+    }
+  }, [
+    loadMetRecords,
+    loadScenario,
+    scenario?.id,
+    scenario?.name,
+    setActiveMissionId,
+    targetClearBusy,
+    targetClearConfirmation,
+    user?.role,
+  ]);
+
   useEffect(() => {
     const source = registerRefreshSource(
       'active-firing-sheets',
@@ -5876,7 +5948,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 
   if (loadError) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-fdc-neon-yellow">
+      <div className="flex min-h-screen items-center justify-center text-fdc-yellow-text">
         <div className="rounded border border-red-800/60 bg-red-950/20 px-5 py-4 text-center">
           <div className="text-sm font-bold text-red-200">โหลด Scenario ไม่ได้</div>
           <div className="mt-1 text-xs text-gray-400">{loadError}</div>
@@ -6676,7 +6748,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                           <td className={`adjust-fuze-round-cell ${fuzePairToneClass} px-1 py-1 text-center text-value font-bold ${ADJUSTMENT_ZONE_CELL.ammo}`}>
                             {isEOM ? <EomRecordBlankCell /> : phaseEndRound}
                           </td>
-                          <td className={`px-2 py-1 text-center text-value text-fdc-neon-yellow ${ADJUSTMENT_ZONE_CELL.fireType}`}>
+                          <td className={`px-2 py-1 text-center text-value text-fdc-yellow-text ${ADJUSTMENT_ZONE_CELL.fireType}`}>
                             <div className="adjust-fire-type-cell-wrap">
                               <CycleLabelCell
                                 value={draft.fireType}
@@ -6696,12 +6768,12 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                               />
                             </div>
                             {round?.corrections?.postFireAmendment ? (
-                              <div className="mt-1 text-label font-bold text-fdc-neon-yellow" title="แก้ไขหลัง FIRE โดยคงหลักฐาน Gun เดิม">
+                              <div className="mt-1 text-label font-bold text-fdc-yellow-text" title="แก้ไขหลัง FIRE โดยคงหลักฐาน Gun เดิม">
                                 แก้ไขหลัง FIRE
                               </div>
                             ) : null}
                           </td>
-                          <td className={`px-1 py-1 text-center text-value text-fdc-neon-yellow ${ADJUSTMENT_ZONE_CELL.fireType}`}>
+                          <td className={`px-1 py-1 text-center text-value text-fdc-yellow-text ${ADJUSTMENT_ZONE_CELL.fireType}`}>
                             {isEOM ? (
                               <EomRecordBlankCell />
                             ) : (
@@ -6716,7 +6788,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                               />
                             )}
                           </td>
-                          <td className={`adjust-fuze-cell ${fuzePairToneClass} px-1 py-1 text-center text-value text-fdc-neon-yellow ${ADJUSTMENT_ZONE_CELL.fireType}`}>
+                          <td className={`adjust-fuze-cell ${fuzePairToneClass} px-1 py-1 text-center text-value text-fdc-yellow-text ${ADJUSTMENT_ZONE_CELL.fireType}`}>
                             {isEOM ? (
                               <EomRecordBlankCell />
                             ) : (
@@ -6732,7 +6804,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                               />
                             )}
                           </td>
-                          <td className={`${ADJUSTMENT_ZONE_DIVIDER} px-1 py-1 text-center text-value text-fdc-neon-yellow ${ADJUSTMENT_ZONE_CELL.ammo}`}>
+                          <td className={`${ADJUSTMENT_ZONE_DIVIDER} px-1 py-1 text-center text-value text-fdc-yellow-text ${ADJUSTMENT_ZONE_CELL.ammo}`}>
                             {isEOM ? (
                               <EomRecordBlankCell />
                             ) : (
@@ -6743,7 +6815,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                               />
                             )}
                           </td>
-	                          <td className={`${ADJUSTMENT_CORRECTION_DIVIDER} px-2 py-1 text-center text-value text-fdc-neon-yellow ${ADJUSTMENT_ZONE_CELL.correction} ${ADJUSTMENT_PAIR.deflection}`}>
+	                          <td className={`${ADJUSTMENT_CORRECTION_DIVIDER} px-2 py-1 text-center text-value text-fdc-yellow-text ${ADJUSTMENT_ZONE_CELL.correction} ${ADJUSTMENT_PAIR.deflection}`}>
 	                            {isEOM ? (
 	                              <EomRecordBlankCell />
 	                            ) : isRepeat ? (
@@ -6760,7 +6832,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
 	                              />
 	                            )}
 	                          </td>
-                          <td className={`px-2 py-1 text-center text-value text-fdc-neon-yellow ${ADJUSTMENT_ZONE_CELL.correction} ${ADJUSTMENT_PAIR.range}`}>
+                          <td className={`px-2 py-1 text-center text-value text-fdc-yellow-text ${ADJUSTMENT_ZONE_CELL.correction} ${ADJUSTMENT_PAIR.range}`}>
                             {isEOM ? (
                               <EomRecordBlankCell />
                             ) : isRepeat ? (
@@ -6775,7 +6847,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                               />
                             )}
                           </td>
-                          <td className={`px-2 py-1 text-center text-value text-fdc-neon-yellow ${ADJUSTMENT_ZONE_CELL.correction} ${ADJUSTMENT_PAIR.burst}`}>
+                          <td className={`px-2 py-1 text-center text-value text-fdc-yellow-text ${ADJUSTMENT_ZONE_CELL.correction} ${ADJUSTMENT_PAIR.burst}`}>
                             {isEOM ? (
                               <EomRecordBlankCell />
                             ) : isRepeat ? (
@@ -6892,7 +6964,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                             )}
                           </td>
 	                          <td className={`${ADJUSTMENT_CORRECTION_DIVIDER} px-1 py-1 ${ADJUSTMENT_ZONE_CELL.correction} ${ADJUSTMENT_PAIR.deflection}`}>
-	                            <div className="flex h-8 w-full items-center justify-center px-2 text-center text-xs text-fdc-neon-yellow">
+	                            <div className="flex h-8 w-full items-center justify-center px-2 text-center text-xs text-fdc-yellow-text">
 	                              {isEOMRow ? <EomRecordBlankCell /> : isRepeatRow ? '—' : (
 	                                <DirectDeflectionCorrectionCell
 	                                  value={row.correctionDeflection}
@@ -6918,7 +6990,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                             )}
                           </td>
                           <td className={`px-1 py-1 ${ADJUSTMENT_ZONE_CELL.correction} ${ADJUSTMENT_PAIR.burst}`}>
-                            <div className="flex h-8 w-full items-center justify-center px-2 text-center text-xs text-fdc-neon-yellow">
+                            <div className="flex h-8 w-full items-center justify-center px-2 text-center text-xs text-fdc-yellow-text">
                               {isEOMRow ? <EomRecordBlankCell /> : isRepeatRow ? '—' : (
                                 <DirectBurstCorrectionCell
                                   value={row.correctionBurst}
@@ -7015,7 +7087,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               </div>
             ) : (
               <div className="flex-1 space-y-4">
-                <div className="text-value font-bold uppercase tracking-widest text-fdc-neon-yellow">
+                <div className="text-value font-bold uppercase tracking-widest text-fdc-yellow-text">
                   Precision Registration Block
                 </div>
 
@@ -7334,6 +7406,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
               onOpenMetCorrection={observerMode ? null : openMetWorkspace}
               onOpenFiringTable={observerMode ? null : () => setOpenModal('table')}
               onOpenLog={!observerMode && effectiveDisplayMode === 'hub' ? () => setOpenModal('unit-log') : null}
+              activeModal={openModal}
             />
           }
           nav={null}
@@ -7348,6 +7421,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   activeMission={activeMission}
                   setActiveMissionId={setActiveMissionId}
                   onNewMission={openCffRecheck}
+                  onClearTargets={openTargetClearModal}
+                  clearTargetsBusy={targetClearBusy}
                   detailMission={hubSummaryOpen ? selectedCffMission : null}
                   onCloseCffDetail={closeHubSummary}
                   onOpenCffDetail={(mission) => {
@@ -7484,6 +7559,62 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
         {adjustmentModals}
         {m17RecordModal}
         {tpq36RecordModal}
+
+        <Modal
+          open={openModal === 'clear-targets'}
+          variant="hud-center"
+          panelClassName="target-clear-modal"
+          onClose={closeTargetClearModal}
+          title="เคลียเป้าหมายทั้งหมด"
+        >
+          <div className="target-clear-surface">
+            <div className="target-clear-warning" role="alert">
+              <AlertTriangle size={22} strokeWidth={2.2} aria-hidden="true" />
+              <div>
+                <strong>การดำเนินการนี้ย้อนกลับไม่ได้</strong>
+                <span>ระบบจะลบ CFF, TGT, Fire Order, Firing Sheet, หลักฐานยิง และข้อมูลปฏิบัติการของเป้าหมายทั้งหมดใน Scenario นี้</span>
+              </div>
+            </div>
+            <dl className="target-clear-summary" aria-label="สรุปข้อมูลที่จะเคลีย">
+              <div><dt>CFF / FIRE MISSION</dt><dd>{missions.length}</dd></div>
+              <div><dt>MANUAL TGT</dt><dd>{(scenario?.positions || []).filter((position) => ['TARGET', 'TGT'].includes(String(position?.type || '').toUpperCase())).length}</dd></div>
+              <div><dt>REGISTRATION CORRECTION</dt><dd>{scenario?.registrationCorrections?.length || 0} เก็บไว้</dd></div>
+            </dl>
+            <div className="target-clear-preserved">
+              <strong>ข้อมูลที่คงไว้</strong>
+              <span>Unit, Firing Point, Observer, FDC, MET, Safety, Audit Log และตัวแก้จาก Precision Registration</span>
+            </div>
+            <label className="target-clear-confirm-field" htmlFor="target-clear-confirmation">
+              <span>พิมพ์ชื่อ Scenario เพื่อยืนยัน: <strong>{scenario?.name || '—'}</strong></span>
+              <input
+                id="target-clear-confirmation"
+                type="text"
+                value={targetClearConfirmation}
+                onChange={(event) => {
+                  setTargetClearConfirmation(event.target.value);
+                  if (targetClearError) setTargetClearError('');
+                }}
+                autoComplete="off"
+                disabled={targetClearBusy}
+                aria-invalid={Boolean(targetClearError)}
+                aria-describedby={targetClearError ? 'target-clear-error' : undefined}
+              />
+            </label>
+            {targetClearError && <div id="target-clear-error" className="target-clear-error" role="alert">{targetClearError}</div>}
+            <footer className="target-clear-actions">
+              <button type="button" className="target-clear-cancel" onClick={closeTargetClearModal} disabled={targetClearBusy}>ยกเลิก</button>
+              <button
+                type="button"
+                className="target-clear-confirm"
+                onClick={handleClearScenarioTargets}
+                disabled={targetClearBusy || targetClearConfirmation.trim() !== String(scenario?.name || '').trim()}
+              >
+                <Trash2 size={17} aria-hidden="true" />
+                {targetClearBusy ? 'กำลังเคลีย…' : 'ยืนยันเคลียเป้าหมาย'}
+              </button>
+            </footer>
+          </div>
+        </Modal>
 
         {/* FIRING CHART */}
         <Modal
@@ -7925,7 +8056,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             </div>
           }
         >
-          <div className="flex h-full min-h-0 items-center justify-center overflow-hidden p-3" style={{ background: '#020603' }}>
+          <div className="flex h-full min-h-0 items-center justify-center overflow-hidden p-3" style={{ background: 'var(--fdc-on-yellow)' }}>
             {dualWorksheet?.loading ? (
               <div className="text-center text-fdc-muted">กำลังโหลด Firing Sheet</div>
             ) : !modalActiveFiringSheet || (dualWorksheet && !modalActiveFiringSheet.cellValues) ? (
@@ -8037,9 +8168,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             <circle cx="32" cy="32" r="29" stroke="#4A6320" strokeWidth="1.5" opacity="0.6"/>
             <rect x="14" y="29" width="26" height="6" rx="1" fill="#628030"/>
             <rect x="37" y="27" width="9" height="10" rx="1" fill="#4A6320"/>
-            <circle cx="21" cy="38" r="5" stroke="#FFD400" strokeWidth="1.5" fill="none"/>
+            <circle cx="21" cy="38" r="5" stroke="var(--fdc-yellow-border)" strokeWidth="1.5" fill="none"/>
           </svg>
-          <span className="text-fdc-neon-yellow font-bold text-xs tracking-wide truncate" style={{ fontFamily: 'var(--font-family-heading)' }}>{scenario.name}</span>
+          <span className="text-fdc-yellow-text font-bold text-xs tracking-wide truncate" style={{ fontFamily: 'var(--font-family-heading)' }}>{scenario.name}</span>
         </div>
 
         {/* Tabs — fill remaining space */}
@@ -8063,7 +8194,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             {user.role}
           </div>
           <button
-            className="text-xs font-bold tracking-wider px-2 py-1 border border-fdc-neon-yellow text-fdc-muted hover:text-fdc-neon-yellow hover:border-fdc-neon-yellow transition-colors flex-shrink-0"
+            className="text-xs font-bold tracking-wider px-2 py-1 border border-fdc-yellow-border text-fdc-muted hover:text-fdc-yellow-text hover:border-fdc-yellow-border transition-colors flex-shrink-0"
             onClick={() => { setOpenModal(null); setDisplayMode('hub'); localStorage.setItem('fdc-display-mode', 'hub'); }}
             title="Switch to HUB mode"
             style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-micro)' }}
@@ -8071,6 +8202,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             HUB
           </button>
           <ThemeToggle theme={theme} toggle={toggle} />
+          <AlertSoundSettingsButton
+            className="flex min-h-8 min-w-8 flex-shrink-0 items-center justify-center border border-fdc-border text-fdc-muted transition-colors hover:border-lime-400 hover:text-lime-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300"
+          />
           <button
             className="text-xs text-fdc-muted hover:text-red-400 px-1.5 py-1 rounded-sm hover:bg-red-900/20 transition-colors"
             onClick={logout}
@@ -8108,7 +8242,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           {/* Sidebar header with collapse toggle */}
 	          {tab === 'met' && sidebarOpen ? (
 	            <div className="flex items-center justify-between px-2 py-2 border-b border-fdc-border flex-shrink-0">
-	              <span className="text-xs font-bold tracking-widest text-fdc-neon-yellow uppercase truncate" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-value)' }}>
+	              <span className="text-xs font-bold tracking-widest text-fdc-yellow-text uppercase truncate" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-value)' }}>
 	                MET
 	              </span>
 	              <button
@@ -8123,7 +8257,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             <div className="flex items-center justify-between px-2 py-2 border-b border-fdc-border flex-shrink-0">
               {sidebarOpen && (
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-bold tracking-widest text-fdc-neon-yellow uppercase truncate"
+                  <span className="text-xs font-bold tracking-widest text-fdc-yellow-text uppercase truncate"
                     style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-value)' }}
                   >
                     {sidebarTitle}
@@ -8210,7 +8344,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                         <div key={unit.id} className="border-b border-fdc-grid/20 px-2 py-2">
                           <div className="mb-1 flex items-center justify-between gap-2">
                             <span
-                              className="truncate font-bold text-fdc-neon-yellow tracking-widest leading-tight"
+                              className="truncate font-bold text-fdc-yellow-text tracking-widest leading-tight"
                               style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-detail)' }}
                             >
                               {name}
@@ -8231,7 +8365,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                                     className={`w-full rounded-sm border px-2 py-1.5 text-left transition ${
                                       isActive
                                         ? 'border-fdc-olive bg-fdc-olive/20 text-fdc-lime'
-                                        : 'border-fdc-grid/50 bg-fdc-panel/25 text-fdc-neon-yellow hover:border-fdc-olive/50 hover:bg-fdc-panel'
+                                        : 'border-fdc-grid/50 bg-fdc-panel/25 text-fdc-yellow-text hover:border-fdc-olive/50 hover:bg-fdc-panel'
                                     }`}
                                     onClick={() => handleSelectSafetyFiringPoint(unit, point)}
                                   >
@@ -8269,7 +8403,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                         className={`w-full text-left px-3 py-2.5 border-b border-fdc-border/50 transition-colors ${
                           selectedFiringUnitId === unit.id
                             ? 'bg-fdc-olive/20 text-fdc-lime'
-                            : 'text-fdc-neon-yellow hover:bg-fdc-olive/10'
+                            : 'text-fdc-yellow-text hover:bg-fdc-olive/10'
                         }`}
                       >
                         <div className="text-detail font-bold font-numeric leading-tight">{formatFiringUnitName(unit, `Unit ${unit.id}`)}</div>
@@ -8340,7 +8474,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             )}
             {tab === 'met'         && renderMetWorkspaceContent()}
             {tab === 'sheet'       && (
-              <div className="flex h-full min-h-0 items-center justify-center overflow-hidden p-3" style={{ background: '#020603' }}>
+              <div className="flex h-full min-h-0 items-center justify-center overflow-hidden p-3" style={{ background: 'var(--fdc-on-yellow)' }}>
                 {!activeFiringSheet ? (
                   <div className="text-center text-fdc-muted">
                     <div className="text-detail font-bold tracking-widest uppercase">ยังไม่มี Worksheet</div>
@@ -8436,7 +8570,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
         {selectedCffMission && (
           <div className="flex min-h-[440px] flex-col space-y-4 text-xs">
             <div className="flex items-center justify-between">
-              <div className="text-sm font-bold text-fdc-neon-yellow">{missionDisplayName(selectedCffMission)}</div>
+              <div className="text-sm font-bold text-fdc-yellow-text">{missionDisplayName(selectedCffMission)}</div>
               {!editingCff ? (
                 <div className="flex gap-2">
                   <button

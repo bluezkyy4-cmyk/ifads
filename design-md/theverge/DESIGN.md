@@ -2,18 +2,18 @@
 
 ## 1. Visual Theme & Atmosphere
 
-The Verge's 2024 redesign feels like somebody wired a Condé Nast magazine to a chiptune soundboard. The canvas is almost-black (`#131313`), the headlines are built from a brutally heavy display face (Manuka) that runs up to 107px, and the whole page is peppered with acid-mint `#3cffd0` and ultraviolet `#5200ff` that behave less like brand colors and more like hazard tape. Story tiles are not quiet gray cards — they're saturated, full-bleed color blocks (neon yellow, pink, neon yellow, blue, purple) that feel like pasted-up rave flyers arranged into a timeline. The mood is "developer console meets club night meets tech tabloid": serious enough to cover a congressional hearing, loud enough to review a synthesizer.
+The Verge's 2024 redesign feels like somebody wired a Condé Nast magazine to a chiptune soundboard. The canvas is almost-black (`#131313`), the headlines are built from a brutally heavy display face (Manuka) that runs up to 107px, and the whole page is peppered with acid-mint `#3cffd0` and ultraviolet `#5200ff` that behave less like brand colors and more like hazard tape. Story tiles are not quiet gray cards — they're saturated, full-bleed color blocks (yellow, pink, orange, blue, purple) that feel like pasted-up rave flyers arranged into a timeline. The mood is "developer console meets club night meets tech tabloid": serious enough to cover a congressional hearing, loud enough to review a synthesizer.
 
 What makes this system unmistakable is the **StoryStream** timeline: a vertical feed where every post is a rounded rectangle — often 20–40px radius — filled edge-to-edge with color, framed by a thin border, and marked by a mono-uppercase timestamp on its left rail. Stories don't float on a grid; they stack on a dashed vertical rule like commits in a git log. Above that, a massive **"The Verge" wordmark** dominates the masthead in Manuka at hero scale, letting the reader know before any headline loads that this is editorial territory, not a template.
 
-There is no "light mode" on the homepage — the dark canvas is the product, and the only time the palette inverts is when a single story tile takes a mint or neon yellow fill. The depth is almost entirely flat: **hairline 1px borders** (`#ffffff`, `#3cffd0`, or `#5200ff`) do the work that shadows would do on a Material-flavored site. Every container is either `#131313` with a 1px outline, a fully saturated accent block, or a slate-gray `#2d2d2d` secondary surface.
+There is no "light mode" on the homepage — the dark canvas is the product, and the only time the palette inverts is when a single story tile takes a mint or yellow fill. The depth is almost entirely flat: **hairline 1px borders** (`#ffffff`, `#3cffd0`, or `#5200ff`) do the work that shadows would do on a Material-flavored site. Every container is either `#131313` with a 1px outline, a fully saturated accent block, or a slate-gray `#2d2d2d` secondary surface.
 
 **Key Characteristics:**
 - Near-black editorial canvas (`#131313`) as the default surface — no light mode on the homepage
 - Acid-mint `#3cffd0` + ultraviolet `#5200ff` as hazard-tape accents, never quiet background wash
 - Massive Manuka display headlines up to 107px — the single loudest type move in mainstream tech media
 - Rounded pill-card everything: 20/24/30/40px corner radii, never square
-- Fully saturated color-block story tiles (mint, purple, neon yellow, pink, neon yellow, electric blue) on a dark page
+- Fully saturated color-block story tiles (mint, purple, yellow, pink, orange, electric blue) on a dark page
 - Timeline "StoryStream" feed with mono uppercase timestamps rather than a traditional magazine grid
 - Flat depth — 1px borders in white, mint, purple do the work that shadows would do elsewhere
 
@@ -34,13 +34,13 @@ There is no "light mode" on the homepage — the dark canvas is the product, and
 - **Surface Slate** (`#2d2d2d`): Secondary card background, used when a story tile doesn't need to be a saturated color block.
 - **Image Frame** (`#313131`): The 1px border that wraps inline imagery.
 - **Hazard White** (`#ffffff`): Used as story-tile fill, button border, and primary text. When white appears as a large block, it's an editorial decision — a "spotlight" on that tile.
-- **Absolute Black** (`#000000`): Reserved for text on the mint/neon yellow/white tiles — the only place it appears.
+- **Absolute Black** (`#000000`): Reserved for text on the mint/yellow/white tiles — the only place it appears.
 
 ### Neutrals & Text
 - **Primary Text** (`#ffffff`): Headlines and display text on the canvas.
 - **Secondary Text** (`#949494`): Bylines, timestamps, photo credits. The mid-gray that anchors the metadata layer.
 - **Muted Text** (`#e9e9e9`): Button text on dark slate buttons. Slightly off-white to reduce screen glare.
-- **Inverted Text** (`#131313`): Used only on accent tiles (mint, neon yellow, white) to keep contrast legible.
+- **Inverted Text** (`#131313`): Used only on accent tiles (mint, yellow, white) to keep contrast legible.
 
 ### Semantic & Accent
 - **Focus Ring** (`#1eaedb`): Keyboard focus only.
@@ -48,7 +48,7 @@ There is no "light mode" on the homepage — the dark canvas is the product, and
 - **Dim Gray** (`#8c8c8c`): Active/pressed button background — the "pressed down" state.
 
 ### Gradient System
-The Verge uses **zero decorative gradients**. The only gradient-like treatment is the transition from a saturated accent story tile (mint/purple/neon yellow) back to the `#131313` canvas between rows. Color is applied in solid blocks, not as washes. This is a deliberate choice — the site's hazard-tape visual identity would dissolve if anything faded.
+The Verge uses **zero decorative gradients**. The only gradient-like treatment is the transition from a saturated accent story tile (mint/purple/yellow) back to the `#131313` canvas between rows. Color is applied in solid blocks, not as washes. This is a deliberate choice — the site's hazard-tape visual identity would dissolve if anything faded.
 
 ## 3. Typography Rules
 
@@ -139,7 +139,7 @@ The 0.80 line-height on Manuka display (107px, 90px, 60px) assumes the **proprie
 - Used for "Subscribe" or "Join the Stream" style promotional callouts
 
 **Pill Tag (Non-interactive)**
-- Background: saturated accent (`#3cffd0`, `#5200ff`, neon yellow, etc.)
+- Background: saturated accent (`#3cffd0`, `#5200ff`, yellow, etc.)
 - Text: black or white depending on background luminance
 - Border radius: `20px` (tighter radius than buttons — this is the *text pill*)
 - Font: PolySans Mono 11px / 600 UPPERCASE, 1.8px tracking
@@ -148,7 +148,7 @@ The 0.80 line-height on Manuka display (107px, 90px, 60px) assumes the **proprie
 ### Cards & Containers
 
 **StoryStream Tile**
-- Background: either `#131313` + 1px white border, OR a saturated accent fill (mint, purple, neon yellow, pink, neon yellow, white)
+- Background: either `#131313` + 1px white border, OR a saturated accent fill (mint, purple, yellow, pink, orange, white)
 - Border radius: `20px` (standard) or `24px` (feature)
 - Border: `1px solid #ffffff` (on dark) or `0px 0px 1px solid #3cffd0` (on mint) or nothing (on saturated fill)
 - Padding: ~24–32px interior
@@ -240,7 +240,7 @@ Eight discrete radius values — a **lot** for a single site. This is deliberate
 | 4 | `1px solid #5200ff` hairline | Promotional/alternate state outlines |
 | 5 | `rgba(0, 0, 0, 0.33) 0px 0px 0px 1px` | The single "atmospheric" ring — applied to layered cards |
 | 6 | `0px -1px 0px 0px inset` (mint/black/white) | Active tab underline — a signature Verge move |
-| 7 | Saturated accent fill (`#3cffd0`, `#5200ff`, white, neon yellow, pink) | Story-tile elevation via color, not shadow |
+| 7 | Saturated accent fill (`#3cffd0`, `#5200ff`, white, yellow, pink) | Story-tile elevation via color, not shadow |
 
 The Verge's depth philosophy is **color-as-elevation**. When something needs to stand out, it doesn't get a shadow — it gets a mint fill or a 1px hazard-color border. There are 14 shadow entries in the extracted tokens, but all of them are either inset underlines (0px -1px inset) or near-transparent 1px rings — none of them are traditional elevation shadows. The `#131313` canvas stays perfectly flat throughout, and hierarchy is carried by color saturation.
 
@@ -258,7 +258,7 @@ The Verge's depth philosophy is **color-as-elevation**. When something needs to 
 - **Do** round everything: 20px for cards, 24px for feature cards, 30–40px for pill buttons.
 - **Do** use PolySans Mono for UPPERCASE labels, timestamps, kickers, and button text. Lowercase mono doesn't exist here.
 - **Do** apply 1.5–1.9px letter-spacing to every ALL-CAPS label — this is a Verge signature.
-- **Do** use saturated color-block tiles (mint, purple, neon yellow, pink, neon yellow, white) to elevate a story — never a drop shadow.
+- **Do** use saturated color-block tiles (mint, purple, yellow, pink, orange, white) to elevate a story — never a drop shadow.
 - **Do** use `#3860be` (deep link blue) as the hover color on every link, regardless of base color.
 - **Do** apply the StoryStream timeline rail (1px dashed/solid `#3d00bf` or white) on feed views.
 - **Do** use thin-weight (300) PolySans at 19–20px with 1.9px tracking for "fashion-whisper" capitalized eyebrows — the contrast with the 107px Manuka shout is the whole voice.
@@ -271,7 +271,7 @@ The Verge's depth philosophy is **color-as-elevation**. When something needs to 
 - **Don't** use lowercase mono. PolySans Mono is always UPPERCASE.
 - **Don't** let mint and ultraviolet appear as background washes — they're hazard accents, not canvas tints.
 - **Don't** use gradients anywhere. The system is solid color blocks only.
-- **Don't** introduce new accent colors outside the declared mint / purple / neon yellow / pink / neon yellow tile palette.
+- **Don't** introduce new accent colors outside the declared mint / purple / yellow / pink / orange tile palette.
 - **Don't** pair Manuka with FK Roman Standard in the same headline cluster — Manuka is the only display shout, serif pulls are reserved for body moments.
 - **Don't** use `#3cffd0` text on a `#131313` background at under 16px — the contrast vibrates at small sizes.
 

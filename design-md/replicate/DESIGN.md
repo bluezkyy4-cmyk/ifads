@@ -2,12 +2,12 @@
 version: alpha
 name: Replicate
 description: |
-  Replicate's marketing surfaces pair the warm-neon-yellow developer-tools aesthetic
-  of an indie ML playground with a confident hot-neon-yellow brand accent and a
+  Replicate's marketing surfaces pair the warm-cream developer-tools aesthetic
+  of an indie ML playground with a confident hot-orange brand accent and a
   signature display typeface (rb-freigeist-neue) sized aggressively large at
   72px+. The system reads as "AI lab notebook crossed with print magazine":
-  neon yellow and bone surfaces, dark ink type, monospace code wells, irregular
-  hand-drawn-feeling diagrams, and a rich neon yellow used scarcely on the most
+  cream and bone surfaces, dark ink type, monospace code wells, irregular
+  hand-drawn-feeling diagrams, and a rich orange used scarcely on the most
   consequential CTA. Photography of contributors and example outputs is
   square-ish with mid-radius corners; everything else is borderless or hairline.
 
@@ -23,8 +23,8 @@ colors:
   stone: "#bbbbbb"
   on-dark: "#fcfcfc"
   on-dark-mute: "rgba(252,252,252,0.72)"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  canvas: "#f9f7f3"
+  surface-bone: "#FFFBE6"
   surface-card: "#ffffff"
   surface-dark: "#202020"
   surface-deep: "#000000"
@@ -32,6 +32,7 @@ colors:
   hairline-strong: "#202020"
   divider-dark: "rgba(255,255,255,0.2)"
   hero-warm: "#ea2804"
+  hero-glow: "#FFD400"
   hero-pink: "#f4a8a0"
   badge-success: "#2b9a66"
   link: "#ea2804"
@@ -190,8 +191,8 @@ components:
     padding: 11px 23px
     height: 44px
   button-ghost:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
     typography: "{typography.button-md}"
     rounded: "{rounded.full}"
     padding: 8px 16px
@@ -221,8 +222,8 @@ components:
     rounded: "{rounded.md}"
     padding: 16px
   collection-tile:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
     typography: "{typography.heading-md}"
     rounded: "{rounded.md}"
     padding: 24px
@@ -257,14 +258,14 @@ components:
     rounded: "{rounded.full}"
     padding: 4px 10px
   badge-tag:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
     typography: "{typography.caption}"
     rounded: "{rounded.full}"
     padding: 4px 10px
   nav-bar:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
     typography: "{typography.button-sm}"
     rounded: "{rounded.none}"
     height: 60px
@@ -290,11 +291,11 @@ components:
 ## Overview
 
 Replicate is a developer-tools platform with the soul of an art zine. The
-public marketing surfaces sit on a warm neon yellow canvas (`{colors.neon-yellow}` —
-`#FFD400`) rather than the white-or-near-black default of typical AI
+public marketing surfaces sit on a warm cream canvas (`{colors.canvas}` —
+`#f9f7f3`) rather than the white-or-near-black default of typical AI
 infrastructure sites, and that single decision colours everything else:
 photography reads as editorial, code wells read as printed pull-quotes, and
-the brand neon yellow (`{colors.primary}` — `#ea2804`) feels like a stamp rather
+the brand orange (`{colors.primary}` — `#ea2804`) feels like a stamp rather
 than a notification.
 
 The typography is the load-bearing decoration. **rb-freigeist-neue** — a
@@ -305,7 +306,7 @@ multi-line headlines pack into geometric blocks. The companion family,
 14–18px range. **JetBrains Mono** carries every code well, command, and
 example. Three families, three jobs, no overlap.
 
-Page rhythm cycles between a default neon yellow canvas, a bold full-bleed neon yellow
+Page rhythm cycles between a default cream canvas, a bold full-bleed orange
 hero band, and a `{colors.surface-dark}` (`#202020`) section that hosts the
 code stories — the "how it works" walkthrough. Curves are intentional and
 soft: every interactive surface (buttons, inputs, tags, avatars) uses
@@ -314,34 +315,34 @@ or `{rounded.lg}`. There are no sharp corners on Replicate; the system reads
 as friendly precision.
 
 **Key Characteristics:**
-- A warm neon yellow canvas (`{colors.neon-yellow}` — `#FFD400`) replaces the typical white background, paired with `{colors.neon-yellow}` for inset cards.
-- Hot neon yellow (`{colors.primary}` — `#ea2804`) is reserved for the primary CTA, the hero band, and inline link colour. Never decorative.
+- A warm cream canvas (`{colors.canvas}` — `#f9f7f3`) replaces the typical white background, paired with `{colors.surface-bone}` for inset cards.
+- Hot orange (`{colors.primary}` — `#ea2804`) is reserved for the primary CTA, the hero band, and inline link colour. Never decorative.
 - Display headlines run massive — `{typography.display-xxl}` at 128px in hero bands and `{typography.display-xl}` at 72px on section openers — with tight `lineHeight: 1.0` and negative letter-spacing.
 - Three-family typography stack: `rb-freigeist-neue` for display, `basier-square` for UI/body, `jetbrains-mono` for code.
 - Every interactive element is fully rounded (`{rounded.full}` 9999px) — buttons, inputs, badges, avatars — while content cards step to `{rounded.md}` 10px.
-- Dark code wells (`{colors.surface-dark}` background) sit inside the neon yellow canvas as full-bleed reading surfaces, mimicking print pull-quotes.
-- Section rhythm: neon yellow → neon yellow hero → neon yellow → dark code-story band → neon yellow → black footer.
+- Dark code wells (`{colors.surface-dark}` background) sit inside the cream canvas as full-bleed reading surfaces, mimicking print pull-quotes.
+- Section rhythm: cream → orange hero → cream → dark code-story band → cream → black footer.
 
 ## Colors
 
 ### Brand & Accent
-- **Replicate neon yellow** (`{colors.primary}` — `#ea2804`): the brand accent. Reserved for the primary CTA, hero band background, and inline link colour. Treat as a stamp — one neon yellow element per viewport at most.
-- **neon yellow Pressed** (`{colors.primary-deep}` — `#c01f00`): the active/pressed state of `{colors.primary}` — used on `{component.button-primary-pressed}`.
-- **Hero Glow** (`{colors.neon-yellow}` — `#FFD400`): the lighter neon yellow that appears in the radial atmospheric mesh behind the hero copy.
-- **Hero Pink** (`{colors.hero-pink}` — `#f4a8a0`): a warm pink wash that softens the bottom edge of the hero band before it transitions to neon-yellow.
+- **Replicate Orange** (`{colors.primary}` — `#ea2804`): the brand accent. Reserved for the primary CTA, hero band background, and inline link colour. Treat as a stamp — one orange element per viewport at most.
+- **Orange Pressed** (`{colors.primary-deep}` — `#c01f00`): the active/pressed state of `{colors.primary}` — used on `{component.button-primary-pressed}`.
+- **Hero Glow** (`{colors.hero-glow}` — `#FFD400`): the lighter orange that appears in the radial atmospheric mesh behind the hero copy.
+- **Hero Pink** (`{colors.hero-pink}` — `#f4a8a0`): a warm pink wash that softens the bottom edge of the hero band before it transitions to cream.
 - **On-Primary** (`{colors.on-primary}` — `#ffffff`): label colour on top of `{colors.primary}` surfaces.
 
 ### Surface
-- **Canvas** (`{colors.neon-yellow}` — `#FFD400`): the default page background. Warm neon yellow, never pure white.
-- **Surface Bone** (`{colors.neon-yellow}` — `#FFD400`): a half-step deeper neon yellow used for inset card groups and feature bands.
+- **Canvas** (`{colors.canvas}` — `#f9f7f3`): the default page background. Warm cream, never pure white.
+- **Surface Bone** (`{colors.surface-bone}` — `#FFFBE6`): a half-step deeper cream used for inset card groups and feature bands.
 - **Surface Card** (`{colors.surface-card}` — `#ffffff`): pure white for individual model cards, search inputs, and pricing tiers — the only place white appears.
 - **Surface Dark** (`{colors.surface-dark}` — `#202020`): code wells, featured pricing tier, and the "how it works" walkthrough band.
 - **Surface Deep** (`{colors.surface-deep}` — `#000000`): footer canvas and the inset code-tab strip inside `{component.code-block}`.
-- **Hairline** (`{colors.hairline}` — `rgba(32,32,32,0.12)`): low-contrast 1px dividers on neon yellow surfaces.
+- **Hairline** (`{colors.hairline}` — `rgba(32,32,32,0.12)`): low-contrast 1px dividers on cream surfaces.
 - **Hairline Strong** (`{colors.hairline-strong}` — `#202020`): button outlines, focused inputs, and structural separators.
 
 ### Text
-- **Ink** (`{colors.ink}` — `#202020`): primary text colour. Notably warmer than `#000000`, matching the neon yellow canvas.
+- **Ink** (`{colors.ink}` — `#202020`): primary text colour. Notably warmer than `#000000`, matching the cream canvas.
 - **Body** (`{colors.body}` — `#3a3a3a`): long-form body copy where ink would feel too heavy at 18px+ line lengths.
 - **Charcoal** (`{colors.charcoal}` — `#575757`): captions, metadata, secondary nav.
 - **Mute** (`{colors.mute}` — `#646464`): supporting text and inactive labels.
@@ -352,7 +353,7 @@ as friendly precision.
 
 ### Semantic
 - **Success** (`{colors.badge-success}` — `#2b9a66`): inline success badges and "running" status pills on model cards.
-- **Link** (`{colors.link}` — `#ea2804`): inline link colour — same as primary neon yellow, intentionally pulling links into the brand accent.
+- **Link** (`{colors.link}` — `#ea2804`): inline link colour — same as primary orange, intentionally pulling links into the brand accent.
 - **Focus Ring** (`{colors.ring-focus}` — `rgba(59,130,246,0.5)`): the default focus ring on interactive elements.
 - **GitHub Dark** (`{colors.github-dark}` — `#24292e`): the GitHub-branded button surface (kept off-brand-on-purpose to match GitHub's own tokens).
 
@@ -415,26 +416,26 @@ When the proprietary families are unavailable, clamp display `lineHeight` to 1.0
 - **Code-story sections**: a 2-up split — narrative copy left, code well right — collapsing to stacked at < 1024px.
 
 ### Whitespace Philosophy
-- Whitespace on neon yellow is generous and editorial — sections breathe at 96px and key bands open at 160px so the typography can scale up without feeling cramped.
+- Whitespace on cream is generous and editorial — sections breathe at 96px and key bands open at 160px so the typography can scale up without feeling cramped.
 - Inside cards, the system tightens to 16–32px so model thumbnails, statuses, and metadata sit in a compact list-of-cards rhythm.
-- Hairline `{colors.hairline}` dividers replace shadow on neon yellow surfaces; on dark surfaces, `{colors.divider-dark}` carries the equivalent role.
+- Hairline `{colors.hairline}` dividers replace shadow on cream surfaces; on dark surfaces, `{colors.divider-dark}` carries the equivalent role.
 
 ## Elevation & Depth
 
 | Level | Treatment | Use |
 |---|---|---|
-| 0 — flat | No shadow, no border | Default neon yellow canvas, full-bleed bands. |
+| 0 — flat | No shadow, no border | Default cream canvas, full-bleed bands. |
 | 1 — outline | 1px solid `{colors.hairline}` or `{colors.hairline-strong}` | Model cards, pricing tiers, collection tiles. |
-| 2 — bone inset | Surface colour shift to `{colors.neon-yellow}` inside a `{colors.neon-yellow}` band | Feature group containers, "How it works" walkthrough. |
-| 3 — dark inversion | Card swaps to `{colors.surface-dark}` against neon yellow | Code wells, featured pricing tier, "Scale on Replicate" hero card. |
+| 2 — bone inset | Surface colour shift to `{colors.surface-bone}` inside a `{colors.canvas}` band | Feature group containers, "How it works" walkthrough. |
+| 3 — dark inversion | Card swaps to `{colors.surface-dark}` against cream | Code wells, featured pricing tier, "Scale on Replicate" hero card. |
 | 4 — soft drop | `0 8px 24px rgba(32,32,32,0.08)` | Hover-anchored model thumbnails (visual only — not interaction-state-documented). |
 
-Drop shadows exist in the extracted tokens but are restrained — used sparingly to lift photography thumbnails one step off the neon yellow canvas. The dominant elevation language is colour-blocking.
+Drop shadows exist in the extracted tokens but are restrained — used sparingly to lift photography thumbnails one step off the cream canvas. The dominant elevation language is colour-blocking.
 
 ### Decorative Depth
-- **Hero atmospheric mesh** — the neon-yellow-to-pink gradient backing the home hero is a layered radial mesh: `{colors.primary}` core → `{colors.neon-yellow}` mid-stop → `{colors.hero-pink}` outer wash. Reserved for the home hero band only.
+- **Hero atmospheric mesh** — the orange-to-pink gradient backing the home hero is a layered radial mesh: `{colors.primary}` core → `{colors.hero-glow}` mid-stop → `{colors.hero-pink}` outer wash. Reserved for the home hero band only.
 - **Code-story dark band** — the "How it works" section uses `{colors.surface-dark}` full-bleed with a single hairline `{colors.divider-dark}` separating narrative copy and code well.
-- **Contributor mosaic** — the home page features a horizontally-scrolling band of circular avatars (`{component.contributor-avatar}`) over a textured neon yellow canvas; this is the only place avatars appear at the brand level.
+- **Contributor mosaic** — the home page features a horizontally-scrolling band of circular avatars (`{component.contributor-avatar}`) over a textured cream canvas; this is the only place avatars appear at the brand level.
 
 ## Shapes
 
@@ -453,27 +454,27 @@ Drop shadows exist in the extracted tokens but are restrained — used sparingly
 - Model thumbnails: square (1:1) with `{rounded.md}` corners, full-bleed image to the card edge.
 - Hero example outputs: 4:3 or 16:9 with `{rounded.md}` corners.
 - Contributor avatars: circular (`{rounded.full}`), 40px on home, 32px in card metadata.
-- The hero band uses a stylised black-ink illustration (the "tinkerer at the workbench") as its photography stand-in — kept inside the neon yellow band rather than overlaid on neon-yellow.
+- The hero band uses a stylised black-ink illustration (the "tinkerer at the workbench") as its photography stand-in — kept inside the orange band rather than overlaid on cream.
 
 ## Components
 
 ### Buttons
 
-**`button-primary`** — neon yellow CTA
+**`button-primary`** — orange CTA
 - Background `{colors.primary}`, label `{colors.on-primary}`, type `{typography.button-md}`, padding `12px 24px`, `rounded: {rounded.full}`, height 44px.
 - The single most important action on a page (e.g. "Sign in with GitHub", "Try a model").
 - Pressed state lives in `button-primary-pressed` (background `{colors.primary-deep}`).
 
 **`button-dark`** — dark CTA
 - Background `{colors.surface-dark}`, label `{colors.on-dark}`, type `{typography.button-md}`, `rounded: {rounded.full}`.
-- Equal-weight secondary action paired with `{component.button-primary}`, or the primary action on neon yellow when neon yellow would be too loud.
+- Equal-weight secondary action paired with `{component.button-primary}`, or the primary action on cream when orange would be too loud.
 
 **`button-outline`** — outlined CTA
 - Background `{colors.surface-card}`, label `{colors.ink}`, 1px solid `{colors.hairline-strong}`, type `{typography.button-md}`, `rounded: {rounded.full}`.
 - Tertiary action; appears alongside primary/dark for "View docs", "Read more".
 
 **`button-ghost`** — inline button
-- Background `{colors.neon-yellow}`, label `{colors.ink}`, no border, type `{typography.button-md}`, `rounded: {rounded.full}`, padding `8px 16px`.
+- Background `{colors.canvas}`, label `{colors.ink}`, no border, type `{typography.button-md}`, `rounded: {rounded.full}`, padding `8px 16px`.
 - Sub-actions inside cards and inline with body copy.
 
 **`button-icon`** — icon button
@@ -487,8 +488,8 @@ Drop shadows exist in the extracted tokens but are restrained — used sparingly
 - Square thumbnail on top, model owner + name beneath in `{typography.body-sm}`, single-line description in `{colors.charcoal}`, status pill `{component.badge-status}` bottom-left.
 
 **`collection-tile`** — collection-of-models tile
-- Background `{colors.neon-yellow}`, text `{colors.ink}`, type `{typography.heading-md}`, `rounded: {rounded.md}`, padding `{spacing.xl}` (24px).
-- neon-yellow-on-neon-yellow tile inside a `{colors.neon-yellow}` band, used for browsing model categories.
+- Background `{colors.canvas}`, text `{colors.ink}`, type `{typography.heading-md}`, `rounded: {rounded.md}`, padding `{spacing.xl}` (24px).
+- Cream-on-cream tile inside a `{colors.surface-bone}` band, used for browsing model categories.
 
 **`pricing-tier`** — pricing tier card
 - Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-md}`, `rounded: {rounded.lg}`, padding `{spacing.xxl}` (32px).
@@ -508,7 +509,7 @@ Drop shadows exist in the extracted tokens but are restrained — used sparingly
 
 **`hero-band`** — full-bleed hero
 - Background `{colors.hero-warm}` with the atmospheric mesh detailed in Elevation, text `{colors.on-dark}`, type `{typography.display-xxl}` for the title.
-- Used only on the home page; secondary pages open with neon yellow + `{typography.display-xl}`.
+- Used only on the home page; secondary pages open with cream + `{typography.display-xl}`.
 
 ### Inputs & Forms
 
@@ -519,7 +520,7 @@ Drop shadows exist in the extracted tokens but are restrained — used sparingly
 ### Navigation
 
 **`nav-bar`** — top nav (desktop)
-- Background `{colors.neon-yellow}`, type `{typography.button-sm}`, height 60px, single hairline `{colors.hairline}` bottom border.
+- Background `{colors.canvas}`, type `{typography.button-sm}`, height 60px, single hairline `{colors.hairline}` bottom border.
 - Left: wordmark logo. Centre: top-level nav ("Explore", "Pricing", "Docs", "Blog"). Right: GitHub icon + "Sign in" link + `{component.button-primary}`.
 
 **`nav-bar`** (mobile)
@@ -535,7 +536,7 @@ Drop shadows exist in the extracted tokens but are restrained — used sparingly
 - Anchored on the bottom-left of model cards to indicate "running" or "deployed".
 
 **`badge-tag`** — neutral tag
-- Background `{colors.neon-yellow}`, label `{colors.ink}`, 1px solid `{colors.hairline}`, type `{typography.caption}`, `rounded: {rounded.full}`, padding `4px 10px`.
+- Background `{colors.canvas}`, label `{colors.ink}`, 1px solid `{colors.hairline}`, type `{typography.caption}`, `rounded: {rounded.full}`, padding `4px 10px`.
 - Capability tags ("text-to-image", "video", "audio") on model cards.
 
 **`contributor-avatar`** — community contributor
@@ -549,7 +550,7 @@ Drop shadows exist in the extracted tokens but are restrained — used sparingly
 ## Do's and Don'ts
 
 ### Do
-- Use `{colors.neon-yellow}` (neon yellow) as the default page background. White (`{colors.surface-card}`) appears only on individual cards, inputs, and the hero illustration backdrop.
+- Use `{colors.canvas}` (cream) as the default page background. White (`{colors.surface-card}`) appears only on individual cards, inputs, and the hero illustration backdrop.
 - Reserve `{colors.primary}` for the primary CTA, the home hero band, and inline links — three roles, nothing else.
 - Set every interactive element to `{rounded.full}` — buttons, inputs, badges, avatars, pills.
 - Step content cards up to `{rounded.md}` (10px) or `{rounded.lg}` (16px) — never sharp corners.
@@ -559,14 +560,14 @@ Drop shadows exist in the extracted tokens but are restrained — used sparingly
 - Pair photography with `{rounded.md}` corners and full-bleed crop inside cards.
 
 ### Don't
-- Don't replace neon yellow with pure white at the page level. The brand temperature comes from `{colors.neon-yellow}`.
-- Don't introduce a secondary brand colour. neon yellow is the only accent; semantic green and focus blue are functional, not decorative.
+- Don't replace cream with pure white at the page level. The brand temperature comes from `{colors.canvas}`.
+- Don't introduce a secondary brand colour. Orange is the only accent; semantic green and focus blue are functional, not decorative.
 - Don't loosen display `lineHeight` past 1.0. Tight stacking is structural.
 - Don't bump body weight to 500 for emphasis — change family (`basier-square` → `rb-freigeist-neue`) instead.
 - Don't apply `{rounded.full}` to content cards. Pill-shaped cards break the rhythm.
 - Don't put code in a light grey box. Code wells are always `{colors.surface-dark}` or `{colors.surface-deep}`.
-- Don't use neon yellow on body text or large surfaces — it loses its stamp quality immediately.
-- Don't add drop shadows on neon yellow surfaces. Elevation is colour-blocking; shadows are reserved for floating thumbnails.
+- Don't use orange on body text or large surfaces — it loses its stamp quality immediately.
+- Don't add drop shadows on cream surfaces. Elevation is colour-blocking; shadows are reserved for floating thumbnails.
 
 ## Responsive Behavior
 
@@ -600,12 +601,12 @@ Drop shadows exist in the extracted tokens but are restrained — used sparingly
 
 ## Iteration Guide
 
-1. Focus on ONE component at a time. Most interactive elements share `{rounded.full}` and the `{colors.neon-yellow}` / `{colors.surface-card}` pair — only the role-specific tokens (`{colors.primary}`, `{component.code-block}`) shift between variants.
+1. Focus on ONE component at a time. Most interactive elements share `{rounded.full}` and the `{colors.canvas}` / `{colors.surface-card}` pair — only the role-specific tokens (`{colors.primary}`, `{component.code-block}`) shift between variants.
 2. Reference component names and tokens directly (`{colors.primary}`, `{component.button-primary-pressed}`, `{rounded.lg}`) — do not paraphrase.
 3. Run `npx @google/design.md lint DESIGN.md` after edits; orphaned-tokens warnings will catch unused entries.
 4. Add new variants as separate entries (`-pressed`, `-disabled`, `-featured`) — do not bury them in prose.
 5. Default body type to `{typography.body-md}`; reach for `{typography.subtitle}` only on hero subtitles.
-6. Keep `{colors.primary}` scarce — if more than one neon yellow element appears per viewport, ask whether one should drop to `{colors.surface-dark}` instead.
+6. Keep `{colors.primary}` scarce — if more than one orange element appears per viewport, ask whether one should drop to `{colors.surface-dark}` instead.
 
 ## Known Gaps
 

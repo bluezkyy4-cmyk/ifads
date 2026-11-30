@@ -9,10 +9,10 @@ const STATUSES = ['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'];
 const EDITABLE_ROLES = ['ADMIN', 'FDO', 'COMMANDER', 'COMPUTER', 'HCO', 'GUN', 'XO', 'OBSERVER'];
 const SPECIAL_ROLES = new Set(['GUN', 'XO', 'OBSERVER']);
 const STATUS_STYLE = {
-  PENDING: 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow',
+  PENDING: 'border-fdc-yellow-border bg-fdc-yellow-accent text-fdc-on-yellow',
   APPROVED: 'border-lime-500/50 bg-lime-950/25 text-lime-300',
   REJECTED: 'border-red-500/50 bg-red-950/25 text-red-300',
-  SUSPENDED: 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow',
+  SUSPENDED: 'border-fdc-yellow-border bg-fdc-yellow-accent text-fdc-on-yellow',
 };
 
 function formatDate(value) {
@@ -231,14 +231,14 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
             <article key={account.id} className="admin-member-record-row">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="break-all text-value font-bold text-fdc-neon-yellow">{account.username}</span>
+                  <span className="break-all text-value font-bold text-fdc-yellow-text">{account.username}</span>
                   <span className={`border px-2 py-0.5 text-label font-bold ${STATUS_STYLE[account.status] || 'border-fdc-border text-fdc-muted'}`}>{account.status}</span>
                   {isSelf && <span className="text-label text-fdc-muted">CURRENT ADMIN</span>}
                 </div>
                 <div className="mt-1 text-body text-fdc-muted">{account.displayName}</div>
                 <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-detail text-fdc-muted">
-                  <span>Requested: <b className="text-fdc-neon-yellow">{account.requestedRole || '—'}</b></span>
-                  <span>Assigned: <b className="text-fdc-neon-yellow">{account.role}</b></span>
+                  <span>Requested: <b className="text-fdc-yellow-text">{account.requestedRole || '—'}</b></span>
+                  <span>Assigned: <b className="text-fdc-yellow-text">{account.role}</b></span>
                   <span>{formatDate(account.createdAt)}</span>
                 </div>
                 {mappingSummary(account) && <div className="mt-1 text-detail text-cyan-200">{mappingSummary(account)}</div>}
@@ -287,7 +287,7 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
         {review && (
           <form onSubmit={submitReview} className="p-4 sm:p-5">
             <div className="mb-4 border-b border-fdc-border pb-3">
-              <div className="text-value font-bold text-fdc-neon-yellow">{review.target.username}</div>
+              <div className="text-value font-bold text-fdc-yellow-text">{review.target.username}</div>
               <div className="text-detail text-fdc-muted">{review.target.displayName}</div>
               {review.action === 'edit' && <div className="mt-1 break-all font-numeric text-label text-fdc-muted">ID · {review.target.id}</div>}
             </div>
@@ -368,7 +368,7 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
 
                 {SPECIAL_ROLES.has(reviewForm.role) && (
                   <fieldset className="border border-fdc-border/80 p-3">
-                    <legend className="px-2 text-detail font-bold uppercase tracking-wider text-fdc-neon-yellow">Role Mapping</legend>
+                    <legend className="px-2 text-detail font-bold uppercase tracking-wider text-fdc-yellow-text">Role Mapping</legend>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label className="field-label" htmlFor="edit-scenario">Scenario</label>
@@ -406,7 +406,7 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
                           </select>
                         </div>
                       )}
-                      <label className="flex min-h-11 items-center gap-3 border border-fdc-border bg-black/20 px-3 text-detail font-bold text-fdc-neon-yellow">
+                      <label className="flex min-h-11 items-center gap-3 border border-fdc-border bg-black/20 px-3 text-detail font-bold text-fdc-yellow-text">
                         <input type="checkbox" checked={reviewForm.mappingActive} onChange={(event) => setReviewForm((form) => ({ ...form, mappingActive: event.target.checked }))} />
                         MAPPING ACTIVE
                       </label>
@@ -416,15 +416,15 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
                 )}
 
                 <div className="grid grid-cols-1 gap-x-4 gap-y-2 border border-fdc-border/70 bg-black/20 p-3 text-detail sm:grid-cols-2">
-                  <div><span className="text-fdc-muted">Created</span><div className="font-numeric text-fdc-neon-yellow">{formatDate(review.target.createdAt)}</div></div>
-                  <div><span className="text-fdc-muted">Updated</span><div className="font-numeric text-fdc-neon-yellow">{formatDate(review.target.updatedAt)}</div></div>
-                  <div><span className="text-fdc-muted">Reviewed</span><div className="font-numeric text-fdc-neon-yellow">{formatDate(review.target.reviewedAt)}</div></div>
-                  <div><span className="text-fdc-muted">Reviewed By</span><div className="text-fdc-neon-yellow">{review.target.reviewedBy?.displayName || review.target.reviewedBy?.username || '—'}</div></div>
-                  <div><span className="text-fdc-muted">Sessions</span><div className="font-numeric text-fdc-neon-yellow">{review.target.sessionCount ?? 0}</div></div>
-                  <div><span className="text-fdc-muted">Last Seen</span><div className="font-numeric text-fdc-neon-yellow">{formatDate(review.target.lastSeenAt)}</div></div>
+                  <div><span className="text-fdc-muted">Created</span><div className="font-numeric text-fdc-yellow-text">{formatDate(review.target.createdAt)}</div></div>
+                  <div><span className="text-fdc-muted">Updated</span><div className="font-numeric text-fdc-yellow-text">{formatDate(review.target.updatedAt)}</div></div>
+                  <div><span className="text-fdc-muted">Reviewed</span><div className="font-numeric text-fdc-yellow-text">{formatDate(review.target.reviewedAt)}</div></div>
+                  <div><span className="text-fdc-muted">Reviewed By</span><div className="text-fdc-yellow-text">{review.target.reviewedBy?.displayName || review.target.reviewedBy?.username || '—'}</div></div>
+                  <div><span className="text-fdc-muted">Sessions</span><div className="font-numeric text-fdc-yellow-text">{review.target.sessionCount ?? 0}</div></div>
+                  <div><span className="text-fdc-muted">Last Seen</span><div className="font-numeric text-fdc-yellow-text">{formatDate(review.target.lastSeenAt)}</div></div>
                 </div>
 
-                {editingSelf && <div className="border border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-2 text-detail text-fdc-on-neon-yellow">บัญชีที่กำลังใช้งานแก้ Role และ Status ของตนเองไม่ได้</div>}
+                {editingSelf && <div className="border border-fdc-yellow-border bg-fdc-yellow-accent px-3 py-2 text-detail text-fdc-on-yellow">บัญชีที่กำลังใช้งานแก้ Role และ Status ของตนเองไม่ได้</div>}
               </div>
             )}
 

@@ -24,8 +24,7 @@ colors:
   link: "#000000"
   link-mute: "#737373"
   terminal-red: "#ff5f56"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  terminal-yellow: "#FFE56B"
   terminal-green: "#27c93f"
 
 typography:
@@ -290,7 +289,7 @@ Typography pairs SF Pro Rounded (display headings, weight 500–600) with the op
 The system has effectively no error/success/warning palette in its public marketing surfaces — there are no validation states, no destructive flows, no banners. The only "semantic" colors are the macOS terminal traffic lights inside the terminal mockup:
 
 - **Terminal Red** (`{colors.terminal-red}` — `#ff5f56`): close-window dot.
-- **Terminal neon yellow** (`{colors.neon-yellow}` — `#FFD400`): minimize dot.
+- **Terminal Yellow** (`{colors.terminal-yellow}` — `#FFE56B`): minimize dot.
 - **Terminal Green** (`{colors.terminal-green}` — `#27c93f`): zoom dot.
 
 These appear only inside `{component.terminal-card}` and have no other use.
@@ -428,11 +427,11 @@ There is no photography. The only image-like elements are:
 
 **`terminal-card`** — the home page's only "product preview"
 - Container: background `{colors.canvas}`, 1px solid `{colors.hairline}`, padding `{spacing.lg}` (16px), rounded `{rounded.lg}`.
-- Header: three `{component.terminal-traffic-lights}` dots (red/neon yellow/green at 12px) anchored to the top-left of the card.
+- Header: three `{component.terminal-traffic-lights}` dots (red/yellow/green at 12px) anchored to the top-left of the card.
 - Body: terminal output rendered in `{typography.code-sm}` with comments in `{colors.mute}` and active commands in `{colors.ink}`.
 
 **`terminal-traffic-lights`**
-- Three 12px filled circles at `{rounded.full}`: `{colors.terminal-red}`, `{colors.neon-yellow}`, `{colors.terminal-green}`. Sits as a row of three with `{spacing.xs}` gaps between dots inside the terminal card header.
+- Three 12px filled circles at `{rounded.full}`: `{colors.terminal-red}`, `{colors.terminal-yellow}`, `{colors.terminal-green}`. Sits as a row of three with `{spacing.xs}` gaps between dots inside the terminal card header.
 
 **`pricing-card`** — Free / Pro tiers
 - Container: background `{colors.canvas}`, 1px solid `{colors.hairline}`, padding `{spacing.xxl}` (32px), rounded `{rounded.lg}`.

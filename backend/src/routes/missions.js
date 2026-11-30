@@ -21,6 +21,7 @@ const {
   rewindGunEvidenceState,
   rewindGunEvidenceSuffixState,
 } = require('../services/gunEvidenceDispatch');
+const { summarizeGunEvidenceAttention } = require('../services/gunEvidenceAttention');
 const {
   ensureObserverMissionScenarioAccess,
   ensureObserverScenarioAccess,
@@ -6442,6 +6443,86 @@ async function loadGunEvidenceContext(missionId, sheetId, client = prisma) {
   };
 }
 
+async function buildGunEvidenceRows({ mission, firingSheet, executionContext }, client = prisma) {
+  const sheetFiringPointId = executionContext.firingPointId;
+  const sheetFiringUnitId = executionContext.firingUnitId;
+  const scopedRounds = scopeMissionRounds(mission.rounds, {
+    firingPointId: sheetFiringPointId,
+    firingUnitId: sheetFiringUnitId,
+    executionId: executionContext.executionId,
+  });
+  const dispatches = sheetFiringPointId
+    ? await client.missionRoundGunDispatch.findMany({
+      where: {
+        missionId: mission.id,
+        firingSheetId: firingSheet.id,
+        firingPointId: sheetFiringPointId,
+        firingUnitId: sheetFiringUnitId,
+      },
+      include: { sentBy: { select: { id: true, displayName: true, username: true } } },
+      orderBy: [{ version: 'desc' }, { sentAt: 'desc' }],
+    })
+    : [];
+  const latestByRound = new Map();
+  dispatches.forEach((dispatch) => {
+    if (!latestByRound.has(dispatch.roundId)) latestByRound.set(dispatch.roundId, dispatch);
+  });
+  const correctionEntries = buildCorrectionShotEntries(
+    scopedRounds.filter(isGunEvidenceCorrectionRound),
+    { initialShotNumber: getObserverInitialShotCount(mission) },
+  );
+  const previousRoundById = new Map();
+  correctionEntries.forEach((entry, index) => {
+    previousRoundById.set(String(entry.round.id), correctionEntries[index - 1]?.round || null);
+  });
+  const scopedFireEvents = executionContext.executionId
+    ? mission.fireEvents.filter((event) => String(event.executionId || '') === executionContext.executionId)
+    : mission.fireEvents;
+  return scopedRounds.map((round) => {
+    const previousRound = previousRoundById.get(String(round.id));
+    const priorDispatch = previousRound
+      ? latestByRound.get(previousRound.id) || null
+      : isRepeatFireRound(round)
+        ? buildInitialFfePriorDispatch(mission, firingSheet)
+        : null;
+    const builtSource = buildGunEvidenceSource({
+      round,
+      rounds: scopedRounds,
+      firingSheet,
+      priorDispatch,
+    });
+    const source = isFireForEffectMission(mission) && !isRepeatFireRound(round)
+      ? { eligible: false, reason: 'FIRE FOR EFFECT ส่งต่อได้เฉพาะ Record ยิงซ้ำ' }
+      : builtSource;
+    const latest = latestByRound.get(round.id) || null;
+    const fireState = source.eligible
+      ? getGunEvidenceFireState({
+        round,
+        source,
+        latestDispatch: latest,
+        fireEvents: scopedFireEvents,
+      })
+      : { fired: false, requiresRecheck: false };
+    return {
+      roundId: round.id,
+      dispatchRequired: round.gunDispatchRequired === true,
+      eligible: source.eligible,
+      code: source.code || null,
+      reason: source.reason || null,
+      computationSourceSignature: buildMassFireRoundComputationSignature(
+        round,
+        firingSheet.fireOrder || {},
+      ),
+      shotNumber: source.shotNumber || null,
+      currentSignature: source.signature || null,
+      stale: Boolean(latest && source.signature && latest.sourceSignature !== source.signature),
+      fired: fireState.fired,
+      requiresRecheck: fireState.requiresRecheck,
+      latest: publicGunEvidenceDispatch(latest),
+    };
+  });
+}
+
 async function assertMassFireSheetDispatchAuthority(client, { mission, firingSheet, actor }) {
   const massFire = firingSheet?.fireOrder?.massFire;
   if (String(massFire?.role || '').toUpperCase() !== 'MEMBER') return;
@@ -6680,6 +6761,69 @@ router.post('/:id/firing-sheets/:sheetId/observer-message', requireRole('ADMIN',
   });
 });
 
+router.get('/:id/gun-evidence-attention', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
+  const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
+  if (!access.allowed) return;
+  const firingUnitId = String(req.query?.firingUnitId || '').trim();
+  const firingPointId = String(req.query?.firingPointId || '').trim();
+  const executionId = String(req.query?.executionId || '').trim();
+  if (!firingUnitId || !firingPointId) {
+    return res.status(400).json({
+      error: 'firingUnitId และ firingPointId จำเป็นสำหรับสถานะหลักฐานยิง',
+      code: 'GUN_EVIDENCE_CONTEXT_REQUIRED',
+    });
+  }
+  const sheets = await prisma.firingSheet.findMany({
+    where: {
+      missionId: req.params.id,
+      firingUnitId,
+      firingPointId,
+      ...(executionId ? { executionId } : {}),
+    },
+    orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+    select: { id: true },
+  });
+  if (!sheets.length) {
+    return res.json({
+      missionId: req.params.id,
+      firingUnitId,
+      firingPointId,
+      executionId: executionId || null,
+      firingSheetId: null,
+      attentionRequired: false,
+      pendingCount: 0,
+      staleCount: 0,
+    });
+  }
+  if (!executionId && sheets.length > 1) {
+    return res.status(409).json({
+      error: 'พบหลาย execution สำหรับ Unit + FP นี้ กรุณาระบุ executionId',
+      code: 'GUN_EVIDENCE_EXECUTION_REQUIRED',
+    });
+  }
+  const context = await loadGunEvidenceContext(req.params.id, sheets[0].id);
+  if (context.error) return res.status(context.status).json({ error: context.error, code: context.code });
+  try {
+    await assertFiringSheetMutationAuthority(prisma, {
+      mission: context.mission,
+      firingSheet: context.firingSheet,
+      actor: req.user,
+    });
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
+  const rows = await buildGunEvidenceRows(context);
+  const attention = summarizeGunEvidenceAttention(rows);
+  return res.json({
+    missionId: context.mission.id,
+    firingUnitId,
+    firingPointId,
+    executionId: context.executionContext.executionId || null,
+    firingSheetId: context.firingSheet.id,
+    ...attention,
+  });
+});
+
 router.get('/:id/firing-sheets/:sheetId/gun-dispatches', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
   const access = await ensureObserverMissionScenarioAccess(prisma, req, res, req.params.id);
   if (!access.allowed) return;
@@ -6695,87 +6839,7 @@ router.get('/:id/firing-sheets/:sheetId/gun-dispatches', requireRole('ADMIN', 'F
   } catch (error) {
     return res.status(error.status || 403).json({ error: error.message, code: error.code });
   }
-  const sheetFiringPointId = executionContext.firingPointId;
-  const sheetFiringUnitId = executionContext.firingUnitId;
-  const scopedRounds = scopeMissionRounds(mission.rounds, {
-    firingPointId: sheetFiringPointId,
-    firingUnitId: sheetFiringUnitId,
-    executionId: executionContext.executionId,
-  });
-  const firingPointId = sheetFiringPointId ? String(sheetFiringPointId) : null;
-  const dispatches = firingPointId
-    ? await prisma.missionRoundGunDispatch.findMany({
-      where: {
-        missionId: mission.id,
-        firingSheetId: firingSheet.id,
-        firingPointId,
-        firingUnitId: sheetFiringUnitId,
-      },
-      include: { sentBy: { select: { id: true, displayName: true, username: true } } },
-      orderBy: [{ version: 'desc' }, { sentAt: 'desc' }],
-    })
-    : [];
-  const latestByRound = new Map();
-  dispatches.forEach((dispatch) => {
-    if (!latestByRound.has(dispatch.roundId)) latestByRound.set(dispatch.roundId, dispatch);
-  });
-  const correctionEntries = buildCorrectionShotEntries(
-    scopedRounds.filter(isGunEvidenceCorrectionRound),
-    { initialShotNumber: getObserverInitialShotCount(mission) },
-  );
-  const previousRoundById = new Map();
-  correctionEntries.forEach((entry, index) => {
-    previousRoundById.set(String(entry.round.id), correctionEntries[index - 1]?.round || null);
-  });
-  const sources = scopedRounds.map((round) => {
-    const previousRound = previousRoundById.get(String(round.id));
-    const priorDispatch = previousRound
-      ? latestByRound.get(previousRound.id) || null
-      : isRepeatFireRound(round)
-        ? buildInitialFfePriorDispatch(mission, firingSheet)
-        : null;
-    const source = buildGunEvidenceSource({
-        round,
-        rounds: scopedRounds,
-        firingSheet,
-        priorDispatch,
-      });
-    return {
-      round,
-      source: isFireForEffectMission(mission) && !isRepeatFireRound(round)
-        ? { eligible: false, reason: 'FIRE FOR EFFECT ส่งต่อได้เฉพาะ Record ยิงซ้ำ' }
-        : source,
-    };
-  });
-  const rows = sources.map(({ round, source }) => {
-    const latest = latestByRound.get(round.id) || null;
-    const fireState = source.eligible
-      ? getGunEvidenceFireState({
-          round,
-          source,
-          latestDispatch: latest,
-          fireEvents: executionContext.executionId
-            ? mission.fireEvents.filter((event) => String(event.executionId || '') === executionContext.executionId)
-            : mission.fireEvents,
-        })
-      : { fired: false, requiresRecheck: false };
-    return {
-      roundId: round.id,
-      eligible: source.eligible,
-      code: source.code || null,
-      reason: source.reason || null,
-      computationSourceSignature: buildMassFireRoundComputationSignature(
-        round,
-        firingSheet.fireOrder || {},
-      ),
-      shotNumber: source.shotNumber || null,
-      currentSignature: source.signature || null,
-      stale: Boolean(latest && source.signature && latest.sourceSignature !== source.signature),
-      fired: fireState.fired,
-      requiresRecheck: fireState.requiresRecheck,
-      latest: publicGunEvidenceDispatch(latest),
-    };
-  });
+  const rows = await buildGunEvidenceRows({ mission, firingSheet, executionContext });
   return res.json({ missionId: mission.id, firingSheetId: firingSheet.id, rows });
 });
 

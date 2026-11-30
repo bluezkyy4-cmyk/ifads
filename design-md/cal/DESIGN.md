@@ -24,9 +24,9 @@ colors:
   on-dark-soft: "#a1a1aa"
   brand-accent: "#3b82f6"
   success: "#10b981"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  warning: "#FFDC33"
   error: "#ef4444"
+  badge-orange: "#FFDC33"
   badge-pink: "#ec4899"
   badge-violet: "#8b5cf6"
   badge-emerald: "#34d399"
@@ -256,7 +256,7 @@ components:
     padding: 4px 12px
   rating-stars:
     backgroundColor: transparent
-    textColor: "{colors.neon-yellow}"
+    textColor: "{colors.badge-orange}"
     typography: "{typography.caption}"
   cta-band-light:
     backgroundColor: "{colors.surface-card}"
@@ -297,7 +297,7 @@ The footer flips to `{colors.surface-dark}` (#101010) — a deep near-black that
 ### Brand & Accent
 - **Primary** (`{colors.primary}` — #111111): The dominant action color. All primary CTAs, h1/h2 display type. Press state shifts to `{colors.primary-active}` (#242424).
 - **Brand Accent** (`{colors.brand-accent}` — #3b82f6): Used sparely on inline links and on a small badge / "Customer story" highlight. Cal.com is a near-monochrome brand — the blue appears rarely.
-- **Badge Pastels** — A small pastel set for category badges and avatar fills: `{colors.neon-yellow}` (#FFD400), `{colors.badge-pink}` (#ec4899), `{colors.badge-violet}` (#8b5cf6), `{colors.badge-emerald}` (#34d399). These appear on tag pills and small accent moments inside product UI fragments — never on hero CTAs.
+- **Badge Pastels** — A small pastel set for category badges and avatar fills: `{colors.badge-orange}` (#FFDC33), `{colors.badge-pink}` (#ec4899), `{colors.badge-violet}` (#8b5cf6), `{colors.badge-emerald}` (#34d399). These appear on tag pills and small accent moments inside product UI fragments — never on hero CTAs.
 
 ### Surface
 - **Canvas** (`{colors.canvas}` — #ffffff): The default page floor.
@@ -319,7 +319,7 @@ The footer flips to `{colors.surface-dark}` (#101010) — a deep near-black that
 
 ### Semantic
 - **Success** (`{colors.success}` — #10b981): Confirmation states, success badges in product UI.
-- **Warning** (`{colors.neon-yellow}` — #FFD400): Warning callouts.
+- **Warning** (`{colors.warning}` — #FFDC33): Warning callouts.
 - **Error** (`{colors.error}` — #ef4444): Validation errors.
 
 ## Typography
@@ -390,7 +390,7 @@ The elevation philosophy is **soft and modern** — small drop shadows on elevat
 
 ### Decorative Depth
 - Calendar widgets and product UI fragments embedded inside marketing cards carry their own internal shadows from the product UI itself — these are not system tokens, they're product chrome shown as content.
-- Avatar circles in testimonial sections sometimes carry pastel fill colors (`{colors.neon-yellow}`, `{colors.badge-pink}`, etc.) — adds a small chromatic flourish without breaking the monochrome brand voice.
+- Avatar circles in testimonial sections sometimes carry pastel fill colors (`{colors.badge-orange}`, `{colors.badge-pink}`, etc.) — adds a small chromatic flourish without breaking the monochrome brand voice.
 
 ## Shapes
 
@@ -455,11 +455,11 @@ Avatar photos use `{rounded.full}` (perfect circles) at 36px or 40px. Product UI
 
 ### Tags / Badges
 
-**`badge-pill`** — Small pill label used for category tags ("Product", "Article", "New") and pastel-fill avatar substitutes. Background `{colors.surface-card}` or one of the badge pastels (`{colors.neon-yellow}`, `{colors.badge-pink}`, etc.), text `{colors.ink}`, type `{typography.caption}` (13px / 500), rounded `{rounded.pill}`, padding 4px × 12px.
+**`badge-pill`** — Small pill label used for category tags ("Product", "Article", "New") and pastel-fill avatar substitutes. Background `{colors.surface-card}` or one of the badge pastels (`{colors.badge-orange}`, `{colors.badge-pink}`, etc.), text `{colors.ink}`, type `{typography.caption}` (13px / 500), rounded `{rounded.pill}`, padding 4px × 12px.
 
 **`avatar-circle`** — 36px diameter, rounded `{rounded.full}`. Either holds a photo or a pastel fill with initials in `{typography.caption}`.
 
-**`rating-stars`** — Inline star rating in `{colors.neon-yellow}` (#FFD400). Used near testimonial avatars to display a 5-star satisfaction score.
+**`rating-stars`** — Inline star rating in `{colors.badge-orange}` (#FFDC33). Used near testimonial avatars to display a 5-star satisfaction score.
 
 ### Tab / Filter
 
@@ -535,7 +535,7 @@ Avatar photos use `{rounded.full}` (perfect circles) at 36px or 40px. Product UI
 
 - The dembrandt frequency analyzer captured `Buttons: 0 variants` — Cal.com renders most CTAs as styled `<a>` link elements rather than `<button>` tags, which dembrandt's button selector doesn't capture. Button styles are documented from screenshot ground-truth + standard Cal Sans / Inter baselines.
 - Cal Sans is licensed to Cal.com and not available as a public web font; substitutes are documented in the typography section.
-- The badge pastel set (neon yellow / pink / violet / emerald) is documented from observed avatar fill colors; exact hex values may shift seasonally.
+- The badge pastel set (orange / pink / violet / emerald) is documented from observed avatar fill colors; exact hex values may shift seasonally.
 - Animation and transition timings (calendar slot picker, schedule confirmation, integration grid hover-reveal) are not in scope.
 - Form validation states beyond `{component.text-input-focused}` are not extracted — error / success states would need a sign-up or booking flow to confirm.
 - The actual booking widget surface (cal.com/{username}) is the product, not a marketing surface; its spec is out of scope.

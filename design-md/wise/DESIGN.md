@@ -30,9 +30,9 @@ What distinguishes Wise is its green-on-white-on-black material palette. Lime Gr
 ### Semantic
 - **Positive Green** (`#054d28`): `--color-sentiment-positive-primary`, success
 - **Danger Red** (`#d03238`): `--color-interactive-negative-hover`, error/destructive
-- **Warning neon yellow** (`#FFD400`): `--color-sentiment-warning-hover`, warnings
+- **Warning Yellow** (`#FFE56B`): `--color-sentiment-warning-hover`, warnings
 - **Background Cyan** (`rgba(56,200,255,0.10)`): `--color-background-accent`, info tint
-- **Bright neon yellow** (`#FFD400`): `--color-bright-neon-yellow`, warm accent
+- **Bright Orange** (`#FFE56B`): `--color-bright-orange`, warm accent
 
 ### Neutral
 - **Warm Dark** (`#454745`): Secondary text, borders

@@ -59,7 +59,7 @@ function hierarchyPrisma({
           (!where.fireStationId?.in || where.fireStationId.in.includes(item.fireStationId))
           && (!where.userId || where.userId === item.userId)
         ))
-        .map(({ fireStationId, userId }) => ({ fireStationId, userId })),
+        .map(({ fireStationId, userId, createdAt }) => ({ fireStationId, userId, createdAt })),
       findFirst: async ({ where }) => {
         const found = ownerships.find((item) => (
           item.userId === where.userId && (!where.scenarioId || where.scenarioId === 'scenario-1')
@@ -85,11 +85,11 @@ function hierarchyPrisma({
   };
 }
 
-test('CFF attention is routed by destination FDC hierarchy, never Unit or FP', async () => {
+test('CFF attention is routed to the destination FDC and its Higher chain without child branches', async () => {
   const prisma = hierarchyPrisma();
   assert.equal(destinationStationIdFromCff(mission.cff), 'fdc-1');
   assert.equal(await canUserReceiveCffAlert(prisma, { id: 'fdo-1', role: 'FDO' }, station), true);
-  assert.equal(await canUserReceiveCffAlert(prisma, { id: 'computer-1', role: 'COMPUTER' }, station), true);
+  assert.equal(await canUserReceiveCffAlert(prisma, { id: 'computer-1', role: 'COMPUTER' }, station), false);
   assert.equal(await canUserReceiveCffAlert(prisma, { id: 'fdo-2', role: 'FDO' }, station), false);
   assert.equal(await canUserReceiveCffAlert(prisma, { id: 'admin', role: 'ADMIN' }, null), true);
   assert.equal(await canUserReceiveCffAlert(prisma, { id: 'commander', role: 'COMMANDER' }, null), true);
@@ -114,7 +114,7 @@ test('first Fire Order and acknowledgement remove a CFF from the pending queue',
   assert.equal((await listPendingCffAlerts(prisma, { id: 'fdo-1', role: 'FDO' })).length, 0);
 });
 
-test('DUAL pending CFF returns the owner station and only requested eligible stations', async () => {
+test('DUAL pending CFF does not leak from a Higher destination into a requested child branch', async () => {
   let receivedWhere;
   const prisma = hierarchyPrisma();
   prisma.fireMission.findMany = async ({ where }) => {
@@ -127,10 +127,9 @@ test('DUAL pending CFF returns the owner station and only requested eligible sta
     'scenario-1',
     ['fdc-2', 'fdc-outside']
   );
-  assert.equal(alerts.length, 2);
+  assert.equal(alerts.length, 1);
   assert.deepEqual(alerts.map((item) => [item.deliveryFireStationId, item.deliveryMode]), [
     ['fdc-1', 'ACTION'],
-    ['fdc-2', 'WATCH'],
   ]);
   assert.equal(alerts[0].destinationFireStationId, 'fdc-1');
   assert.equal(receivedWhere.scenarioId, 'scenario-1');
@@ -176,15 +175,15 @@ test('alert payload carries CFF, Observer, Scenario and FDC context', () => {
   });
 });
 
-test('recipient list includes global command roles plus the complete approved FDC subtree', async () => {
+test('recipient list includes global command roles plus the addressed FDC and Higher chain only', async () => {
   const prisma = hierarchyPrisma({ globalUsers: [{ id: 'admin' }, { id: 'commander' }] });
   assert.deepEqual(
     await findCffAlertRecipientIds(prisma, station),
-    ['admin', 'commander', 'fdo-1', 'computer-1']
+    ['admin', 'commander', 'fdo-1']
   );
 });
 
-test('multi-owner FDC unions and deduplicates every station subtree owner', async () => {
+test('multi-owner FDC unions and deduplicates addressed-station owners without child branches', async () => {
   const multiOwnerStation = {
     ...station,
     matchedUserId: null,
@@ -203,6 +202,26 @@ test('multi-owner FDC unions and deduplicates every station subtree owner', asyn
   );
   assert.deepEqual(
     await findCffAlertRecipientIds(prisma, multiOwnerStation),
-    ['fdo-1', 'fdo-2', 'computer-1'],
+    ['fdo-1', 'fdo-2'],
+  );
+});
+
+test('new FDC owner does not inherit CFF alerts created before assignment', async () => {
+  const assignedAt = new Date('2026-11-18T09:00:00.000Z');
+  const prisma = hierarchyPrisma({
+    ownerships: [{ fireStationId: 'fdc-1', userId: 'fdo-new', createdAt: assignedAt }],
+  });
+  const user = { id: 'fdo-new', role: 'FDO' };
+
+  assert.deepEqual(await listPendingCffAlerts(prisma, user), []);
+
+  prisma.fireMission.findMany = async () => [{
+    ...mission,
+    id: 'mission-after-assignment',
+    createdAt: new Date('2026-11-18T09:00:01.000Z'),
+  }];
+  assert.deepEqual(
+    (await listPendingCffAlerts(prisma, user)).map((item) => item.missionId),
+    ['mission-after-assignment'],
   );
 });

@@ -59,31 +59,10 @@ function connectedComponents(nodeIds, edges) {
   return components;
 }
 
-function componentRanks(component, edges) {
-  const members = new Set(component);
-  const incoming = new Map(component.map((id) => [id, 0]));
-  const outgoing = new Map(component.map((id) => [id, []]));
-  edges.forEach((edge) => {
-    if (!members.has(edge.source) || !members.has(edge.target)) return;
-    incoming.set(edge.target, (incoming.get(edge.target) || 0) + 1);
-    outgoing.get(edge.source)?.push(edge.target);
-  });
-  const ranks = new Map(component.map((id) => [id, 0]));
-  const queue = component.filter((id) => incoming.get(id) === 0).sort();
-  const processed = new Set();
-  while (queue.length) {
-    const current = queue.shift();
-    processed.add(current);
-    (outgoing.get(current) || []).sort().forEach((target) => {
-      ranks.set(target, Math.max(ranks.get(target) || 0, (ranks.get(current) || 0) + 1));
-      incoming.set(target, incoming.get(target) - 1);
-      if (incoming.get(target) === 0) queue.push(target);
-    });
-  }
-  // Invalid legacy/corrupt cycles must not make a station disappear.
-  // Backend writes reject cycles; this fallback keeps the viewer recoverable.
-  component.filter((id) => !processed.has(id)).sort().forEach((id, index) => ranks.set(id, index % 2));
-  return ranks;
+function sortedNodeIds(nodeIds, nodeById) {
+  return [...nodeIds].sort((leftId, rightId) => (
+    compareNode(nodeById.get(leftId) || {}, nodeById.get(rightId) || {})
+  ));
 }
 
 export function buildFdcHierarchyGraph({ stations = [], edges = [], options = {} } = {}) {
@@ -139,43 +118,112 @@ export function buildFdcHierarchyGraph({ stations = [], edges = [], options = {}
   const linkedNodeIds = nodes.filter((node) => degree.get(node.id) > 0).map((node) => node.id);
   const unlinkedNodes = nodes.filter((node) => degree.get(node.id) === 0).sort(compareNode);
   const components = connectedComponents(linkedNodeIds, graphEdges).sort((left, right) => left[0].localeCompare(right[0]));
-  const rows = new Map();
-  components.forEach((component, componentIndex) => {
-    const ranks = componentRanks(component, graphEdges);
-    component.forEach((nodeId) => {
-      const rank = ranks.get(nodeId) || 0;
-      if (!rows.has(rank)) rows.set(rank, []);
-      rows.get(rank).push({ nodeId, componentIndex });
+  const linkedNodeSet = new Set(linkedNodeIds);
+  const primaryParentByChild = new Map();
+  const childrenByParent = new Map(linkedNodeIds.map((nodeId) => [nodeId, []]));
+  graphEdges.forEach((edge) => {
+    if (!linkedNodeSet.has(edge.source) || !linkedNodeSet.has(edge.target)) return;
+    // The canonical hierarchy permits one Higher FDC per child. Retaining the
+    // first valid parent also keeps corrupt legacy data renderable without
+    // placing the same node in two visual subtrees.
+    if (primaryParentByChild.has(edge.target)) return;
+    primaryParentByChild.set(edge.target, edge.source);
+    childrenByParent.get(edge.source)?.push(edge.target);
+  });
+  childrenByParent.forEach((childIds, parentId) => {
+    childrenByParent.set(parentId, sortedNodeIds(childIds, nodeById));
+  });
+
+  const spanByNodeId = new Map();
+  const subtreeSpan = (nodeId, ancestors = new Set()) => {
+    if (ancestors.has(nodeId)) return 0;
+    if (spanByNodeId.has(nodeId)) return spanByNodeId.get(nodeId);
+    const nextAncestors = new Set(ancestors);
+    nextAncestors.add(nodeId);
+    const childSpans = (childrenByParent.get(nodeId) || [])
+      .filter((childId) => !nextAncestors.has(childId))
+      .map((childId) => subtreeSpan(childId, nextAncestors))
+      .filter((span) => span > 0);
+    const childrenWidth = childSpans.reduce((total, span) => total + span, 0)
+      + (Math.max(0, childSpans.length - 1) * config.horizontalGap);
+    const span = Math.max(config.nodeWidth, childrenWidth);
+    spanByNodeId.set(nodeId, span);
+    return span;
+  };
+
+  const componentGap = config.horizontalGap * 2;
+  const componentLayouts = components.map((component) => {
+    const sortedComponent = sortedNodeIds(component, nodeById);
+    const roots = sortedComponent.filter((nodeId) => !primaryParentByChild.has(nodeId));
+    // Backend rejects cycles. If legacy data is corrupt, use one deterministic
+    // pseudo-root so every node remains visible instead of dropping the graph.
+    const layoutRoots = roots.length ? roots : sortedComponent.slice(0, 1);
+    const rootSpans = layoutRoots.map((nodeId) => subtreeSpan(nodeId));
+    const span = rootSpans.reduce((total, value) => total + value, 0)
+      + (Math.max(0, rootSpans.length - 1) * config.horizontalGap);
+    return { roots: layoutRoots, rootSpans, span };
+  });
+  const linkedNaturalWidth = componentLayouts.reduce((total, layout) => total + layout.span, 0)
+    + (Math.max(0, componentLayouts.length - 1) * componentGap);
+  const unlinkedNaturalWidth = (unlinkedNodes.length * config.nodeWidth)
+    + (Math.max(0, unlinkedNodes.length - 1) * config.horizontalGap);
+  const contentWidth = Math.max(linkedNaturalWidth, unlinkedNaturalWidth, config.minimumWidth - (config.marginX * 2));
+  const width = Math.max(config.minimumWidth, contentWidth + (config.marginX * 2));
+  const placedNodeIds = new Set();
+  let maximumLinkedDepth = -1;
+
+  const placeSubtree = (nodeId, left, depth, ancestors = new Set()) => {
+    if (placedNodeIds.has(nodeId) || ancestors.has(nodeId)) return;
+    const node = nodeById.get(nodeId);
+    if (!node) return;
+    const span = subtreeSpan(nodeId, ancestors);
+    Object.assign(node, {
+      x: left + ((span - config.nodeWidth) / 2),
+      y: config.marginY + (depth * (config.nodeHeight + config.verticalGap)),
+      depth,
+      unlinked: false,
     });
-  });
-  let maximumLinkedRank = -1;
-  rows.forEach((items, rank) => {
-    maximumLinkedRank = Math.max(maximumLinkedRank, rank);
-    items.sort((left, right) => left.componentIndex - right.componentIndex || left.nodeId.localeCompare(right.nodeId));
-  });
-  const maximumRowCount = Math.max(1, ...[...rows.values()].map((items) => items.length), unlinkedNodes.length);
-  const width = Math.max(config.minimumWidth, (config.marginX * 2) + (maximumRowCount * config.nodeWidth)
-    + (Math.max(0, maximumRowCount - 1) * config.horizontalGap));
-  const positionRow = (items, rank, y) => {
-    const rowWidth = (items.length * config.nodeWidth) + (Math.max(0, items.length - 1) * config.horizontalGap);
-    let x = (width - rowWidth) / 2;
-    items.forEach((item) => {
-      const node = nodeById.get(item.nodeId || item.id);
-      if (!node) return;
-      Object.assign(node, { x, y, depth: rank, unlinked: false });
-      x += config.nodeWidth + config.horizontalGap;
+    placedNodeIds.add(nodeId);
+    maximumLinkedDepth = Math.max(maximumLinkedDepth, depth);
+
+    const nextAncestors = new Set(ancestors);
+    nextAncestors.add(nodeId);
+    const children = (childrenByParent.get(nodeId) || [])
+      .filter((childId) => !nextAncestors.has(childId) && !placedNodeIds.has(childId));
+    const childSpans = children.map((childId) => subtreeSpan(childId, nextAncestors));
+    const childrenWidth = childSpans.reduce((total, value) => total + value, 0)
+      + (Math.max(0, childSpans.length - 1) * config.horizontalGap);
+    let childLeft = left + ((span - childrenWidth) / 2);
+    children.forEach((childId, index) => {
+      placeSubtree(childId, childLeft, depth + 1, nextAncestors);
+      childLeft += childSpans[index] + config.horizontalGap;
     });
   };
-  [...rows.entries()].sort(([left], [right]) => left - right).forEach(([rank, items]) => {
-    positionRow(items, rank, config.marginY + (rank * (config.nodeHeight + config.verticalGap)));
+
+  let componentLeft = config.marginX + ((contentWidth - linkedNaturalWidth) / 2);
+  componentLayouts.forEach((layout) => {
+    let rootLeft = componentLeft;
+    layout.roots.forEach((rootId, index) => {
+      placeSubtree(rootId, rootLeft, 0);
+      rootLeft += layout.rootSpans[index] + config.horizontalGap;
+    });
+    componentLeft += layout.span + componentGap;
   });
-  const linkedBottom = maximumLinkedRank >= 0
-    ? config.marginY + ((maximumLinkedRank + 1) * config.nodeHeight) + (maximumLinkedRank * config.verticalGap)
+
+  const linkedBottom = maximumLinkedDepth >= 0
+    ? config.marginY + config.nodeHeight + (maximumLinkedDepth * (config.nodeHeight + config.verticalGap))
     : config.marginY;
   const unlinkedBandY = linkedBottom + config.unlinkedGap;
   if (unlinkedNodes.length) {
-    positionRow(unlinkedNodes, maximumLinkedRank + 1, unlinkedBandY + 38);
-    unlinkedNodes.forEach((node) => { node.unlinked = true; });
+    const startX = (width - unlinkedNaturalWidth) / 2;
+    unlinkedNodes.forEach((node, index) => {
+      Object.assign(node, {
+        x: startX + (index * (config.nodeWidth + config.horizontalGap)),
+        y: unlinkedBandY + 38,
+        depth: maximumLinkedDepth + 1,
+        unlinked: true,
+      });
+    });
   }
   const height = unlinkedNodes.length
     ? unlinkedBandY + 38 + config.nodeHeight + config.marginY

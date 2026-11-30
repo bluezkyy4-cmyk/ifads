@@ -73,6 +73,7 @@ router.post('/:id/acknowledge', async (req, res) => {
       revision,
       deliveryPolicy: routing.deliveryPolicy,
       surface: String(req.body?.surface || 'HUB'),
+      occurredAt: alert.occurredAt,
     });
     if (stationAcknowledgement) {
       res.locals.suppressScenarioBroadcast = true;

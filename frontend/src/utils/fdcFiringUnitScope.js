@@ -110,6 +110,17 @@ export function ownedFireStationIds(scenario = {}, user = null) {
     .filter(Boolean);
 }
 
+export function dualFireStationScope(scenario = {}, user = null) {
+  const stations = Array.isArray(scenario?.fireStations) ? scenario.fireStations : [];
+  const role = id(user?.role).toUpperCase();
+  if (role === 'ADMIN') return stations;
+  if (role !== 'FDO') return [];
+  const edges = scenario?.fdcHierarchyEdges || scenario?.edges || [];
+  const allowedIds = new Set(ownedFireStationIds(scenario, user)
+    .flatMap((stationId) => hierarchyDescendantIds(stationId, edges)));
+  return stations.filter((station) => allowedIds.has(id(station?.id)));
+}
+
 export function hubFiringUnitScope(scenario = {}, user = null) {
   const role = id(user?.role).toUpperCase();
   if (['FDO', 'COMPUTER'].includes(role)) {

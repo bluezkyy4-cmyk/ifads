@@ -4,6 +4,7 @@ import { RadioTower, Target } from 'lucide-react';
 import { alertRecipientText, alertSenderText } from '../../utils/alertSender';
 import { alertDisplayTitle } from '../../utils/alertPresentation';
 import ExecutionTargetLabel from './ExecutionTargetLabel';
+import { playAlertSoundOnce } from '../../utils/alertSound';
 
 const FIRE_ALERT_DURATION_MS = 5000;
 const FIRE_ALERT_DISMISS_MS = 150;
@@ -28,6 +29,7 @@ export default function FireAlertOverlay({ socket, shouldDisplay, variant = 'def
         seenRef.current.delete(seenRef.current.values().next().value);
       }
       if (typeof predicateRef.current === 'function' && !predicateRef.current(payload)) return;
+      void playAlertSoundOnce(payload);
       if (timerRef.current) window.clearTimeout(timerRef.current);
       if (dismissTimerRef.current) window.clearTimeout(dismissTimerRef.current);
       setDismissing(false);

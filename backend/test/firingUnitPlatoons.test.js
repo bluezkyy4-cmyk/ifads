@@ -8,6 +8,10 @@ const {
   getFiringUnitGunNumbers,
   validatePlatoonSplit,
 } = require('../src/services/firingUnitPlatoons');
+const {
+  analyzePlatoonFdcSource,
+  buildPlatoonStationIdentity,
+} = require('../src/services/firingUnitPlatoonFdc');
 
 const source = {
   id: 'unit-473',
@@ -38,7 +42,7 @@ test('split builds two independent sparse-number platoon units without mutating 
   assert.deepEqual(result.units.map(getFiringUnitGunNumbers), [[1, 2, 3], [4, 5, 6]]);
   assert.deepEqual(result.units.map((unit) => unit.gunCount), [3, 3]);
   assert.deepEqual(result.units.map((unit) => unit.activeFiringPointId), [null, null]);
-  assert.deepEqual(result.units.map((unit) => unit.fireStationId), ['fdc-473', 'fdc-473']);
+  assert.deepEqual(result.units.map((unit) => unit.fireStationId), [null, null]);
 });
 
 test('platoon offsets are rebased to each platoon primary gun', () => {
@@ -69,4 +73,64 @@ test('legacy partial gun rows retain every physical gun slot', () => {
     gunCount: 6,
     gunMvvs: [{ gun: 1, mvv: 2 }, { gun: 4, mvv: -1 }],
   }), [1, 2, 3, 4, 5, 6]);
+});
+
+test('platoon FDC identity follows the source station', () => {
+  assert.deepEqual(buildPlatoonStationIdentity({
+    callSign: 'ร้อย.ป.473',
+    unitName: 'ศอย.ร้อย.ป.473',
+  }, FIRST_GUN_PLATOON), {
+    callSign: 'ร้อย.ป.473 มว.1',
+    unitName: 'ศอย.ร้อย.ป.473 มว.1',
+  });
+});
+
+test('platoon FDC analysis accepts two dedicated sibling stations', () => {
+  const complete = {
+    ...source,
+    fireStation: { id: 'fdc-473', massFireUnitName: 'ร้อย.473' },
+    platoonUnits: [
+      {
+        id: 'unit-473-1', platoonKey: FIRST_GUN_PLATOON, fireStationId: 'fdc-473-1',
+        fireStation: {
+          id: 'fdc-473-1', scenarioId: 'scenario-1',
+          higherLevelEdges: [{ parentFireStationId: 'fdc-473' }],
+          firingUnits: [{ id: 'unit-473-1' }],
+          ownerAssignments: [{ userId: 'fdo-1' }],
+        },
+      },
+      {
+        id: 'unit-473-2', platoonKey: SECOND_GUN_PLATOON, fireStationId: 'fdc-473-2',
+        fireStation: {
+          id: 'fdc-473-2', scenarioId: 'scenario-1',
+          higherLevelEdges: [{ parentFireStationId: 'fdc-473' }],
+          firingUnits: [{ id: 'unit-473-2' }],
+          ownerAssignments: [{ userId: 'fdo-2' }],
+        },
+      },
+    ],
+  };
+  assert.equal(analyzePlatoonFdcSource(complete, {
+    ownerUserIdsByPlatoon: {
+      [FIRST_GUN_PLATOON]: ['fdo-1'],
+      [SECOND_GUN_PLATOON]: ['fdo-2'],
+    },
+  }).status, 'complete');
+});
+
+test('platoon FDC analysis rejects a child station in another branch', () => {
+  const conflict = {
+    ...source,
+    fireStation: { id: 'fdc-473', massFireUnitName: null },
+    platoonUnits: [{
+      id: 'unit-473-1', platoonKey: FIRST_GUN_PLATOON, fireStationId: 'fdc-other-child',
+      fireStation: {
+        id: 'fdc-other-child', scenarioId: 'scenario-1',
+        higherLevelEdges: [{ parentFireStationId: 'fdc-other' }],
+        firingUnits: [{ id: 'unit-473-1' }],
+        ownerAssignments: [{ userId: 'fdo-1' }],
+      },
+    }],
+  };
+  assert.equal(analyzePlatoonFdcSource(conflict).code, 'PLATOON_FDC_CONFLICT');
 });

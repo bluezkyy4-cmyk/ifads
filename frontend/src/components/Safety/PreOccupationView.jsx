@@ -8,8 +8,8 @@ import { formatFiringUnitName } from '../../utils/military';
 import GridCoordinateInput from '../common/GridCoordinateInput';
 
 const LABEL_CLS   = 'text-detail font-bold tracking-widest uppercase text-fdc-muted';
-const INPUT_CLS   = 'h-7 w-full border border-lime-300/30 bg-lime-300/5 px-2 font-numeric text-xs text-fdc-neon-yellow outline-none focus:border-lime-300/70 focus:bg-lime-300/8';
-const SELECT_CLS  = 'h-7 w-full border border-lime-300/30 bg-[#0a100a] px-2 font-numeric text-xs text-fdc-neon-yellow outline-none focus:border-lime-300/70';
+const INPUT_CLS   = 'h-7 w-full border border-lime-300/30 bg-lime-300/5 px-2 font-numeric text-xs text-fdc-yellow-text outline-none focus:border-lime-300/70 focus:bg-lime-300/8';
+const SELECT_CLS  = 'h-7 w-full border border-lime-300/30 bg-[#0a100a] px-2 font-numeric text-xs text-fdc-yellow-text outline-none focus:border-lime-300/70';
 const SECTION_HDR = 'text-label font-bold tracking-widest uppercase text-fdc-lime/60 border-b border-fdc-lime/20 pb-1 mb-2';
 
 function NumInput({ label, value, onChange, placeholder, grid = false }) {
@@ -122,8 +122,8 @@ function RangeTable({ rows }) {
         {rows.map((row, i) => (
           <tr key={i} className="border-b border-gray-800">
             <td className="py-1 pr-3 text-fdc-lime">{row.label}</td>
-            <td className="py-1 pr-3 text-fdc-neon-yellow">{row.azimuth ?? '—'}</td>
-            <td className="py-1 text-fdc-neon-yellow">{row.range != null ? `${row.range}` : '—'}</td>
+            <td className="py-1 pr-3 text-fdc-yellow-text">{row.azimuth ?? '—'}</td>
+            <td className="py-1 text-fdc-yellow-text">{row.range != null ? `${row.range}` : '—'}</td>
           </tr>
         ))}
       </tbody>

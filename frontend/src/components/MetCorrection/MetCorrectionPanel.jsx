@@ -456,7 +456,7 @@ function BatteryMvvSummary({ unit }) {
         ))}
       </div>
       {avg != null && (
-        <div className="mt-0.5 text-fdc-neon-yellow font-bold font-numeric" style={{ fontSize: 'var(--font-size-detail)' }}>
+        <div className="mt-0.5 text-fdc-yellow-text font-bold font-numeric" style={{ fontSize: 'var(--font-size-detail)' }}>
           MVV เฉลี่ย = {avg.toFixed(2)} m/s
         </div>
       )}
@@ -503,7 +503,7 @@ function MetMessageSelect({ messages = [], value, onChange, placeholder = 'เ�
         <span className="min-w-0 flex-1 truncate">
           {selected ? (
             <>
-              <span className="font-numeric font-bold text-fdc-neon-yellow">{msgLabel(selected)}</span>
+              <span className="font-numeric font-bold text-fdc-yellow-text">{msgLabel(selected)}</span>
               {selectedComment && (
                 <span className="ml-2 font-numeric text-fdc-muted/80">{selectedComment}</span>
               )}
@@ -543,7 +543,7 @@ function MetMessageSelect({ messages = [], value, onChange, placeholder = 'เ�
                 }`}
                 onClick={() => choose(msg.id)}
               >
-                <span className="truncate font-numeric font-black text-fdc-neon-yellow" style={{ fontSize: 'var(--font-size-detail)' }}>
+                <span className="truncate font-numeric font-black text-fdc-yellow-text" style={{ fontSize: 'var(--font-size-detail)' }}>
                   {msgLabel(msg)}
                 </span>
                 <span className="truncate font-numeric text-fdc-muted/80" style={{ fontSize: 'var(--font-size-label)' }}>
@@ -1469,11 +1469,11 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
 
   const labelCls = 'text-fdc-muted uppercase font-bold tracking-wide mb-0.5';
   const labelStyle = { fontSize: 'var(--font-size-micro)' };
-  const selectCls = 'w-full border border-fdc-grid/60 bg-transparent text-fdc-neon-yellow px-1 py-0.5 text-xs outline-none focus:border-fdc-olive';
+  const selectCls = 'w-full border border-fdc-grid/60 bg-transparent text-fdc-yellow-text px-1 py-0.5 text-xs outline-none focus:border-fdc-olive';
 
   const MODE_COLORS = {
     concurrent: { accent: '#7A9A3A', rgb: '122,154,58' },
-    metVE:      { accent: '#FFD400', rgb: '196,151,42' },
+    metVE:      { accent: 'var(--fdc-yellow-accent)', rgb: '255,212,0' },
     subsequent: { accent: '#38BDF8', rgb: '56,189,248' },
   };
   const modeColor = MODE_COLORS[activeMode] ?? null;
@@ -1486,7 +1486,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
     <div className="flex items-center justify-end gap-1.5 max-w-full">
       {showCorrectionSelector && (
         <select
-          className="border border-fdc-grid/60 bg-fdc-dark/95 text-fdc-neon-yellow px-1.5 py-1 text-xs outline-none focus:border-fdc-olive max-w-44"
+          className="border border-fdc-grid/60 bg-fdc-dark/95 text-fdc-yellow-text px-1.5 py-1 text-xs outline-none focus:border-fdc-olive max-w-44"
           value={toolbarRegCorr?.id || ''}
           onChange={e => setToolbarRegCorrId(e.target.value)}
           title="เลือกตัวแก้"
@@ -1540,7 +1540,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
           <div className="flex flex-col gap-2">
             {[
               { id: 'concurrent', label: 'CONCURRENT MET', tone: 'text-fdc-lime border-fdc-lime/60 bg-fdc-lime/10 hover:bg-fdc-lime/20' },
-              { id: 'metVE', label: 'MET + VE', tone: 'text-fdc-on-neon-yellow border-fdc-neon-yellow bg-fdc-neon-yellow hover:bg-fdc-neon-yellow' },
+              { id: 'metVE', label: 'MET + VE', tone: 'text-fdc-on-yellow border-fdc-yellow-border bg-fdc-yellow-accent hover:bg-fdc-yellow-accent-hover' },
               { id: 'subsequent', label: 'SUBSEQUENT MET', tone: 'text-sky-300 border-sky-400/60 bg-sky-400/10 hover:bg-sky-400/20' },
             ].map((item) => (
               <button
@@ -1572,7 +1572,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
         <div className="flex-1 min-h-0 grid border border-fdc-border bg-fdc-panel/10" style={{ gridTemplateColumns: 'minmax(240px, 0.42fr) minmax(0, 1fr)' }}>
           <div className="min-w-0 border-r border-fdc-border flex flex-col min-h-0">
             <div className="flex-shrink-0 min-h-[36px] border-b border-fdc-border bg-fdc-dark/60 px-3 py-2 flex items-center">
-              <span className="text-fdc-neon-yellow font-bold uppercase tracking-widest" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)' }}>
+              <span className="text-fdc-yellow-text font-bold uppercase tracking-widest" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)' }}>
                 RECORD
               </span>
             </div>
@@ -1600,7 +1600,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                   >
                     <button className="w-full min-w-0 text-left"
                       onClick={() => setViewingMsg(isViewing ? null : msg)}>
-                      <div className="text-fdc-neon-yellow font-numeric font-bold truncate" style={{ fontSize: 'var(--font-size-detail)' }}>
+                      <div className="text-fdc-yellow-text font-numeric font-bold truncate" style={{ fontSize: 'var(--font-size-detail)' }}>
                         {createdLabel || `MSG-${msg.id?.slice(0, 6)}`}
                       </div>
                       <div className="text-fdc-muted truncate" style={{ fontSize: 'var(--font-size-micro)' }}>
@@ -1609,7 +1609,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                     </button>
                     <div className="mt-1 flex items-center gap-1">
                       <button
-                        className="flex-1 border border-fdc-neon-yellow px-2 py-0.5 text-label font-bold text-fdc-neon-yellow transition-colors hover:border-fdc-lime/60 hover:text-fdc-lime"
+                        className="flex-1 border border-fdc-yellow-border px-2 py-0.5 text-label font-bold text-fdc-yellow-text transition-colors hover:border-fdc-lime/60 hover:text-fdc-lime"
                         onClick={() => setEditingMsg(msg)}
                       >
                         แก้ไข
@@ -1629,7 +1629,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
           </div>
           <div className="min-w-0 flex flex-col min-h-0">
             <div className="flex-shrink-0 min-h-[36px] border-b border-fdc-border bg-fdc-dark/60 px-3 py-2 flex items-center justify-between gap-2">
-              <span className="text-fdc-neon-yellow font-bold uppercase tracking-widest" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)' }}>
+              <span className="text-fdc-yellow-text font-bold uppercase tracking-widest" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)' }}>
                 INPUT
               </span>
               {editingMsg && (
@@ -1668,7 +1668,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
 
 	          {mode !== 'subsequent' && (
 	            <div className="flex-shrink-0 py-2 border-b border-fdc-border bg-fdc-dark/50 text-center">
-	              <span className={`font-bold tracking-widest ${mode === 'concurrent' ? 'text-fdc-lime' : 'text-fdc-neon-yellow'}`}
+	              <span className={`font-bold tracking-widest ${mode === 'concurrent' ? 'text-fdc-lime' : 'text-fdc-yellow-text'}`}
 	                style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-detail)' }}>
 	                {mode === 'concurrent' ? 'CONCURRENT MET' : 'MET + VE'}
 	              </span>
@@ -1718,7 +1718,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                     <span className="text-fdc-muted uppercase font-bold tracking-wide whitespace-nowrap" style={{ fontSize: 'var(--font-size-micro)' }}>PROP TEMP</span>
                     <input
                       type="number"
-                      className="w-16 border border-fdc-grid/60 bg-transparent text-fdc-neon-yellow px-1 py-0.5 text-xs font-numeric font-bold outline-none focus:border-fdc-olive"
+                      className="w-16 border border-fdc-grid/60 bg-transparent text-fdc-yellow-text px-1 py-0.5 text-xs font-numeric font-bold outline-none focus:border-fdc-olive"
                       value={concPropellantTempF}
                       onChange={e => setConcPropellantTempF(e.target.value)}
                       placeholder="70"
@@ -1740,7 +1740,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                     </select>
                   )}
                   <select
-                    className="w-20 border border-fdc-grid/60 bg-transparent text-fdc-neon-yellow px-1 py-0.5 text-xs font-numeric font-bold outline-none focus:border-fdc-olive"
+                    className="w-20 border border-fdc-grid/60 bg-transparent text-fdc-yellow-text px-1 py-0.5 text-xs font-numeric font-bold outline-none focus:border-fdc-olive"
                     value={metVeCharge}
                     onChange={e => setMetVeCharge(e.target.value)}
                     title="CHG"
@@ -1751,7 +1751,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                   </select>
                   <input
                     type="number"
-                    className="w-16 border border-fdc-grid/60 bg-transparent text-fdc-neon-yellow px-1 py-0.5 text-xs font-numeric font-bold outline-none focus:border-fdc-olive"
+                    className="w-16 border border-fdc-grid/60 bg-transparent text-fdc-yellow-text px-1 py-0.5 text-xs font-numeric font-bold outline-none focus:border-fdc-olive"
                     value={metVePropellantTempF}
                     onChange={e => setMetVePropellantTempF(e.target.value)}
                     placeholder="PROP"
@@ -1784,7 +1784,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                       <span className="text-fdc-muted uppercase font-bold tracking-wide whitespace-nowrap" style={{ fontSize: 'var(--font-size-micro)' }}>TEMP</span>
                       <input
                         type="number"
-                        className="w-16 border border-fdc-grid/60 bg-transparent text-fdc-neon-yellow px-1 py-0.5 text-xs font-numeric font-bold outline-none focus:border-fdc-olive"
+                        className="w-16 border border-fdc-grid/60 bg-transparent text-fdc-yellow-text px-1 py-0.5 text-xs font-numeric font-bold outline-none focus:border-fdc-olive"
                         value={metVePropellantTempF}
                         onChange={e => setMetVePropellantTempF(e.target.value)}
                         placeholder="70"
@@ -1866,7 +1866,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
 	                  buttonClassName="bg-transparent text-xs"
 	                />
 	                <button
-	                  className="flex-shrink-0 text-xs text-fdc-lime hover:text-fdc-neon-yellow border border-fdc-olive/50 hover:border-fdc-neon-yellow px-1.5 py-0.5 transition-colors font-bold"
+	                  className="flex-shrink-0 text-xs text-fdc-lime hover:text-fdc-yellow-text border border-fdc-olive/50 hover:border-fdc-yellow-border px-1.5 py-0.5 transition-colors font-bold"
 	                  onClick={handleAddMetMessage}
 	                >
 	                  + เพิ่ม
@@ -1880,7 +1880,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
             <div className="flex-1 min-h-0 grid" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)' }}>
               {/* Col 1: FIRING UNIT */}
               <div className="overflow-y-auto border-r border-fdc-border p-2 min-w-0">
-                <div className="text-fdc-neon-yellow uppercase font-bold tracking-widest mb-1.5" style={{ fontSize: 'var(--font-size-micro)', fontFamily: 'var(--font-family-heading)' }}>FIRING UNIT</div>
+                <div className="text-fdc-yellow-text uppercase font-bold tracking-widest mb-1.5" style={{ fontSize: 'var(--font-size-micro)', fontFamily: 'var(--font-family-heading)' }}>FIRING UNIT</div>
                 <div className="space-y-1">
                   {[
                     ['UNIT', formatFiringUnitName(selectedBattery, '—')],
@@ -1891,14 +1891,14 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                   ].map(([lbl, val]) => (
                     <div key={lbl} className="flex items-baseline justify-between gap-2 min-w-0">
                       <div className="text-fdc-muted uppercase font-bold flex-shrink-0" style={{ fontSize: 'var(--font-size-micro)' }}>{lbl}</div>
-                      <div className="text-fdc-neon-yellow font-numeric font-bold text-right truncate" style={{ fontSize: 'var(--font-size-body)' }}>{val}</div>
+                      <div className="text-fdc-yellow-text font-numeric font-bold text-right truncate" style={{ fontSize: 'var(--font-size-body)' }}>{val}</div>
                     </div>
                   ))}
                 </div>
               </div>
               {/* Col 2: TGT LIST */}
               <div className="overflow-y-auto border-r border-fdc-border p-2 min-w-0">
-                <div className="text-fdc-neon-yellow uppercase font-bold tracking-widest mb-1.5" style={{ fontSize: 'var(--font-size-micro)', fontFamily: 'var(--font-family-heading)' }}>TGT LIST</div>
+                <div className="text-fdc-yellow-text uppercase font-bold tracking-widest mb-1.5" style={{ fontSize: 'var(--font-size-micro)', fontFamily: 'var(--font-family-heading)' }}>TGT LIST</div>
                 <div className="space-y-1">
                   {[
                     ['TGT', selectedGaugeMission ? missionDisplayName(selectedGaugeMission) : '—'],
@@ -1909,7 +1909,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                   ].map(([lbl, val]) => (
                     <div key={lbl} className="flex items-baseline justify-between gap-2 min-w-0">
                       <div className="text-fdc-muted uppercase font-bold flex-shrink-0" style={{ fontSize: 'var(--font-size-micro)' }}>{lbl}</div>
-                      <div className="text-fdc-neon-yellow font-numeric font-bold text-right truncate" style={{ fontSize: 'var(--font-size-body)' }}>{val}</div>
+                      <div className="text-fdc-yellow-text font-numeric font-bold text-right truncate" style={{ fontSize: 'var(--font-size-body)' }}>{val}</div>
                     </div>
                   ))}
                 </div>
@@ -1983,7 +1983,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                             {visible.map(([lbl, val]) => (
                               <div key={lbl}>
                                 <div className="text-fdc-muted" style={{ fontSize: 'var(--font-size-micro)' }}>{lbl}</div>
-                                <div className="text-fdc-neon-yellow font-numeric font-bold" style={{ fontSize: 'var(--font-size-detail)' }}>{val}</div>
+                                <div className="text-fdc-yellow-text font-numeric font-bold" style={{ fontSize: 'var(--font-size-detail)' }}>{val}</div>
                               </div>
                             ))}
                           </div>
@@ -1994,13 +1994,13 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                 );
               })()}
               {mode === 'metVE' && (
-                <div className="p-2 border border-fdc-neon-yellow bg-fdc-neon-yellow">
-                  <div className="text-fdc-neon-yellow uppercase font-bold tracking-widest mb-1" style={{ fontSize: 'var(--font-size-micro)', fontFamily: 'var(--font-family-heading)' }}>MET + VE INPUT SUMMARY</div>
+                <div className="p-2 border border-fdc-yellow-border bg-fdc-yellow-accent">
+                  <div className="text-fdc-yellow-text uppercase font-bold tracking-widest mb-1" style={{ fontSize: 'var(--font-size-micro)', fontFamily: 'var(--font-family-heading)' }}>MET + VE INPUT SUMMARY</div>
                   <div className="grid gap-x-4 gap-y-1.5" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)' }}>
                     {[
                       {
                         title: 'FIRING UNIT',
-                        accent: 'text-fdc-neon-yellow',
+                        accent: 'text-fdc-yellow-text',
                         fields: [
                           ['UNIT', formatFiringUnitName(selectedBattery, '—')],
                           ['ALT BTRY', selectedBattery?.altitude != null ? `${selectedBattery.altitude} m` : '—'],
@@ -2011,7 +2011,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                       },
                       {
                         title: 'TGT LIST',
-                        accent: 'text-fdc-neon-yellow',
+                        accent: 'text-fdc-yellow-text',
                         fields: [
                           ['TGT', selectedGaugeMission ? missionDisplayName(selectedGaugeMission) : '—'],
                           ['FP', selectedGaugeFiringPoint ? (selectedGaugeFiringPoint.name || selectedGaugeFiringPoint.id) : '—'],
@@ -2135,7 +2135,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
           <div className="flex-shrink-0 border-t border-fdc-border px-2 py-1.5">
             <button
               className={`w-full text-xs py-1.5 font-bold tracking-widest border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
-                mode === 'concurrent' ? 'btn-primary' : mode === 'subsequent' ? 'bg-sky-400/15 border-sky-400/70 text-sky-300 hover:bg-sky-400/25' : 'bg-fdc-neon-yellow border-fdc-neon-yellow text-fdc-on-neon-yellow hover:bg-fdc-neon-yellow'
+                mode === 'concurrent' ? 'btn-primary' : mode === 'subsequent' ? 'bg-sky-400/15 border-sky-400/70 text-sky-300 hover:bg-sky-400/25' : 'bg-fdc-yellow-accent border-fdc-yellow-border text-fdc-on-yellow hover:bg-fdc-yellow-accent-hover'
               }`}
               style={{ fontFamily: 'var(--font-family-heading)' }}
               onClick={handleCompute}
@@ -2162,7 +2162,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
               {mode === null && !activeRecord && (
                 <div className="flex flex-col items-center justify-center h-full gap-6 px-6">
                   <div className="text-center">
-                    <div className="text-fdc-neon-yellow font-bold tracking-widest"
+                    <div className="text-fdc-yellow-text font-bold tracking-widest"
                       style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-value)' }}>
                       MET CORRECTION
                     </div>
@@ -2183,15 +2183,15 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                       </div>
                     </button>
                     <button
-                      className="flex flex-col items-center justify-center gap-2 py-8 border-2 border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow hover:bg-fdc-neon-yellow hover:border-fdc-neon-yellow transition-all active:scale-95"
-                      style={{ boxShadow: '0 0 18px #FFD400' }}
+                      className="flex flex-col items-center justify-center gap-2 py-8 border-2 border-fdc-yellow-border bg-fdc-yellow-accent text-fdc-on-yellow hover:bg-fdc-yellow-accent-hover hover:border-fdc-yellow-border transition-all active:scale-95"
+                      style={{ boxShadow: '0 0 18px var(--fdc-yellow-glow)' }}
                       onClick={() => selectMode('metVE')}
                     >
                       <div className="font-bold tracking-widest"
                         style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-detail)' }}>
                         MET + VE
                       </div>
-                      <div className="text-fdc-neon-yellow text-center" style={{ fontSize: 'var(--font-size-micro)' }}>
+                      <div className="text-fdc-yellow-text text-center" style={{ fontSize: 'var(--font-size-micro)' }}>
                         Met corrections รวม<br />Velocity Error จาก MVV
                       </div>
                     </button>
@@ -2224,7 +2224,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                               ? 'text-fdc-lime'
                               : activeRecord.mode === 'subsequent'
                                 ? 'text-sky-300'
-                                : 'text-fdc-neon-yellow'
+                                : 'text-fdc-yellow-text'
                           }`}
                             style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)' }}>
                             {activeRecord.mode === 'concurrent'
@@ -2233,7 +2233,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                                 ? 'SUBSEQUENT MET'
                                 : 'MET + VE'}
                           </span>
-                          <span className="text-fdc-neon-yellow font-numeric font-bold" style={{ fontSize: 'var(--font-size-value)' }}>
+                          <span className="text-fdc-yellow-text font-numeric font-bold" style={{ fontSize: 'var(--font-size-value)' }}>
                             <DtgText value={activeRecord.savedAt || activeRecord.metDtg} />
                           </span>
                           <span className="text-fdc-muted/60 font-numeric" style={{ fontSize: 'var(--font-size-micro)' }}>
@@ -2248,8 +2248,8 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                     )}
                     {activeRecord.mode === 'concurrent' && (
                       <div className="text-fdc-muted font-numeric truncate" style={{ fontSize: 'var(--font-size-detail)' }}>
-                        <span className="text-fdc-neon-yellow font-bold">ตัวแก้:</span>{' '}
-                        <span className="text-fdc-neon-yellow font-bold">{regCorrectionInline(toolbarRegCorr, toolbarInlineMeta)}</span>
+                        <span className="text-fdc-yellow-text font-bold">ตัวแก้:</span>{' '}
+                        <span className="text-fdc-yellow-text font-bold">{regCorrectionInline(toolbarRegCorr, toolbarInlineMeta)}</span>
                       </div>
                     )}
                     {concurrentDataSummary && (
@@ -2259,15 +2259,15 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                           CONCURRENT MET DATA
                         </span>
                         <span className="text-fdc-muted font-bold" style={{ fontSize: 'var(--font-size-micro)' }}>POS DF CORR</span>
-                        <span className="text-fdc-neon-yellow font-numeric font-bold" style={{ fontSize: 'var(--font-size-body)' }}>{concurrentDataSummary.posDfCorr}</span>
+                        <span className="text-fdc-yellow-text font-numeric font-bold" style={{ fontSize: 'var(--font-size-body)' }}>{concurrentDataSummary.posDfCorr}</span>
                         <span className="text-fdc-muted/50">|</span>
                         <span className="text-fdc-muted font-bold" style={{ fontSize: 'var(--font-size-micro)' }}>POS VE</span>
-                        <span className="text-fdc-neon-yellow font-numeric font-bold" style={{ fontSize: 'var(--font-size-body)' }}>
+                        <span className="text-fdc-yellow-text font-numeric font-bold" style={{ fontSize: 'var(--font-size-body)' }}>
                           {concurrentDataSummary.posVe === '—' ? '—' : `${concurrentDataSummary.posVe} m/s`}
                         </span>
                         <span className="text-fdc-muted/50">|</span>
                         <span className="text-fdc-muted font-bold" style={{ fontSize: 'var(--font-size-micro)' }}>POS FUZE CORR</span>
-                        <span className="text-fdc-neon-yellow font-numeric font-bold" style={{ fontSize: 'var(--font-size-body)' }}>
+                        <span className="text-fdc-yellow-text font-numeric font-bold" style={{ fontSize: 'var(--font-size-body)' }}>
                           {concurrentDataSummary.posFuzeCorr === '—' ? '—' : `${concurrentDataSummary.posFuzeCorr} s`}
                         </span>
                       </div>
@@ -2316,11 +2316,11 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
           {/* RIGHT: Met Message list + detail */}
           <div className="w-72 flex-shrink-0 flex flex-col min-h-0 border border-fdc-border bg-fdc-panel/10">
             <div className="flex items-center justify-between px-2 py-1.5 border-b border-fdc-border flex-shrink-0 bg-fdc-dark/60">
-              <span className="text-fdc-neon-yellow font-bold tracking-widest" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)' }}>
+              <span className="text-fdc-yellow-text font-bold tracking-widest" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)' }}>
                 MET MESSAGES
               </span>
               <button
-                className="text-xs text-fdc-lime hover:text-fdc-neon-yellow border border-fdc-olive/50 hover:border-fdc-neon-yellow px-1.5 py-0.5 transition-colors font-bold"
+                className="text-xs text-fdc-lime hover:text-fdc-yellow-text border border-fdc-olive/50 hover:border-fdc-yellow-border px-1.5 py-0.5 transition-colors font-bold"
                 onClick={handleAddMetMessage}
               >
                 + เพิ่ม
@@ -2350,7 +2350,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                   >
                     <button className="flex-1 min-w-0 text-left"
                       onClick={() => setViewingMsg(isViewing ? null : msg)}>
-                      <div className="text-fdc-neon-yellow font-numeric font-bold truncate" style={{ fontSize: 'var(--font-size-detail)' }}>
+                      <div className="text-fdc-yellow-text font-numeric font-bold truncate" style={{ fontSize: 'var(--font-size-detail)' }}>
                         {createdLabel || `MSG-${msg.id?.slice(0, 6)}`}
                       </div>
                       <div className="text-fdc-muted truncate" style={{ fontSize: 'var(--font-size-micro)' }}>
@@ -2374,7 +2374,7 @@ export default function MetCorrectionPanel({ onSaveRecord, onDeleteRecord, onRec
                 <div className="h-full flex flex-col min-h-0">
                   <div className="flex justify-end mb-1 flex-shrink-0">
                     <button
-                      className="text-xs text-fdc-neon-yellow hover:text-fdc-lime border border-fdc-neon-yellow hover:border-fdc-lime/60 px-2 py-0.5 transition-colors font-bold"
+                      className="text-xs text-fdc-yellow-text hover:text-fdc-lime border border-fdc-yellow-border hover:border-fdc-lime/60 px-2 py-0.5 transition-colors font-bold"
                       onClick={() => { setEditingMsg(viewingMsg); setShowAddModal(true); }}
                     >
                       แก้ไข

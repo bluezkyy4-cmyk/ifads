@@ -95,11 +95,11 @@ function getLazyZModel(data) {
 export function buildLazyZDiagramSvg(data) {
   const model = getLazyZModel(data);
   return `<svg viewBox="0 0 1070 452" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:100%;">
-    <text x="${model.x2}" y="${model.y1}" text-anchor="middle" dominant-baseline="middle" fill="#FFD400" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.rangeAtAdjEl)}</text>
-    <text x="${model.x1}" y="${model.y2}" text-anchor="middle" dominant-baseline="middle" fill="#FFD400" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.chtRg)}</text>
-    <text x="${model.x2}" y="${model.y2}" text-anchor="middle" dominant-baseline="middle" fill="#FFD400" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.adjEl)}</text>
-    <text x="${model.x3}" y="${model.y2}" text-anchor="middle" dominant-baseline="middle" fill="#FFD400" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.firstTi)}</text>
-    <text x="${model.x2}" y="${model.y3}" text-anchor="middle" dominant-baseline="middle" fill="#FFD400" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.tiAtAdjEl)}</text>
+    <text x="${model.x2}" y="${model.y1}" text-anchor="middle" dominant-baseline="middle" fill="var(--fdc-yellow-accent)" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.rangeAtAdjEl)}</text>
+    <text x="${model.x1}" y="${model.y2}" text-anchor="middle" dominant-baseline="middle" fill="var(--fdc-yellow-accent)" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.chtRg)}</text>
+    <text x="${model.x2}" y="${model.y2}" text-anchor="middle" dominant-baseline="middle" fill="var(--fdc-yellow-accent)" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.adjEl)}</text>
+    <text x="${model.x3}" y="${model.y2}" text-anchor="middle" dominant-baseline="middle" fill="var(--fdc-yellow-accent)" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.firstTi)}</text>
+    <text x="${model.x2}" y="${model.y3}" text-anchor="middle" dominant-baseline="middle" fill="var(--fdc-yellow-accent)" font-size="44" font-family="Chakra Petch, Noto Sans Thai, Tahoma, Arial, sans-serif" font-weight="800">${escapeSvgText(model.tiAtAdjEl)}</text>
     <line x1="${model.topDiagonalX1}" y1="${model.topDiagonalY1}" x2="${model.topDiagonalX2}" y2="${model.topDiagonalY2}" stroke="#2b6f93" stroke-width="7" />
     <line x1="${model.x2}" y1="${model.y1 + 50}" x2="${model.x2}" y2="${model.y2 - 48}" stroke="#2b6f93" stroke-width="7" />
     <line x1="${model.x2}" y1="${model.y2 + 50}" x2="${model.x2}" y2="${model.y3 - 48}" stroke="#2b6f93" stroke-width="7" />
@@ -115,19 +115,19 @@ export default function LazyZDiagram({ data }) {
   return (
     <div className="lazy-z-diagram">
       <svg viewBox="0 0 1070 452" className="mx-auto h-[270px] w-full">
-        <text x={model.x2} y={model.y1} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={model.x2} y={model.y1} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(model.rangeAtAdjEl)}
         </text>
-        <text x={model.x1} y={model.y2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={model.x1} y={model.y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(model.chtRg)}
         </text>
-        <text x={model.x2} y={model.y2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={model.x2} y={model.y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(model.adjEl)}
         </text>
-        <text x={model.x3} y={model.y2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={model.x3} y={model.y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(model.firstTi)}
         </text>
-        <text x={model.x2} y={model.y3} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={model.x2} y={model.y3} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(model.tiAtAdjEl)}
         </text>
 

@@ -10,9 +10,13 @@ const {
   canUserReceiveObserverMissionAlert,
   listPendingObserverMissionAlerts,
   listPendingObserverMissionAlertsForScenario,
+  observerMissionAlertRouting,
 } = require('../services/observerMissionAlerts');
 const { canAccessScenario } = require('../services/scenarioAccess');
-const { acknowledgeStationDelivery } = require('../services/fdcAlertDelivery');
+const {
+  DELIVERY_POLICY_BRANCH_UPWARD,
+  acknowledgeStationDelivery,
+} = require('../services/fdcAlertDelivery');
 const { staffScenarioRoom } = require('../socket/rooms');
 
 const router = express.Router();
@@ -100,8 +104,11 @@ router.post('/acknowledge', async (req, res) => {
       missionId: mission.id,
       scenarioId: mission.scenarioId,
       actionFireStationId: mission.destinationFireStationId,
+      branchFireStationId: mission.destinationFireStationId,
+      deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
       deliveryFireStationId,
       revision: 1,
+      occurredAt: mission.createdAt,
     });
     if (stationAcknowledgement) {
       res.locals.suppressScenarioBroadcast = true;
@@ -125,7 +132,13 @@ router.post('/acknowledge', async (req, res) => {
     if (['FDO', 'COMPUTER'].includes(String(req.user?.role || '').toUpperCase())) {
       return res.status(403).json({ error: 'ไม่มีสิทธิ์รับทราบแทนสถานีนี้' });
     }
-    if (!await canUserReceiveCffAlert(prisma, req.user, mission.destinationFireStation, mission.scenarioId)) {
+    if (!await canUserReceiveCffAlert(
+      prisma,
+      req.user,
+      mission.destinationFireStation,
+      mission.scenarioId,
+      mission.createdAt,
+    )) {
       return res.status(403).json({ error: 'บัญชีนี้ไม่ใช่ผู้รับแจ้งเตือนของ FDC ปลายทาง' });
     }
     const acknowledgement = await prisma.cffAlertAcknowledgement.upsert({
@@ -159,6 +172,7 @@ router.post('/acknowledge', async (req, res) => {
     },
   });
   if (!alert) return res.status(404).json({ error: 'ไม่พบรายการแจ้งเตือน' });
+  const routing = observerMissionAlertRouting(alert);
   const stationAcknowledgement = await acknowledgeStationDelivery(prisma, {
     user: req.user,
     source: 'OBSERVER_EVENT',
@@ -166,8 +180,10 @@ router.post('/acknowledge', async (req, res) => {
     missionId: alert.missionId,
     scenarioId: alert.scenarioId,
     actionFireStationId: alert.fireStationId,
+    ...routing,
     deliveryFireStationId,
     revision: 1,
+    occurredAt: alert.occurredAt,
   });
   if (stationAcknowledgement) {
     res.locals.suppressScenarioBroadcast = true;

@@ -58,29 +58,23 @@ export function removeOperationalAlert(current = [], alertId, revision = Infinit
 export function resolveDualOperationalAlertSides(alert = {}, {
   scenarioId,
   contexts = {},
-  focusedSide = 'left',
 } = {}) {
   if (!alert?.scenarioId || String(alert.scenarioId) !== String(scenarioId || '')) return [];
   const scope = String(alert?.scope || '').toUpperCase();
   if (scope === 'GROUP' || scope === 'MULTI_UNIT') return [];
-  const pickFocused = (matches) => {
-    if (matches.length <= 1) return matches;
-    return matches.includes(focusedSide) ? [focusedSide] : [matches[0]];
-  };
-
   const firingUnitId = String(alert?.firingUnitId || '').trim();
   const firingPointId = String(alert?.firingPointId || '').trim();
   if (firingUnitId && firingPointId) {
-    return pickFocused(['left', 'right'].filter((side) => {
+    return ['left', 'right'].filter((side) => {
       const context = contexts?.[side] || {};
       return String(context.unitId || '') === firingUnitId
         && String(context.firingPointId || '') === firingPointId;
-    }));
+    });
   }
   if (firingUnitId) {
-    return pickFocused(['left', 'right'].filter((side) => (
+    return ['left', 'right'].filter((side) => (
       String(contexts?.[side]?.unitId || '') === firingUnitId
-    )));
+    ));
   }
 
   const destinationFireStationId = String(
@@ -90,7 +84,7 @@ export function resolveDualOperationalAlertSides(alert = {}, {
     const matches = ['left', 'right'].filter((side) => (
       String(contexts?.[side]?.fireStationId || '') === destinationFireStationId
     ));
-    return pickFocused(matches);
+    return matches;
   }
   return [];
 }

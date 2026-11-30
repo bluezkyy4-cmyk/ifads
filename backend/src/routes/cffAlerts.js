@@ -2,7 +2,10 @@ const express = require('express');
 const prisma = require('../db/prisma');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { canUserReceiveCffAlert, listPendingCffAlerts } = require('../services/cffAlerts');
-const { acknowledgeStationDelivery } = require('../services/fdcAlertDelivery');
+const {
+  DELIVERY_POLICY_BRANCH_UPWARD,
+  acknowledgeStationDelivery,
+} = require('../services/fdcAlertDelivery');
 const { staffScenarioRoom } = require('../socket/rooms');
 
 const router = express.Router();
@@ -36,8 +39,11 @@ router.post('/:missionId/acknowledge', async (req, res) => {
     missionId: mission.id,
     scenarioId: mission.scenarioId,
     actionFireStationId: mission.destinationFireStationId,
+    branchFireStationId: mission.destinationFireStationId,
+    deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
     deliveryFireStationId: String(req.body?.deliveryFireStationId || ''),
     revision: 1,
+    occurredAt: mission.createdAt,
   });
   if (stationAcknowledgement) {
     res.locals.suppressScenarioBroadcast = true;
@@ -58,7 +64,13 @@ router.post('/:missionId/acknowledge', async (req, res) => {
   if (['FDO', 'COMPUTER'].includes(String(req.user?.role || '').toUpperCase())) {
     return res.status(403).json({ error: 'ไม่มีสิทธิ์รับทราบแทนสถานีนี้' });
   }
-  if (!await canUserReceiveCffAlert(prisma, req.user, mission.destinationFireStation, mission.scenarioId)) {
+  if (!await canUserReceiveCffAlert(
+    prisma,
+    req.user,
+    mission.destinationFireStation,
+    mission.scenarioId,
+    mission.createdAt,
+  )) {
     return res.status(403).json({ error: 'บัญชีนี้ไม่ใช่ผู้รับแจ้งเตือนของ FDC ปลายทาง' });
   }
 

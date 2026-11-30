@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -12,6 +12,12 @@ import XoPage from './pages/XoPage';
 import CommanderEntityPage from './pages/CommanderEntityPage';
 import CffRequestAlertOverlay from './components/common/CffRequestAlertOverlay';
 import { CffAlertSurfaceProvider } from './context/CffAlertSurfaceContext';
+import { installAlertAudioUnlock } from './utils/alertSound';
+
+function AlertSoundBootstrap() {
+  useEffect(() => installAlertAudioUnlock(), []);
+  return null;
+}
 
 function roleHomePath(role) {
   if (role === 'GUN') return '/gunline';
@@ -59,8 +65,9 @@ export default function App() {
   return (
     <AuthProvider>
       <CffAlertSurfaceProvider>
+        <AlertSoundBootstrap />
         <Toaster position="top-right" toastOptions={{
-          style: { background: '#1f2a12', color: '#FFD400', border: '1px solid #4a5e3a', fontFamily: 'var(--font-family-body)' },
+          style: { background: '#1f2a12', color: 'var(--fdc-yellow-text)', border: '1px solid #4a5e3a', fontFamily: 'var(--font-family-body)' },
         }} />
         <CffRequestAlertOverlay />
         <AppRoutes />

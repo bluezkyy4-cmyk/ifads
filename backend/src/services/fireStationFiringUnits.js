@@ -15,6 +15,8 @@ const FIRE_STATION_FIRING_UNIT_INCLUDE = Object.freeze({
   },
 });
 
+const { assertPlatoonFiringUnitsMayDetach } = require('./firingUnitPlatoonFdc');
+
 function firingUnitAssignmentError(message, status = 400, code = 'INVALID_FDC_FIRING_UNIT') {
   const error = new Error(message);
   error.status = status;
@@ -80,6 +82,9 @@ async function replaceStationFiringUnits(client, {
       'FDC_FIRING_UNIT_CONFLICT'
     );
   }
+
+  const detachedIds = currentIds.filter((unitId) => !nextIds.includes(unitId));
+  await assertPlatoonFiringUnitsMayDetach(client, detachedIds);
 
   const units = await client.firingUnit.findMany({
     where: { id: { in: nextIds } },

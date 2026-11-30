@@ -18,9 +18,9 @@ function PrecisionCell({ index, label, value, unit, sourceCell = null }) {
     <div className="grid grid-cols-[34px_minmax(0,1fr)_88px] items-center border-b border-fdc-grid/60 px-3 py-2">
       <div className="font-numeric text-xs font-black text-fdc-lime">{index}</div>
       <div className="min-w-0">
-        <div className="truncate text-detail font-bold text-fdc-neon-yellow">{label}</div>
+        <div className="truncate text-detail font-bold text-fdc-yellow-text">{label}</div>
         <div className="mt-0.5 flex items-center gap-2">
-          <div className="font-numeric text-base font-black text-fdc-neon-yellow">{value ?? '—'}</div>
+          <div className="font-numeric text-base font-black text-fdc-yellow-text">{value ?? '—'}</div>
           <SourceCellBadge cell={sourceCell} />
         </div>
       </div>
@@ -77,7 +77,7 @@ export default function RegistrationCorrectionDetail({ correction }) {
           {(snapshot.inputs || []).map(([label, value, sourceCell]) => (
             <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
               <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
-              <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-neon-yellow">{value ?? '—'}</div>
+              <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-yellow-text">{value ?? '—'}</div>
               <div className="mt-1 h-4"><SourceCellBadge cell={sourceCell} /></div>
             </div>
           ))}
@@ -111,13 +111,13 @@ export default function RegistrationCorrectionDetail({ correction }) {
           <div className="-mt-1 grid grid-cols-2 gap-2">
             <div className="text-center">
               <div className="truncate text-input font-semibold text-fdc-muted">ตัวแก้มุมทิศทั้งสิ้น</div>
-              <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
+              <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-yellow-text">
                 {snapshot.diagramData?.lazyZ?.totalDeflectionLabel ?? '—'}
               </div>
             </div>
             <div className="text-center">
               <div className="truncate text-input font-semibold text-fdc-muted">ตัวแก้มุมทิศประจำส่วนบรรจุ</div>
-              <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
+              <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-yellow-text">
                 {snapshot.diagramData?.lazyZ?.gftDeflectionLabel ?? snapshot.factors?.dk ?? '—'}
               </div>
             </div>
@@ -131,7 +131,7 @@ export default function RegistrationCorrectionDetail({ correction }) {
               ].map(([label, value]) => (
                 <div key={label} className="grid grid-cols-[46px_minmax(0,1fr)] items-center border-t border-fdc-grid/60 py-1 text-center">
                   <div className="font-numeric text-detail font-black tracking-widest text-fdc-lime">{label}</div>
-                  <div className="min-w-0 truncate font-numeric text-sm font-black text-fdc-neon-yellow">{value}</div>
+                  <div className="min-w-0 truncate font-numeric text-sm font-black text-fdc-yellow-text">{value}</div>
                 </div>
               ))}
             </div>

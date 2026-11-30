@@ -24,6 +24,13 @@ const {
   listEntityNodeDismissals,
   setEntityNodeDismissal,
 } = require('../services/entityNodeDismissals');
+const { requestIp, requestUserAgent } = require('../services/auditLog');
+const { runSerializableTransactionWithRetry } = require('../services/missionNumbering');
+const {
+  buildRegistrationSourceSnapshot,
+  classifyTargetOwnedMetRecords,
+  sanitizeWorkspaceStateForTargetClear,
+} = require('../services/targetClear');
 
 const router = express.Router();
 
@@ -34,6 +41,20 @@ const CHART_VISIBILITY_TYPES = {
   MISSION: { delegate: 'fireMission', field: 'missionId', key: 'missionIds' },
   POSITION: { delegate: 'position', field: 'positionId', key: 'positionIds' },
   OBSERVER: { delegate: 'observer', field: 'observerId', key: 'observerIds' },
+};
+const TARGET_POSITION_TYPES = ['TARGET', 'TGT', 'target', 'tgt'];
+const REGISTRATION_CORRECTION_CLIENT_SELECT = {
+  id: true,
+  scenarioId: true,
+  sourceMissionId: true,
+  firingUnitId: true,
+  weaponType: true,
+  charge: true,
+  curve: true,
+  projectile: true,
+  fuze: true,
+  data: true,
+  createdAt: true,
 };
 
 function encodeUnitActivityCursor(row) {
@@ -489,6 +510,170 @@ router.post('/', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
   res.status(201).json(scenario);
 });
 
+router.post('/:id/targets/clear', requireRole('ADMIN'), async (req, res) => {
+  const scenarioId = String(req.params.id || '');
+  const scenario = await prisma.scenario.findUnique({
+    where: { id: scenarioId },
+    select: { id: true, name: true },
+  });
+  if (!scenario) return res.status(404).json({ error: 'Scenario not found' });
+
+  const confirmation = String(req.body?.confirmation || '').trim();
+  if (!confirmation || confirmation !== String(scenario.name || '').trim()) {
+    return res.status(400).json({
+      error: 'พิมพ์ชื่อ Scenario ให้ตรงกันก่อนเคลียเป้าหมาย',
+      code: 'TARGET_CLEAR_CONFIRMATION_REQUIRED',
+    });
+  }
+
+  try {
+    const result = await runSerializableTransactionWithRetry(prisma, async (tx) => {
+      const [missions, targetPositions, metRecords, workspaces] = await Promise.all([
+        tx.fireMission.findMany({
+          where: { scenarioId },
+          include: {
+            firingSheets: true,
+            firingPointSetups: true,
+            fireOrderExecutions: true,
+            rounds: { include: { gunEvidenceDispatches: true } },
+            fireEvents: true,
+          },
+          orderBy: { createdAt: 'asc' },
+        }),
+        tx.position.findMany({
+          where: { scenarioId, type: { in: TARGET_POSITION_TYPES } },
+          select: { id: true, targetNumber: true, label: true },
+        }),
+        tx.metCorrectionRecord.findMany({ where: { scenarioId } }),
+        tx.fdcWorkspaceState.findMany({ where: { scenarioId } }),
+      ]);
+
+      const missionIds = missions.map((mission) => String(mission.id));
+      const targetPositionIds = targetPositions.map((position) => String(position.id));
+      const missionIdSet = new Set(missionIds);
+      const missionById = new Map(missions.map((mission) => [String(mission.id), mission]));
+      const registrationCorrections = missionIds.length
+        ? await tx.registrationCorrection.findMany({
+          where: { scenarioId, sourceMissionId: { in: missionIds } },
+        })
+        : [];
+
+      for (const correction of registrationCorrections) {
+        const sourceMission = missionById.get(String(correction.sourceMissionId || '')) || null;
+        await tx.registrationCorrection.update({
+          where: { id: correction.id },
+          data: {
+            sourceSnapshot: correction.sourceSnapshot
+              || buildRegistrationSourceSnapshot(correction, sourceMission),
+            sourceMissionId: null,
+          },
+        });
+      }
+
+      const metCleanup = classifyTargetOwnedMetRecords(metRecords, missionIdSet);
+      if (metCleanup.deleteIds.length) {
+        await tx.metCorrectionRecord.deleteMany({
+          where: { id: { in: metCleanup.deleteIds } },
+        });
+      }
+
+      let workspaceStateCount = 0;
+      for (const workspace of workspaces) {
+        const nextState = sanitizeWorkspaceStateForTargetClear(workspace.state);
+        if (JSON.stringify(nextState) === JSON.stringify(workspace.state || {})) continue;
+        await tx.fdcWorkspaceState.update({
+          where: { id: workspace.id },
+          data: { state: nextState, revision: { increment: 1 } },
+        });
+        workspaceStateCount += 1;
+      }
+
+      const dismissedNodeKeys = [
+        ...missionIds.map((id) => `tgt:${id}`),
+        ...targetPositionIds.map((id) => `tgt:position:${id}`),
+      ];
+      const dismissed = dismissedNodeKeys.length
+        ? await tx.entityNodeDismissal.deleteMany({
+          where: { scenarioId, nodeKey: { in: dismissedNodeKeys } },
+        })
+        : { count: 0 };
+
+      const deletedPositions = await tx.position.deleteMany({
+        where: { scenarioId, type: { in: TARGET_POSITION_TYPES } },
+      });
+      const deletedMissions = await tx.fireMission.deleteMany({
+        where: { scenarioId },
+      });
+      await tx.scenario.update({
+        where: { id: scenarioId },
+        data: { cffCounter: 0, missionCounter: 1000 },
+      });
+
+      const summary = {
+        missions: deletedMissions.count,
+        targetPositions: deletedPositions.count,
+        registrationCorrectionsDetached: registrationCorrections.length,
+        metCorrectionRecords: metCleanup.deleteIds.length,
+        workspaceStates: workspaceStateCount,
+        entityNodeDismissals: dismissed.count,
+      };
+      await tx.auditLog.create({
+        data: {
+          userId: req.user?.id || null,
+          sessionId: req.user?.sessionId || null,
+          action: 'SCENARIO_TARGETS_CLEARED',
+          entityType: 'Scenario',
+          entityId: scenarioId,
+          scenarioId,
+          metadata: {
+            summary,
+            preservedRegistrationCorrectionIds: registrationCorrections.map((item) => item.id),
+            retainedMetCorrectionRecordIds: metCleanup.retainedIds,
+            warnings: metCleanup.warnings,
+          },
+          ip: requestIp(req),
+          userAgent: requestUserAgent(req),
+        },
+      });
+
+      return {
+        summary,
+        deletedMissionIds: missionIds,
+        deletedTargetPositionIds: targetPositionIds,
+        deletedMetRecordIds: metCleanup.deleteIds,
+        preservedRegistrationCorrectionIds: registrationCorrections.map((item) => item.id),
+        warnings: metCleanup.warnings,
+      };
+    });
+
+    const payload = { ok: true, scenarioId, ...result };
+    req.io.to(scenarioId).emit('targets:cleared', payload);
+    req.io.to(scenarioId).emit('chart:update', {
+      scenarioId,
+      action: 'targets_cleared',
+      deletedMissionIds: result.deletedMissionIds,
+      deletedTargetPositionIds: result.deletedTargetPositionIds,
+    });
+    result.deletedMetRecordIds.forEach((id) => {
+      req.io.to(scenarioId).emit('met:record:deleted', { id, scenarioId });
+    });
+    result.deletedMissionIds.forEach((missionId) => {
+      req.io.to(scenarioId).emit('gunline:commands:updated', {
+        scenarioId,
+        missionId,
+        commands: [],
+      });
+    });
+    return res.json(payload);
+  } catch (error) {
+    console.error('scenario targets clear failed', error);
+    return res.status(500).json({
+      error: 'เคลียเป้าหมายไม่สำเร็จ ข้อมูลเดิมยังไม่ถูกเปลี่ยนแปลง',
+      code: 'TARGET_CLEAR_FAILED',
+    });
+  }
+});
+
 router.get('/:id', async (req, res) => {
   const access = await ensureObserverScenarioAccess(prisma, req, res, req.params.id);
   if (!access.allowed) return;
@@ -519,7 +704,10 @@ router.get('/:id', async (req, res) => {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       },
       observers: { orderBy: OBSERVER_ORDER_BY },
-      registrationCorrections: { orderBy: { createdAt: 'desc' } },
+      registrationCorrections: {
+        orderBy: { createdAt: 'desc' },
+        select: REGISTRATION_CORRECTION_CLIENT_SELECT,
+      },
       safetyBlockExecutions: { orderBy: { updatedAt: 'desc' } },
       missionFiringPointSetups: { orderBy: { updatedAt: 'desc' } },
       ...(includeMissions ? { missions: { orderBy: { createdAt: 'asc' } } } : {}),
@@ -801,6 +989,7 @@ router.get('/:id/registration-corrections', async (req, res) => {
   const corrections = await prisma.registrationCorrection.findMany({
     where: { scenarioId: req.params.id },
     orderBy: { createdAt: 'desc' },
+    select: REGISTRATION_CORRECTION_CLIENT_SELECT,
   });
   res.json(corrections);
 });

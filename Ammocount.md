@@ -52,9 +52,9 @@ Cell120 actualAmmoCount = adjustRounds * 1
 - ข้อมูลเก่า `PLATOON` ให้ fallback เป็น `1ST_PLT` / `มว.1` และนับ `2 กระบอก`
 - ข้อความ Fire Order แสดง label ไทย เช่น `ร้อย.472 1 นัด` แต่ payload เก็บ canonical value เพื่อ compatibility
 - เลขวงกลมใน worksheet command line เช่น `ร้อย.472 ① HE ...` คือจำนวนที่สั่งต่อกระบอก
-- หน้า Gun ใช้จำนวนต่อกระบอกจาก command line/active record เป็น actual shots: ถ้าสั่ง `③` ปืนที่ eligible ต้องทำ `READY → FIRE` แยกสำหรับนัดจริง 3 นัด และแสดงเลขนัดกับจำนวนที่เหลือ ไม่ใช่กดครั้งเดียวแทน 3 นัด
-- ข้อความ READY/FIRE ใช้จำนวน actual shots ที่เหลือใน `shotSpan`: คำสั่งหนึ่งนัดแสดงเพียง `นัดที่ N` โดยไม่แสดง `เหลือ 1`; คำสั่งหลาย นัดแสดงจำนวนรวม current shot แล้วลดตามลำดับ เช่น `3 → 2 → 1`.
-- ใน Normal Adjust Fire แต่ละ actual shot ที่ปืน eligible ยิงครบต้องสร้าง `MissionFireEvent` ทันที; นัดถัดไปกลับ `NOT_READY` และใช้หลักฐานชุดเดิมจนจบ `shotSpan`
+- หน้า Gun ใช้จำนวนต่อกระบอกจาก command line/active record เป็น actual shots: ถ้าสั่ง `③` คือหนึ่งคำสั่งยิงครอบคลุม 3 นัดจริงใน `shotSpan`; ปืน eligible ทำ `READY → FIRE` หนึ่งรอบ และ backend ต้องสร้าง event/ยอดจำหน่ายแยกครบทั้ง 3 นัด ห้ามนับเฉพาะนัดท้าย
+- ข้อความ READY/FIRE ใช้ช่วง actual shots ใน `shotSpan`: คำสั่งหนึ่งนัดแสดง `นัดที่ N`; คำสั่งหลาย นัดแสดง `นัดที่ N–M · X นัด` และไม่ลดทีละนัดเพราะเป็นคำสั่งยิงหนึ่งชุด.
+- ใน Normal Adjust Fire เมื่อปืน eligible ยิงครบชุด ให้สร้าง `MissionFireEvent` แยกทุก actual shot ใน `shotSpan` ภายใน transaction เดียว; ห้ามนับเฉพาะนัดท้ายและ retry ห้ามสร้างซ้ำ.
 - ใน `ADJUST FIRE` คำสั่งยิงเริ่มแรก เช่น `ร้อย.472 #2 ① รบ. ช.ไว` นับ `①` เป็นกระสุนจริง 1 นัดของกระบอกปรับ ไม่คูณ `ร้อย.472`
 - เมื่อ correction Record เปลี่ยนเป็น `ยิงหาผล`, `ammo.count` ยังคงเป็นจำนวนต่อกระบอก แต่ recipient scope ขยายเป็นทุกกระบอกของ Firing Unit: จำนวนจริงที่จำหน่าย = `ammo.count × FiringUnit.gunCount` (fallback 4). เช่น `ยิงหาผล 1 นัด` ของหน่วย 4 กระบอกใช้กระสุนรวม 4 นัด และยืนยัน READY/FIRE ครบทุกกระบอกก่อนสร้าง actual-shot event เดียว
 - Initial Fire Order ใช้หลักเดียวกัน: `Method of Fire for Effect` คือ `roundsPerGun`; Firing Sheet cell 121 เป็นยอดจำหน่ายรวมทั้ง Unit และห้ามนำไปสร้าง Gun `shotSpan`. เช่น cell 121 เป็น `④` จาก 4 ปืน × 1 นัด แต่ Gun แต่ละกระบอกต้องมี `shotSpan.count = 1`

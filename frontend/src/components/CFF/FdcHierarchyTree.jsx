@@ -50,12 +50,12 @@ function GraphNode({ node, selected, dimmed, onSelect, onShowOwners, onShowFirin
         type="button"
         className="fdc-graph-node-select"
         aria-pressed={selected}
-        aria-label={`${node.kind === 'station' ? 'FDC Station' : node.role} ${node.label} ${node.subtitle}; Firing Units: ${firingUnitSummary}`}
+        aria-label={`${node.kind === 'station' ? 'FDC' : node.role} ${node.label} ${node.subtitle}; Firing Units: ${firingUnitSummary}`}
         onClick={() => onSelect(node.id)}
       >
-        <span className="fdc-graph-node-type">{node.kind === 'station' ? 'FDC STATION' : node.role}</span>
-        <strong title={node.label}>{node.label}</strong>
-        <span title={node.subtitle}>{node.subtitle}</span>
+        {node.kind !== 'station' && <span className="fdc-graph-node-type">{node.role}</span>}
+        <strong className="fdc-graph-node-label" title={node.label}>{node.label}</strong>
+        <span className="fdc-graph-node-subtitle" title={node.subtitle}>{node.subtitle}</span>
         {node.kind === 'station' && (
           <span className="fdc-graph-owner-footer" aria-label={`${owners.length} owners`}>
             {owners.length === 0 && <span className="is-unassigned">UNASSIGNED</span>}
@@ -193,7 +193,7 @@ function HierarchyDetails({ graph, selectedNodeId }) {
   return (
     <aside className="fdc-hierarchy-details" aria-live="polite">
       <div className="fdc-hierarchy-details-primary">
-        <span>{node.kind === 'station' ? 'FDC STATION' : node.role}</span>
+        {node.kind !== 'station' && <span>{node.role}</span>}
         <strong>{node.label}</strong>
         <small>{node.subtitle}</small>
       </div>

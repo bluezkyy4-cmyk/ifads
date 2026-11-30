@@ -2,7 +2,7 @@
 version: alpha
 name: Pinterest
 description: |
-  A photography-first discovery system organized around the Pinterest Red CTA, the masonry pin grid, and a soft warm-neon-yellow chrome that gets out of the imagery's way. The home page is a content-discovery tool wearing the chrome of a magazine publisher: 70px display headlines, friendly Pin Sans typography, fully-rounded pill buttons (16px) on a neon-yellow-tinted neutral palette, and a sticky red "Sign up" CTA that anchors every viewport. Pin imagery is the system's load-bearing visual element — square, portrait, and landscape pins tile in a column-based masonry grid where each tile is a fully-rounded 16px-radius card, separated by tight 8px gutters. The chrome is otherwise quiet: warm grays, true whites, and a single saturated red — no decorative gradients, no atmospheric backgrounds, no shadows beyond a soft modal scrim.
+  A photography-first discovery system organized around the Pinterest Red CTA, the masonry pin grid, and a soft warm-cream chrome that gets out of the imagery's way. The home page is a content-discovery tool wearing the chrome of a magazine publisher: 70px display headlines, friendly Pin Sans typography, fully-rounded pill buttons (16px) on a cream-tinted neutral palette, and a sticky red "Sign up" CTA that anchors every viewport. Pin imagery is the system's load-bearing visual element — square, portrait, and landscape pins tile in a column-based masonry grid where each tile is a fully-rounded 16px-radius card, separated by tight 8px gutters. The chrome is otherwise quiet: warm grays, true whites, and a single saturated red — no decorative gradients, no atmospheric backgrounds, no shadows beyond a soft modal scrim.
 
 colors:
   primary: "#e60023"
@@ -10,14 +10,23 @@ colors:
   primary-pressed: "#cc001f"
   ink: "#000000"
   ink-soft: "#211922"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  body: "#33332e"
+  charcoal: "#262622"
+  mute: "#D9B400"
+  ash: "#91918c"
+  stone: "#FFE56B"
+  hairline: "#FFF3B0"
+  hairline-soft: "#e5e5e0"
   on-secondary: "#000000"
+  secondary-bg: "#e5e5e0"
+  secondary-pressed: "#FFE56B"
   canvas: "#ffffff"
   surface-soft: "#fbfbf9"
+  surface-card: "#f6f6f3"
   surface-elevated: "#ffffff"
   on-dark: "#ffffff"
   on-dark-mute: "rgba(255,255,255,0.7)"
+  surface-dark: "#262622"
   focus-outer: "#435ee5"
   focus-inner: "#ffffff"
   accent-pressed-blue: "#617bff"
@@ -145,15 +154,15 @@ components:
     typography: "{typography.button-md}"
     rounded: "{rounded.md}"
   button-secondary:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.secondary-bg}"
+    textColor: "{colors.on-secondary}"
     typography: "{typography.button-md}"
     rounded: "{rounded.md}"
     padding: 6px 14px
     height: 40px
   button-secondary-pressed:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.secondary-pressed}"
+    textColor: "{colors.on-secondary}"
     typography: "{typography.button-md}"
     rounded: "{rounded.md}"
   button-tertiary:
@@ -162,8 +171,8 @@ components:
     typography: "{typography.button-md}"
     rounded: "{rounded.md}"
   button-icon-circular:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.surface-card}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.full}"
     size: 40px
   button-pill-on-image:
@@ -173,12 +182,12 @@ components:
     rounded: "{rounded.full}"
     padding: 8px 14px
   button-disabled:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.surface-card}"
+    textColor: "{colors.ash}"
     rounded: "{rounded.md}"
   search-bar:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.surface-card}"
+    textColor: "{colors.ink}"
     typography: "{typography.body-md}"
     rounded: "{rounded.full}"
     padding: 11px 15px
@@ -199,13 +208,13 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
   pin-card:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.surface-card}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     padding: 0px
   pin-card-large:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.surface-card}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.lg}"
     padding: 0px
   pin-overlay-pill:
@@ -215,8 +224,8 @@ components:
     rounded: "{rounded.full}"
     padding: 6px 12px
   filter-chip:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.surface-card}"
+    textColor: "{colors.ink}"
     typography: "{typography.button-md}"
     rounded: "{rounded.full}"
     padding: 8px 16px
@@ -226,8 +235,8 @@ components:
     typography: "{typography.button-md}"
     rounded: "{rounded.full}"
   category-tile:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.surface-card}"
+    textColor: "{colors.ink}"
     typography: "{typography.body-strong}"
     rounded: "{rounded.md}"
     padding: 16px
@@ -238,8 +247,8 @@ components:
     rounded: "{rounded.md}"
     padding: 32px
   feature-card-soft:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.surface-card}"
+    textColor: "{colors.ink}"
     typography: "{typography.heading-xl}"
     rounded: "{rounded.md}"
     padding: 32px
@@ -250,8 +259,8 @@ components:
     rounded: "{rounded.lg}"
     padding: 32px
   hero-cta-strip:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.on-dark}"
     typography: "{typography.heading-xl}"
     rounded: "{rounded.none}"
     padding: 48px 32px
@@ -263,7 +272,7 @@ components:
     height: 64px
   footer-section:
     backgroundColor: "{colors.canvas}"
-    textColor: "{colors.neon-yellow}"
+    textColor: "{colors.mute}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.none}"
     padding: 32px 24px
@@ -274,9 +283,9 @@ components:
 
 ## Overview
 
-Pinterest's marketing system is built around a single instructional principle: get out of the photograph's way. The chrome is a quiet warm-neon-yellow neutral palette (`{colors.surface-soft}`, `{colors.neon-yellow}`, `{colors.canvas}`) carrying typography in Pinterest's proprietary Pin Sans face, with Pinterest Red (`{colors.primary}` — `#e60023`) reserved exclusively for the "Sign up" CTA, the active-tab indicator, and the sticky top-nav anchor. Every other surface is allowed to fade behind the imagery — pin tiles, category tiles, content thumbnails, profile shots — that constitutes the actual product.
+Pinterest's marketing system is built around a single instructional principle: get out of the photograph's way. The chrome is a quiet warm-cream neutral palette (`{colors.surface-soft}`, `{colors.surface-card}`, `{colors.canvas}`) carrying typography in Pinterest's proprietary Pin Sans face, with Pinterest Red (`{colors.primary}` — `#e60023`) reserved exclusively for the "Sign up" CTA, the active-tab indicator, and the sticky top-nav anchor. Every other surface is allowed to fade behind the imagery — pin tiles, category tiles, content thumbnails, profile shots — that constitutes the actual product.
 
-The design system has two distinct surface modes that alternate down the home page: the **hero/CTA chrome** (neon yellow surfaces, large 70px Pin Sans display headlines, alternating left/right photo-illustrated feature cards) and the **content masonry** (a column-based grid of 16px-radius pin cards on `{colors.neon-yellow}` with no internal padding — the pin is the card). The search results page is almost pure masonry: a tight column grid of pin imagery in mixed aspect ratios, with a small filter-chip strip at the top and the sticky red Sign-up CTA in the upper-right corner. The `create.pinterest.com` business surface inverts the grid back to a more traditional editorial layout but keeps every other rule of the system: Pin Sans, neon yellow chrome, red CTA, 16px-radius pills.
+The design system has two distinct surface modes that alternate down the home page: the **hero/CTA chrome** (cream surfaces, large 70px Pin Sans display headlines, alternating left/right photo-illustrated feature cards) and the **content masonry** (a column-based grid of 16px-radius pin cards on `{colors.surface-card}` with no internal padding — the pin is the card). The search results page is almost pure masonry: a tight column grid of pin imagery in mixed aspect ratios, with a small filter-chip strip at the top and the sticky red Sign-up CTA in the upper-right corner. The `create.pinterest.com` business surface inverts the grid back to a more traditional editorial layout but keeps every other rule of the system: Pin Sans, cream chrome, red CTA, 16px-radius pills.
 
 The system's signature gesture is **shape geometry**: 16px radius (`{rounded.md}`) for nearly every surface — buttons, inputs, pin cards, feature cards — and 32px radius (`{rounded.lg}`) reserved for pin-card-large and modal cards. There are exactly three radius values in active use: 16px, 32px, and pill (9999px). The system never goes flat (sharp corners) and never goes radius-medium — those two values are the entire shape vocabulary.
 
@@ -285,7 +294,7 @@ The system's signature gesture is **shape geometry**: 16px radius (`{rounded.md}
 - Pin Sans proprietary typography across every text role from `{typography.display-xl}` (70px) down to `{typography.caption-sm}` (12px) — no serif, no monospace anywhere
 - Two-radius shape system: `{rounded.md}` (16px) for most components, `{rounded.lg}` (32px) for large cards and modals, `{rounded.full}` for circular elements
 - Masonry pin grid as the load-bearing visual element — column-based layout where each pin's natural aspect ratio is preserved
-- Warm-neon-yellow neutral chrome (`{colors.neon-yellow}` — #FFD400) that softly recedes behind imagery without competing
+- Warm-cream neutral chrome (`{colors.surface-card}` — #f6f6f3) that softly recedes behind imagery without competing
 - Sticky top nav with the always-red Sign-up CTA anchored in the upper-right at every breakpoint
 - Modal overlay (login/signup) using a soft scrim over the page content rather than a navigation jump
 
@@ -299,23 +308,23 @@ The system's signature gesture is **shape geometry**: 16px radius (`{rounded.md}
 
 ### Surface
 - **Canvas** (`{colors.canvas}` — `#ffffff`): true white. The base surface for the primary nav, modals, feature cards, and content body.
-- **Soft Surface** (`{colors.surface-soft}` — `#fbfbf9`): faintly neon-yellow-tinted off-white used for the page body wash on the home page hero.
-- **Surface Card** (`{colors.neon-yellow}` — `#FFD400`): warm-neon-yellow card and pin-tile background. Carries category tiles, search-bar default fill, button-secondary default, and pin-card backgrounds.
-- **Secondary BG** (`{colors.neon-yellow}` — `#FFD400`): the gray-neon-yellow used for `{component.button-secondary}` ("I already have an account") fill — a notch deeper than `{colors.neon-yellow}`.
-- **Secondary Pressed** (`{colors.neon-yellow}` — `#FFD400`): pressed state for the secondary button.
-- **Surface Dark** (`{colors.neon-yellow}` — `#FFD400`): warm near-black used in the rare dark CTA strip on `create.pinterest.com`.
-- **Hairline** (`{colors.neon-yellow}` — `#FFD400`): 1px row dividers, footer column rules.
-- **Hairline Soft** (`{colors.neon-yellow}` — `#FFD400`): lighter inline divider; doubles as the secondary-button background.
+- **Soft Surface** (`{colors.surface-soft}` — `#fbfbf9`): faintly cream-tinted off-white used for the page body wash on the home page hero.
+- **Surface Card** (`{colors.surface-card}` — `#f6f6f3`): warm-cream card and pin-tile background. Carries category tiles, search-bar default fill, button-secondary default, and pin-card backgrounds.
+- **Secondary BG** (`{colors.secondary-bg}` — `#e5e5e0`): the gray-cream used for `{component.button-secondary}` ("I already have an account") fill — a notch deeper than `{colors.surface-card}`.
+- **Secondary Pressed** (`{colors.secondary-pressed}` — `#FFE56B`): pressed state for the secondary button.
+- **Surface Dark** (`{colors.surface-dark}` — `#262622`): warm near-black used in the rare dark CTA strip on `create.pinterest.com`.
+- **Hairline** (`{colors.hairline}` — `#FFF3B0`): 1px row dividers, footer column rules.
+- **Hairline Soft** (`{colors.hairline-soft}` — `#e5e5e0`): lighter inline divider; doubles as the secondary-button background.
 
 ### Text
 - **Ink** (`{colors.ink}` — `#000000`): primary headlines, button text, primary nav links.
 - **Ink Soft** (`{colors.ink-soft}` — `#211922`): inline-link color in body prose. The brand's only "color" beyond Pinterest Red used in chrome — a near-black with a faint warm cast.
-- **Body** (`{colors.neon-yellow}` — `#FFD400`): default paragraph text on `{colors.canvas}`.
-- **Charcoal** (`{colors.neon-yellow}` — `#FFD400`): subtly softer body where pure ink is too heavy.
-- **Mute** (`{colors.neon-yellow}` — `#FFD400`): metadata text, footer links, secondary captions.
-- **Ash** (`{colors.neon-yellow}` — `#FFD400`): disabled button text, placeholder text in inputs.
-- **Stone** (`{colors.neon-yellow}` — `#FFD400`): least-emphasis utility text, disabled-state borders.
-- **On Dark** (`{colors.on-dark}` — `#ffffff`): primary text on `{colors.neon-yellow}`.
+- **Body** (`{colors.body}` — `#33332e`): default paragraph text on `{colors.canvas}`.
+- **Charcoal** (`{colors.charcoal}` — `#262622`): subtly softer body where pure ink is too heavy.
+- **Mute** (`{colors.mute}` — `#D9B400`): metadata text, footer links, secondary captions.
+- **Ash** (`{colors.ash}` — `#91918c`): disabled button text, placeholder text in inputs.
+- **Stone** (`{colors.stone}` — `#FFE56B`): least-emphasis utility text, disabled-state borders.
+- **On Dark** (`{colors.on-dark}` — `#ffffff`): primary text on `{colors.surface-dark}`.
 
 ### Semantic
 - **Error** (`{colors.error}` — `#9e0a0a`): validation messages, destructive confirmation copy.
@@ -382,7 +391,7 @@ Whitespace is generous on the marketing surfaces and tight on the discovery surf
 | Level | Treatment | Use |
 |---|---|---|
 | 0 — Flat | No border, no shadow | Default for pin cards, feature cards, footer — the dominant treatment |
-| 1 — Hairline border | 1px solid `{colors.neon-yellow}` | Inputs, footer column dividers, in-list rows |
+| 1 — Hairline border | 1px solid `{colors.hairline}` | Inputs, footer column dividers, in-list rows |
 | 2 — Modal scrim + soft shadow | Modal sits on a dark scrim over the page content with a soft 16px ambient shadow | Login / signup modal, image preview modal |
 | 3 — Pin hover lift | (intentionally undocumented per system policy) | n/a |
 
@@ -425,17 +434,17 @@ The radius vocabulary is essentially three values: 16px for most things, 32px fo
 - Used for "Sign up", "Join Pinterest for free", "Get started" — every primary action across every surface in the system.
 - Pressed state lives in `button-primary-pressed` — background drops to `{colors.primary-pressed}` (`#cc001f`).
 
-**`button-secondary`** — gray-neon-yellow alternative
-- Background `{colors.neon-yellow}` (`#FFD400`), text `{colors.on-secondary}`, type `{typography.button-md}`, padding `6px 14px`, height ~40px, rounded `{rounded.md}`.
+**`button-secondary`** — gray-cream alternative
+- Background `{colors.secondary-bg}` (`#e5e5e0`), text `{colors.on-secondary}`, type `{typography.button-md}`, padding `6px 14px`, height ~40px, rounded `{rounded.md}`.
 - "I already have an account", "Continue", "Cancel" — second-tier actions paired with the red primary.
-- Pressed state lives in `button-secondary-pressed` — background drops to `{colors.neon-yellow}`.
+- Pressed state lives in `button-secondary-pressed` — background drops to `{colors.secondary-pressed}`.
 
 **`button-tertiary`** — ghost link
 - Background transparent, text `{colors.ink}`, type `{typography.button-md}`, rounded `{rounded.md}`.
 - Used for low-emphasis actions inside dialogs ("Read the docs", "Learn more →" with a small chevron).
 
 **`button-icon-circular`** — circular icon button
-- Background `{colors.neon-yellow}`, icon `{colors.ink}`, rounded `{rounded.full}`, size 40px.
+- Background `{colors.surface-card}`, icon `{colors.ink}`, rounded `{rounded.full}`, size 40px.
 - Carousel paddles, modal close button, and small floating action buttons in pin imagery.
 
 **`button-pill-on-image`** — small overlay pill on photography
@@ -443,31 +452,31 @@ The radius vocabulary is essentially three values: 16px for most things, 32px fo
 - The signature "Cherry red" / "Preppy look" / "Earthy space inspo" overlay pill that anchors the corner of category-tile pin imagery.
 
 **`button-disabled`**
-- Background `{colors.neon-yellow}`, text `{colors.neon-yellow}` — flat soft-neon-yellow.
+- Background `{colors.surface-card}`, text `{colors.ash}` — flat soft-cream.
 
 ### Filter & Tab Chips
 
 **`filter-chip`** + **`filter-chip-active`**
-- Default: background `{colors.neon-yellow}`, text `{colors.ink}`, type `{typography.button-md}`, rounded `{rounded.full}`, padding `8px 16px`.
+- Default: background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.button-md}`, rounded `{rounded.full}`, padding `8px 16px`.
 - Active: background `{colors.ink}`, text `{colors.on-dark}` — the chip flips fully inverted on selection.
 - Used across the search results page filter strip ("Beauty makeup", "Lipstick", "Editorial makeup"...).
 
 ### Inputs & Forms
 
 **`text-input`** + **`text-input-focused`**
-- Default: background `{colors.canvas}`, text `{colors.ink}`, 1px solid `{colors.neon-yellow}`, type `{typography.body-md}`, padding `11px 15px`, height ~44px, rounded `{rounded.md}`.
+- Default: background `{colors.canvas}`, text `{colors.ink}`, 1px solid `{colors.ash}`, type `{typography.body-md}`, padding `11px 15px`, height ~44px, rounded `{rounded.md}`.
 - Focused: 2px `{colors.ink}` inner border + 4px `{colors.focus-outer}` outer outline — the signature double-ring focus signal.
 - Used across the login/signup modal for email, password, birthdate, country fields.
 
 **`search-bar`** + **`search-bar-focused`**
-- Default: background `{colors.neon-yellow}`, text `{colors.ink}`, type `{typography.body-md}`, padding `11px 15px`, height ~48px, rounded `{rounded.full}`.
-- Focused: same dimensions, background flips to `{colors.canvas}` with a 1px `{colors.neon-yellow}` border.
+- Default: background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.body-md}`, padding `11px 15px`, height ~48px, rounded `{rounded.full}`.
+- Focused: same dimensions, background flips to `{colors.canvas}` with a 1px `{colors.ash}` border.
 - Anchored in the center of the primary nav with a magnifier glyph at the left edge and "Search for ideas, fashion..." placeholder.
 
 ### Cards & Containers
 
 **`pin-card`** — the standard masonry pin tile
-- Container: background `{colors.neon-yellow}`, rounded `{rounded.md}` (16px), padding 0.
+- Container: background `{colors.surface-card}`, rounded `{rounded.md}` (16px), padding 0.
 - Layout: full-bleed image at the card's natural aspect ratio with no internal padding. Optional `{component.pin-overlay-pill}` anchored to one corner of the image, optional 32px circular avatar with profile name in `{typography.body-sm-strong}` overlaid at the bottom-left.
 
 **`pin-card-large`** — the home-page feature pin
@@ -478,12 +487,12 @@ The radius vocabulary is essentially three values: 16px for most things, 32px fo
 - Floats over a pin's bottom-left or top-left corner with the search-term label that surfaces if the pin matches a search ("Cherry red", "Preppy look", "Earthy space inspo").
 
 **`category-tile`**
-- Background `{colors.neon-yellow}`, rounded `{rounded.md}`, padding 16px.
+- Background `{colors.surface-card}`, rounded `{rounded.md}`, padding 16px.
 - 3- or 4-up grid of small category thumbnails inside the home-page "Bring your favorite ideas to life" section. Each tile contains a category icon or composition photograph + a short label in `{typography.body-strong}`.
 
 **`feature-card`** + **`feature-card-soft`**
 - Standard: background `{colors.canvas}`, rounded `{rounded.md}`, padding 32px. Pairs a 4:5 portrait pin image (left or right) with a `{typography.heading-xl}` headline + body copy + `{component.button-primary}` red CTA.
-- Soft: background `{colors.neon-yellow}` for the alternating-row variant where the neon yellow surface is needed to break up content.
+- Soft: background `{colors.surface-card}` for the alternating-row variant where the cream surface is needed to break up content.
 
 **`modal-card`** — login/signup overlay
 - Background `{colors.canvas}`, rounded `{rounded.lg}` (32px), padding 32px.
@@ -491,13 +500,13 @@ The radius vocabulary is essentially three values: 16px for most things, 32px fo
 - Floats over a 50%-opacity scrim covering the entire page content with a 16px ambient shadow.
 
 **`hero-cta-strip`** — dark CTA strip on `create.pinterest.com`
-- Background `{colors.neon-yellow}`, text `{colors.on-dark}`, type `{typography.heading-xl}`, padding `48px 32px`, rounded `{rounded.none}`.
+- Background `{colors.surface-dark}`, text `{colors.on-dark}`, type `{typography.heading-xl}`, padding `48px 32px`, rounded `{rounded.none}`.
 - Sits at the top of the creator marketing page with a single `{component.button-primary}` red CTA on the right.
 
 ### Navigation
 
 **`primary-nav`**
-- Background `{colors.canvas}`, text `{colors.ink}`, height ~64px, type `{typography.body-strong}`, rounded `{rounded.none}`, with a 1px `{colors.neon-yellow}` bottom rule on inner pages (no rule on the home hero).
+- Background `{colors.canvas}`, text `{colors.ink}`, height ~64px, type `{typography.body-strong}`, rounded `{rounded.none}`, with a 1px `{colors.hairline}` bottom rule on inner pages (no rule on the home hero).
 - Layout (desktop home): Pinterest red wordmark at left + "Explore" link, centered `{component.search-bar}`, right cluster ("About / Businesses / Create / Log in" + the always-red `{component.button-primary}` "Sign up" CTA).
 - Layout (search results): Pinterest red P-logo at left, centered search bar with the active query, right cluster ("Log in" + red Sign-up button).
 
@@ -507,9 +516,9 @@ The radius vocabulary is essentially three values: 16px for most things, 32px fo
 ### Footer
 
 **`footer-section`**
-- Background `{colors.canvas}`, text `{colors.neon-yellow}` in `{typography.body-sm}`, padding `32px 24px`, rounded `{rounded.none}`, with a 1px `{colors.neon-yellow}` top rule.
-- Layout: 4-column link grid (Get the app — iOS / Android · Quick Links — Explore / Shop / Users / Collections / Shopping · Pinterest for · About — Privacy / Terms / Help Center) with column headers in `{typography.body-sm-strong}` and link lists in `{typography.body-sm}` `{colors.neon-yellow}`.
-- Bottom row: Pinterest red wordmark + "© 2026 Pinterest" in `{typography.caption-sm}` `{colors.neon-yellow}`.
+- Background `{colors.canvas}`, text `{colors.mute}` in `{typography.body-sm}`, padding `32px 24px`, rounded `{rounded.none}`, with a 1px `{colors.hairline}` top rule.
+- Layout: 4-column link grid (Get the app — iOS / Android · Quick Links — Explore / Shop / Users / Collections / Shopping · Pinterest for · About — Privacy / Terms / Help Center) with column headers in `{typography.body-sm-strong}` and link lists in `{typography.body-sm}` `{colors.mute}`.
+- Bottom row: Pinterest red wordmark + "© 2026 Pinterest" in `{typography.caption-sm}` `{colors.mute}`.
 
 ### Inline
 
@@ -524,7 +533,7 @@ The radius vocabulary is essentially three values: 16px for most things, 32px fo
 - Stage every pin image inside a `{component.pin-card}` with no internal padding — the photograph IS the card.
 - Stack content sections at `{spacing.section}` (64px) rhythm; tighten pin grids to `{spacing.sm}` (8px) gutters so imagery effectively touches.
 - Use `{component.pin-overlay-pill}` to anchor a search-term tag in the corner of a category-tile pin photograph — the system's signature decorative gesture.
-- Build hierarchy from font weight (400 → 600 → 700) and size, not from color tinting. Body stays `{colors.neon-yellow}` regardless of section context.
+- Build hierarchy from font weight (400 → 600 → 700) and size, not from color tinting. Body stays `{colors.body}` regardless of section context.
 - Apply -1.2px letter-spacing on `{typography.display-xl}` and `{typography.heading-xl}`. The negative tracking is part of the brand voice.
 
 ### Don't
@@ -576,7 +585,7 @@ All interactive elements meet WCAG AA (≥ 44×44px). `{component.button-primary
 4. Add new variants as separate component entries (`-pressed`, `-disabled`, `-focused`) — do not bury them inside prose.
 5. Default body to `{typography.body-md}`; reach for `{typography.body-strong}` for emphasis; reserve `{typography.display-xl}` strictly for top-of-page hero headlines.
 6. Keep `{colors.primary}` scarce — at most one Pinterest-red CTA per fold (counting nav, hero, and feature-card CTAs together).
-7. When introducing a new component, ask whether it can be expressed with the existing pin-card + 16px-radius + neon-yellow-surface vocabulary before adding new tokens. The system's strength is that it almost never needs new ones.
+7. When introducing a new component, ask whether it can be expressed with the existing pin-card + 16px-radius + cream-surface vocabulary before adding new tokens. The system's strength is that it almost never needs new ones.
 
 ## Known Gaps
 

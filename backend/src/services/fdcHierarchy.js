@@ -3,6 +3,7 @@ const {
   FDC_FIRING_UNIT_SELECT,
   stationFiringUnitIds,
 } = require('./fireStationFiringUnits');
+const { isManagedPlatoonHierarchyEdge } = require('./firingUnitPlatoonFdc');
 
 const FDC_USER_ROLES = Object.freeze(['FDO', 'COMPUTER']);
 
@@ -582,6 +583,17 @@ async function setHierarchyParent(client, {
         'Hierarchy ถูกเปลี่ยนจากหน้าจออื่น กรุณาโหลดใหม่',
         409,
         'FDC_HIERARCHY_CONFLICT'
+      );
+    }
+    if (
+      currentParentId
+      && currentParentId !== nextParentId
+      && await isManagedPlatoonHierarchyEdge(tx, currentParentId, childId)
+    ) {
+      throw fdcHierarchyError(
+        'FDC ประจำหมวดต้องอยู่ใต้ Higher FDC เดิมของชุดแยกหมวด',
+        409,
+        'PLATOON_FDC_HIERARCHY_LOCKED'
       );
     }
     const ownedFireStationIds = [...new Set([

@@ -11,7 +11,7 @@ import {
 test('shows the FDC waiting message instead of shot progress while an action is disabled', () => {
   const progress = { groupStartShot: 5, groupEndShot: 6, groupShotCount: 2 };
   assert.equal(formatGunlineReadyActionDetail(false, progress, 5), 'รอคำสั่งจากศูนย์อำนวยการยิง');
-  assert.equal(formatGunlineReadyActionDetail(true, progress, 5), 'นัดที่ 5 · เหลือ 2 นัด');
+  assert.equal(formatGunlineReadyActionDetail(true, progress, 5), 'นัดที่ 5–6 · 2 นัด');
 });
 
 test('shows only FIRE while disabled and FIRED after firing', () => {
@@ -26,7 +26,7 @@ test('shows only FIRE while disabled and FIRED after firing', () => {
   });
   assert.deepEqual(getGunlineFireActionDisplay({ enabled: true, progress, shotNumber: 5 }), {
     label: 'FIRE',
-    detail: 'นัดที่ 5 · เหลือ 2 นัด',
+    detail: 'นัดที่ 5–6 · 2 นัด',
   });
 });
 
@@ -96,9 +96,9 @@ test('hides remaining count for a single-shot command', () => {
   }), 'นัดที่ 5');
 });
 
-test('shows actual shots remaining only for a multi-shot group', () => {
+test('shows the full actual-shot range for a multi-shot group', () => {
   const progress = { groupStartShot: 2, groupEndShot: 4, groupShotCount: 3 };
-  assert.equal(formatGunlineShotProgressLabel(progress, 2), 'นัดที่ 2 · เหลือ 3 นัด');
-  assert.equal(formatGunlineShotProgressLabel(progress, 3), 'นัดที่ 3 · เหลือ 2 นัด');
-  assert.equal(formatGunlineShotProgressLabel(progress, 4), 'นัดที่ 4 · เหลือ 1 นัด');
+  assert.equal(formatGunlineShotProgressLabel(progress, 2), 'นัดที่ 2–4 · 3 นัด');
+  assert.equal(formatGunlineShotProgressLabel(progress, 3), 'นัดที่ 2–4 · 3 นัด');
+  assert.equal(formatGunlineShotProgressLabel(progress, 4), 'นัดที่ 2–4 · 3 นัด');
 });

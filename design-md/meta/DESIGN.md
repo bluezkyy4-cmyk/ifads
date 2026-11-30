@@ -15,8 +15,9 @@ colors:
   oculus-purple: "#a121ce"
   success: "#31a24c"
   success-bg: "#24e400"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  attention: "#FFE56B"
+  warning: "#FFE56B"
+  warning-bg: "#FFF3B0"
   critical: "#e41e3f"
   critical-strong: "#f0284a"
   canvas: "#ffffff"
@@ -263,15 +264,15 @@ components:
     rounded: "{rounded.circle}"
     size: 32px
     border: "2px solid {colors.canvas}"
-  badge-promo-neon-yellow:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+  badge-promo-yellow:
+    backgroundColor: "{colors.warning}"
+    textColor: "{colors.ink-deep}"
     typography: "{typography.caption-bold}"
     rounded: "{rounded.full}"
     padding: "4px 10px"
   badge-attention:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.attention}"
+    textColor: "{colors.canvas}"
     typography: "{typography.caption-bold}"
     rounded: "{rounded.full}"
     padding: "4px 10px"
@@ -358,7 +359,7 @@ Optimistic VF — Meta's variable display face — anchors the entire system, ra
 - Two-tier primary button system: marketing CTAs use {colors.ink-button} pills; commerce CTAs use {colors.primary} cobalt pills inside buy-now panels
 - Optimistic VF as the universal display + body face with consistent `ss01, ss02` OpenType features
 - Pill-shaped buttons ({rounded.full}) and `{rounded.xxxl}`/`{rounded.feature}` cards as the dominant geometric signature
-- Saturated promotional banners (neon yellow {colors.neon-yellow}, dark {colors.ink-deep}) used sparingly above the nav for time-bound offers
+- Saturated promotional banners (yellow {colors.warning}, dark {colors.ink-deep}) used sparingly above the nav for time-bound offers
 - Photographic feature cards with no card chrome (no border, no shadow) — the product imagery IS the surface treatment
 
 ## Colors
@@ -389,8 +390,8 @@ Optimistic VF — Meta's variable display face — anchors the entire system, ra
 
 ### Semantic
 - **Success** ({colors.success}): "In stock", "Free returns" affirmations.
-- **Attention** ({colors.neon-yellow}): Mid-priority alerts and timed callouts.
-- **Warning** ({colors.neon-yellow}): Promotional banners ("Get 25% off…") and limited-time tags.
+- **Attention** ({colors.attention}): Mid-priority alerts and timed callouts.
+- **Warning** ({colors.warning}): Promotional banners ("Get 25% off…") and limited-time tags.
 - **Critical** ({colors.critical}): Validation errors, destructive feedback.
 - **Critical Strong** ({colors.critical-strong}): Form-input error border and inline error labels.
 
@@ -559,11 +560,11 @@ The system runs predominantly flat. Elevation is reserved for two interaction la
 
 ### Badges & Status
 
-**`badge-promo-neon-yellow`** — Limited-time offer chip ("Limited time", "Sale").
-- Background `{colors.neon-yellow}`, text `{colors.ink-deep}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
+**`badge-promo-yellow`** — Limited-time offer chip ("Limited time", "Sale").
+- Background `{colors.warning}`, text `{colors.ink-deep}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
 
 **`badge-attention`** — Mid-priority status indicator ("Almost gone", "Selling fast").
-- Background `{colors.neon-yellow}`, text `{colors.canvas}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
+- Background `{colors.attention}`, text `{colors.canvas}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
 
 **`badge-success`** — Affirmative status ("In stock", "Verified", "Free shipping").
 - Background `{colors.success}`, text `{colors.canvas}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
@@ -572,7 +573,7 @@ The system runs predominantly flat. Elevation is reserved for two interaction la
 - Background `{colors.critical}`, text `{colors.canvas}`, typography `{typography.caption-bold}`, rounded `{rounded.full}`, padding `4px 10px`.
 
 **`promo-banner`** — Sticky full-width promotional strip ABOVE the top nav ("Get 25% off the #1 selling AI glasses").
-- Background `{colors.ink-deep}` (or `{colors.neon-yellow}` for neon yellow promo variants), text `{colors.canvas}` (or `{colors.ink-deep}` on neon yellow), typography `{typography.body-sm-bold}`, padding `{spacing.md} {spacing.xl}`. Carries one-line offer copy plus an inline CTA link.
+- Background `{colors.ink-deep}` (or `{colors.warning}` for yellow promo variants), text `{colors.canvas}` (or `{colors.ink-deep}` on yellow), typography `{typography.body-sm-bold}`, padding `{spacing.md} {spacing.xl}`. Carries one-line offer copy plus an inline CTA link.
 
 ### Navigation
 
@@ -583,7 +584,7 @@ The system runs predominantly flat. Elevation is reserved for two interaction la
 **Top Navigation (Mobile)** — Compressed to logo + hamburger + cart icon. Pill-tab nav slides into a full-screen drawer below 768px.
 
 **Promo Banner** — Full-width strip ABOVE the nav for time-bound offers.
-- Background `{colors.ink-deep}` or `{colors.neon-yellow}` (neon yellow), text `{colors.canvas}` or `{colors.ink-deep}`, typography `{typography.body-sm-bold}`, padding `{spacing.md} {spacing.xl}`. Carries one-line offer copy + inline link.
+- Background `{colors.ink-deep}` or `{colors.warning}` (yellow), text `{colors.canvas}` or `{colors.ink-deep}`, typography `{typography.body-sm-bold}`, padding `{spacing.md} {spacing.xl}`. Carries one-line offer copy + inline link.
 
 **Breadcrumb (PDP)** — Inline path above the product hero ("Glasses › Ray-Ban Meta › Skyler (Gen 2)").
 - Typography `{typography.body-sm}`, separator dot in `{colors.stone}`, active leaf in `{colors.ink}`, parent links in `{colors.steel}`.
@@ -620,7 +621,7 @@ The system runs predominantly flat. Elevation is reserved for two interaction la
 
 ### Do
 - Reserve `{colors.primary}` (cobalt) for buy-now CTAs only — its visual weight is meaningful precisely because it doesn't appear on marketing pages.
-- Use `{colors.ink-button}` (black) for marketing-surface primary CTAs. Pair with `{colors.button-secondary}` ghost outline for the secondary action.
+- Use `{colors.ink-button}` (black) for marketing-surface primary CTAs. Pair with `{components.button-secondary}` ghost outline for the secondary action.
 - Apply `{rounded.full}` to every button, every category pill, every badge, every chip — buttons are NEVER squared in Meta's system.
 - Apply `{rounded.xxxl}` to photographic product cards and `{rounded.xl}` to icon-feature tiles to maintain the visible card-hierarchy contrast.
 - Switch on `ss01, ss02` together for any Optimistic VF heading. Never one stylistic set without the other.

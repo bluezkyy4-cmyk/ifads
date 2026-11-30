@@ -22,7 +22,7 @@ export function commandAlertTone(alert = {}) {
     if (state === 'HOLD') return 'hold';
     if (state === 'READY') return 'ready';
   }
-  if (['GUN_FIRE_PROGRESS', 'END_OF_MISSION_RECEIVED'].includes(type)) return 'fire';
+  if (['GUN_FIRE_PROGRESS', 'END_OF_MISSION', 'END_OF_MISSION_RECEIVED'].includes(type)) return 'fire';
   if (type === 'GUN_READY_PROGRESS') return 'ready';
   if ([
     'FIRE_ORDER_ISSUED',
@@ -36,7 +36,7 @@ export function commandAlertTone(alert = {}) {
 
 export function commandAlertKicker(alert = {}, tone = commandAlertTone(alert)) {
   const type = String(alert?.eventType || '').toUpperCase();
-  if (type === 'END_OF_MISSION_RECEIVED') return 'END OF MISSION';
+  if (['END_OF_MISSION', 'END_OF_MISSION_RECEIVED'].includes(type)) return 'END OF MISSION';
   if (type === 'END_OF_MISSION_CANCELLED') return 'END OF MISSION CANCELLED';
   if (type === 'ACTIVE_FIRING_POINT_CHANGED') return 'FIRING POINT UPDATE';
   if (alert?.kicker) return alert.kicker;

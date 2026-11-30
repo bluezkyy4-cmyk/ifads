@@ -903,7 +903,7 @@ function ValueField({
       className={`group relative flex min-w-0 flex-col items-center rounded px-2 py-2 text-center transition-all ${
         isSource ? 'bg-fdc-dark/60 ring-1 ring-fdc-olive/20' : ''
       } ${
-        isTarget ? 'bg-fdc-dark/70 ring-1 ring-fdc-neon-yellow shadow-[0_0_0_1px_#FFD400]' : ''
+        isTarget ? 'bg-fdc-dark/70 ring-1 ring-fdc-yellow-focus shadow-[0_0_0_1px_var(--fdc-yellow-focus)]' : ''
       }`}
       onMouseEnter={() => {
         if (formulaLines.length > 0 && fieldId) onActivate();
@@ -915,14 +915,14 @@ function ValueField({
       <div className="flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-widest text-fdc-muted">
         <span>{label}</span>
       </div>
-      <div className={`mt-1.5 min-h-[32px] text-center text-xl font-bold ${mono ? 'font-numeric' : ''} ${accent || isTarget ? 'text-fdc-neon-yellow' : 'text-gray-200'}`}>
+      <div className={`mt-1.5 min-h-[32px] text-center text-xl font-bold ${mono ? 'font-numeric' : ''} ${accent || isTarget ? 'text-fdc-yellow-text' : 'text-gray-200'}`}>
         {value === '' || value == null ? '—' : value}
       </div>
       {formulaLines.length > 0 ? (
         <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden min-w-[220px] max-w-[300px] -translate-x-1/2 rounded border border-gray-600 bg-fdc-black px-3 py-2 shadow-lg group-hover:block">
           <div className="truncate text-xs leading-snug text-gray-200">{formulaLines[0]}</div>
           {formulaLines[1] ? (
-            <div className="mt-1 truncate text-xs font-semibold leading-snug text-fdc-neon-yellow">{formulaLines[1]}</div>
+            <div className="mt-1 truncate text-xs font-semibold leading-snug text-fdc-yellow-text">{formulaLines[1]}</div>
           ) : null}
         </div>
       ) : null}
@@ -959,7 +959,7 @@ function ComputationCell({ tag, value, source = '', mono = true, accent = false,
     >
       <div className="computation-cell-label truncate font-bold uppercase text-fdc-muted">{tag}</div>
       {control || (
-        <div className={`computation-cell-value mt-0.5 truncate font-bold ${mono ? 'font-numeric' : ''} ${accent || highlight || textGlow ? 'text-fdc-neon-yellow' : 'text-gray-200'} ${textGlow ? 'computation-text-glow' : ''}`}>
+        <div className={`computation-cell-value mt-0.5 truncate font-bold ${mono ? 'font-numeric' : ''} ${accent || highlight || textGlow ? 'text-fdc-yellow-text' : 'text-gray-200'} ${textGlow ? 'computation-text-glow' : ''}`}>
           {value === '' || value == null ? '—' : value}
         </div>
       )}
@@ -976,7 +976,7 @@ function TaggedValue({ tag, value, mono = true, accent = false }) {
       <div className="text-xs font-bold uppercase tracking-wider text-fdc-muted">
         {tag}
       </div>
-      <div className={`mt-1.5 min-h-[32px] text-center text-xl font-bold ${mono ? 'font-numeric' : ''} ${accent ? 'text-fdc-neon-yellow' : 'text-gray-200'}`}>
+      <div className={`mt-1.5 min-h-[32px] text-center text-xl font-bold ${mono ? 'font-numeric' : ''} ${accent ? 'text-fdc-yellow-text' : 'text-gray-200'}`}>
         {value === '' || value == null ? '—' : value}
       </div>
     </div>
@@ -1024,7 +1024,7 @@ function PrecisionCell({ index, label, value, unit, sourceCell = null }) {
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <SourceCellBadge cell={sourceCell} />
-        <span className="whitespace-nowrap font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow">{value ?? '—'}</span>
+        <span className="whitespace-nowrap font-numeric text-h2 font-bold leading-none text-fdc-yellow-text">{value ?? '—'}</span>
         <span className="whitespace-nowrap text-input leading-none text-gray-500">{unit}</span>
       </div>
     </div>
@@ -1072,19 +1072,19 @@ function LazyZDiagram({ data }) {
   return (
     <div className="-mt-2">
       <svg viewBox="0 0 1070 452" className="mx-auto h-[270px] w-full">
-        <text x={x2} y={y1} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x2} y={y1} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(rangeAtAdjEl)}
         </text>
-        <text x={x1} y={y2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x1} y={y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(chtRg)}
         </text>
-        <text x={x2} y={y2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x2} y={y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(adjEl)}
         </text>
-        <text x={x3} y={y2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x3} y={y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(firstTi)}
         </text>
-        <text x={x2} y={y3} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x2} y={y3} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(tiAtAdjEl)}
         </text>
 
@@ -4294,7 +4294,7 @@ export default function ComputationPanel({
                   ].map(([tag, val]) => (
                     <div key={tag} className="flex min-w-0 flex-col items-center px-1 py-1 text-center">
                       <span className="record-fire-summary-label text-xs font-bold uppercase tracking-wider text-fdc-muted">{tag}</span>
-                      <span className="record-fire-summary-value mt-2 whitespace-nowrap font-numeric text-xl font-bold text-fdc-neon-yellow">{val ?? '—'}</span>
+                      <span className="record-fire-summary-value mt-2 whitespace-nowrap font-numeric text-xl font-bold text-fdc-yellow-text">{val ?? '—'}</span>
                     </div>
                   ))}
                 </div>
@@ -4347,7 +4347,7 @@ export default function ComputationPanel({
                       <th className="px-2 py-2">แก้ระยะ</th>
                       <th className="px-2 py-2">สูงกระสุน</th>
                       <th className="border-l border-gray-700 px-2 py-2">CHT RG</th>
-                      {!recordOfFireUsesChartRangeOnly ? <th className="px-2 py-2 text-fdc-neon-yellow">ADJ RG</th> : null}
+                      {!recordOfFireUsesChartRangeOnly ? <th className="px-2 py-2 text-fdc-yellow-text">ADJ RG</th> : null}
                       <th className="px-2 py-2">FS Corr</th>
                       <th className="px-2 py-2">TI</th>
                       <th className="px-2 py-2">DRIFT</th>
@@ -4375,37 +4375,37 @@ export default function ComputationPanel({
                       return (
                         <tr key={round?.id || `round-computation-inline-${index}`} className={`border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02] ${isEOMRecord ? 'bg-red-950/20' : ''}`}>
                           <td className="px-2 py-3">
-                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-neon-yellow">
+                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-yellow-text">
                               {roundLabel}
                             </span>
                           </td>
                           <td className="px-2 py-3 text-left">
-                            <div className="text-sm font-semibold text-fdc-neon-yellow">
+                            <div className="text-sm font-semibold text-fdc-yellow-text">
                               {recordEvidenceResult ? 'บันทึกหลักฐานกะกำหนด จภ.' : corrections.fireType || '—'}
                             </div>
                             <div className="text-xs font-numeric text-fdc-muted">{ammo.shell || '—'}/{ammo.fuze || '—'}</div>
                           </td>
-                          <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
+                          <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-yellow-text">
                             {formatWorksheetCorrectionValue(corrections.correctionDeflection)}
                           </td>
-                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
+                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-yellow-text">
                             {formatCorrectionRange(corrections.correctionRangeSide, corrections.correctionRange)}
                           </td>
-                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
+                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-yellow-text">
                             {formatWorksheetCorrectionValue(corrections.correctionBurst)}
                           </td>
                           <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base text-blue-300/80">
                             {newChartRange != null ? `${expressRange10m(newChartRange)} m` : '—'}
                           </td>
                           {!recordOfFireUsesChartRangeOnly ? (
-                            <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
+                            <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-yellow-text">
                               {newAdjRange != null ? `${expressRange10m(newAdjRange)} m` : '—'}
                             </td>
                           ) : null}
-                          <td className="px-2 py-3 font-numeric text-base text-fdc-neon-yellow">
+                          <td className="px-2 py-3 font-numeric text-base text-fdc-yellow-text">
                             {newFsCorr != null ? formatFixed(newFsCorr, 1) : '—'}
                           </td>
-                          <td className="px-2 py-3 font-numeric text-base text-fdc-neon-yellow">
+                          <td className="px-2 py-3 font-numeric text-base text-fdc-yellow-text">
                             {rowUsesTimeFuze && newFsToFire != null ? formatFixed(newFsToFire, 1) : '—'}
                           </td>
                           <td className="px-2 py-3 font-numeric text-base text-blue-300/80">
@@ -4485,7 +4485,7 @@ export default function ComputationPanel({
               ].map(([label, value, sourceCell]) => (
                 <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                   <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
-                  <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-neon-yellow">{value ?? '—'}</div>
+                  <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-yellow-text">{value ?? '—'}</div>
                   <div className="mt-1 h-4"><SourceCellBadge cell={sourceCell} /></div>
                 </div>
               ))}
@@ -4517,7 +4517,7 @@ export default function ComputationPanel({
                             onClick={() => setPrecisionRangeSide(option)}
                             className={`px-2.5 py-1 text-input font-bold leading-none ${
                               precisionRangeSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
+                                ? 'bg-fdc-olive/25 text-fdc-yellow-text'
                                 : 'text-fdc-muted'
                             }`}
                           >
@@ -4530,7 +4530,7 @@ export default function ComputationPanel({
                         inputMode="numeric"
                         value={precisionRangeValue}
                         onChange={(event) => setPrecisionRangeValue(event.target.value.replace(/[^\d.-]/g, ''))}
-                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow outline-none"
+                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-yellow-text outline-none"
                         placeholder="—"
                       />
                       <span className="whitespace-nowrap text-input leading-none text-gray-500">(10 ม.)</span>
@@ -4554,7 +4554,7 @@ export default function ComputationPanel({
                             onClick={() => setPrecisionDeflectionSide(option)}
                             className={`px-2.5 py-1 text-input font-bold leading-none ${
                               precisionDeflectionSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
+                                ? 'bg-fdc-olive/25 text-fdc-yellow-text'
                                 : 'text-fdc-muted'
                             }`}
                           >
@@ -4567,7 +4567,7 @@ export default function ComputationPanel({
                         inputMode="numeric"
                         value={precisionDeflectionValue}
                         onChange={(event) => setPrecisionDeflectionValue(event.target.value.replace(/[^\d.-]/g, ''))}
-                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow outline-none"
+                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-yellow-text outline-none"
                         placeholder="—"
                       />
                       <span className="whitespace-nowrap text-input leading-none text-gray-500">(5 ม.)</span>
@@ -4606,7 +4606,7 @@ export default function ComputationPanel({
                   <div className="truncate text-input font-semibold text-fdc-muted">
                     ตัวแก้มุมทิศทั้งสิ้น
                   </div>
-                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
+                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-yellow-text">
                     {precisionDiagramData?.lazyZ?.totalDeflectionLabel ?? '—'}
                   </div>
                 </div>
@@ -4614,7 +4614,7 @@ export default function ComputationPanel({
                   <div className="truncate text-input font-semibold text-fdc-muted">
                     ตัวแก้มุมทิศประจำส่วนบรรจุ
                   </div>
-                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
+                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-yellow-text">
                     {precisionDiagramData?.lazyZ?.gftDeflectionLabel ?? '—'}
                   </div>
                 </div>
@@ -4629,7 +4629,7 @@ export default function ComputationPanel({
                     ].map(([label, value]) => (
                       <div key={label} className="grid grid-cols-[38px_minmax(0,1fr)] items-center border-t border-fdc-grid/60 py-0.5 text-center">
                         <div className="font-numeric text-detail font-black tracking-widest text-fdc-lime">{label}</div>
-                        <div className="min-w-0 truncate font-numeric text-xs font-black text-fdc-neon-yellow">{value}</div>
+                        <div className="min-w-0 truncate font-numeric text-xs font-black text-fdc-yellow-text">{value}</div>
                       </div>
                     ))}
                   </div>
@@ -4638,7 +4638,7 @@ export default function ComputationPanel({
                   type="button"
                   onClick={handleSaveRegistrationCorrection}
                   disabled={savingRegistrationCorrection}
-                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-neon-yellow transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
+                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-yellow-text transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
                 >
                   {savingRegistrationCorrection ? 'กำลังบันทึก...' : 'บันทึกตัวแก้'}
                 </button>
@@ -4661,8 +4661,8 @@ export default function ComputationPanel({
         <label
           className={`absolute right-3 top-3 z-10 inline-flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-[clamp(8px,0.62vw,11px)] font-bold uppercase tracking-wider transition-colors ${
             isPrecisionRegistration
-              ? 'border-fdc-lime/70 bg-fdc-lime/10 text-fdc-neon-yellow shadow-[0_0_16px_rgba(132,204,22,0.18)]'
-              : 'border-gray-700 bg-fdc-black/70 text-fdc-muted hover:border-fdc-olive/70 hover:text-fdc-neon-yellow'
+              ? 'border-fdc-lime/70 bg-fdc-lime/10 text-fdc-yellow-text shadow-[0_0_16px_rgba(132,204,22,0.18)]'
+              : 'border-gray-700 bg-fdc-black/70 text-fdc-muted hover:border-fdc-olive/70 hover:text-fdc-yellow-text'
           }`}
         >
           <input
@@ -4775,7 +4775,7 @@ export default function ComputationPanel({
               onClick={() => setShowSavedRegistrationModal(true)}
               className={`w-full rounded-sm border px-2 py-1 text-center text-[clamp(9px,0.75vw,12px)] font-black uppercase tracking-wide transition-colors ${
                 selectedRegistrationCorrection
-                  ? 'border-fdc-lime/60 bg-fdc-lime/10 text-fdc-neon-yellow hover:border-fdc-lime'
+                  ? 'border-fdc-lime/60 bg-fdc-lime/10 text-fdc-yellow-text hover:border-fdc-lime'
                   : 'border-gray-800 bg-fdc-black/40 text-fdc-muted/50'
               }`}
             >
@@ -4799,7 +4799,7 @@ export default function ComputationPanel({
                 disabled={readOnly}
                 className={`flex-1 px-2 py-1 text-[clamp(8px,0.62vw,11px)] font-bold uppercase tracking-wide ${
                   useUserMvvCorr === value
-                    ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
+                    ? 'bg-fdc-olive/25 text-fdc-yellow-text'
                     : 'text-fdc-muted'
                 }`}
               >
@@ -4845,7 +4845,7 @@ export default function ComputationPanel({
             <ComputationCell tag="20/R" value={displayTimeFuzeHobCorr == null ? null : formatFixed(displayTimeFuzeHobCorr, 0)} accent />
           </div>
         </div>
-        <div className={`computation-formula-row mt-1 rounded-sm px-2 py-1 text-center font-numeric font-bold ${hasRangeCorrection ? 'computation-cell-glow text-fdc-neon-yellow' : 'text-fdc-muted'}`}>
+        <div className={`computation-formula-row mt-1 rounded-sm px-2 py-1 text-center font-numeric font-bold ${hasRangeCorrection ? 'computation-cell-glow text-fdc-yellow-text' : 'text-fdc-muted'}`}>
           ADJ RG = ({displayExpressedChartRange ?? '—'} + {useUserMvvCorr && mvvRangeCorr != null ? mvvRangeCorr : 0} + {weightRangeCorr ?? 0}
           {metTotalRangeCorr != null ? ` + MET ${formatSigned(metTotalRangeCorr, 1)}` : ''}
           {registrationRangeK != null ? ` = ${expressedRangeBeforeRegistration ?? '—'} × RK ${formatFixed(registrationRangeK, 3)}` : ''}) = {displayExpressedAdjustedRange ?? '—'}
@@ -4974,14 +4974,14 @@ export default function ComputationPanel({
         <ComputationSection title="Action" className="mt-2 pb-0">
           <div className="flex gap-2">
             <button
-              className="btn-secondary flex-1 border-fdc-olive/70 bg-fdc-olive/10 py-2 text-[clamp(10px,0.82vw,13px)] font-bold text-fdc-neon-yellow hover:border-fdc-lime/70 hover:bg-fdc-lime/10"
+              className="btn-secondary flex-1 border-fdc-olive/70 bg-fdc-olive/10 py-2 text-[clamp(10px,0.82vw,13px)] font-bold text-fdc-yellow-text hover:border-fdc-lime/70 hover:bg-fdc-lime/10"
               type="button"
               onClick={() => setShowWorksheetModal(true)}
             >
               Worksheet
             </button>
             <button
-              className="btn-secondary flex-1 border-fdc-neon-yellow bg-fdc-neon-yellow py-2 text-[clamp(10px,0.82vw,13px)] font-bold text-fdc-on-neon-yellow hover:border-fdc-neon-yellow hover:bg-fdc-neon-yellow"
+              className="btn-secondary flex-1 border-fdc-yellow-border bg-fdc-yellow-accent py-2 text-[clamp(10px,0.82vw,13px)] font-bold text-fdc-on-yellow hover:border-fdc-yellow-border hover:bg-fdc-yellow-accent-hover"
               type="button"
               onClick={handleOpenInitialFireOrder}
               disabled={saving}
@@ -5063,7 +5063,7 @@ export default function ComputationPanel({
               {firingSheets.map(sheet => (
                 <div key={sheet.id} className="flex items-center gap-2 px-4 py-2 border-b border-fdc-grid/20 hover:bg-fdc-panel/40">
                   <div className="flex-1 min-w-0">
-                    <div className="text-detail font-bold font-numeric text-fdc-neon-yellow truncate">{sheet.name}</div>
+                    <div className="text-detail font-bold font-numeric text-fdc-yellow-text truncate">{sheet.name}</div>
                     <div className="text-micro text-fdc-muted">
                       {sheet.dtg || formatFdcDtg(sheet.createdAt)}
                     </div>
@@ -5087,7 +5087,7 @@ export default function ComputationPanel({
               <p className="text-label text-fdc-muted mb-3 text-center">ยังไม่มี Firing Sheet สำหรับ CFF นี้</p>
             )}
             <button
-              className="btn-secondary w-full py-2.5 text-detail font-bold text-fdc-on-neon-yellow border-fdc-neon-yellow bg-fdc-neon-yellow hover:bg-fdc-neon-yellow hover:border-fdc-neon-yellow"
+              className="btn-secondary w-full py-2.5 text-detail font-bold text-fdc-on-yellow border-fdc-yellow-border bg-fdc-yellow-accent hover:bg-fdc-yellow-accent-hover hover:border-fdc-yellow-border"
               disabled={!selectedTableKey || !selectedTable?.charge}
               title={!selectedTableKey || !selectedTable?.charge ? 'เลือก CHG ก่อนออก Fire Order' : undefined}
               onClick={() => {
@@ -5204,7 +5204,7 @@ export default function ComputationPanel({
             {precisionRegistrationEnabled ? (
               <button
                 type="button"
-                className="record-fire-action rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-1.5 text-xs font-bold tracking-wider uppercase text-fdc-neon-yellow transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
+                className="record-fire-action rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-1.5 text-xs font-bold tracking-wider uppercase text-fdc-yellow-text transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
                 onClick={openPrecisionRegistration}
               >
                 Lazy Z / ตัวแก้
@@ -5239,7 +5239,7 @@ export default function ComputationPanel({
                 ].map(([tag, val]) => (
                   <div key={tag} className="flex flex-col items-center px-3 py-1 text-center">
                     <span className="record-fire-summary-label text-xs font-bold uppercase tracking-wider text-fdc-muted">{tag}</span>
-                    <span className="record-fire-summary-value mt-2 whitespace-nowrap font-numeric text-xl font-bold text-fdc-neon-yellow">{val ?? '—'}</span>
+                    <span className="record-fire-summary-value mt-2 whitespace-nowrap font-numeric text-xl font-bold text-fdc-yellow-text">{val ?? '—'}</span>
                   </div>
                 ))}
               </div>
@@ -5293,7 +5293,7 @@ export default function ComputationPanel({
                     <th className="px-2 py-2">แก้ระยะ</th>
                     <th className="px-2 py-2">สูงกระสุน</th>
                     <th className="border-l border-gray-700 px-2 py-2">CHT RG</th>
-                    {!recordOfFireUsesChartRangeOnly ? <th className="px-2 py-2 text-fdc-neon-yellow">ADJ RG</th> : null}
+                    {!recordOfFireUsesChartRangeOnly ? <th className="px-2 py-2 text-fdc-yellow-text">ADJ RG</th> : null}
                     <th className="px-2 py-2">FS Corr</th>
                     <th className="px-2 py-2">TI</th>
                     <th className="px-2 py-2">DRIFT</th>
@@ -5329,15 +5329,15 @@ export default function ComputationPanel({
                     return (
                       <tr
                         key={round?.id || `round-computation-${index}`}
-                        className={`border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02] ${isEOMRecord ? 'bg-red-950/20' : isNoFireRecord ? 'bg-fdc-neon-yellow' : ''}`}
+                        className={`border-b border-fdc-grid/80 text-center align-middle transition-colors hover:bg-white/[0.02] ${isEOMRecord ? 'bg-red-950/20' : isNoFireRecord ? 'bg-fdc-yellow-accent' : ''}`}
                       >
                         <td className="px-2 py-3">
-                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-neon-yellow">
+                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-fdc-olive text-xs font-bold text-fdc-yellow-text">
                             {roundLabel}
                           </span>
                         </td>
                         <td className="px-2 py-3 text-left">
-                          <div className="text-sm font-semibold text-fdc-neon-yellow">
+                          <div className="text-sm font-semibold text-fdc-yellow-text">
                             {recordEvidenceResult ? 'บันทึกหลักฐานกะกำหนด จภ.' : corrections.fireType || '—'}
                           </div>
                           {recordEvidenceResult ? (
@@ -5345,34 +5345,34 @@ export default function ComputationPanel({
                               หลักฐานนัด {recordEvidenceResult.sourceShotNumber || storedCorrections.sourceShotNumber || '—'} · ไม่นับนัด · {ammo.shell || '—'}/{ammo.fuze || '—'}
                             </div>
                           ) : isNoFireRecord ? (
-                            <div className="text-xs font-bold text-fdc-neon-yellow">
+                            <div className="text-xs font-bold text-fdc-yellow-text">
                               ไม่ยิง · ไม่จำหน่ายกระสุน · {ammo.shell || '—'}/{ammo.fuze || '—'}
                             </div>
                           ) : (
                             <div className="text-xs font-numeric text-fdc-muted">{ammo.shell || '—'}/{ammo.fuze || '—'}</div>
                           )}
                         </td>
-                        <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
+                        <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base font-bold text-fdc-yellow-text">
                           {formatWorksheetCorrectionValue(displayCorrections.correctionDeflection)}
                         </td>
-                        <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
+                        <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-yellow-text">
                           {formatCorrectionRange(displayCorrections.correctionRangeSide, displayCorrections.correctionRange)}
                         </td>
-                        <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
+                        <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-yellow-text">
                           {formatWorksheetCorrectionValue(displayCorrections.correctionBurst)}
                         </td>
                         <td className="border-l border-gray-800 px-2 py-3 font-numeric text-base text-blue-300/80">
                           {newChartRange != null ? `${expressRange10m(newChartRange)} m` : '—'}
                         </td>
                         {!recordOfFireUsesChartRangeOnly ? (
-                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-neon-yellow">
+                          <td className="px-2 py-3 font-numeric text-base font-bold text-fdc-yellow-text">
                             {newAdjRange != null ? `${expressRange10m(newAdjRange)} m` : '—'}
                           </td>
                         ) : null}
-                        <td className="px-2 py-3 font-numeric text-base text-fdc-neon-yellow">
+                        <td className="px-2 py-3 font-numeric text-base text-fdc-yellow-text">
                           {newFsCorr != null ? formatFixed(newFsCorr, 1) : '—'}
                         </td>
-                        <td className="px-2 py-3 font-numeric text-base text-fdc-neon-yellow">
+                        <td className="px-2 py-3 font-numeric text-base text-fdc-yellow-text">
                           {rowUsesTimeFuze && newFsToFire != null ? formatFixed(newFsToFire, 1) : '—'}
                         </td>
                         <td className="px-2 py-3 font-numeric text-base text-blue-300/80">
@@ -5441,7 +5441,7 @@ export default function ComputationPanel({
               ].map(([label, value, sourceCell]) => (
                 <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                   <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
-                  <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-neon-yellow">{value ?? '—'}</div>
+                  <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-yellow-text">{value ?? '—'}</div>
                   <div className="mt-1 h-4"><SourceCellBadge cell={sourceCell} /></div>
                 </div>
               ))}
@@ -5473,7 +5473,7 @@ export default function ComputationPanel({
                             onClick={() => setPrecisionRangeSide(option)}
                             className={`px-2.5 py-1 text-input font-bold leading-none ${
                               precisionRangeSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
+                                ? 'bg-fdc-olive/25 text-fdc-yellow-text'
                                 : 'text-fdc-muted'
                             }`}
                           >
@@ -5486,7 +5486,7 @@ export default function ComputationPanel({
                         inputMode="numeric"
                         value={precisionRangeValue}
                         onChange={(event) => setPrecisionRangeValue(event.target.value.replace(/[^\d.-]/g, ''))}
-                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow outline-none"
+                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-yellow-text outline-none"
                         placeholder="—"
                       />
                       <span className="whitespace-nowrap text-input leading-none text-gray-500">(10 ม.)</span>
@@ -5510,7 +5510,7 @@ export default function ComputationPanel({
                             onClick={() => setPrecisionDeflectionSide(option)}
                             className={`px-2.5 py-1 text-input font-bold leading-none ${
                               precisionDeflectionSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-neon-yellow'
+                                ? 'bg-fdc-olive/25 text-fdc-yellow-text'
                                 : 'text-fdc-muted'
                             }`}
                           >
@@ -5523,7 +5523,7 @@ export default function ComputationPanel({
                         inputMode="numeric"
                         value={precisionDeflectionValue}
                         onChange={(event) => setPrecisionDeflectionValue(event.target.value.replace(/[^\d.-]/g, ''))}
-                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-neon-yellow outline-none"
+                        className="w-16 border-b border-gray-600 bg-transparent px-1.5 py-1 text-center font-numeric text-h2 font-bold leading-none text-fdc-yellow-text outline-none"
                         placeholder="—"
                       />
                       <span className="whitespace-nowrap text-input leading-none text-gray-500">(5 ม.)</span>
@@ -5573,7 +5573,7 @@ export default function ComputationPanel({
                   <div className="truncate text-input font-semibold text-fdc-muted">
                     ตัวแก้มุมทิศทั้งสิ้น
                   </div>
-                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
+                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-yellow-text">
                     {precisionDiagramData?.lazyZ?.totalDeflectionLabel ?? '—'}
                   </div>
                 </div>
@@ -5581,7 +5581,7 @@ export default function ComputationPanel({
                   <div className="truncate text-input font-semibold text-fdc-muted">
                     ตัวแก้มุมทิศประจำส่วนบรรจุ
                   </div>
-                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
+                  <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-yellow-text">
                     {precisionDiagramData?.lazyZ?.gftDeflectionLabel ?? '—'}
                   </div>
                 </div>
@@ -5596,7 +5596,7 @@ export default function ComputationPanel({
                   ].map(([label, value]) => (
                     <div key={label} className="grid grid-cols-[38px_minmax(0,1fr)] items-center border-t border-fdc-grid/60 py-0.5 text-center">
                       <div className="font-numeric text-detail font-black tracking-widest text-fdc-lime">{label}</div>
-                      <div className="min-w-0 truncate font-numeric text-xs font-black text-fdc-neon-yellow">{value}</div>
+                      <div className="min-w-0 truncate font-numeric text-xs font-black text-fdc-yellow-text">{value}</div>
                     </div>
                   ))}
                   </div>
@@ -5605,7 +5605,7 @@ export default function ComputationPanel({
                   type="button"
                   onClick={handleSaveRegistrationCorrection}
                   disabled={savingRegistrationCorrection}
-                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-neon-yellow transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
+                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-yellow-text transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
                 >
                   {savingRegistrationCorrection ? 'กำลังบันทึก...' : 'บันทึกตัวแก้'}
                 </button>
@@ -5622,7 +5622,7 @@ export default function ComputationPanel({
         headerContent={(
           <div className="flex min-w-0 items-center justify-between gap-3">
             <span
-              className="min-w-0 truncate text-xs font-bold uppercase tracking-widest text-fdc-neon-yellow"
+              className="min-w-0 truncate text-xs font-bold uppercase tracking-widest text-fdc-yellow-text"
               style={{ fontFamily: 'var(--font-family-heading)' }}
             >
               ▶ ครั้งที่ {selectedRegistrationSnapshot?.registration?.sequence ?? '—'} {selectedRegistrationSnapshot?.registration?.dtg ?? '—'} — SAVED LAZY Z — {selectedRegistrationSnapshot?.source?.targetNumber || 'REG'}
@@ -5654,7 +5654,7 @@ export default function ComputationPanel({
                 {(selectedRegistrationSnapshot.inputs || []).map(([label, value]) => (
                   <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                     <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
-                    <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-neon-yellow">{value ?? '—'}</div>
+                    <div className="mt-1 w-full truncate font-numeric text-lg font-bold text-fdc-yellow-text">{value ?? '—'}</div>
                   </div>
                 ))}
               </div>
@@ -5687,13 +5687,13 @@ export default function ComputationPanel({
                 <div className="-mt-1 grid grid-cols-2 gap-2">
                   <div className="text-center">
                     <div className="truncate text-input font-semibold text-fdc-muted">ตัวแก้มุมทิศทั้งสิ้น</div>
-                    <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
+                    <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-yellow-text">
                       {selectedRegistrationSnapshot.diagramData?.lazyZ?.totalDeflectionLabel ?? '—'}
                     </div>
                   </div>
                   <div className="text-center">
                     <div className="truncate text-input font-semibold text-fdc-muted">ตัวแก้มุมทิศประจำส่วนบรรจุ</div>
-                    <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-neon-yellow">
+                    <div className="mt-1 truncate font-numeric text-4xl font-black text-fdc-yellow-text">
                       {selectedRegistrationSnapshot.diagramData?.lazyZ?.gftDeflectionLabel ?? selectedRegistrationSnapshot.factors?.dk ?? '—'}
                     </div>
                   </div>
@@ -5707,7 +5707,7 @@ export default function ComputationPanel({
                     ].map(([label, value]) => (
                       <div key={label} className="grid grid-cols-[46px_minmax(0,1fr)] items-center border-t border-fdc-grid/60 py-1 text-center">
                         <div className="font-numeric text-detail font-black tracking-widest text-fdc-lime">{label}</div>
-                        <div className="min-w-0 truncate font-numeric text-sm font-black text-fdc-neon-yellow">{value}</div>
+                        <div className="min-w-0 truncate font-numeric text-sm font-black text-fdc-yellow-text">{value}</div>
                       </div>
                     ))}
                   </div>

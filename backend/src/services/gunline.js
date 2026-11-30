@@ -552,46 +552,53 @@ function withGunlineShotStatus(commandData = {}, shotNumber = 1, status = 'NOT_R
 function advanceGunlineShotFire(command, shotNumber = 1, at = new Date()) {
   const commandData = command?.commandData || {};
   const progress = getGunlineShotProgress(command, shotNumber);
-  const actualShotNumber = normalizeGunlineShotNumber(shotNumber);
-  const completedRounds = Math.min(progress.requiredRounds, progress.completedRounds + 1);
-  const final = completedRounds >= progress.requiredRounds;
-  let nextCommandData = withGunlineShotStatus(
-    commandData,
-    actualShotNumber,
-    'FIRED',
-    at,
-    { requiredRounds: 1, completedRounds: 1 },
-  );
-  const key = String(actualShotNumber);
-  nextCommandData.shotStatuses[key] = {
-    ...nextCommandData.shotStatuses[key],
-    groupStartShot: progress.groupStartShot,
-    groupEndShot: progress.groupEndShot,
-    groupShotCount: progress.groupShotCount,
-    lastFiredAt: at instanceof Date ? at.toISOString() : new Date(at).toISOString(),
-  };
-  if (!final) {
+  const requestedShotNumber = normalizeGunlineShotNumber(shotNumber);
+  const firedAt = at instanceof Date ? at.toISOString() : new Date(at).toISOString();
+  const firedShotNumbers = [];
+  let nextCommandData = commandData;
+
+  // One evidence row is one fire command. A grouped row such as "ยิงซ้ำ 2"
+  // therefore completes every physical shot in its shotSpan from a single
+  // READY/FIRE cycle. Keep an individual status for every shot so Observer,
+  // ammunition expenditure and audit consumers never collapse the group to
+  // only its final shot.
+  for (let actualShotNumber = progress.groupStartShot;
+    actualShotNumber <= progress.groupEndShot;
+    actualShotNumber += 1) {
+    const existingStatus = String(
+      nextCommandData?.shotStatuses?.[String(actualShotNumber)]?.status || '',
+    ).toUpperCase();
+    if (existingStatus === 'FIRED') continue;
     nextCommandData = withGunlineShotStatus(
       nextCommandData,
-      actualShotNumber + 1,
-      'NOT_READY',
+      actualShotNumber,
+      'FIRED',
       at,
-      { requiredRounds: 1, completedRounds: 0 },
+      { requiredRounds: 1, completedRounds: 1 },
     );
-    nextCommandData.shotStatuses[String(actualShotNumber + 1)] = {
-      ...nextCommandData.shotStatuses[String(actualShotNumber + 1)],
+    nextCommandData.shotStatuses[String(actualShotNumber)] = {
+      ...nextCommandData.shotStatuses[String(actualShotNumber)],
       groupStartShot: progress.groupStartShot,
       groupEndShot: progress.groupEndShot,
       groupShotCount: progress.groupShotCount,
+      lastFiredAt: firedAt,
     };
+    firedShotNumbers.push(actualShotNumber);
   }
+
+  const completedRounds = progress.requiredRounds;
   return {
     commandData: nextCommandData,
-    status: final ? 'FIRED' : 'NOT_READY',
+    status: 'FIRED',
     requiredRounds: progress.requiredRounds,
     completedRounds,
-    remainingRounds: Math.max(0, progress.requiredRounds - completedRounds),
-    final,
+    remainingRounds: 0,
+    final: true,
+    firedShotNumbers,
+    requestedShotNumber,
+    groupStartShot: progress.groupStartShot,
+    groupEndShot: progress.groupEndShot,
+    groupShotCount: progress.groupShotCount,
   };
 }
 

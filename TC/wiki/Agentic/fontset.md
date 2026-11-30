@@ -62,10 +62,13 @@ U.S. Army typography guidance is used as inspiration only. Official Army guidanc
 
 Minimum target: WCAG AA 4.5:1 for normal text, 3:1 for large text or non-critical chrome.
 
-## Global Neon Yellow Semantic
+## Global Yellow Family Semantic
 
-- เหลืองนีออนมาตรฐานของระบบใช้ `#FFD400` ผ่าน token เดียว `--fdc-neon-yellow`; foreground บนพื้นเหลืองนีออนใช้ `--fdc-on-neon-yellow` (`#020603`).
-- ใช้ค่าเดียวกันแบบ opaque ใน Day/Night และทุก surface ที่อ้างอิง semantic `neon-yellow`; ห้ามสร้าง alias, alpha variant หรือ theme override ของ family นี้.
+- ตระกูลสีเหลืองใช้ scale กลาง `50 #FFFBE6`, `100 #FFF3B0`, `200 #FFE56B`, `300 #FFDC33`, `400 #FFD400`, `500 #D9B400`, `600 #B08F00`, `700 #806800`, `800 #594800`, `900 #332900`, `950 #1F1900`; foreground บน accent ใช้ `#020603`.
+- ห้ามใช้ shade ดิบใน component ตามใจชอบ ให้ใช้ semantic `yellow-text`, `yellow-value`, `yellow-border`, `yellow-surface`, `yellow-surface-raised`, `yellow-focus`, `yellow-accent`, `yellow-accent-hover`, `yellow-accent-pressed` และ `on-yellow`.
+- Night ใช้ text/value ที่ shade `100/200` กับ border/surface `700/950`; Day ใช้ text/value `800/700` กับ border/surface `600/50`. Accent หลักคง `400` ทั้งสอง theme เพื่อรักษา identity.
+- Alpha อนุญาตเฉพาะ glow, grid, wash, overlay และ state layer: glow Night ไม่เกิน `0.28`, Day ไม่เกิน `0.18`; wash/grid ปกติ `0.06–0.12`; state layer ที่ไม่ critical ไม่เกิน `0.20`. Text, CTA และ critical border ต้อง opaque.
+- สีเขียวสำเร็จ เช่น `#ACF03E` ต้องคงเป็น semantic success/prominent green และห้ามแทนด้วยตระกูลเหลือง เพราะใช้คนละความหมายและต้องแยกกันทางสายตา.
 
 ## Prominent Block Semantic
 
@@ -74,6 +77,40 @@ Minimum target: WCAG AA 4.5:1 for normal text, 3:1 for large text or non-critica
 - กฎนี้ใช้เหมือนกันใน Day/Night และต้องคง Chakra Petch. สถานะเชิงความหมาย `danger`, `error`, `required`, `disabled` หรือ EOM ยังใช้สีสถานะของตน เว้นแต่ผู้ใช้สั่งเปลี่ยนสถานะนั้นโดยตรง.
 - Binary state `ตัวแก้พิเศษ` ใช้ prominent green surface + black foreground เมื่อ `ON` และ neon red surface + black foreground เมื่อ `OFF`; ต้องคงข้อความ `ON/OFF` และ `aria-pressed` เพื่อไม่สื่อสถานะด้วยสีเพียงอย่างเดียว. Disabled ลด opacity แต่ไม่เปลี่ยนสถานะที่แสดง.
 - Block `CHG` ที่มี canonical table/charge selection แล้วต้องใช้ class กลาง `.fdc-charge-selected`: พื้นเขียวนีออนและ foreground สีดำทั้ง block เสมอใน Classic/HUB/DUAL, Day/Night และ editable/locked/issued-read-only. Placeholder หรือ required state ที่ยังไม่มีค่าเลือกจริงคง semantic เดิม.
+- ปุ่มเลือกหน่วยยิงที่ใช้ร่วมกันใน HUB/DUAL แยก required state ชัดเจน: เมื่อยังไม่เลือกให้แสดง `เลือกหน่วยยิง` บนพื้นแดงนีออน/foreground สีดำ; เมื่อเลือกแล้วใช้พื้นเขียวนีออน/foreground สีดำและแสดงชื่อหน่วย. MIRROR read-only ต้องสะท้อนสีสถานะเดียวกันโดยไม่ทำให้ control ดูกดได้.
+
+## Navigation Selection Semantic
+
+- Navigation, tab, segmented control และ action ปกติที่กำลัง hover/selected/active ใช้ neon-green family แทน yellow family เพื่อแยก interaction state ออกจาก firing data, HOLD และ warning. Active ต้องคงข้อความ/ไอคอนหรือ `aria-pressed`/`aria-selected` ร่วมกับสี.
+- ใช้ token `--fdc-nav-active-bg`, `--fdc-nav-active-bg-strong`, `--fdc-nav-active-fg`, `--fdc-nav-active-border`, `--fdc-nav-active-glow`, `--fdc-nav-hover-bg` และ `--fdc-nav-hover-text`; active แบบเต็มพื้นใช้ foreground สีดำ ส่วน hover แบบ tint ใช้ข้อความเขียวสว่าง.
+- กฎนี้ครอบคลุม App Header ของ HUB/DUAL, Classic sidebar, display mode, Unit Detail tabs, CFF/TGT switch, HUB preview switch และ Admin status tabs ทั้ง Day/Night. `Hip Shoot` เป็น primary operational action ในกลุ่มนี้และใช้ full neon-green surface ทั้ง HUB/DUAL.
+- Record ที่เลือกใน CFF/TGT LIST ใช้ full neon-green surface + black foreground โดยไม่มี yellow glow; record ที่ยังไม่เลือกใช้ green tint เฉพาะ hover/focus และต้องคง `aria-current` เพื่อประกาศสถานะ.
+- Observer CFF drawer ใช้ selection semantic เดียวกัน: selected record เป็น neon-green/black, `FIRE ORDER ISSUED` เป็น green/black และ `EOM` เป็น neon-red/black. Modal `การปฏิบัติต่อไป` ใช้ข้อความสว่างบนตัวเลือกที่ยังไม่เลือก, green/black เมื่อเลือก action ปกติ และ red/black เมื่อเลือก `จบภารกิจ`.
+- Special Correction source ที่เลือก, `FIRE DATA` และ Apply-ready ใช้ full neon-green surface + black foreground; source ที่ applied แต่ไม่ได้เลือกใช้ green tint และประกาศ `APPLIED` ผ่าน accessible name. Yellow ใน panel นี้คงไว้เฉพาะ firing-data value/warning ที่ไม่ใช่ปุ่ม interaction.
+- ปุ่ม action ที่มี semantic ประจำอยู่แล้วต้อง hover ภายใน family เดิม: edit/information = blue, save/positive = green, destructive/cancel/Fire Order = red และ neutral = olive/neutral; ห้าม selector กลางทับทุกปุ่มเป็น yellow หรือ green. กฎเดียวกันต้องใช้ทั้ง HUB/DUAL, Day/Night และทุก responsive device.
+- Firing Point action ใช้คำไทยและ semantic คงที่: `แก้ไข` ใช้ blue family, `ใช้งาน` ใช้ green outline/tint และ `ใช้งานอยู่` ใช้ full neon-green surface + black foreground. Row hover ห้ามเปลี่ยน action เหล่านี้กลับเป็น yellow.
+- Danger/error/EOM คง red semantic; warning/HOLD และ firing-data yellow emphasis คง yellow semantic. ห้ามเปลี่ยนสีเหล่านี้เป็นเขียวเพียงเพื่อให้หน้าจอเหมือนกัน.
+
+## Primary Computation Thai Control Row
+
+- Control row บนสุดใช้คำไทย `หน่วยยิง`, `ส่วนบรรจุ`, `มุมยิง`, `ชนิดกระสุน`, `ชนวน`, `ตัวแก้พิเศษ`; ค่า charge ใช้รูปแบบไทย `บจ. N` และ binary value ใช้ `เปิด/ปิด`.
+- เมื่อ `หน่วยยิง` อยู่ภายนอก panel และ control ภายในถูกซ่อน ต้องกระจาย control ที่เหลือ 5 ช่องเต็มความกว้าง panel เท่ากัน ห้ามเหลือ grid track ว่างด้านขวา. ค่าในแต่ละ control จัดกึ่งกลางกล่อง และ HUB/DUAL, editable/read-only, Day/Night ต้องใช้ wording กับ state เดียวกัน.
+
+## Computation and Readiness Feedback
+
+- `PRIMARY COMPUTATION` ใช้ cyan `#67E8F9` เฉพาะ actual loading (`COMPUTING`), neon green เฉพาะ success/ready (`UPDATED`/`READY`) และ red สำหรับ EOM/error. Firing-data value ยังคงใช้ yellow semantic เพื่อแยกข้อมูลยิงออกจาก lifecycle.
+- State text ต้องเป็น Chakra Petch แบบคมและมี icon/label ร่วมกับสี; ห้ามใส่ text-shadow. Animation อยู่ที่ border/surface glow เท่านั้นและต้องปิดภายใต้ `prefers-reduced-motion`.
+- Gunline `READY` ใช้ neon-green border + green text ไม่มี text glow. CFF list ค่า warning order/location method เช่น `FFE` และ `GRD` ใช้ green text ไม่มี text glow; selected record ยังคง black foreground บน green fill.
+- Day theme ใช้ green/cyan tone ที่เข้มพอให้ผ่าน contrast แทนการบังคับ neon light tone บนพื้นสว่าง แต่ semantic และข้อความสถานะต้องเหมือน Night.
+
+## Waiting, Hierarchy, and Divider Semantics
+
+- Empty/waiting state ภายใน panel เช่น `SELECT FIRING POINT`, Safety-T wait และ Fire Mission Processing wait ไม่ใช่ warning/firing data: ห้ามใช้ yellow surface. ใช้ shared `--fdc-waiting-*` tactical-green surface, green border, green title และ muted-green description; Day ใช้ tonal green ที่อ่านได้. ปุ่ม required `เลือกหน่วยยิง` ใช้ red semantic ตามกฎ Prominent Block ด้านบน ไม่ใช่ waiting surface.
+- Empty-state block ต้อง stretch เต็ม body ของ panel ทั้ง HUB/DUAL และข้อความภายในใช้พื้นที่เต็มแผงโดยไม่ถูกบีบเป็น card แคบ. ขนาดหน้าจอเปลี่ยนได้เฉพาะการ wrap/padding ไม่เปลี่ยน semantic สี.
+- FDC hierarchy station node ใช้ dark/tonal green surface แยกระดับด้วย green accent edge; hover/focus/selected เพิ่ม green tint + border โดยไม่เติมเหลืองทึบ. Title, Unit และ Owner ต้องคง contrast และสถานะ selected ใช้ `aria-pressed` ร่วมกับสี.
+- Selected navigation card บน neon-green surface เช่น UNIT DETAIL ต้องใช้ black foreground กับ label/title/description/count/icon ทุกชั้น; ห้ามให้ descendant olive/white override จน contrast ไม่สม่ำเสมอ.
+- Hover/focus ของ select และ dropdown ปกติใช้ green tint ใน family เดิม ไม่ใช้ yellow fill. Yellow hover สงวนเฉพาะ control ที่มี warning/HOLD/firing-data semantic จริง.
+- เส้นแบ่ง cell ใน CFF/Target summary ใช้ border เหลืองนีออน opaque `1px` เพียงเส้นเดียว; ห้ามวาง glyph `|`, pseudo-element หรือ border ซ้อนทับเส้นเดิม. เมื่อ responsive stack ให้เปลี่ยนเป็นเส้นแนวนอน `1px` เดียว.
 
 ## Implementation Tokens
 
@@ -84,6 +121,7 @@ Use semantic classes/tokens:
 - `font-ui`, `font-th`, `font-en`, `font-condensed`, and `font-numeric` all map to the Chakra Petch stack.
 - `font-numeric` additionally enables tabular figures.
 - `text-display`, `text-h1`, `text-h2`, `text-h3`, `text-panel-title`, `text-label`, `text-value`, `text-body`, `text-detail`, `text-input`, `text-button`, `text-micro`.
+- Yellow family ใช้ CSS variables `--fdc-yellow-*`, Tailwind aliases `fdc-yellow-*`, และ canvas resolver ใน `frontend/src/styles/yellowPalette.js`; navigation selection ใช้ `--fdc-nav-*` ซึ่ง alias ไปยัง prominent neon-green family. ห้ามคืน token monolithic เดิมหรือเพิ่ม auto-fix ที่เดาบทบาทสีจาก hue เพียงอย่างเดียว.
 - Do not use custom typography utilities inside `@apply`; define CSS variables or explicit utility classes in `@layer utilities`.
 
 ## Migration Checklist

@@ -13,8 +13,8 @@ export default function FiringTableSidebar({ charges, selectedKey, onSelect }) {
           onClick={() => onSelect(item)}
           className={`w-full rounded-sm border px-2 py-2 text-left text-xs transition-colors ${
             selectedKey === item.key
-              ? 'border-fdc-neon-yellow bg-fdc-olive/15 text-fdc-neon-yellow border-l-2 border-l-fdc-neon-yellow'
-              : 'border-fdc-border bg-fdc-panel text-fdc-muted hover:border-fdc-olive/50 hover:bg-fdc-dark hover:text-fdc-neon-yellow'
+              ? 'border-fdc-yellow-border bg-fdc-olive/15 text-fdc-yellow-text border-l-2 border-l-fdc-yellow-border'
+              : 'border-fdc-border bg-fdc-panel text-fdc-muted hover:border-fdc-olive/50 hover:bg-fdc-dark hover:text-fdc-yellow-text'
           }`}
         >
           <div className="font-bold" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-body)' }}>{item.charge}</div>

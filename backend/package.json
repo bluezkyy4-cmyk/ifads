@@ -19,6 +19,7 @@
     "db:backfill-mass-fire-eom": "node scripts/backfill-mass-fire-eom.js",
     "db:backfill-mass-fire-repeat-pairs": "node scripts/backfill-mass-fire-repeat-pairs.js",
     "db:backfill-gunline-initial-evidence": "node scripts/backfill-gunline-initial-evidence.js",
+    "db:backfill-platoon-fdcs": "node scripts/backfill-platoon-fdcs.js",
     "db:regroup-multi-shot-rounds": "node scripts/regroup-multi-shot-rounds.js"
   },
   "dependencies": {

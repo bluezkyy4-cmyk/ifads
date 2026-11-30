@@ -5,6 +5,7 @@ import {
   buildObserverFiredShotEntries,
   buildObserverRecordProjection,
   canCreateObserverCorrectionForShot,
+  findLatestObserverObservationBeforeShot,
   findObserverObservationForCorrectionShot,
   findObserverObservationRound,
   buildSequentialRecordRoundEntries,
@@ -152,6 +153,41 @@ test('prefers a standalone preceding-shot observation over combined fallback', (
   ];
 
   assert.equal(findObserverObservationForCorrectionShot(rounds, 2)?.id, 'observation-1');
+});
+
+test('finds only the latest saved observation before the current shot', () => {
+  const rounds = [
+    {
+      id: 'observation-5',
+      corrections: { recordKind: 'observation', observedShotNumber: 5, observedRange: 50 },
+      ammo: { roundLabel: '5', count: 0 },
+    },
+    {
+      id: 'legacy-combined-4',
+      corrections: { recordKind: 'combined', observedDeflection: 4 },
+      ammo: { roundLabel: '4', count: 1 },
+    },
+    {
+      id: 'observation-2',
+      corrections: { recordKind: 'observation', observedShotNumber: 2, observedRange: 20 },
+      ammo: { roundLabel: '2', count: 0 },
+    },
+    {
+      id: 'observation-7',
+      corrections: { recordKind: 'observation', observedShotNumber: 7, observedRange: 70 },
+      ammo: { roundLabel: '7', count: 0 },
+    },
+  ];
+
+  assert.deepEqual(findLatestObserverObservationBeforeShot(rounds, 6), {
+    round: rounds[0],
+    shotNumber: 5,
+  });
+  assert.deepEqual(findLatestObserverObservationBeforeShot(rounds, 4), {
+    round: rounds[1],
+    shotNumber: 3,
+  });
+  assert.equal(findLatestObserverObservationBeforeShot(rounds, 1), null);
 });
 
 test('splits a grouped Observer command into one display row per actual shot', () => {

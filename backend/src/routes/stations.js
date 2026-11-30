@@ -45,8 +45,11 @@ const {
 const {
   FIRST_GUN_PLATOON,
   SECOND_GUN_PLATOON,
-  validatePlatoonSplit,
 } = require('../services/firingUnitPlatoons');
+const {
+  assertPlatoonStationMayDelete,
+  reconcilePlatoonFdc,
+} = require('../services/firingUnitPlatoonFdc');
 
 const router = express.Router();
 
@@ -458,18 +461,11 @@ router.put('/stations/:id/owners', requireRole('ADMIN', 'FDO'), async (req, res)
   if (!previous) return res.status(404).json({ error: 'ไม่พบสถานี FDC' });
   if (!await ensureRecordScenarioAccess(req, res, previous.scenarioId)) return;
   if (!await ensureStationMutationAuthority(req, res, previous)) return;
-  if (req.user?.role !== 'ADMIN' && !stationOwnerUserIds(previous).includes(String(req.user?.id || ''))) {
-    return res.status(403).json({
-      error: 'แก้ Owner ได้เฉพาะ FDC ที่ตนเป็น Owner โดยตรง',
-      code: 'FDC_OWNER_MUTATION_FORBIDDEN',
-    });
-  }
   try {
     const station = await replaceFireStationOwners(prisma, {
       stationId: req.params.id,
       userIds: req.body?.userIds,
       expectedUserIds: req.body?.expectedUserIds,
-      actor: req.user,
     });
     const previousOwnerIds = stationOwnerUserIds(previous);
     res.locals.entityChange = {
@@ -504,12 +500,6 @@ router.patch('/stations/:id/match-user', requireRole('ADMIN', 'FDO'), async (req
   if (!existing) return res.status(404).json({ error: 'ไม่พบสถานี FDC' });
   if (!await ensureRecordScenarioAccess(req, res, existing.scenarioId)) return;
   if (!await ensureStationMutationAuthority(req, res, existing)) return;
-  if (req.user?.role !== 'ADMIN' && !stationOwnerUserIds(existing).includes(String(req.user?.id || ''))) {
-    return res.status(403).json({
-      error: 'แก้ Match to User ได้เฉพาะ FDC ที่ตนเป็น Owner โดยตรง',
-      code: 'FDC_OWNER_MUTATION_FORBIDDEN',
-    });
-  }
   const expected = req.body?.expectedMatchedUserId == null || String(req.body.expectedMatchedUserId).trim() === ''
     ? null
     : String(req.body.expectedMatchedUserId).trim();
@@ -533,7 +523,6 @@ router.patch('/stations/:id/match-user', requireRole('ADMIN', 'FDO'), async (req
       stationId: existing.id,
       userIds: [matched.id],
       expectedUserIds: currentOwnerIds,
-      actor: req.user,
     });
   } catch (error) {
     return res.status(error.status || 400).json({ error: error.message, code: error.code });
@@ -566,6 +555,11 @@ router.delete('/stations/:id', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (r
   if (!existing) return res.status(404).json({ error: 'ไม่พบสถานี FDC' });
   if (!await ensureRecordScenarioAccess(req, res, existing.scenarioId)) return;
   if (!await ensureStationMutationAuthority(req, res, existing)) return;
+  try {
+    await assertPlatoonStationMayDelete(prisma, existing.id);
+  } catch (error) {
+    return res.status(error.status || 409).json({ error: error.message, code: error.code });
+  }
   await prisma.fireStation.delete({ where: { id: req.params.id } });
   if (existing?.scenarioId) {
     req.io.to(existing.scenarioId).emit('chart:update', { action: 'station_deleted', stationId: req.params.id });
@@ -861,70 +855,75 @@ router.put('/firing-units/:id', requireRole('ADMIN', 'FDO', 'COMMANDER', 'COMPUT
   res.json(unit);
 });
 
-router.post('/firing-units/:id/split-platoons', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
+router.post('/firing-units/:id/split-platoons', requireRole('ADMIN', 'FDO'), async (req, res) => {
   const source = await prisma.firingUnit.findUnique({
     where: { id: req.params.id },
-    include: { platoonUnits: { orderBy: { platoonKey: 'asc' } } },
+    select: {
+      id: true,
+      scenarioId: true,
+      fireStationId: true,
+      parentFiringUnitId: true,
+    },
   });
   if (!source) return res.status(404).json({ error: 'ไม่พบหน่วยยิง', code: 'FIRING_UNIT_NOT_FOUND' });
   if (!await ensureRecordScenarioAccess(req, res, source.scenarioId)) return;
   if (source.parentFiringUnitId) {
     return res.status(409).json({ error: 'หน่วยหมวดย่อยไม่สามารถแยกซ้ำได้', code: 'FIRING_UNIT_ALREADY_PLATOON' });
   }
-
-  const existingByKey = new Map((source.platoonUnits || []).map((unit) => [unit.platoonKey, unit]));
-  if (existingByKey.has(FIRST_GUN_PLATOON) && existingByKey.has(SECOND_GUN_PLATOON)) {
-    return res.json({ source, units: [existingByKey.get(FIRST_GUN_PLATOON), existingByKey.get(SECOND_GUN_PLATOON)], alreadySplit: true });
+  if (!source.fireStationId) {
+    return res.status(409).json({
+      error: 'ต้องผูกหน่วยยิงเดิมกับ FDC ก่อนแยกหมวด',
+      code: 'PLATOON_SOURCE_FDC_REQUIRED',
+    });
   }
-  if (source.platoonUnits?.length) {
-    return res.status(409).json({ error: 'ข้อมูลการแยกหมวดไม่ครบ กรุณาตรวจสอบข้อมูลก่อนลองใหม่', code: 'FIRING_UNIT_PARTIAL_SPLIT' });
-  }
-
-  const validation = validatePlatoonSplit(source);
-  if (!validation.valid) {
-    return res.status(409).json({ error: validation.error, code: validation.code });
-  }
-
-  let created;
   try {
-    created = await prisma.$transaction(async (tx) => {
-      const fresh = await tx.firingUnit.findUnique({
-        where: { id: source.id },
-        include: { platoonUnits: true },
-      });
-      if (!fresh) throw Object.assign(new Error('ไม่พบหน่วยยิง'), { status: 404, code: 'FIRING_UNIT_NOT_FOUND' });
-      if (fresh.platoonUnits.length) {
-        const byKey = new Map(fresh.platoonUnits.map((unit) => [unit.platoonKey, unit]));
-        if (byKey.has(FIRST_GUN_PLATOON) && byKey.has(SECOND_GUN_PLATOON)) {
-          return { source: fresh, units: [byKey.get(FIRST_GUN_PLATOON), byKey.get(SECOND_GUN_PLATOON)], alreadySplit: true };
-        }
-        throw Object.assign(new Error('ข้อมูลการแยกหมวดไม่ครบ กรุณาตรวจสอบข้อมูลก่อนลองใหม่'), { status: 409, code: 'FIRING_UNIT_PARTIAL_SPLIT' });
-      }
-      const next = validatePlatoonSplit(fresh);
-      if (!next.valid) throw Object.assign(new Error(next.error), { status: 409, code: next.code });
-      const units = [];
-      for (const data of next.units) {
-        units.push(await tx.firingUnit.create({ data }));
-      }
-      return { source: fresh, units, alreadySplit: false };
-    }, { isolationLevel: 'Serializable' });
+    await assertFireStationOperationalAuthority(prisma, {
+      scenarioId: source.scenarioId,
+      fireStationId: source.fireStationId,
+      actor: req.user,
+    });
+  } catch (error) {
+    return res.status(error.status || 403).json({ error: error.message, code: error.code });
+  }
+
+  const stationRows = Array.isArray(req.body?.stations) ? req.body.stations : [];
+  const ownerUserIdsByPlatoon = Object.fromEntries(stationRows.map((row) => [
+    String(row?.platoonKey || '').trim(),
+    row?.ownerUserIds,
+  ]));
+
+  let result;
+  try {
+    result = await prisma.$transaction(
+      (tx) => reconcilePlatoonFdc(tx, {
+        sourceFiringUnitId: source.id,
+        ownerUserIdsByPlatoon: {
+          [FIRST_GUN_PLATOON]: ownerUserIdsByPlatoon[FIRST_GUN_PLATOON],
+          [SECOND_GUN_PLATOON]: ownerUserIdsByPlatoon[SECOND_GUN_PLATOON],
+        },
+      }),
+      { isolationLevel: 'Serializable', timeout: 30000 }
+    );
   } catch (error) {
     if (error.code === 'P2002' || error.code === 'P2034') {
-      const units = await prisma.firingUnit.findMany({
-        where: { parentFiringUnitId: source.id },
-        orderBy: { platoonKey: 'asc' },
+      return res.status(409).json({
+        error: 'ข้อมูลชุดแยกหมวดถูกเปลี่ยนจากหน้าจออื่น กรุณาโหลดใหม่',
+        code: 'FIRING_UNIT_SPLIT_CONFLICT',
       });
-      if (units.length === 2) created = { source, units, alreadySplit: true };
-      else return res.status(409).json({ error: 'หน่วยยิงถูกแยกจากหน้าจออื่น กรุณาโหลดใหม่', code: 'FIRING_UNIT_SPLIT_CONFLICT' });
-    } else {
-      return res.status(error.status || 400).json({ error: error.message || 'แยกหมวดปืนไม่ได้', code: error.code });
     }
+    return res.status(error.status || 400).json({ error: error.message || 'แยกหมวดปืนไม่ได้', code: error.code });
   }
 
+  const stations = result.stations.map(serializeFireStation);
   req.io.to(source.scenarioId).emit('chart:update', {
     action: 'firing_unit_platoons_split',
     sourceUnitId: source.id,
-    units: created.units,
+    units: result.units,
+    stations,
+  });
+  req.io.to(source.scenarioId).emit('fdc-hierarchy:updated', {
+    scenarioId: source.scenarioId,
+    stationId: source.fireStationId,
   });
   req.io.to(source.scenarioId).emit('entity:changed', {
     eventId: randomUUID(),
@@ -933,7 +932,20 @@ router.post('/firing-units/:id/split-platoons', requireRole('ADMIN', 'FDO', 'COM
     entityId: source.id,
     action: 'split-platoons',
   });
-  res.status(created.alreadySplit ? 200 : 201).json(created);
+  await emitStationRecipientRefresh(
+    req,
+    source.scenarioId,
+    source.fireStationId,
+    stations.flatMap((station) => station.ownerUserIds || []),
+    'platoon-fdc-split'
+  );
+  res.locals.entityChange = {
+    scenarioId: source.scenarioId,
+    entityType: 'fdc-hierarchy',
+    entityId: source.id,
+    action: result.repaired ? 'platoon-fdc-reconciled' : 'platoon-fdc-confirmed',
+  };
+  res.status(result.created ? 201 : 200).json({ ...result, stations });
 });
 
 router.put('/firing-units/:id/active-firing-point', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO', 'XO'), async (req, res) => {

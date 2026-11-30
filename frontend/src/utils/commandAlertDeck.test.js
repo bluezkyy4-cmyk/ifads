@@ -34,6 +34,7 @@ test('command deck maps operational event types to distinct tones', () => {
   assert.equal(commandAlertTone({ eventType: 'GUN_GROUP_STATE', state: 'HOLD' }), 'hold');
   assert.equal(commandAlertTone({ eventType: 'FIRE_ORDER_ISSUED' }), 'dispatch');
   assert.equal(commandAlertTone({ eventType: 'END_OF_MISSION_RECEIVED' }), 'fire');
+  assert.equal(commandAlertTone({ eventType: 'END_OF_MISSION' }), 'fire');
   assert.equal(commandAlertTone({ eventType: 'END_OF_MISSION_CANCELLED' }), 'dispatch');
   assert.equal(commandAlertTone({ eventType: 'ACTIVE_FIRING_POINT_CHANGED' }), 'dispatch');
   assert.equal(commandAlertTone({ source: 'CFF' }), 'incoming');
@@ -44,6 +45,7 @@ test('command deck uses Gun-specific kickers instead of generic fire status copy
     eventType: 'END_OF_MISSION_RECEIVED',
     kicker: 'FIRE CONFIRMED',
   }), 'END OF MISSION');
+  assert.equal(commandAlertKicker({ eventType: 'END_OF_MISSION' }), 'END OF MISSION');
   assert.equal(commandAlertKicker({ eventType: 'END_OF_MISSION_CANCELLED' }), 'END OF MISSION CANCELLED');
   assert.equal(commandAlertKicker({ eventType: 'ACTIVE_FIRING_POINT_CHANGED' }), 'FIRING POINT UPDATE');
   assert.equal(commandAlertKicker({ eventType: 'FIRE_ORDER_RECEIVED' }), 'FIRE COMMAND');

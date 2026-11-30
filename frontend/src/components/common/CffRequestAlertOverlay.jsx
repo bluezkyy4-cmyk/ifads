@@ -25,6 +25,7 @@ import { useModalSurface } from './Modal';
 import CommandAlertDeck from './CommandAlertDeck';
 import { useCffAlertSurface } from '../../context/CffAlertSurfaceContext';
 import {
+  filterPreferredDualCffAlertDeliveries,
   resolveDualAlertSides,
   shouldGloballyBlockDualOwnerAction,
 } from '../../utils/dualAlertRouting';
@@ -35,6 +36,7 @@ import {
 } from '../../utils/commandAlertDeck';
 import { alertRecipientText, alertSenderText } from '../../utils/alertSender';
 import { alertDisplayTitle } from '../../utils/alertPresentation';
+import { playAlertSoundOnce } from '../../utils/alertSound';
 
 const CFF_ALERT_ROLES = new Set(['ADMIN', 'FDO', 'COMMANDER', 'COMPUTER']);
 const DUAL_OPERATIONAL_ROLES = new Set(['ADMIN', 'FDO', 'COMMANDER', 'COMPUTER', 'HCO']);
@@ -61,6 +63,10 @@ export default function CffRequestAlertOverlay() {
   const requestGenerationRef = useRef(0);
   const operationalGenerationRef = useRef(0);
   const { hubSurface, dualSurface } = useCffAlertSurface();
+  const hubRouteDataRef = useRef(hubSurface?.routeData || null);
+  const dualRouteDataRef = useRef(dualSurface?.routeData || null);
+  hubRouteDataRef.current = hubSurface?.routeData || null;
+  dualRouteDataRef.current = dualSurface?.routeData || null;
   const isDual = Boolean(dualSurface?.routeData?.scenarioId);
   const isHub = !isDual && Boolean(hubSurface?.routeData?.scenarioId);
   const scenarioId = String(dualSurface?.routeData?.scenarioId || hubSurface?.routeData?.scenarioId || '');
@@ -202,24 +208,25 @@ export default function CffRequestAlertOverlay() {
         maps[bucket].set(key, alert);
       }
     };
-    alerts.forEach((alert) => {
+    filterPreferredDualCffAlertDeliveries(alerts, dualSurface.routeData).forEach((alert) => {
       if (String(alert?.scenarioId || '') !== scenarioId) return;
       const key = `cff:${cffSourceAlertId(alert) || cffAlertIdentity(alert)}`;
       const sides = resolveDualAlertSides(alert, dualSurface.routeData);
-      const bucket = shouldGloballyBlockDualOwnerAction(alert, dualSurface.routeData)
-        ? 'center'
-        : sides[0];
-      if (!bucket) return;
-      push(bucket, alert, key);
+      if (shouldGloballyBlockDualOwnerAction(alert, dualSurface.routeData)) {
+        push('center', alert, key);
+        return;
+      }
+      sides.forEach((side) => push(side, alert, key));
     });
     operationalAlerts.forEach((alert) => {
       if (String(alert?.scenarioId || '') !== scenarioId) return;
       const sides = resolveDualOperationalAlertSides(alert, dualSurface.routeData);
-      const bucket = sides[0] || (
-        shouldCenterDualOperationalAlert(alert, dualSurface.routeData) ? 'center' : ''
-      );
-      if (!bucket) return;
-      push(bucket, alert, `operational:${operationalAlertBaseId(alert) || operationalAlertIdentity(alert)}`);
+      const key = `operational:${operationalAlertBaseId(alert) || operationalAlertIdentity(alert)}`;
+      if (shouldCenterDualOperationalAlert(alert, dualSurface.routeData)) {
+        push('center', alert, key);
+        return;
+      }
+      sides.forEach((side) => push(side, alert, key));
     });
     maps.center.forEach((_, key) => {
       maps.left.delete(key);
@@ -266,7 +273,22 @@ export default function CffRequestAlertOverlay() {
 
   useEffect(() => {
     if (!socket || !enabled) return undefined;
-    const handleNewAlert = (payload) => setAlerts((current) => mergeCffAlerts(current, payload));
+    const handleNewAlert = (payload) => {
+      setAlerts((current) => mergeCffAlerts(current, payload));
+      const dualRouteData = dualRouteDataRef.current;
+      const hubRouteData = hubRouteDataRef.current;
+      const visibleOnSurface = isDual
+        ? String(payload?.scenarioId || '') === scenarioId
+          && filterPreferredDualCffAlertDeliveries([payload], dualRouteData).length > 0
+          && (
+            shouldGloballyBlockDualOwnerAction(payload, dualRouteData)
+            || resolveDualAlertSides(payload, dualRouteData).length > 0
+          )
+        : isHub
+          ? matchesHubObserverAlert(payload, hubRouteData)
+          : cffEnabled;
+      if (visibleOnSurface) void playAlertSoundOnce(payload);
+    };
     const handleRefresh = () => refreshAlerts();
     const handleAcknowledged = () => refreshAlerts();
     const handleOperational = (payload) => {
@@ -274,6 +296,13 @@ export default function CffRequestAlertOverlay() {
       setOperationalAlerts((current) => payload?.active === false
         ? current.filter((item) => operationalAlertBaseId(item) !== operationalAlertBaseId(payload))
         : mergeOperationalAlerts(current, payload));
+      const dualRouteData = dualRouteDataRef.current;
+      const hubRouteData = hubRouteDataRef.current;
+      const visibleOnSurface = payload?.active !== false && (isDual
+        ? shouldCenterDualOperationalAlert(payload, dualRouteData)
+          || resolveDualOperationalAlertSides(payload, dualRouteData).length > 0
+        : matchesHubOperationalAlert(payload, hubRouteData));
+      if (visibleOnSurface) void playAlertSoundOnce(payload);
     };
     const handleOperationalAcknowledged = (payload) => {
       if (payload?.alertId) refreshOperationalAlerts();
@@ -313,7 +342,7 @@ export default function CffRequestAlertOverlay() {
       socket.off('fdc-alerts:refresh', handleFdcRefresh);
       socket.off('connect', handleConnect);
     };
-  }, [enabled, isDual, isHub, refreshAlerts, refreshOperationalAlerts, scenarioId, socket]);
+  }, [cffEnabled, enabled, isDual, isHub, refreshAlerts, refreshOperationalAlerts, scenarioId, socket]);
 
   useEffect(() => {
     if (!enabled) return undefined;

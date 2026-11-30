@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   availableLowerLevelStations,
   canManageHierarchyParent,
+  hierarchyAncestorIds,
   hierarchyDescendantIds,
   hierarchyRootStations,
 } from './fdcHierarchy.js';
@@ -20,6 +21,19 @@ const edges = [
 
 test('collects a live station subtree across every lower level', () => {
   assert.deepEqual(hierarchyDescendantIds('fdc-a', edges), ['fdc-a', 'fdc-b', 'fdc-c']);
+});
+
+test('collects the destination and Higher chain without entering descendants', () => {
+  assert.deepEqual(hierarchyAncestorIds('fdc-c', edges), ['fdc-c', 'fdc-b', 'fdc-a']);
+  assert.deepEqual(hierarchyAncestorIds('fdc-b', edges, false), ['fdc-a']);
+  assert.deepEqual(hierarchyAncestorIds('fdc-a', edges), ['fdc-a']);
+});
+
+test('ancestor traversal fails closed when malformed edges contain a cycle', () => {
+  assert.deepEqual(hierarchyAncestorIds('fdc-a', [
+    ...edges,
+    { parentFireStationId: 'fdc-c', childFireStationId: 'fdc-a' },
+  ]), ['fdc-a', 'fdc-c', 'fdc-b']);
 });
 
 test('allows an FDO to manage only stations inside their owned authority subtree', () => {

@@ -15,9 +15,10 @@ source: session
 
 - Surface อยู่ center column ของ DUAL แทน Firing Chart เมื่อ shared toggle เปิด: M17 ใช้พื้นที่หลักทั้งหมดระหว่าง fixed input strip กับ footer `Compute All Guns` เพียงปุ่มเดียว; Unit/frame controls เป็น overlay ภายในการ์ด M17 และ `Apply Both Units` อยู่ใน result modal หลัง compute สำเร็จ.
 - Paired source/result panels ของสอง Unit ซ่อนไว้ใน full-board phase นี้เพื่อลดพื้นที่ซ้ำ; hidden per-Unit compute workflows ยังเป็นเจ้าของ calculation state เดิม. ต่ำกว่า `1440px` center surface เป็น internal vertical scroll ownerและห้ามสร้าง page-level horizontal overflow.
+- CFF LIST ของ LEFT/RIGHT ใช้ selected row ปกติเท่านั้น; ห้ามแสดงป้าย overlay หรือกรอบเตือน `SELECT LEFT/RIGHT CFF` และ `MATCH LEFT/RIGHT CFF`. การตรวจ CFF เดียวกันยังคงอยู่ใน shared-mode readiness โดยไม่เพิ่มพื้นที่หรือข้อความในแถวรายการ.
 - Mode, Unit visibility, ปุ่ม `ภย./ปม.`, Compute/Apply และ action หลักต้องมี touch target อย่างน้อย `44px`; active state ใช้ทั้งข้อความและสี. ข้อยกเว้นตาม display lock ที่ผู้ใช้กำหนดคือ input ของ Linear Target/Special Sheaf บน desktop สูง `22px` เพื่อคืนพื้นที่ plot และต้องกลับเป็น `44px` ที่ mobile. DUAL M17 ไม่แสดงปุ่มหรือหัวข้อ `PLOT LEFT / PLOT RIGHT`; `ภย.` อยู่ล่างซ้ายและ `ปม.` อยู่ล่างขวาของการ์ด ขณะที่การเลือก Unit rail ทำจากก้านใน M17 โดยตรง. M17 SVG ต้องใช้ความกว้างและความสูงที่เหลือทั้งหมดของ bounded center board ห้ามดัน LEFT/RIGHT workspace ออกจาก grid.
 - Header เหนือ board ต้องจองความสูงเท่ากันใน Converged/Linear Target/Special Sheaf เพื่อให้ M17 มี geometry เท่ากันทุก mode. Wheel zoom ใช้ center-based scale ช่วง `0.6–3.0`, คงค่าขณะสลับ mode และ reset เมื่อ Unit/FP/CFF context เปลี่ยน. การซ่อน Unit เป็น display-only และต้องเหลืออย่างน้อยหนึ่ง Unit ที่มองเห็น.
-- Unit controls สองบรรทัดอยู่มุมบนซ้าย/ขวาภายในการ์ดโดยต้องเว้นช่องกลางสำหรับค่ามุม active rail 4 หลักเหนือวง M17. แสดงเลขมุมเฉพาะ rail ที่เลือก; rail อื่นคงเป็น reference โดยไม่มี label. `1 Square = 5M` ใช้ขนาด label และวางกึ่งกลางล่างภายในการ์ดโดยไม่จอง footer row แยก.
+- Unit visibility ใช้ปุ่มเดียวต่อฝั่งในรูป `ชื่อหน่วย · ซ่อน/แสดง` อยู่มุมบนซ้าย/ขวาภายในการ์ดและจัดข้อความกึ่งกลาง โดยต้องเว้นช่องกลางสำหรับค่ามุม active rail 4 หลักเหนือวง M17. สถานะแสดงใช้พื้นสี Unit เต็มกับตัวอักษรดำ; สถานะซ่อนใช้พื้นดำกับกรอบ/ข้อความสี Unit และต้องเหลืออย่างน้อยหนึ่ง Unit ที่มองเห็น. แสดงเลขมุมเฉพาะ rail ที่เลือก; rail อื่นคงเป็น reference โดยไม่มี label. `1 Square = 5M` ใช้ขนาด label และวางกึ่งกลางล่างภายในการ์ดโดยไม่จอง footer row แยก.
 - Linear Target/Special Sheaf ใน AOL (`ภย.`) ไม่แสดง Target Attitude line; line นี้แสดงเมื่อเลือก GTL (`ปม.`) เท่านั้น. Gun number ใช้วงกลมสี Unit แต่ burst/aimpoint คง `L1/R1`; หากวงกลมชนกันให้ fan เฉพาะ label พร้อม leader lineโดยไม่เปลี่ยนพิกัด gun.
 - เมื่อ label ของ point ชนกัน ให้คงพิกัด point จริงและย้ายเฉพาะ label พร้อม leader line. Hover คู่ปืน/burst/aimpoint ใดให้คู่เดียวเต็ม opacity และ fade คู่ที่เหลือ โดย grid/background/rail ไม่ fade; ห้ามพึ่ง hover เป็นทางเดียวในการอ่านค่าหรือสั่งงานบน mobile.
 - Result modal ใช้ two-unit summary บน desktop, stack หนึ่งคอลัมน์บน mobile, body เป็น internal scroll owner และ sticky footer respect safe-area. Modal ต้องแสดง firing-data evidence ของปืนที่เลือกและคงเปิดหลัง atomic Apply พร้อมสถานะ `APPLIED`.
@@ -56,6 +57,13 @@ Surface-specific notes เช่น `responsive/obs.md` เป็นรายล
 ถ้าข้อมูลขาดและมีผลต่อ layout, interaction, desktop/mobile split, หรือสิ่งที่ user เห็น ให้ถามก่อนวาง implementation plan หรือแก้จริง
 
 Backend-only หรือ doctrine-only task ที่ไม่เปลี่ยนสิ่งที่ user เห็น ไม่ต้องถาม Display Surface Lock
+
+## Design Change Parity — Standing Rule
+
+- ทุกงานปรับ design, color, typography หรือ interaction state ต้องตรวจผลกับ HUB, DUAL และทุก consumer ของ component/semantic class เดียวกัน รวม Desktop, Tablet, Mobile, portrait/landscape ที่เกี่ยวข้อง และ Day/Night; ภาพตัวอย่างเป็นจุดเริ่มตรวจ ไม่ใช่ขอบเขตโดยอัตโนมัติ.
+- ใช้ shared token/class ให้ surface และ breakpoint รับ behavior เดียวกันก่อน แล้วเพิ่ม override เฉพาะจุดเมื่อ layout, touch target หรือ contrast ต้องต่าง. ห้าม duplicate สี/hover เป็นราย viewport โดยไม่มีเหตุผล.
+- Fine pointer ต้องมี hover/focus-visible ที่คง semantic ของปุ่มเดิม; touch device ต้องมี pressed/selected feedback ที่ไม่พึ่ง hover. Disabled state ต้องไม่รับ hover และต้องสื่อด้วย attribute/opacity/cursor ร่วมกัน.
+- การตรวจรับอย่างน้อยต้องครอบคลุม HUB + DUAL, Night + Day และ responsive breakpoint ที่ component เปลี่ยน geometry. ถ้ามี surface/device ที่ตรวจไม่ได้ ต้องบันทึกข้อจำกัดไว้ใน log แทนการอนุมานว่าเหมือนกัน.
 
 ## Baseline Definitions
 
@@ -103,6 +111,20 @@ Backend-only หรือ doctrine-only task ที่ไม่เปลี่�
 
 - HUB/DUAL วาง `ยกเลิก EOM` ใน trailing header group ก่อน Expand; ต่ำกว่า desktop baseline ให้ header wrap โดยข้อความและไอคอนไม่ชนกัน และที่ touch breakpoints ปุ่มสูงอย่างน้อย `44px`. Expand ยังคงเป็น action สุดท้ายและเป็นสี่เหลี่ยมจัตุรัส.
 
+## Primary Computation State Feedback
+
+- HUB/DUAL ใช้ shared feedback เดียวกันทุก Desktop/Tablet/Mobile และ Day/Night: actual Firing Table load แสดง `COMPUTING` + cyan pulse, synchronous success แสดง `UPDATED` + green flash ประมาณ 1 วินาที, issued-ready แสดง `READY` green แบบคงที่ และ EOM แสดงแดง.
+- Status badge ต้องอยู่ใน header trailing group, มี icon + text, wrap ได้โดยไม่ดัน Expand/Cancel EOM ออกจาก panel. Touch breakpoint ใช้ความสูงอย่างน้อย `44px`; reduced motion หยุด animation แต่คง cue แบบ static.
+- DUAL CONTROL แสดง transient state ของ computation ที่ตนเป็นเจ้าของ; MIRROR แสดงเฉพาะ issued lifecycle เพื่อไม่รายงานการคำนวณที่ไม่ได้เกิดในฝั่งนั้น. ห้ามเปลี่ยน payload, snapshot หรือ computation timing เพื่อสร้าง animation.
+- `GUNLINE STATUS` สถานะ READY ใช้ green border/text แบบไม่มี text glow. CFF list ค่า `FFE/GRD` ใช้ green text แบบคมทั้ง HUB/DUAL; selected row ใช้ black foreground บน green fill ตาม selection semantic เดิม.
+- Shared firing-unit trigger ของ HUB/DUAL ใช้ข้อความ `เลือกหน่วยยิง` บน neon-red/black เมื่อ required และเปลี่ยนเป็นชื่อหน่วยบน neon-green/black หลังเลือก; CONTROL ใช้ modal picker เดียวกัน ส่วน MIRROR แสดง state เดียวกันแบบ read-only. ต้องคง touch target อย่างน้อย `44px` ที่ responsive breakpoint, wrap ชื่อยาวภายใน control และใช้ label/state text ร่วมกับสี.
+- Observer CFF drawer ใช้ selected row neon-green/black, issued badge green/black และ EOM badge neon-red/black. Modal `การปฏิบัติต่อไป` ต้องคงข้อความตัวเลือกที่ยังไม่เลือกให้อ่านได้บนพื้นมืด, selected action ปกติเป็น green/black และ selected EOM เป็น red/black ทั้ง 2×2 mobile และ 4-column desktop.
+
+## Primary Computation Top Control Row
+
+- เมื่อ Firing Unit selector อยู่ภายนอก `PRIMARY COMPUTATION` ให้ control ภายใน 5 ช่อง (`ส่วนบรรจุ`, `มุมยิง`, `ชนิดกระสุน`, `ชนวน`, `ตัวแก้พิเศษ`) span เต็ม panel เท่ากันบน desktop โดยไม่เหลือ track ว่าง. ค่าในแต่ละ control จัดกึ่งกลางกล่อง และ DUAL ใช้ grid/คำชุดเดียวกัน.
+- Tablet ที่กว้างกว่า `767px` คง 5 ช่องเต็มแถวเมื่อพื้นที่ panel พอ; mobile `≤767px` reflow เป็น 2 คอลัมน์และให้ control สุดท้าย span เต็มแถว. ทุก control ใช้ touch target อย่างน้อย `44px` ที่ touch breakpoint และห้ามสร้าง horizontal overflow.
+
 ## FDO HUB Tablet Flow
 
 - FDO normal HUB ที่ต่ำกว่า `1200px` ต้องเรียง Unit selector และทุก Panel ลงเป็นคอลัมน์เดียวตาม workflow order โดย HUB surface เป็น vertical scroll owner ระหว่าง header/footer. Column wrappers ต้องไม่สร้าง nested track ที่ยุบ `CFF/TGT LIST` หรือ `PRIMARY COMPUTATION`; ทั้งสองต้องเป็น independent rows ของ scroll flow. ต้องเลื่อนถึง `GUNLINE STATUS`, คง internal scroll ของรายการ, touch target `44px`, safe-area ต่ำกว่า `768px` และห้ามเปลี่ยน desktop reference `≥1440px`.
@@ -112,6 +134,12 @@ Backend-only หรือ doctrine-only task ที่ไม่เปลี่�
 - `NEW CFF` อยู่ใน identity cell เดิมของ CFF LIST และห้ามเพิ่มคอลัมน์หรือทำให้หน้าเกิด horizontal overflow. การกระพริบใช้ neon-green overlay ที่ไม่ขยับ geometry; Reduced Motion ต้องคง tag และ static neon-green cue ทั้ง night/day.
 - Global CFF request alert ใช้ centered command card สีเขียวนีออนบน scrim เขียว-ดำที่ยังเห็น surface เดิมอย่างลดเฉด และ portal อยู่เหนือ modalโดยไม่ปิดหรือ reset surface ด้านหลัง. ให้ pulse เฉพาะไอคอนสัญญาณกับ header; เนื้อหาหลัก 4 บรรทัด `title / target / ถึง / จาก` ไม่กระพริบและไม่แสดง Scenario. Pointer click ที่ใดก็ได้หรือ Enter/Space/Escape รับทราบ alert ปัจจุบันเท่านั้นและห้าม interaction แรกทะลุไป control ด้านหลัง; Reduced Motion ใช้ static glow.
 - Queue แสดงเก่าไปใหม่ทีละรายการ, respect safe-area และใช้ internal wrapping ที่ 375px/landscape โดยไม่มี horizontal overflow. Glow กระพริบด้วย opacity/box-shadow ที่ไม่ทำให้ข้อความหาย; Reduced Motion ใช้กรอบเหลืองนีออนค้างและข้อความยังเป็นสถานะหลัก.
+
+## FDC FIRE Confirmation and Evidence Attention
+
+- FIRE ของ FDC ใน HUB, DUAL side และ DUAL Mass Fire ใช้ modal กลาง viewportร่วมกัน; desktop กว้างไม่เกิน `560px`, mobile กว้างตาม viewportและ action stackหนึ่งคอลัมน์. แสดง Target, Unit/group, shot และ phase ก่อนยืนยัน.
+- Modal ใช้ `role=dialog`, `aria-modal`, focus trap/return, Escape, body scroll lock และปุ่มอย่างน้อย `44px`; ปุ่มยกเลิกเป็น initial focus. ระหว่าง request ห้ามปิดหรือกดซ้ำ และ server errorอยู่ใน modalด้วย `role=alert`.
+- ปุ่ม `ส่งหลักฐานยิง` และ `ส่งหลักฐานยิงรวม` ใช้ exact Unit+FP+execution attention state. Pulse เขียวนีออนสลับดำต้องไม่เปลี่ยนขนาด/ตำแหน่ง; Day/Night ต้องอ่านได้และ `prefers-reduced-motion` ใช้กรอบ/glowคงที่. MIRROR คงปุ่มดูอย่างเดียวและไม่ pulse action.
 
 ## Verification
 
@@ -177,7 +205,7 @@ Backend-only หรือ doctrine-only task ที่ไม่เปลี่�
 - role `GUN` ที่ `/gunline` ไม่มีปุ่มเลือก FP; header ใช้ FDO Active FP และต้อง wrap ข้อความ `รอ FDO ACTIVE FP` ที่ 375px โดยไม่เบียดปุ่ม Target List/ออก. เมื่อไม่มี Active FP ให้ Target List แสดง wait state เป็นข้อความและไม่พึ่งสี
 - role `GUN` มีปุ่ม `SYNC` ใน trailing group ขวาบนก่อน `ออก`; ปุ่มใช้ Lucide refresh icon + text, สูงอย่างน้อย 44px, แสดง disabled/loading ระหว่างดึงข้อมูล, รองรับ reduced motion และต้องไม่ทำให้ header ล้นที่ 375px. ปุ่มดึง canonical `/api/gunline` แบบ no-cache โดยคง target/record และ READY/FIRE state เดิม
 - HUB/DUAL `GUNLINE STATUS` ใช้ header toggle `ควบคุมปืน` เพื่อเปิดการกด `READY ↔ HOLD` แทน Gun User และถอด RESET/FIRE จาก header. DUAL ต้องคง toggle ให้เห็นทั้ง CONTROL/MIRROR; MIRROR, context ไม่ครบ และ EOM ใช้ disabled semantics พร้อม tooltip/accessible reason แทนการซ่อน. Footer เป็น `HOLD / FIRE` สองคอลัมน์เท่ากัน โดย HOLD ใช้เหลืองนีออน/ตัวอักษรดำและ FIRE ใช้แดงนีออน/ตัวอักษรดำ; blocked state ต้องยังอ่านได้และไม่พึ่งสีอย่างเดียว.
-- Gun card ลดความสูง desktop ลงประมาณ 20% แต่ต่ำกว่า `1440px` หรือ coarse pointer ต้องรักษา touch target อย่างน้อย `44px`. ปืนที่ต้องยิงใช้ขอบทึบ ปืนบรรจุรอใช้ขอบเส้นประ และ N guns ยังคงเป็น N equal columns พร้อม internal overflow โดยไม่มี page-level horizontal scroll.
+- Gun card ลดความสูง desktop ลงประมาณ 20% แต่ต่ำกว่า `1440px` หรือ coarse pointer ต้องรักษา touch target อย่างน้อย `44px`. ปืนที่ต้องยิงใช้ขอบทึบเขียวนีออน ปืนบรรจุรอใช้ขอบเส้นประเขียวนีออน โดยคง solid/dashed เป็นตัวสื่อความหมายร่วมกับสี; N guns ยังคงเป็น N equal columns พร้อม internal overflow โดยไม่มี page-level horizontal scroll. Day ใช้ green semantic ที่อ่านเส้นได้บนพื้นสว่าง.
 - เมื่อ actual shot ยังไม่มี Gun Evidence Dispatch ให้แถวปืนคง disabled semantics/cursor และแสดงข้อความ `รอส่งหลักฐานนัดที่ N ไปหมู่ปืน ก่อนเปิด READY` ใน body ด้วย Chakra Petch label token; ข้อความต้อง wrap ภายใน panel และไม่ทำให้ HUB/DUAL หรือ viewport 375px ล้น.
 - เมื่อรับ `mission:fire-alert` ที่ตรงกับบริบทของหน้าจอ ให้ใช้ full-viewport red flash 10 ครั้งใน 5 วินาทีบน Gun, XO, HUB/DUAL/Classic และ Commander scenario. Overlay กลุ่มนี้ต้อง portaled เหนือ modal, `pointer-events: none`, respect safe-area และแสดง `FIRE + target + shot + source`; Reduced Motion ใช้ static red frame 5 วินาทีและ red FIRE มี priority เหนือ green/neon yellow evidence flash.
 - Observer ใช้ persistent red command card จาก `observer:fire-alert` แทน flash ชั่วคราว: แสดง `นัดที่ XX ยิงไปแล้ว / Target-CFF / ถึง Observer / จาก Firing Unit`, portal เหนือ modal, focus trap และกด panel/backdrop หรือ Enter/Space/Escape เพื่อรับทราบโดยไม่ click-through. Card ไม่ auto-dismiss, reconcile คิวเก่าไปใหม่จาก server หลัง refresh/reconnect, wrap ที่ 375px และ motion มีเฉพาะ signal/header; Reduced Motion ใช้ static glow.
@@ -239,6 +267,7 @@ Backend-only หรือ doctrine-only task ที่ไม่เปลี่�
 
 ## Firing Sheet Gun Dispatch
 
+- Record header Cell 128–143 ใช้ shared tactical-green surface แทนพื้นเหลือง/น้ำตาลทั้ง HUB/DUAL/Classic; Night ใช้ deep green และ Day ใช้ tonal green โดยคงข้อความอ่านได้, ไม่มี glow และห้ามเปลี่ยน A–U grid, cell number, print geometry หรือ scroll behavior ทุก viewport.
 - Desktop fine-pointer เพิ่ม screen-only action column กว้างคงที่ `42px` ต่อจาก U ภายใน CSS Grid เดียวกับ worksheet; แสดงเฉพาะไอคอนขนาดเล็กพร้อม `title`/`aria-label` และห้ามให้ข้อความสถานะขยายคอลัมน์. ไม่เพิ่ม canonical worksheet cell หรือเปลี่ยน A–U/cell number.
 - Action cell ใช้ row track เดียวกับ record โดยตรง จึงห้ามใช้ overlay หรือ row offset แยก. ต่ำกว่า `768px` หรือ coarse pointer ให้ซ่อนคอลัมน์นี้และคืนความกว้างเต็มแก่ A–U.
 - ต่ำกว่า `768px` หรือ coarse pointer ใช้ horizontal action dock ภายใน modal พร้อมปุ่มสูงอย่างน้อย `44px`, safe-area และ internal scroll; ห้ามสร้าง page-level horizontal overflow.
@@ -268,11 +297,11 @@ Backend-only หรือ doctrine-only task ที่ไม่เปลี่�
 - Live search debounce ก่อนส่ง backend filter; cursor pagination ปกติครั้งละ 50 ส่วน DUAL compact เริ่มครั้งละ 20. Header sticky, row separator บาง, semantic color ต้องไม่พึ่งสีอย่างเดียว และค่าที่ ellipsis ต้องมี `title`/accessible label แสดงเต็ม.
 - Header และ cell ทุกคอลัมน์จัดกึ่งกลาง. Action เป็นข้อความล้วนไม่มี badge border/background; Target ที่ติดกันใช้สีเดียวกันและสลับ neon yellow/Cyan เฉพาะเมื่อ Target เปลี่ยนจากแถวก่อนหน้า โดย `—` เป็น neutral.
 - DUAL card ปกติใช้ adaptive compact fields `Timestamp | Target | Observer | Action`; เมื่อขยาย panel instance เดิมจึงคืนครบ 7 fields. Search และ Refresh อยู่ใน header, body เป็น single records surface และ search, scroll, pagination, socket state ต้องไม่ reset จากการสลับหรือขยาย. Mobile controls สูงอย่างน้อย 44px.
-- DUAL ให้ LEFT/RIGHT สลับ `FIRING POINT | OBSERVER POST` ได้อิสระ และ CFF/TGT ใช้ per-user eye control ซ่อน marker ใน Chart กลางโดยไม่ซ่อน record. Context toolbar ใช้สามแถว `เลือกศอย. / เลือก Owner / เลือกหน่วยยิง` ทางซ้ายและ Mode ทางขวาคร่อมสามแถว; Destination FDC จำต่อ scenario/user และ scope `NEW CFF` glow กับ CFF/Observer alert ด้วย exact FDC เท่านั้น. Operational alert ของ Fire Order/หลักฐาน/READY/FIRE route ตาม Unit ของ side.
+- DUAL ให้ LEFT/RIGHT สลับ `FIRING POINT | OBSERVER POST` ได้อิสระ และ CFF/TGT ใช้ per-user eye control ซ่อน marker ใน Chart กลางโดยไม่ซ่อน record. Context toolbar ใช้สามแถว `เลือกศอย. / เลือก Owner / เลือกหน่วยยิง` ทางซ้ายและ Mode ทางขวาคร่อมสามแถว; Destination FDC จำต่อ scenario/user และ scope `NEW CFF` glow กับ CFF/Observer alert ด้วย exact FDC เท่านั้น. FDC selector ของ FDO แสดงเฉพาะ owned root กับ Lower descendants โดยไม่แสดง Higher/sibling; ADMIN เห็นทุก FDC. Persisted station ที่หลุด authority ต้องล้าง Unit/FP/mission/target/charge ของ side นั้นก่อน render. Operational alert ของ Fire Order/หลักฐาน/READY/FIRE route ตาม Unit ของ side.
 - UNIT DETAIL > FDC > Detail เรียงแนวตั้งเป็น 4 card shells ทุก viewport: `รายละเอียดสถานี`, `เพิ่มผู้ใช้เข้าสถานี`, `เพิ่มหน่วยยิงเข้าสถานี`, `เลือกหน่วยรอง`. ภายในแต่ละ card เป็น flat single surface ใช้เส้นคั่น record; ห้ามเพิ่ม nested card/panel, quick-add modal, helper header หรือ `LIVE UPDATE` เดิม. Card 2 เลือก approved FDO/COMPUTER ได้หลาย Owner โดย User หนึ่งคนอยู่ได้หนึ่ง FDC ต่อ Scenario; Card 3 เลือก direct Firing Unit; Card 4 `Choose Lower Level` เลือกสถานี FDC.
 - สถานีที่บันทึกแล้วให้ Card 2/3 เพิ่มทันทีและถอดทันทีหลังยืนยัน โดยคง local draft ของ Call Sign/ชื่อหน่วย; ตอนสร้างสถานีใหม่ให้ Owner/Firing Unit เป็น draft จนบันทึก และปิด Card 4 จนมี station id. Card 4 แสดง subtree ครบทุกระดับพร้อม FDC, Owner ทุกคน และ direct Firing Unit ทุกหน่วยใน formation เดิม. Desktop คงหนึ่ง station record ต่อหนึ่งบรรทัดด้วย responsive columns/ellipsis/title; ต่ำกว่า `768px` ให้ metadata stack ภายใน record เดิมโดยไม่สร้าง surface ใหม่หรือ page-level overflow.
 - ADMIN จัดการทุก station subtree; FDO จัดการสถานีที่ตนเป็น Owner และทุกระดับใต้สถานีนั้น; COMPUTER อ่าน hierarchy อย่างเดียว แต่จัดการ direct Firing Unit ใน operational scope ของตนได้. Reparent/MOVE/detach ต้องยืนยันและป้องกัน cycle/stale update; controls บน mobile/coarse pointer สูงอย่างน้อย `44px` และจำกัด indentation.
-- ปุ่ม `TREE` เปิด read-only single canvas ของทั้ง Scenario: หนึ่ง FDC ต่อหนึ่ง node และ edge เป็น `Higher FDC → Lower FDC` โดยตรง; User แสดงเฉพาะ Owner footer ไม่เป็น graph node. Node degree 0 อยู่ในแถบ `UNLINKED` ใต้ระดับลึกสุดพร้อมหัว connector ว่าง. FDC selectorใช้ focus/center โดยไม่ซ่อน node อื่น; GRAPH/OUTLINE, zoom/reset/FIT และ ancestor+subtree highlight ต้องคงอยู่.
+- ปุ่ม `TREE` เปิด read-only single canvas ของทั้ง Scenario: หนึ่ง FDC ต่อหนึ่ง node และ edge เป็น `Higher FDC → Lower FDC` โดยตรง; User แสดงเฉพาะ Owner footer ไม่เป็น graph node. Layout คำนวณ span แยกต่อ subtree, วาง Higher FDC กึ่งกลางเหนือกลุ่ม Lower ของตน และห้ามลาก connector รวม/cross ไปยัง sibling branch; FDC ที่แยก `มว.1/มว.2` ต้องอยู่ใต้ FDC แม่ exact ของกองร้อยนั้น. Node ไม่แสดง type label `FDC STATION`. Node degree 0 อยู่ในแถบ `UNLINKED` ใต้ระดับลึกสุดพร้อมหัว connector ว่าง. FDC selectorใช้ focus/center โดยไม่ซ่อน node อื่น; GRAPH/OUTLINE, zoom/reset/FIT และ ancestor+subtree highlight ต้องคงอยู่.
 - Footer ขวาล่างของ FDC node แสดง `ROLE · Display Name` สูงสุด 2 บรรทัด; Owner มากกว่า 2 คนใช้บรรทัดสาม `MORE (+N)` แบบขีดเส้นใต้ เปิด accessible modal `360×320px` ที่ body scroll ได้. Mobile จำกัดความกว้างตาม viewport gutter, touch target อย่างน้อย 44px และไม่มี page-level horizontal overflow.
 - HUB ใช้ union ของ Owner ของ Destination FDC และ Owner ของทุกสถานีใน Lower Level station subtree เพื่อแสดง CFF/Observer alert แบบ deduplicate; DUAL ใช้ exact FDC ของแต่ละ side และ explicit Owner สำหรับ workspace MIRROR โดยเปิดเฉพาะ ADMIN/FDO.
 - DUAL WATCH/proxy command alert อยู่ใน side workspace ของ delivery station เมื่อสถานีผู้รับเปิดอยู่ใน LEFT/RIGHT และ fallback ไป canonical action context เมื่อ delivery stationไม่ได้เปิด; `position:absolute`, ไม่ล้ำ Chart/อีก side และ block pointer เฉพาะ side. Direct owner ACTION ใช้ global Command Alert surface ที่ portal เหนือ viewport และ block ทั้งหน้า. Card หน้าทุกชนิดใช้ geometry/เนื้อหา 4 บรรทัดเดียวกัน; แตะ overlay เพื่อรับทราบแบบ optimistic fade `150 ms` โดยไม่ click-through และการเปิด/ACK ห้าม reset workspace state.
@@ -291,6 +320,7 @@ Backend-only หรือ doctrine-only task ที่ไม่เปลี่�
 ## DUAL FDC Workspace Toolbar And Login Takeover
 
 - DUAL context toolbar ใช้สัดส่วนความกว้างทั้ง side `30% label / 40% DDL-value / 30% MIRROR-CONTROL`. Destination FDC, Owner และ Unit เป็นสามแถวทางซ้ายของ Mode โดยใช้ label `เลือก ศอย. / เจ้าหน้าที่ / หน่วยยิง`; `MIRROR | CONTROL + status` คร่อมสามแถว. FDC Owner คนเดียว auto-select และเข้า MIRROR; หลาย Owner เริ่ม CONTROL และ MIRROR disabled จนเลือก Owner. Realtime ถอด Owner ที่เลือกต้องล้าง Owner ของ side และกลับ CONTROL.
+- MIRROR ใช้สถานะใน Mode control, read-only semantics และ disabled controls ของแต่ละ panel เป็นตัวสื่อสิทธิ์เพียงชุดเดียว; ห้ามเพิ่ม overlay/banner `MIRROR · READ ONLY` หรือข้อความอธิบายซ้ำเหนือ workspace เพราะบังพื้นที่ปฏิบัติงาน. การถอด banner เป็น presentation-only และห้ามเปิดสิทธิ์ควบคุมหรือส่งหลักฐาน.
 - ต่ำกว่า `768px` ยังคงโครงสองคอลัมน์นี้; selector แต่ละแถวสูงอย่างน้อย `44px`, Mode สูงรวมอย่างน้อย 3 แถว, status ใช้ ellipsis พร้อม `title` และห้ามสร้าง page-level horizontal overflow.
 - Login takeover ใช้ shared accessible modal, body scroll lock, focus trap และ actions ขั้นต่ำ `44px`; conflict copy แสดงเพียง device label กับเวลาใช้งานล่าสุด ห้ามเปิดเผย token, IP หรือ user-agent เต็ม.
 
@@ -300,7 +330,7 @@ Backend-only หรือ doctrine-only task ที่ไม่เปลี่�
 - Correction selector กับ RK/TK/DK อยู่ใน parent row เดียวและแบ่งสูงครึ่งต่อครึ่ง. สามแถวบนจัดข้อความกึ่งกลาง; CONTROL ซ่อน checkbox และคำรวม `RK/TK/DK` ด้านหน้าโดยคง row interaction. `ตัวแก้พิเศษ` ใช้พื้นเขียวนีออน/ตัวดำเมื่อ ON และพื้นแดงนีออน/ตัวดำเมื่อ OFF ทั้ง CONTROL/MIRROR พร้อมข้อความสถานะเดิม. Base block อื่นไม่มี glow; Correction กับ firing outputs ที่ active ใช้ prominent semantic พื้นเขียวนีออนและตัวหนังสือดำ ส่วนสถานะ EOM/required/error คงสีสถานะเดิม. Output desktop เรียงแปดช่องในบรรทัดเดียว `ระยะเรขา / ระยะเปิดตาราง / เวลาชนวน / เวลาแล่น / มุมทิศเรขา / ตัวแก้มุมเยื้อง / ท.ที่ใช้ยิง / มุมยิง`; ช่องที่ไม่ถูกเน้นยังใช้ label เขียวนีออนและ data ขาวนีออน. Viewport แคบ reflow พร้อมคืน touch targetไม่น้อยกว่า `44px` และไม่สร้าง page-level overflow.
 - Block `CHG` ที่เลือก canonical table/charge แล้วใช้ semantic กลาง `.fdc-charge-selected` เป็นพื้นเขียวนีออน/ตัวอักษรดำทั้ง block เสมอทั้ง CONTROL/MIRROR, Day/Night และ issued read-only; ค่า placeholder ที่ยังไม่ได้เลือกยังคง required state และ geometry เดิม.
 - เมื่อ issued snapshot ใช้ Special Correction ให้แทน correction stack ทั้งแถวด้วย per-gun black computation block ที่ stretch เต็มความสูงว่าง. `#N` เป็น micro tag แบบ absolute ชิดซ้ายและกึ่งกลางแนวตั้งของ block โดยไม่กินสองบรรทัดหลัก; content กลางเรียง `ท. ####` / `ย. ###` สองบรรทัดโดย label/value ตรงคอลัมน์กัน และค่า `ย.` บรรทัดล่างต้องจัดศูนย์กลางตรงกับค่า `ท.` บรรทัดบนแม้จำนวนหลักต่างกัน; label และ `#N` เป็นสีขาว, data ทั้งสองบรรทัดเป็น exact `#acf03e`, และทุก block ใช้กรอบ exact `#acf03e` ครบสี่ด้านพร้อม gap แยกชัดเจน. ห้ามเหลือ track ว่างใต้ strip หรือปล่อยข้อความล้น block.
-- Center panel ของ DUAL ใช้ segmented toggle `FIRING CHART / M17`; M17 เปิดได้เมื่อ live/applied/issued Dual Special Correction มีหลักฐานครบ. หลัง issue ให้ M17 เป็น read-only grouping view (ห้ามแก้ mode/input/burst หรือ Compute ซ้ำ) แต่ยังสลับ frame/visibility/zoom เพื่อทบทวนการจัดกลุ่มกระสุนได้; mobile ให้ toggle สูงอย่างน้อย `44px` และ header wrap โดยไม่เกิด horizontal overflow.
+- Center panel ของ DUAL ใช้ segmented toggle `FIRING CHART / M17` แทน title ของ panel ในทั้งสอง view โดยคงไอคอน Chart, Conduct Safety, mode toggle และ Expand ตามบริบท; ห้ามแสดง title `FIRING CHART` ซ้ำหรือ context label `INPUT · LEFT/RIGHT`. M17 เปิดได้เมื่อ live/applied/issued Dual Special Correction มีหลักฐานครบ. หลัง issue ให้ M17 เป็น read-only grouping view (ห้ามแก้ mode/input/burst หรือ Compute ซ้ำ) แต่ยังสลับ frame/visibility/zoom เพื่อทบทวนการจัดกลุ่มกระสุนได้; mobile ให้ toggle สูงอย่างน้อย `44px` กว้างเต็ม title slot และ header wrap โดยไม่เกิด horizontal overflow.
 - Footer มีปุ่ม `ดูแผ่นบันทึกการยิง` สีเขียวนีออนเต็มแถวเพียงปุ่มเดียวใน MIRROR; modal ใช้ scroll owner เดิมและห้ามแสดง dispatch action.
 
 ## DUAL Compact Side Allocation
@@ -309,12 +339,14 @@ Backend-only หรือ doctrine-only task ที่ไม่เปลี่�
 - FP และ CFF records ลดความสูง desktop ประมาณ 30%; FP copy เป็น single line. Touch breakpoint คืน action/record target ขั้นต่ำ `44px`.
 - Primary Computation ใช้ parent grid 4 tracks: Controls, compact correction stack, Outputs และ Footer. Compact correction stack แบ่ง Correction กับ RK/TK/DK เป็น 2 tracks เท่ากัน จึงสูงอย่างละครึ่งแถวหลัก. Controls, outputs และ footer actions stretch เต็ม cell โดยไม่เหลือพื้นที่ว่างท้าย panel.
 - Gunline Status ใช้ exact Unit + FP + Mission ของ side และสร้าง dynamic equal columns ตามจำนวน status records ในหนึ่งแถว (`4 guns = 4 columns`, `6 guns = 6 columns`). แต่ละ card คง label/status สองบรรทัดและความกว้างขั้นต่ำ 44px; overflow ภายในเท่านั้น. ระหว่างรอ correction evidence ให้แสดง `รอรับหลักฐานยิง` แบบ single-line/ellipsis ใน header โดยไม่เพิ่มแถวใน body; context ไม่ครบต้องคง empty state โดยไม่แสดงชื่อ field เชิงเทคนิค. CONTROL คง ADMIN/FDO actions และ MIRROR read-only. Footer `ONLINE / USERS / MET / NO MET` ถูกซ่อนเฉพาะ DUAL.
+- Empty-state ของ Primary Computation, Gunline Status, Fire Mission Processing และ Safety-T ใช้ shared waiting surface และต้อง stretch เต็ม panel body ทั้ง HUB/DUAL; ห้ามหดตามความกว้างข้อความหรือคง yellow block ไว้ด้านซ้าย. ข้อความ wrap ภายใน full-width surface โดยไม่สร้าง overflow ที่ Desktop/Tablet/Mobile.
 
 ## FDC Firing Unit Assignment Surface
 
 - `UNIT DETAIL > FDC > รายละเอียดสถานี` แยก direct Firing Unit ออกจาก inherited Firing Unit ใน Lower Level subtree. Leaf FDC ต้องมี direct unit อย่างน้อย 1 หน่วย; Higher FDC มี direct unit เป็นศูนย์ได้เมื่อ subtree มี effective unit. ห้ามเลือกหน่วยที่ assign ให้ FDC อื่น. รายการใช้ `Call Sign` กับชื่อหน่วย, ellipsis/title เมื่อยาว และ remove/select control สูงอย่างน้อย `44px` บน mobile/coarse pointer.
 - Card 3 เป็น binding surface เดียวสำหรับ direct assignment: inline selector แสดงเฉพาะ unit ที่ยังไม่ถูก assign, เลือกแล้วบันทึกทันที; ปุ่มถอดต้องยืนยันและล้างเฉพาะ `fireStationId` binding โดยไม่ลบ Firing Unit. inherited unit สรุปด้วยไอคอน hierarchyและชี้ไปดู FDC ต้นทาง/รายละเอียดเต็มใน Card 4; ไม่ใช้ quick-add modal หรือปุ่มเพิ่มจากแถวรายการสถานี.
 - FDC graph node แสดง effective Firing Unit ที่มุมขวาบนไม่เกิน 2 บรรทัด: หน่วยแรกเป็น `Call Sign · ชื่อหน่วย` พร้อมสัญลักษณ์ inherited เมื่อมาจาก Lower, หน่วยเพิ่มเติมใช้ `MORE (+N)` เปิด accessible modal ที่ scroll ภายใน. พื้นที่นี้ต้องไม่ทับ type, station identity หรือ Owner footer และ OUTLINE ใช้ presentation เดียวกัน.
+- FDC station graph node ใช้ tactical-green surface ใน Night และ tonal-green surface ใน Day; ห้ามใช้ yellow full fill กับทุกระดับ. Hover/focus/selected ใช้ green tint/edge พร้อม `aria-pressed`, และข้อความ type/station/unit/owner ต้องอ่านได้โดยไม่ใช้ glow.
 - แสดง `NO FIRING UNIT` เฉพาะ FDC ที่ไม่มี effective unit ทั้ง direct และ inherited โดยไม่สร้าง horizontal overflow; day/night ต้องคง contrast และใช้ Chakra Petch tokens เดิม.
 
 ## DUAL Mass Fire Footer
@@ -348,3 +380,15 @@ Backend-only หรือ doctrine-only task ที่ไม่เปลี่�
 - Composer/confirm ใช้ single surface และ body เป็น scroll owner. Desktop กว้างไม่เกินประมาณ 820px/สูงไม่เกิน 88dvh; ต่ำกว่า 768px ใช้ 100vw × 100dvh พร้อม safe-area.
 - Form เป็น label/control สองคอลัมน์บน desktop และหนึ่งคอลัมน์บน mobile. Input, select, stepper และ footer actions มี touch targetอย่างน้อย 44px โดยไม่มี page-level horizontal overflow.
 - Cell 110 icon อยู่ใน worksheet geometry เดิม ไม่เพิ่มคอลัมน์หรือเปลี่ยน A–U mapping; state ใช้สีร่วมกับ icon/title ไม่ใช้สีอย่างเดียว.
+
+## ADMIN Clear Targets Surface
+
+- ปุ่ม destructive `เคลียเป้าหมาย` อยู่ถัดจาก `+CFF`; desktop HUB แสดง icon+label แบบ compact, DUAL แสดง icon-only พร้อม `aria-label/title` เพื่อไม่เบียด header. ต่ำกว่า `768px` control ต้องมี touch target อย่างน้อย `44×44px`.
+- Confirmation modal ใช้ centered bounded surface บน desktop และ fullscreen `100vw × 100dvh` พร้อม safe-area บน mobile. Body เป็น scroll owner, actions ไม่บัง input และไม่มี page-level horizontal overflow.
+- ใช้ semantic neon red สำหรับ warning/confirm แยกจาก primary neon green, แสดงสรุปจำนวนที่จะลบและข้อมูลที่คงไว้, บังคับพิมพ์ชื่อ Scenario ตรงกัน. Focus-visible, Escape/focus return และ reduced-motion ต้องใช้ behavior ของ shared Modal.
+- หลัง realtime `targets:cleared` ห้าม remount/reset DUAL/HUB shell; ล้างเฉพาะ target-owned selection และคง Unit/FP/FDC/panel state เดิม.
+
+## Platoon Split Modal
+
+- Modal แยกหมวดเป็น single surface สองส่วน `มว.1 / มว.2` บน desktop และ stack เป็นหนึ่งคอลัมน์ต่ำกว่า `768px`; mobile ใช้ `100vw × 100dvh`, safe-area และ body/modal scroll owner โดยไม่มี page-level horizontal overflow.
+- Owner ของแต่ละ FDC เลือกแบบ multi-select แยกกัน, touch target อย่างน้อย `44px`, ใช้ label/role ร่วมกับ checkbox และมี loading/error/disabled text โดยไม่พึ่งสี. Day/Night ต้องอ่านได้และใช้ Chakra Petch tokens เดิม.

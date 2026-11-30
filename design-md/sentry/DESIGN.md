@@ -12,7 +12,7 @@ What makes Sentry distinctive is its embrace of the "dark IDE" aesthetic without
 - Dark purple-black backgrounds (`#1f1633`, `#150f23`) — never pure black
 - Warm purple accent spectrum: from deep (`#362d59`) through mid (`#79628c`, `#6a5fc1`) to vibrant (`#422082`)
 - Lime-green accent (`#c2ef4e`) for high-visibility CTAs and highlights
-- Pink/coral accents (`#FFD400`, `#fa7faa`) for focus states and secondary highlights
+- Pink/coral accents (`#FFE56B`, `#fa7faa`) for focus states and secondary highlights
 - "Dammit Sans" display font for brand personality at hero scale
 - Rubik as primary UI font with uppercase letter-spaced labels
 - Monaco monospace for code elements
@@ -31,13 +31,13 @@ What makes Sentry distinctive is its embrace of the "dark IDE" aesthetic without
 - **Muted Purple** (`#79628c`): Button backgrounds, secondary interactive elements
 - **Deep Violet** (`#422082`): Select dropdowns, active states, high-emphasis surfaces
 - **Lime Green** (`#c2ef4e`): High-visibility accent, special links, badge highlights
-- **Coral** (`#FFD400`): Focus state backgrounds, warm accent
+- **Coral** (`#FFE56B`): Focus state backgrounds, warm accent
 - **Pink** (`#fa7faa`): Focus outlines, decorative accents
 
 ### Text Colors
 - **Pure White** (`#ffffff`): Primary text on dark backgrounds
 - **Light Gray** (`#e5e7eb`): Secondary text, muted content
-- **Code neon yellow** (`#FFD400`): Syntax highlighting, code tokens
+- **Code Yellow** (`#FFF3B0`): Syntax highlighting, code tokens
 
 ### Surface & Overlay
 - **Glass White** (`rgba(255, 255, 255, 0.18)`): Frosted glass button backgrounds
@@ -111,7 +111,7 @@ What makes Sentry distinctive is its embrace of the "dark IDE" aesthetic without
 - Padding: 12px 16px
 - Radius: 8px
 - Hover: background transitions to `#6a5fc1`, text to white
-- Focus: background `#FFD400` (coral), outline `rgb(106, 95, 193) solid 0.125rem`
+- Focus: background `#FFE56B` (coral), outline `rgb(106, 95, 193) solid 0.125rem`
 - Use: High-visibility CTA on dark backgrounds
 
 **Deep Violet (Select/Dropdown)**
@@ -243,7 +243,7 @@ What makes Sentry distinctive is its embrace of the "dark IDE" aesthetic without
 - Background: `#1f1633` (primary), `#150f23` (deeper)
 - Text: `#ffffff` (primary), `#e5e7eb` (secondary)
 - Interactive: `#6a5fc1` (links/hover), `#79628c` (buttons)
-- Accent: `#c2ef4e` (lime highlight), `#FFD400` (coral focus)
+- Accent: `#c2ef4e` (lime highlight), `#FFE56B` (coral focus)
 - Border: `#362d59` (dark), `#cfcfdb` (light context)
 
 ### Example Component Prompts

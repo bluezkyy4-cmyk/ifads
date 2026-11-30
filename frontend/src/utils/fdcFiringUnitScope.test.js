@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   directFiringUnitIds,
+  dualFireStationScope,
   firingUnitScopeEntries,
   firingUnitScopeIds,
   hubFiringUnitScope,
@@ -52,6 +53,49 @@ test('describes inherited firing units with their lower-level source station', (
 test('limits FDO and COMPUTER HUB scope to their owned station subtree', () => {
   assert.deepEqual(hubFiringUnitScope(scenario, { id: 'fdo-a', role: 'FDO' }).map((unit) => unit.id), ['u-a', 'u-b']);
   assert.deepEqual(hubFiringUnitScope(scenario, { id: 'missing', role: 'COMPUTER' }), []);
+});
+
+test('limits DUAL FDC choices to owned roots and their descendants', () => {
+  const branchScenario = {
+    fireStations: [
+      { id: 'higher', ownerUserIds: ['higher-fdo'] },
+      { id: 'battery-472', ownerUserIds: ['btryfdc', 'multi-fdo'] },
+      { id: 'battery-473', ownerUserIds: ['fdo-473', 'multi-fdo'] },
+      { id: 'platoon-472-1', ownerUserIds: ['fdo-472-1'] },
+      { id: 'platoon-472-2', ownerUserIds: ['fdo-472-2'] },
+      { id: 'platoon-473-1', ownerUserIds: ['fdo-473-1'] },
+    ],
+    fdcHierarchyEdges: [
+      { parentFireStationId: 'higher', childFireStationId: 'battery-472' },
+      { parentFireStationId: 'higher', childFireStationId: 'battery-473' },
+      { parentFireStationId: 'battery-472', childFireStationId: 'platoon-472-1' },
+      { parentFireStationId: 'battery-472', childFireStationId: 'platoon-472-2' },
+      { parentFireStationId: 'battery-473', childFireStationId: 'platoon-473-1' },
+    ],
+  };
+
+  assert.deepEqual(
+    dualFireStationScope(branchScenario, { id: 'btryfdc', role: 'FDO' }).map((station) => station.id),
+    ['battery-472', 'platoon-472-1', 'platoon-472-2']
+  );
+  assert.deepEqual(
+    dualFireStationScope(branchScenario, { id: 'fdo-472-1', role: 'FDO' }).map((station) => station.id),
+    ['platoon-472-1']
+  );
+  assert.deepEqual(
+    dualFireStationScope(branchScenario, { id: 'higher-fdo', role: 'FDO' }).map((station) => station.id),
+    branchScenario.fireStations.map((station) => station.id)
+  );
+  assert.deepEqual(
+    dualFireStationScope(branchScenario, { id: 'multi-fdo', role: 'FDO' }).map((station) => station.id),
+    ['battery-472', 'battery-473', 'platoon-472-1', 'platoon-472-2', 'platoon-473-1']
+  );
+  assert.deepEqual(
+    dualFireStationScope(branchScenario, { id: 'admin', role: 'ADMIN' }).map((station) => station.id),
+    branchScenario.fireStations.map((station) => station.id)
+  );
+  assert.deepEqual(dualFireStationScope(branchScenario, { id: 'missing', role: 'FDO' }), []);
+  assert.deepEqual(dualFireStationScope(branchScenario, { id: 'computer', role: 'COMPUTER' }), []);
 });
 
 test('non-owner command roles see every mapped unit but never an unmapped unit', () => {

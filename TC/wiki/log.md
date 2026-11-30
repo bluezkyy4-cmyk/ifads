@@ -1,5 +1,112 @@
 # Change Log
 
+## 2026-11-30 | frontend/docs | selectable realtime Alert sounds
+
+- เพิ่ม shared Alert Sound system แบบ Web Audio โดยไม่เพิ่ม audio asset, network request, backend payload หรือ listener/polling ใหม่; มีเสียงปิ๊ง 10 แบบ พร้อมเปิด/ปิด ปรับระดับ และกดลองฟัง. กำหนดค่าเริ่มต้นทั้งระบบเป็นตัวเลือก `03 ดิจิทัล` โดยยังคง preference ที่ผู้ใช้เลือกและบันทึกไว้เองแล้ว.
+- เพิ่มปุ่มตั้งค่าเสียงใน Scenario List, HUB, DUAL, Classic, Admin, Gun/XO, Observer และ Commander Entity; modal ใช้ Chakra Petch, semantic colors, keyboard focus, touch target และ responsive 1/2-column layout เดียวกันทั้ง Day/Night.
+- ต่อเสียงเฉพาะ socket event ใหม่ที่ผ่าน routing ของ surface ปัจจุบันสำหรับ CFF/Observer/Operational/Gun/FIRE; pending REST load ตอน mount/refresh/reconnect/visibility restore ไม่เล่นเสียงย้อนหลัง. Stable alert + revision เดียวกันดังครั้งเดียวโดยไม่ผูก delivery station จึงไม่ดังซ้ำจาก DUAL หลาย panel หรือ WATCH/ACTION delivery.
+- ค่าเสียงเก็บเฉพาะ browser/device ใน `localStorage`; Web Audio unlock จาก user gesture และข้ามอย่างปลอดภัยเมื่อ browser ยัง block autoplay โดยไม่รบกวน card/ACK. ใช้ `ui-ux-pro-max` ตรวจ modal hierarchy, 44px touch targets, keyboard/focus, responsive และ Day/Night parity.
+- Validation ผ่าน frontend tests `408/408` และ production build; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/backend/docs | CFF Higher-chain isolation and DUAL branch placement
+
+- เปลี่ยน `NEW CFF` attention จาก Destination subtree เป็น exact Destination + Higher ancestor chain ให้ตรงกับ persistent CFF Alert; Owner ของ Lower/descendant/sibling ไม่เห็น cue ของกิ่งอื่น และ DUAL ตรวจทั้ง recipient station กับ Owner จริงโดยไม่อิง focused side.
+- แก้ CFF pending ของ Higher FDO ไม่ให้สร้าง requested Lower `ACTION` proxy ซ้ำกับ owned Higher `WATCH`; Higher ACK เฉพาะ delivery ของตนและไม่ปิด ACTION ของ Lower Owner.
+- วาง CFF Higher WATCH ที่ panel ของ Destination branch ก่อน delivery FDC และ suppress delivery ซ้ำของ source เดียวกัน จึงทำให้ CFF ไป มว.2 แสดงเฉพาะ panel มว.2 ไม่ขึ้น มว.1; direct Owner ACTION ยังคง full-page ตามเดิม.
+- เพิ่ม ancestor traversal แบบ cycle-safe และ regression tests สำหรับ Higher, มว.1, มว.2, sibling, multi-owner, DUAL proxy และ source deduplication. Validation ผ่าน frontend tests `404/404`, backend tests `296/296` และ production build; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | neon-green Gunline assignment borders
+
+- เปลี่ยนกรอบ Gunline Status ของปืนที่ต้องยิง (เส้นทึบ) และปืนบรรจุรอ (เส้นประ) จาก yellow/olive เป็น shared neon-green computation semantic ทั้ง HUB/DUAL และ Day/Night.
+- คงรูปแบบ solid/dashed, สถานะ READY/NOT READY/HOLD/FIRED, geometry, touch target, control permission และ Gunline workflow เดิม จึงยังแยกความหมายได้โดยไม่พึ่งสีเพียงอย่างเดียว.
+- ใช้ `ui-ux-pro-max` ตรวจ semantic color, color-not-only และ responsive parity โดยคง Chakra Petch และไม่เพิ่ม glow ใหม่.
+- Validation ผ่าน `gunlineSimulation.test.js` 5/5, production build, color audit, `git diff --check` และตรวจภาพจริงใน DUAL ทั้ง Night/Day; คืนหน้าจอผู้ใช้เป็น Night หลังตรวจเสร็จ.
+
+## 2026-11-30 | frontend/docs | tactical-green Firing Sheet record header
+
+- เปลี่ยนพื้นหัวตาราง Record ของ Firing Sheet (Cell 128–143 / `.worksheet-header`) จาก yellow/brown raised surface เป็น semantic tactical green: Night ใช้ deep green และ Day ใช้ tonal green พร้อมคง contrast ของข้อความและไม่เพิ่ม glow.
+- ใช้ selector กลางชุดเดียวกับ Normal/Mass Fire worksheet จึงครอบคลุม HUB, DUAL, Classic, Desktop/Tablet/Mobile และ Day/Night โดยไม่เปลี่ยน A–U grid, cell number, data mapping, computation, API, persistence, print geometry หรือ scroll behavior.
+- ใช้ `ui-ux-pro-max` ตรวจ dense-table contrast และ responsive parity โดยคง Chakra Petch และ semantic token ของ repository.
+- Validation ผ่าน frontend tests `397/397`, production build, yellow-family audit, `git diff --check` และ browser visual verification ของ Firing Sheet ใน DUAL ทั้ง Night/Day; ปิด modal และคืนหน้าจอเป็น DUAL Night แล้ว. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | Thai Primary controls and Firing Point action colors
+
+- ปรับ Firing Point action ทั้ง HUB/DUAL เป็นภาษาไทย: `แก้ไข` ใช้ blue family, `ใช้งาน` ใช้ green outline/tint และ `ใช้งานอยู่` ใช้ full neon-green/black; เพิ่ม `aria-pressed` และแก้ specificity ไม่ให้ row hover ดึงปุ่มกลับเป็นสีเหลือง.
+- ปรับ control row บนสุดของ `PRIMARY COMPUTATION` ให้ใช้คำไทย `ส่วนบรรจุ`, `มุมยิง`, `ชนิดกระสุน`, `ชนวน`, `ตัวแก้พิเศษ`, ค่า charge เป็น `บจ. N` และสถานะเป็น `เปิด/ปิด`; localize charge picker ที่เกี่ยวข้องด้วยคำชุดเดียวกัน.
+- เมื่อ Firing Unit selector อยู่ภายนอก panel ให้ 5 controls span เต็มความกว้างเท่ากันและจัดค่ากึ่งกลางกล่อง. Tablet คง 5 ช่องเมื่อกว้างกว่า `767px`; mobile reflow 2 คอลัมน์และให้ช่องสุดท้าย span เต็มแถว. ครอบคลุม HUB/DUAL, editable/read-only และ Day/Night โดยไม่เปลี่ยน computation, workflow, API หรือ persisted mission data.
+- ใช้ `ui-ux-pro-max` ตรวจ semantic color, focus/hover, contrast และ responsive parity โดยคง Chakra Petch. Validation ผ่าน frontend tests `396/396`, production build, yellow-family audit, `git diff --check` และ browser visual verification ของ HUB/DUAL; คืนหน้าจอทดสอบเป็น DUAL แล้ว. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | firing-unit selection and Observer lifecycle colors
+
+- ปรับปุ่มเลือกหน่วยยิงที่ใช้ร่วมกันทั้ง HUB และ DUAL: เมื่อยังไม่เลือกแสดง `เลือกหน่วยยิง` บนพื้นแดงนีออนพร้อมตัวอักษรดำ; เมื่อเลือกแล้วเปลี่ยนเป็นพื้นเขียวนีออนพร้อมชื่อหน่วยและตัวอักษรดำ. ฝั่ง DUAL CONTROL ใช้ modal selector ชุดเดียวกับ HUB และ DUAL MIRROR แสดงสถานะแบบ read-only ให้ตรงกัน.
+- ปรับ Observer CFF drawer ให้ record ที่เลือกใช้พื้นเขียวนีออน/ตัวอักษรดำโดยไม่มี yellow glow, `FIRE ORDER ISSUED` ใช้ green lifecycle state และ `EOM` ใช้พื้นแดงนีออน/ตัวอักษรดำเพื่อแยก terminal state อย่างชัดเจน.
+- แก้ข้อความใน modal `การปฏิบัติต่อไป` ที่เคยดำจนอ่านไม่ออก: ตัวเลือกปกติอ่านได้บนพื้นมืด, ตัวเลือกที่เลือกเป็นเขียวนีออน และ `จบภารกิจ` ที่เลือกเป็นแดงนีออน; ปุ่มเปิด modal เปลี่ยนจากเหลืองเป็นเขียวนีออน.
+- คง Chakra Petch, focus/hover/disabled semantics, Day/Night และ responsive parity โดยไม่เปลี่ยน computation, API, payload หรือ persisted mission data. ใช้ `ui-ux-pro-max` ตรวจ contrast, state hierarchy และ color-not-only; validation ผ่าน frontend tests `394/394`, production build, yellow-family audit, `git diff --check` และ browser visual verification สำหรับ HUB/DUAL selection transition แล้วคืนค่าข้อมูลทดสอบเป็นเดิม.
+
+## 2026-11-30 | frontend/docs | green waiting, hierarchy, Target List and interaction states
+
+- เปลี่ยน FDC hierarchy station nodes จากพื้นเหลืองทึบเป็น dark tonal green พร้อม neon-green accent edge และข้อความแยกชั้นโดยไม่มี text glow; active tab `FDC / FIRE STATION` ใช้ neon-green surface กับ foreground สีดำครบทั้ง eyebrow, title, description, icon และ count.
+- เปลี่ยน shared waiting states ของ `FIRE MISSION PROCESSING`, `PRIMARY COMPUTATION`, `SAFETY - T` และ `GUNLINE STATUS` ใน HUB/DUAL เป็น green waiting surface พร้อมยืด empty state ให้เต็ม panel; ไม่เปลี่ยน workflow, calculation, API หรือ persisted state.
+- เปลี่ยน Target List modal record ที่เลือกจาก yellow block/glow เป็น full neon-green + black foreground และเปลี่ยน hover/focus ของ record ที่ยังไม่เลือกเป็น green tint; ครอบคลุม Night/Day และ responsive modal เดียวกันทุก mode.
+- ถอด yellow hover ออกจาก Correction selector, ทำ CFF/Target summary divider เป็นเส้นเหลืองนีออน 1px เส้นเดียว และคง semantic สีเหลืองไว้เฉพาะ firing-data/warning divider ตามบทบาท.
+- ใช้ `ui-ux-pro-max` ตรวจ selected/waiting hierarchy, contrast และ state parity โดยคง Chakra Petch. Validation: frontend tests `393/393`, production build, yellow-family audit, `git diff --check` และ browser visual verification ผ่านสำหรับ HUB/DUAL waiting states, Unit Detail, FDC hierarchy และ Target List ทั้ง Night/Day; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | remove DUAL CFF pairing cue
+
+- เอาป้าย `SELECT RIGHT CFF`, `SELECT LEFT CFF`, `MATCH RIGHT CFF`, `MATCH LEFT CFF` และกรอบ cue/mismatch ออกจาก CFF LIST ทั้งสองฝั่งของ DUAL; แถวรายการกลับมาใช้ selected state ปกติโดยไม่มี overlay หรือพื้นที่แทรก.
+- คงกฎ exact `Unit + FP + CFF`, การตรวจว่าทั้งสองฝั่งเลือก CFF เดียวกัน และ readiness guard ก่อนเปิด DUAL Special Correction เดิมทั้งหมด; ไม่มีการเปลี่ยน computation, API, payload หรือ persisted state.
+- ใช้ `ui-ux-pro-max` ตรวจ information hierarchy ของ dense dashboard โดยคง Chakra Petch และ semantic selected row ของระบบเดิม. Validation: frontend tests `393/393`, production build, yellow-family audit, browser visual verification ใน DUAL ที่ LEFT=`AA1061` และ RIGHT=`AA1062` (mismatch จริง) และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | Primary Computation feedback and crisp green readiness
+
+- เพิ่ม feedback state ให้ shared `PRIMARY COMPUTATION` ทั้ง HUB/DUAL: actual Firing Table load แสดง `COMPUTING` + cyan border pulse, synchronous recalculation แสดง `UPDATED` + neon-green flash 1.1 วินาที, issued state แสดง `READY` green คงที่ และ EOM คงแดง. DUAL MIRROR ไม่สร้าง transient compute ปลอมและใช้ issued lifecycle เท่านั้น.
+- จำกัด glow ไว้ที่ border/surface, เพิ่ม icon + `aria-live` text เพื่อไม่พึ่งสี และปิด animation ภายใต้ `prefers-reduced-motion`; ไม่เปลี่ยน calculation, timing, payload, issued snapshot หรือ persisted state.
+- ปรับ `GUNLINE STATUS` READY เป็น neon-green border/text แบบไม่มี text glow และเปลี่ยน `FFE/GRD` ใน CFF list เป็น green text แบบคมไม่มี glow ทั้ง HUB/DUAL; selected row ยังคง green fill + black foreground. Day ใช้ tonal green/cyan ที่ผ่าน contrast.
+- ใช้ `ui-ux-pro-max` ตรวจ loading/success feedback, color-not-only และ reduced motion โดยคง Chakra Petch ตาม repo. Yellow-family audit พบ warm literal 2 จุดใน Target Clear surface ที่มีอยู่ใน working tree จึง normalize เป็น semantic token แล้ว audit ผ่าน. Validation: frontend tests `393/393`, production build และ `git diff --check` ผ่าน; browser visual verification ถูก block เพราะ live Scenario ตอบ `โหลด Scenario ไม่ได้ Internal server error`, จึงตรวจ source/cascade/responsive contract แทน. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | neon-green navigation and HUB/DUAL selectors
+
+- แยก interaction semantic ออกจาก yellow data/warning semantic: App Header, Classic sidebar, display mode, Unit Detail, generic navigation tabs, HUB preview และ Admin status tabs ใช้ shared `--fdc-nav-*` neon-green family ทั้ง Night/Day; modal ที่เปิดอยู่ส่ง active state กลับปุ่ม Header พร้อม `aria-pressed`.
+- เปลี่ยน `Hip Shoot` เป็น full neon-green action ทั้ง HUB/DUAL และเปลี่ยน toggle `CFF / TGT` ที่ใช้ร่วมกันทั้งสอง surface เป็น active พื้นเขียว/ตัวดำ พร้อม hover/focus/selected state ที่ไม่พึ่งสีอย่างเดียว.
+- ถอด global yellow hover ออกจากปุ่ม action ใน CFF Detail และ Primary Computation: edit คง blue family, save/positive คง green family, Fire Order/cancel/destructive คง red family และ neutral คง olive/neutral ทั้ง HUB/DUAL, Night/Day และ responsive layout ที่ใช้ class กลางเดียวกัน.
+- เปลี่ยน selected Record ใน `CFF/TGT LIST` จาก yellow surface/glow เป็น full neon-green surface + black foreground โดยไม่มี yellow glow; unselected hover ใช้ green tint และ `aria-current` เดิมยังประกาศสถานะ.
+- เปลี่ยน Special Correction source ที่เลือก, `FIRE DATA` และ Apply-ready จาก yellow interaction เป็น full neon-green/black; source ที่ applied แต่ไม่ active ใช้ green tint และ source toggle เพิ่ม `aria-pressed`/accessible `APPLIED` state.
+- เพิ่ม standing rule `Design Change Parity` ใน canonical Frontend SOP, `AGENTS.md` และ responsive rule: งาน design ต้องตรวจ HUB, DUAL, shared consumers, Desktop/Tablet/Mobile และ Day/Night โดยภาพตัวอย่างไม่ใช่ขอบเขตอัตโนมัติ.
+- คงสีเหลืองสำหรับ firing data, HOLD และ warning; คง danger/error/EOM เป็นแดง และไม่เปลี่ยน calculation, modal workflow, layout, API หรือ persisted state.
+- Validation: frontend tests `392/392`, production build, yellow-family audit และ `git diff --check` ผ่าน; browser visual verification ผ่าน HUB/DUAL ทั้ง Night/Day สำหรับ selected Record, Special Correction source และ `FIRE DATA`, แล้วคืนหน้าจอเป็น HUB Night. Responsive device layouts ใช้ shared selectors เดียวกันและไม่มี media override สีแยก.
+
+## 2026-11-30 | frontend | restrained Primary Computation yellow
+
+- คืน presentation ของ `PRIMARY COMPUTATION` สถานะ linked-ready เป็น dark tonal surface: ใช้ yellow family เฉพาะ label/value/border และลด outer/block glow จาก solid accent เป็น controlled alpha; Correction และ firing outputs ไม่ใช้พื้น `#FFD400` ทึบแล้ว.
+- Day ใช้ `yellow-surface/surface-raised` กับ foreground ที่ผ่าน WCAG AA แทน accent fill; คง CHG neon-green, Special Correction ON/OFF, inactive blocks, layout, calculation, Fire Order workflow และ persisted state เดิม.
+
+## 2026-11-30 | frontend | neon-green Firing Unit selection
+
+- เปลี่ยนเฉพาะ hover/selected state ของ HUB modal `เลือกหน่วยยิง / FIRING UNIT` จาก yellow accent เป็น semantic neon-green `prominent` family พร้อม dark foreground, green focus ring และ controlled glow; คง check icon กับ `aria-selected` เพื่อไม่พึ่งสีอย่างเดียว.
+- คง layout, touch target, keyboard/focus behavior, firing-unit selection logic, API และ persisted scenario state เดิม; รองรับทั้ง Night/Day และ reduced-motion ตาม modal contract.
+- Frontend full suite ผ่าน `392/392`, production build, yellow-family audit และ `git diff --check` ผ่าน; คู่สี neon-green/dark foreground มี contrast อย่างน้อย `13.52:1`.
+
+## 2026-11-30 | frontend/docs | remove redundant DUAL MIRROR read-only overlay
+
+- เอา overlay `MIRROR · READ ONLY` และข้อความอธิบาย Workspace ออกจาก DUAL ทั้ง LEFT/RIGHT เพื่อไม่ให้บัง Firing Point panel; ลบ CSS ที่ไม่ใช้งานและไม่เหลือ grid gap เพราะ surface เดิมเป็น absolute overlay.
+- คง `aria-readonly`, MIRROR mode state, disabled controls และ permission guards สำหรับการควบคุม/ส่งหลักฐานเดิมทั้งหมด. ใช้ `ui-ux-pro-max` ตรวจ information hierarchy โดยให้ Mode control เป็นสถานะเดียวที่มองเห็นและไม่เปลี่ยน Chakra Petch หรือ workflow.
+- Frontend full suite ผ่าน `392/392`, production build, browser visual verification ใน MIRROR จริง และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/native/specs/docs | global tonal yellow family
+
+- แทนระบบเหลืองสีเดียวด้วย scale `50–950` จากฐาน `#FFD400` และ semantic ตามบทบาท `text/value/border/surface/raised/focus/accent/hover/pressed/on-yellow`; Night/Day ใช้ shade คนละชุดและจำกัด alpha เฉพาะ glow/wash/state layer.
+- ย้าย Tailwind/CSS/React/SVG/canvas chart และ Gunline WPF ไปใช้ semantic เดียวกัน พร้อมคืนมิติ Day surfaces, คง success green `#ACF03E`, และปรับแถว CFF/TGT ที่ active (`AA1059 / Observer / FFE / GRD`) จากพื้นเหลืองสดเต็มแถบเป็น raised surface + accent edge + value text.
+- ซ่อม current `design-md` specs จาก role ก่อน global collapse แล้ว remap warm family เป็น scale ใหม่; เพิ่ม read-only yellow-family audit ที่ตรวจ legacy token, warm literal, duplicate YAML key และ `{colors.*}` reference โดยถอด auto-fix ที่เดาบทบาทไม่ได้.
+- อัปเดต `fontset.md`/wiki mirror และ Safety changelog; ไม่มีการเปลี่ยน calculation, geometry, payload, permission, database หรือ persisted Safety state.
+- Validation: frontend tests `392/392`, production build, yellow-family audit และ XAML/SVG XML validation ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | DUAL center title toggle and Unit visibility controls
+
+- ย้าย segmented toggle `FIRING CHART / M17` ไปแทน title ของ center panel ทั้งสอง view โดยคงไอคอน Chart, Conduct Safety, M17 mode toggle และ Expand ตามบริบท; ตัด title `FIRING CHART` ที่ซ้ำและ `INPUT · LEFT/RIGHT` ออกจาก header.
+- รวมชื่อ Unit กับ action เป็นปุ่มเดียว `ชื่อหน่วย · ซ่อน/แสดง` ทั้ง LEFT/RIGHT และจัดข้อความกึ่งกลาง. สถานะแสดงใช้สี Unit เต็มกับตัวอักษรดำ; สถานะซ่อนใช้พื้นดำกับกรอบ/ข้อความสี Unit พร้อม guard ให้เหลืออย่างน้อยหนึ่ง Unit และ touch target `44px`.
+- เพิ่ม reusable custom title slot ให้ `HubPanel` พร้อม accessible dialog label และ responsive full-width segmented toggle บน mobile. ใช้ `ui-ux-pro-max` ตรวจ hierarchy/state/accessibility โดยคง Chakra Petch และสี Unit เดิมตาม repository contract.
+- Frontend full suite ผ่าน `392/392`, production build และ browser visual verification ผ่านทั้ง Firing Chart, M17, visible/hidden state และการคืนสถานะแสดงสอง Unit; dev server ต้อง restart หนึ่งครั้งเพื่อ reload Tailwind config ที่เปลี่ยนพร้อมงานสีใน working tree. Build คงคำเตือนเดิมเรื่อง Browserslist data และ bundle chunk size.
+
 ## 2026-11-29 | frontend/backend/database/docs | Firing Sheet Cell 110 observer message
 
 - เพิ่ม Cell 110 action `ข่าวถึงผู้ตรวจการณ์`: ปุ่มปากกาเปิด composer แบบ single surface สำหรับ Unit, change request, rounds และ target read-only พร้อม confirm ก่อนส่ง; unsent เป็น soft neon red แต่ไม่ block การยิง.
@@ -4241,3 +4348,85 @@
 - ปรับ `หน่วยที่จะยิง` ให้เป็น DDL จริงทั้ง Normal/Mass Fire; Normal ใช้นามหน่วยแบบย่อ ส่วน Mass Fire ใช้ `massFireUnitName` ของ Higher FDC โดยไม่เปลี่ยน exact member Unit+FP routing.
 - หลังส่ง แทนที่ `ส่งแล้ว` ด้วย summary เช่น `พัน.ป.47 ① AA1059`; หน้า Observer แสดงเฉพาะหัวข้อและ summary สองบรรทัด ไม่มีกรอบ.
 - รองรับ message เก่าด้วย fallback จาก issued Fire Order `unitToFireName`; frontend `389/389`, backend `280/280`, targeted projection `10/10`, production build และ `git diff --check` ผ่าน.
+
+# 2026-11-30 — ADMIN clear all Scenario targets
+
+- เพิ่มปุ่ม `เคลียเป้าหมาย` ข้าง `+CFF` สำหรับ ADMIN ใน HUB/DUAL CONTROL พร้อม confirmation แบบพิมพ์ชื่อ Scenario, responsive fullscreen/safe-area บน mobile และ destructive red semantics; MIRROR/role อื่นไม่เห็น action.
+- เพิ่ม atomic endpoint `POST /scenarios/:id/targets/clear`: ลบ CFF/TGT/manual target และ mission-owned execution artifacts ทั้งหมด, reset CFF/Target counters, sanitize เฉพาะ target selection ใน FDO workspace และเขียน Audit Log พร้อม counts/warnings.
+- คง Unit/FP/Observer/FDC/hierarchy, MET ต้นทาง, Safety, Audit/Entity history และ Precision Registration. ก่อนลบ source mission ระบบ freeze exact correction/computation/Firing Sheet/Unit+FP/execution/round/dispatch/FIRE provenance ลง `RegistrationCorrection.sourceSnapshot` แล้ว detach nullable source FK.
+- Derived Met ลบเฉพาะ record ที่มี explicit mission owner; shared/raw/ownership ไม่ชัดคงไว้. หลัง commit emit `targets:cleared`, `chart:update`, `met:record:deleted` และ empty `gunline:commands:updated` เพื่อให้ทุก client ล้าง stale target state โดยไม่ reset Unit/FP/FDC/panel state.
+- เพิ่ม pure cleanup tests สำหรับ workspace preservation, Met ownership และ Registration source snapshot; อัปเดต refresh policy test และ standing rules/mirrors ที่เกี่ยวข้อง.
+
+# 2026-11-30 — FDC Owner alert start time
+
+- ใช้ `FireStationOwner.createdAt` เป็น ownership epoch: Owner ที่เพิ่มใหม่ไม่รับ CFF, Observer event หรือ operational alert ที่เกิดก่อน assignment ทั้ง realtime, pending recovery, HUB, DUAL และ ACK authorization.
+- การถอดแล้วเพิ่ม Owner กลับสร้าง assignment ใหม่และเริ่มรับเฉพาะ event หลัง epoch ใหม่; requested Lower/proxy และ owner-refresh ห้ามดึงกิจกรรมเก่ากลับมา.
+- ป้องกัน compatibility `matchedUserId` ข้าม epoch โดยใช้ legacy matched station เฉพาะสถานีที่ไม่มี canonical `FireStationOwner` เท่านั้น. ADMIN/COMMANDER global delivery และ event หลัง assignment คงเดิม.
+- Validation: targeted alert tests ผ่าน `47/47`; backend full suite ผ่าน `287/287`, syntax checks และ `git diff --check` ผ่าน.
+
+# 2026-11-30 — Platoon Firing Unit + FDC split
+
+- ขยาย `UNIT DETAIL > Firing Unit > แยกหมวดปืน` ให้ ADMIN/Higher FDO เลือก approved FDO/COMPUTER แยกต่อ `มว.1` และ `มว.2`; backend สร้าง/ซ่อม child Firing Unit, dedicated Lower FDC, Owner, hierarchy edge และ Higher `massFireUnitName` ใน serializable transaction เดียว.
+- คง source Unit/FDC เป็น Higher สำหรับยิงภาพรวม และ lock การลบ/ถอด Unit/reparent FDC ของชุดแยกหมวด. Endpoint เรียกซ้ำได้, ซ่อม legacy null/source assignment ได้ และ fail-closed เมื่อ child อยู่ต่าง Scenario/Higher หรือแชร์ FDC กับหน่วยอื่น.
+- Alert ใช้ exact child `fireStationId`: Owner ที่อยู่เฉพาะ มว.1 ไม่รับ socket/pending/reconnect/ACK ของ มว.2; Higher ยังรับ WATCH และบัญชีที่ตั้งไว้ทั้งสองสถานีรับสองชุดแบบ station-scoped. Owner ใหม่เริ่มรับเฉพาะ event หลัง assignment epoch.
+- เพิ่ม backfill dry-run/`--apply` และ apply กับ local data: 472/473 ได้ child FDC ครบ 4 สถานี, clone Owner จาก source, เชื่อม Higher เดิม และ verification เหลือ `changed=0 / complete=2 / conflicts=0` โดยไม่แก้ประวัติ CFF, Fire Order, Firing Sheet หรือ Alert.
+- Modal ใช้ single responsive surface สองคอลัมน์บน desktop/หนึ่งคอลัมน์บน mobile, owner multi-select แยกหมวด, touch target 44px, loading/error text และ Day/Night parity.
+- Validation: backend full suite `290/290`, frontend full suite `393/393`, targeted alert/platoon/hierarchy tests, production build, Prisma validate, backfill verification และ `git diff --check` ผ่าน. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-11-30 — FDO Owner management without sole-self restriction
+
+- ถอดกฎที่บังคับ FDO ให้แก้ Owner ได้เฉพาะสถานีที่ตนเป็น direct Owner และบังคับผลลัพธ์ให้เหลือตนเองเพียงบัญชีเดียว; FDO ที่มี authority จากสถานีนั้นหรือ Higher ancestor เพิ่ม/ถอด approved FDO/COMPUTER ใน Lower subtree ได้ตามปกติ.
+- คง hierarchy guard เดิม: sibling/out-of-subtree ยังถูกปฏิเสธ, optimistic owner conflict check ยังป้องกันการเขียนทับพร้อมกัน และ Owner set ว่างยังแสดง `UNASSIGNED` ตาม canonical behavior.
+- หน้า UNIT DETAIL แสดง approved FDO/COMPUTER เป็น candidate แม้บัญชีนั้นเป็น Owner ของ FDC อื่นอยู่แล้ว เพื่อรองรับ many-to-many จริง; การถอด/เพิ่ม Owner ยัง refresh alert eligibility และ ownership epoch ตามเดิม.
+- Validation: owner/authority targeted tests `12/12`, backend full suite `393/393`, frontend full suite `393/393`, production build และ `git diff --check` ผ่าน; source scan ไม่เหลือ sole-self/direct-owner error code หรือข้อความเดิม.
+
+# 2026-11-30 — FDC TREE parent-scoped platoon branches
+
+- เปลี่ยน graph layout จากการเรียง node แยกทีละ depth เป็น subtree layout: คำนวณพื้นที่ของ descendant ต่อกิ่งและวาง Higher FDC กึ่งกลางเหนือ Lower ของตน ทำให้ `472 มว.1/มว.2` อยู่ใต้ 472 และ `473 มว.1/มว.2` อยู่ใต้ 473 โดย connector ไม่รวม/cross กับ sibling branch.
+- ตัด type label `FDC STATION` ออกจาก graph node และ detail summary; คง station identity, Firing Unit summary, Owner footer, accessible FDC name, GRAPH/OUTLINE, zoom/FIT และ Day/Night semantics เดิม.
+- เพิ่ม regression test สำหรับ split-platoon tree เพื่อยืนยันการจัดกลุ่ม, parent centering และ exact parent-child edges.
+- ใช้ `ui-ux-pro-max` ตรวจ hierarchy, overflow และ focus โดยคง Chakra Petch กับ semantic tokens ของระบบเดิม. Validation: frontend full suite `394/394`, production build, `git diff --check` และ Chrome visual verification ผ่าน; 472/473 แต่ละกิ่งแสดง Lower FDC ของตนเองโดยไม่มีเส้นไขว้และไม่เหลือข้อความ `FDC STATION`. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-11-30 — DUAL FDC branch-scoped selector
+
+- กรอง `SELECT FDC` ของ DUAL ตาม operational authority: ADMIN เห็นทุกสถานี ส่วน FDO เห็นเฉพาะ FDC ที่ตนเป็น Ownerและ Lower subtree ของแต่ละ owned root; Higher ancestor และ sibling branch ไม่อยู่ในรายการ.
+- ใช้ authority scope เดียวกันกับ restore/realtime validation, MIRROR owner, station callbacks และ Entity activation. Persisted context ที่อ้างสถานีต่างกิ่งถูกล้างทั้ง Unit, FP, mission/target, charge และกลับ CONTROL ก่อนใช้งาน.
+- คง Scenario payload, UNIT DETAIL/TREE และ backend authority guard เดิม; Unit selector ยังดึง direct + Lower subtree จาก FDC ที่เลือก.
+- ใช้ `ui-ux-pro-max` ตรวจ selector state, accessibility และ responsive preservation โดยคง layout/Chakra Petch เดิม. Validation: frontend full suite `396/396`, targeted backend authority `15/15`, production build, live Chrome empty-authority state, actual-database projection ของ `btryfdc` (`472`, `472 มว.1`, `472 มว.2` เท่านั้น) และ `git diff --check` ผ่าน. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-11-30 — Branch-scoped Alert, FIRE modal, and evidence attention
+
+- เพิ่ม delivery policy `BRANCH_UPWARD`: CFF/Observer/READY/HOLD/FIRE ส่งเฉพาะ action FDC, Higher ancestors และ explicit Lower branch ของ exact event; Higher ห้าม broadcast ลงกิ่งอื่น. Observer Mass Fire คง Higher เป็น ACTION และ exact Lower ที่ทำให้เกิด event เป็น WATCH; sibling ไม่ได้รับ.
+- DUAL placement ไม่ใช้ `focusedSide` อีกต่อไปและจับคู่ตาม exact Unit+FP → Unit → delivery FDC → action FDC. ถ้า LEFT/RIGHT เลือก exact context เดียวกันจะแสดง card ทั้งสอง panel และ acknowledgement เดียวปิดร่วมกัน; direct owner ACTION และ group centerยังคง semantics เดิม.
+- เปลี่ยน FIRE ของ HUB, DUAL side และ DUAL Mass Fire จาก native confirm เป็น accessible centered modal แสดง Target, Unit/group, shot และ phase พร้อม focus trap/return, Escape, ปุ่ม 44px, request lock และ inline error.
+- Observer EOM ใช้ red command tone. ปุ่ม CONTROL เปลี่ยนเป็น `ส่งหลักฐานยิง` และแบบรวมเป็น `ส่งหลักฐานยิงรวม`; endpoint exact Unit+FP+execution ตรวจ dispatch-required ที่ missing/stale/recheck แล้วสั่ง pulse เขียวนีออนสลับดำ. MIRROR คง `ดูแผ่นบันทึกการยิง`; reduced motion ใช้ static cue.
+- อัปเดต `alert.md`, Fire Mission Processing mirrors และ Responsive Web rule. ใช้ `ui-ux-pro-max` กำกับ contrast, focus, touch target และ reduced-motion โดยคง Chakra Petch/semantic tokens.
+- Validation: backend full suiteผ่าน `296/296`, frontend full suiteผ่าน `397/397`, production build, syntax checks และ `git diff --check` ผ่าน. Build คง warningเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-11-30 — Observer CFF workflow status tags
+
+- เปลี่ยน tag ใน CFF list เฉพาะหน้า Observer ให้แสดง workflow ต่อ CFF เป็น `ส่งคำขอยิงไปแล้ว`, `รอยิง`, `รอส่งผลการแก้`, `ส่งผลการแก้แล้ว`, `จภ.`, `ยกเลิก` หรือ `ข้อมูลเดิม`; ไม่เปลี่ยน HUB, DUAL หรือ Classic.
+- ถ้า execution `#` ใดมี `ACTION_REQUIRED` ทั้งแถวใช้ tag แดง `รอส่งผลการแก้` และคงอยู่หลังรับทราบ FIRE alert/เปิด CFF จนบันทึกผลจริงเสร็จ. CFF อื่นที่ค้างผลจึงเห็นพร้อมกันใน drawer.
+- ใช้ canonical projection เดิมและ realtime refresh เดิมโดยไม่เพิ่ม API/schema. ใช้ Chakra Petch, semantic Day/Night tokens, text/ARIA ร่วมกับสี และไม่มี animation วน.
+- Validation: Observer execution/status tests ผ่าน `8/8`, frontend full suite ผ่าน `412/412`, production build และ targeted `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-11-30 — Observer previous-shot result hints
+
+- เพิ่มข้อความอ้างอิงใต้ input ของแต่ละแกนใน modal `บันทึกผลการยิง` แบบ sequential: ขั้นผลการตรวจแสดงผลตรวจล่าสุดก่อนหน้า และขั้นผลการแก้แสดงผลแก้ล่าสุดก่อนหน้า ภายใน execution `#` เดียวกัน.
+- รองรับ observation-only, legacy combined record, ค่า `0` และ grouped correction โดยใช้เลขปลายช่วง; ไม่มีข้อมูลให้ซ่อนข้อความ และไม่แก้ draft/การคำนวณปัจจุบันหรือ editor ใน `ประวัติ`.
+- ใช้ตัวอักษรขนาด label สีเขียวนีออนแบบไม่มี glow พร้อม Day/Night contrast ตาม token เดิม.
+- Validation: targeted result-history tests ผ่าน `24/24`, frontend full suite ผ่าน `417/417`, production build และ targeted `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-11-30 — Observer other-target FIRE notification tags
+
+- เปลี่ยน persistent Observer FIRE alert ให้เปิด modal เฉพาะ exact Target/execution ที่กำลังดู; alert ของ Target หรือ `#` อื่นไม่ block workspace และแสดง tag แดง `ใหม่ · N` บนปุ่ม CFF list, แถว CFF และ execution picker.
+- เพิ่ม execution context ใน payload จาก canonical `MissionFireEvent` โดยไม่เพิ่ม schema/migration; legacy payload ยัง fallback ตาม mission. การเลือก Target ไม่ ACK และ tag ลดเมื่อรับทราบสำเร็จหรือ realtime ACK จากอุปกรณ์อื่นเท่านั้น.
+- ใช้ `ui-ux-pro-max`, Chakra Petch และ semantic red tokens; tag ไม่มี animation/glow, มีข้อความ/ARIA และคง touch target 44px ของปุ่มเมนู.
+- Validation: Observer alert/context targeted tests ผ่าน `16/16`, frontend full suite ผ่าน `420/420`, backend full suite ผ่าน `298/298`, production build และ targeted `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-11-30 — Grouped repeat-fire actual-shot integrity
+
+- แก้ `ยิงซ้ำ/Correction` ที่มี `shotSpan.count > 1` ให้เป็นหนึ่ง READY/FIRE cycle ต่อ evidence row ตามคำสั่งยิง แต่ materialize `MissionFireEvent` แยกครบทุก actual shot ในช่วงภายใน transaction เดียว; ห้ามยุบเหลือเฉพาะนัดท้าย.
+- ใช้กติกาเดียวกันกับ Gun User, HUB/DUAL control และ DUAL Mass Fire พร้อมสร้าง Observer FIRE alert, operational progress และ socket confirmation ต่อ actual shot เพื่อให้ผลการตรวจ, Log และยอดจำหน่ายกระสุนนับครบ.
+- รองรับข้อมูลเก่าที่เคยยิงบางนัดในกลุ่มแล้วโดยเติมเฉพาะนัดที่เหลือและไม่สร้าง event ซ้ำ; เพิ่ม regression สำหรับกลุ่ม 3 นัดและ legacy partial 7–8.
+- ตรวจข้อมูลจริง AA1006: correction ช่วง `7–8` เก็บ `ammo.count=2`, worksheet สะสมถึง `⑧` และมี Fire Event ทั้งนัด 7/8; defect คือ runtime บังคับแยก READY/FIRE ทำให้ดูเหมือนยิงได้ครั้งละนัด. Validation: backend full suite `299/299`, frontend full suite `420/420`, production build, syntax checks และ `git diff --check` ผ่าน.

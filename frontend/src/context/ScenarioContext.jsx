@@ -23,6 +23,7 @@ const SCENARIO_SOCKET_EVENTS = [
   'round:deleted',
   'mission:status',
   'mission:deleted',
+  'targets:cleared',
   'met:updated',
   'met:record:saved',
   'met:record:updated',

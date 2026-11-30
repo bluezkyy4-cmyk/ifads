@@ -309,6 +309,7 @@ async function emitOperationalAlert(io, client, alert) {
       deliveryPolicy: routing.deliveryPolicy,
       deliveryModeOverride: acknowledgementOnly ? 'WATCH' : '',
       dedupePerUser: acknowledgementOnly,
+      occurredAt: alert.occurredAt,
     });
     io.to(staffScenarioRoom(alert.scenarioId)).emit('fdc-alerts:refresh', {
       scenarioId: alert.scenarioId,
@@ -782,9 +783,7 @@ async function reconcileGunlineStateAlerts(client, {
 
   const results = [];
   const triggerUnit = unitById.get(normalizedUnitId) || null;
-  const localStationId = hasMassGroup
-    ? triggerMember.fireStationId
-    : String(mission.destinationFireStationId || triggerMember.fireStationId || '');
+  const localStationId = String(triggerMember.fireStationId || '');
   if (localStationId) {
     const localStation = stationById.get(localStationId)
       || (localStationId === String(mission.destinationFireStationId || '')
@@ -942,7 +941,7 @@ async function upsertGunProgressAlert(client, {
       acknowledgementOnly: true,
       routing: {
         actionFireStationId,
-        deliveryPolicy: DELIVERY_POLICY_CHAIN,
+        deliveryPolicy: DELIVERY_POLICY_UPWARD,
       },
       recipient,
       sender: firingUnitAlertSender(firingUnit),
@@ -975,6 +974,7 @@ async function canReceiveOperationalAlert(client, user, alert) {
       revision: alert.revision,
       allowGlobalRoles: new Set(['ADMIN', 'COMMANDER', 'HCO']),
       deliveryPolicy: routing.deliveryPolicy,
+      occurredAt: alert.occurredAt,
     });
     return deliveries.length > 0;
   }
@@ -1095,6 +1095,7 @@ async function listPendingOperationalAlerts(client, user, {
       allowGlobalRoles: new Set(['ADMIN', 'COMMANDER', 'HCO']),
       deliveryPolicy: routing.deliveryPolicy,
       surface,
+      occurredAt: alert.occurredAt,
     });
     const visibleDeliveries = acknowledgementOnly
       ? deliveries.slice(0, 1).map((delivery) => ({

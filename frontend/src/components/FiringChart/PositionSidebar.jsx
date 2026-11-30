@@ -41,7 +41,7 @@ export default function PositionSidebar({ onClearEditRequest }) {
               return (
                 <div key={unit.id} className="px-2 py-2">
                   <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="truncate text-detail font-bold text-fdc-neon-yellow">{formatFiringUnitName(unit)}</span>
+                    <span className="truncate text-detail font-bold text-fdc-yellow-text">{formatFiringUnitName(unit)}</span>
                     <span className="text-micro text-fdc-muted">{unitPoints.length}</span>
                   </div>
                   {unitPoints.length === 0 ? (
@@ -57,7 +57,7 @@ export default function PositionSidebar({ onClearEditRequest }) {
                             className={`w-full rounded-sm border px-2 py-1.5 text-left transition ${
                               isActive
                                 ? 'border-fdc-olive bg-fdc-olive/20 text-fdc-lime'
-                                : 'border-fdc-grid/50 bg-fdc-panel/25 text-fdc-neon-yellow hover:border-fdc-olive/50 hover:bg-fdc-panel'
+                                : 'border-fdc-grid/50 bg-fdc-panel/25 text-fdc-yellow-text hover:border-fdc-olive/50 hover:bg-fdc-panel'
                             }`}
                             onClick={() => canEdit && !isActive ? handleActivate(unit, point) : null}
                             disabled={!canEdit || isActive}
@@ -99,7 +99,7 @@ export default function PositionSidebar({ onClearEditRequest }) {
         {canEdit && (
           <button
             type="button"
-            className="w-full rounded-sm border border-fdc-lime/45 bg-fdc-lime/10 px-2 py-1.5 text-detail font-bold tracking-wide text-fdc-lime transition hover:border-fdc-lime/80 hover:bg-fdc-lime/20 hover:text-fdc-neon-yellow"
+            className="w-full rounded-sm border border-fdc-lime/45 bg-fdc-lime/10 px-2 py-1.5 text-detail font-bold tracking-wide text-fdc-lime transition hover:border-fdc-lime/80 hover:bg-fdc-lime/20 hover:text-fdc-yellow-text"
             onClick={() => dispatchChartAction('fdc-chart:add-station')}
           >
             + เพิ่มที่ตั้งยิง

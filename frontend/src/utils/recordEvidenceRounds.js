@@ -92,6 +92,27 @@ function hasEmbeddedObserverObservation(round = {}) {
     && String(corrections[key]).trim() !== '');
 }
 
+function getObserverObservationResultShotNumber(round = {}) {
+  const standaloneShot = getObserverObservationShotNumber(round);
+  if (standaloneShot) return standaloneShot;
+  if (!hasEmbeddedObserverObservation(round)) return null;
+  const explicit = Number(round?.corrections?.observedShotNumber);
+  if (Number.isInteger(explicit) && explicit > 0) return explicit;
+  const correctionShot = getRecordEvidenceShotNumbers(round)[0];
+  return Number.isInteger(correctionShot) && correctionShot > 1 ? correctionShot - 1 : null;
+}
+
+export function findLatestObserverObservationBeforeShot(rounds = [], shotNumber) {
+  const currentShot = Number(shotNumber);
+  if (!Number.isInteger(currentShot) || currentShot < 2) return null;
+  return (Array.isArray(rounds) ? rounds : []).reduce((latest, round) => {
+    const observedShot = getObserverObservationResultShotNumber(round);
+    if (!Number.isInteger(observedShot) || observedShot >= currentShot) return latest;
+    if (!latest || observedShot > latest.shotNumber) return { round, shotNumber: observedShot };
+    return latest;
+  }, null);
+}
+
 // A Record row is keyed by its correction shot. Prefer the canonical standalone
 // observation for the preceding shot, then fall back to a legacy combined row.
 export function findObserverObservationForCorrectionShot(rounds = [], correctionShotNumber) {

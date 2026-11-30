@@ -256,6 +256,60 @@ function publicMassFireAction(action = {}) {
   };
 }
 
+function fireActionShotNumbers(action = {}) {
+  const requested = normalizeGunlineShotNumber(action.shotNumber, 1);
+  const start = Math.max(requested, normalizeGunlineShotNumber(action.groupStartShot, requested));
+  const end = Math.max(start, normalizeGunlineShotNumber(action.groupEndShot, start));
+  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+}
+
+async function materializeShotGroupFireEvents(client, {
+  mission,
+  action,
+  firingUnitId,
+  firingPointId,
+  executionId = null,
+  source,
+  confirmedById = null,
+  firedAt = new Date(),
+}) {
+  const exactExecutionId = String(executionId || '').trim() || null;
+  const existingEvents = Array.isArray(mission?.fireEvents) ? mission.fireEvents : [];
+  const fireEvents = [];
+  for (const shotNumber of fireActionShotNumbers(action)) {
+    const existing = existingEvents.find((event) => (
+      Number(event?.shotNumber) === Number(shotNumber)
+      && String(event?.firingUnitId || '') === String(firingUnitId || '')
+      && String(event?.firingPointId || '') === String(firingPointId || '')
+      && (!exactExecutionId || String(event?.executionId || '') === exactExecutionId)
+    ));
+    if (existing) {
+      fireEvents.push(existing);
+      continue;
+    }
+    const data = {
+      ...(exactExecutionId ? { executionId: exactExecutionId } : {}),
+      scenarioId: mission.scenarioId,
+      missionId: mission.id,
+      firingUnitId: String(firingUnitId),
+      firingPointId: String(firingPointId),
+      shotNumber,
+      source,
+      confirmedById,
+      firedAt,
+    };
+    const fireEvent = exactExecutionId
+      ? await client.missionFireEvent.upsert({
+          where: { executionId_shotNumber: { executionId: exactExecutionId, shotNumber } },
+          create: data,
+          update: {},
+        })
+      : await client.missionFireEvent.create({ data });
+    fireEvents.push(fireEvent);
+  }
+  return fireEvents;
+}
+
 async function confirmCompletedGunFire(client, command, shotNumber, confirmedById) {
   if (!command?.firingPointId) return null;
   const { mission, commands } = await loadMissionFireState(client, command.missionId, {
@@ -270,7 +324,7 @@ async function confirmCompletedGunFire(client, command, shotNumber, confirmedByI
     expectedFiringUnitId: command.firingUnitId,
     expectedFiringPointId: command.firingPointId,
   });
-  let fireEvent = null;
+  let fireEvents = [];
   if (
     Number(action.shotNumber) === Number(shotNumber)
     && !action.confirmed
@@ -280,30 +334,30 @@ async function confirmCompletedGunFire(client, command, shotNumber, confirmedByI
     if (!command.executionId) {
       throw httpError(409, 'Fire Order นี้ไม่มี execution context กรุณารีเฟรชคำสั่งยิง', 'FIRE_ORDER_EXECUTION_REQUIRED');
     }
-    fireEvent = await client.missionFireEvent.upsert({
-      where: {
-        executionId_shotNumber: {
-          executionId: command.executionId,
-          shotNumber: action.shotNumber,
-        },
-      },
-      create: {
-        executionId: command.executionId,
-        scenarioId: command.scenarioId,
-        missionId: command.missionId,
-        firingUnitId: command.firingUnitId,
-        firingPointId: command.firingPointId,
-        shotNumber: action.shotNumber,
-        source: 'GUNLINE',
-        confirmedById,
-      },
-      update: {},
+    fireEvents = await materializeShotGroupFireEvents(client, {
+      mission,
+      action,
+      firingUnitId: command.firingUnitId,
+      firingPointId: command.firingPointId,
+      executionId: command.executionId,
+      source: 'GUNLINE',
+      confirmedById,
     });
   }
-  const observerFireAlert = fireEvent
-    ? await createObserverFireAlert(client, { fireEvent, mission })
-    : null;
-  return { mission, commands, action, fireEvent, observerFireAlert };
+  const observerFireAlerts = [];
+  for (const fireEvent of fireEvents) {
+    const alert = await createObserverFireAlert(client, { fireEvent, mission });
+    if (alert) observerFireAlerts.push(alert);
+  }
+  return {
+    mission,
+    commands,
+    action,
+    fireEvent: fireEvents[0] || null,
+    fireEvents,
+    observerFireAlert: observerFireAlerts[0] || null,
+    observerFireAlerts,
+  };
 }
 
 function publicMapping(mapping) {
@@ -806,29 +860,32 @@ async function updateCommandForGunUser(req, res, status) {
       } catch (error) {
         console.error('emit gun fire alert failed', error);
       }
-      if (fireResult.observerFireAlert) {
+      for (const observerFireAlert of fireResult.observerFireAlerts || []) {
         try {
-          await emitObserverFireAlert(prisma, req.io, fireResult.observerFireAlert);
+          await emitObserverFireAlert(prisma, req.io, observerFireAlert);
         } catch (error) {
           console.error('emit Observer gun fire alert failed', error);
         }
       }
-      if (fireResult.fireEvent) emitFireConfirmed(req.io, fireResult.fireEvent);
+      (fireResult.fireEvents || []).forEach((fireEvent) => emitFireConfirmed(req.io, fireEvent));
     }
   }
   if (status === 'FIRE' && visibleCommand?.firingPointId) {
     try {
-      const progressAlert = await upsertGunProgressAlert(prisma, {
-        scenarioId: visibleCommand.scenarioId,
-        missionId: visibleCommand.missionId,
-        firingUnitId: visibleCommand.firingUnitId,
-        firingPointId: visibleCommand.firingPointId,
-        executionId: visibleCommand.executionId || visibleCommand.commandData?.executionId || null,
-        shotNumber,
-        phase: 'FIRE',
-        occurredAt: now,
-      });
-      if (progressAlert?.changed) await emitOperationalAlert(req.io, prisma, progressAlert.alert);
+      const firedShotNumbers = fireResult?.fireEvents?.map((event) => event.shotNumber) || [shotNumber];
+      for (const firedShotNumber of firedShotNumbers) {
+        const progressAlert = await upsertGunProgressAlert(prisma, {
+          scenarioId: visibleCommand.scenarioId,
+          missionId: visibleCommand.missionId,
+          firingUnitId: visibleCommand.firingUnitId,
+          firingPointId: visibleCommand.firingPointId,
+          executionId: visibleCommand.executionId || visibleCommand.commandData?.executionId || null,
+          shotNumber: firedShotNumber,
+          phase: 'FIRE',
+          occurredAt: now,
+        });
+        if (progressAlert?.changed) await emitOperationalAlert(req.io, prisma, progressAlert.alert);
+      }
     } catch (error) {
       console.error('persist Gun progress alert failed', error);
     }
@@ -994,39 +1051,37 @@ router.post('/status/mass-fire/fire', requireRole('ADMIN', 'FDO'), async (req, r
           rows.push(updated);
           memberRows.push(updated);
         }
-        const fireEvent = await tx.missionFireEvent.create({
-          data: {
-            scenarioId: mission.scenarioId,
-            missionId: mission.id,
-            firingUnitId: String(memberAction.firingUnitId),
-            firingPointId: String(memberAction.firingPointId),
-            shotNumber: normalizedShotNumber,
-            source: 'MASS_FIRE_HIGHER',
-            confirmedById: req.user.id,
-            firedAt: now,
-          },
+        const executionId = memberRows[0]?.executionId || memberRows[0]?.commandData?.executionId || null;
+        const fireEvents = await materializeShotGroupFireEvents(tx, {
+          mission,
+          action: memberAction,
+          firingUnitId: memberAction.firingUnitId,
+          firingPointId: memberAction.firingPointId,
+          executionId,
+          source: 'MASS_FIRE_HIGHER',
+          confirmedById: req.user.id,
+          firedAt: now,
         });
-        memberResults.push({ memberAction, rows: memberRows, fireEvent });
+        memberResults.push({ memberAction, rows: memberRows, fireEvents });
       }
 
       const observerFireAlerts = [];
       const progressAlertResults = [];
       for (const memberResult of memberResults) {
-        const observerAlert = await createObserverFireAlert(tx, {
-          fireEvent: memberResult.fireEvent,
-          mission,
-        });
-        if (observerAlert) observerFireAlerts.push(observerAlert);
-        progressAlertResults.push(await upsertGunProgressAlert(tx, {
-          scenarioId: mission.scenarioId,
-          missionId: mission.id,
-          firingUnitId: memberResult.memberAction.firingUnitId,
-          firingPointId: memberResult.memberAction.firingPointId,
-          executionId: memberResult.rows?.[0]?.executionId || memberResult.rows?.[0]?.commandData?.executionId || null,
-          shotNumber: normalizedShotNumber,
-          phase: 'FIRE',
-          occurredAt: now,
-        }));
+        for (const fireEvent of memberResult.fireEvents) {
+          const observerAlert = await createObserverFireAlert(tx, { fireEvent, mission });
+          if (observerAlert) observerFireAlerts.push(observerAlert);
+          progressAlertResults.push(await upsertGunProgressAlert(tx, {
+            scenarioId: mission.scenarioId,
+            missionId: mission.id,
+            firingUnitId: memberResult.memberAction.firingUnitId,
+            firingPointId: memberResult.memberAction.firingPointId,
+            executionId: memberResult.rows?.[0]?.executionId || memberResult.rows?.[0]?.commandData?.executionId || null,
+            shotNumber: fireEvent.shotNumber,
+            phase: 'FIRE',
+            occurredAt: now,
+          }));
+        }
       }
       return {
         alreadyConfirmed: false,
@@ -1036,7 +1091,7 @@ router.post('/status/mass-fire/fire', requireRole('ADMIN', 'FDO'), async (req, r
         commands,
         rows,
         memberResults,
-        fireEvents: memberResults.map((item) => item.fireEvent),
+        fireEvents: memberResults.flatMap((item) => item.fireEvents),
         observerFireAlerts,
         progressAlertResults,
         firedAt: now,
@@ -1188,24 +1243,23 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
       const completed = updated.every((command) => (
         getGunlineShotStatus(command, fireAction.shotNumber) === 'FIRED'
       ));
-      const fireEvent = completed
-        ? await tx.missionFireEvent.create({
-            data: {
-              executionId: updated[0]?.executionId || commands[0]?.executionId || null,
-              scenarioId: mission.scenarioId,
-              missionId: mission.id,
-              firingUnitId: String(expectedFiringUnitId),
-              firingPointId: String(expectedFiringPointId),
-              shotNumber: fireAction.shotNumber,
-              source: 'HUB_STATUS',
-              confirmedById: req.user.id,
-              firedAt: now,
-            },
+      const fireEvents = completed
+        ? await materializeShotGroupFireEvents(tx, {
+            mission,
+            action: fireAction,
+            firingUnitId: expectedFiringUnitId,
+            firingPointId: expectedFiringPointId,
+            executionId: updated[0]?.executionId || commands[0]?.executionId || null,
+            source: 'HUB_STATUS',
+            confirmedById: req.user.id,
+            firedAt: now,
           })
-        : null;
-      const observerFireAlert = fireEvent
-        ? await createObserverFireAlert(tx, { fireEvent, mission })
-        : null;
+        : [];
+      const observerFireAlerts = [];
+      for (const fireEvent of fireEvents) {
+        const alert = await createObserverFireAlert(tx, { fireEvent, mission });
+        if (alert) observerFireAlerts.push(alert);
+      }
       const progresses = updated.map((command) => getGunlineShotProgress(command, fireAction.shotNumber));
       const requiredRounds = progresses.length
         ? Math.max(...progresses.map((item) => item.requiredRounds))
@@ -1220,8 +1274,10 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
         currentShotNumber: fireAction.shotNumber,
       };
       return {
-        fireEvent,
-        observerFireAlert,
+        fireEvent: fireEvents[0] || null,
+        fireEvents,
+        observerFireAlert: observerFireAlerts[0] || null,
+        observerFireAlerts,
         rows: updated,
         fireAction,
         mission,
@@ -1256,17 +1312,19 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
       firedAt: result.firedAt,
     });
     try {
-      const progressAlert = await upsertGunProgressAlert(prisma, {
-        scenarioId: String(scenarioId),
-        missionId: String(missionId),
-        firingUnitId: String(expectedFiringUnitId),
-        firingPointId: String(expectedFiringPointId),
-        executionId: result.commands?.[0]?.executionId || result.commands?.[0]?.commandData?.executionId || null,
-        shotNumber: result.fireAction.shotNumber,
-        phase: 'FIRE',
-        occurredAt: result.firedAt,
-      });
-      if (progressAlert?.changed) await emitOperationalAlert(req.io, prisma, progressAlert.alert);
+      for (const fireEvent of result.fireEvents || []) {
+        const progressAlert = await upsertGunProgressAlert(prisma, {
+          scenarioId: String(scenarioId),
+          missionId: String(missionId),
+          firingUnitId: String(expectedFiringUnitId),
+          firingPointId: String(expectedFiringPointId),
+          executionId: result.commands?.[0]?.executionId || result.commands?.[0]?.commandData?.executionId || null,
+          shotNumber: fireEvent.shotNumber,
+          phase: 'FIRE',
+          occurredAt: result.firedAt,
+        });
+        if (progressAlert?.changed) await emitOperationalAlert(req.io, prisma, progressAlert.alert);
+      }
     } catch (error) {
       console.error('persist FDO FIRE progress alert failed', error);
     }
@@ -1275,14 +1333,14 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
     } catch (error) {
       console.error('emit FDO fire alert failed', error);
     }
-    if (result.observerFireAlert) {
+    for (const observerFireAlert of result.observerFireAlerts || []) {
       try {
-        await emitObserverFireAlert(prisma, req.io, result.observerFireAlert);
+        await emitObserverFireAlert(prisma, req.io, observerFireAlert);
       } catch (error) {
         console.error('emit Observer FDO fire alert failed', error);
       }
     }
-    if (result.fireEvent) emitFireConfirmed(req.io, result.fireEvent);
+    (result.fireEvents || []).forEach((fireEvent) => emitFireConfirmed(req.io, fireEvent));
     await writeAuditLog(prisma, req, {
       action: 'gunline.status.fire',
       entityType: 'mission-fire-event',
@@ -1293,6 +1351,7 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
         firingUnitId: String(expectedFiringUnitId),
         firingPointId: String(expectedFiringPointId),
         shotNumber: result.fireAction.shotNumber,
+        shotNumbers: (result.fireEvents || []).map((event) => event.shotNumber),
         fireStationId: result.authorityFireStationId,
         confirmed: Boolean(result.fireEvent),
       },
@@ -1301,6 +1360,8 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
       ok: true,
       scenarioId: String(scenarioId),
       fireEvent: publicFireEvent(result.fireEvent),
+      fireEvents: (result.fireEvents || []).map(publicFireEvent),
+      shotNumbers: (result.fireEvents || []).map((event) => event.shotNumber),
       shotNumber: result.fireAction.shotNumber,
       firedAt: result.firedAt,
       completedRounds: result.progress.completedRounds,

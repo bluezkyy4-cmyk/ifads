@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: HashiCorp
-description: "An enterprise-infrastructure marketing canvas built around a near-black ground (#000000) and a system of per-product accent colors — Terraform purple, Vault neon yellow, Consul pink, Waypoint cyan, Vagrant blue — that act as identity tokens rather than decorative palette. Display type is hashicorpSans set in 600/700 with tight 1.17–1.21 line-heights; body type runs the same family at 500 weight with relaxed 1.50–1.71 line-heights. Cards live as charcoal surfaces with 1px translucent gray borders; product showcase cards lift into per-product chromatic gradients. The system reads as confident, technical, and intentionally multi-product — every section quietly signals which HashiCorp tool it represents."
+description: "An enterprise-infrastructure marketing canvas built around a near-black ground (#000000) and a system of per-product accent colors — Terraform purple, Vault yellow, Consul pink, Waypoint cyan, Vagrant blue — that act as identity tokens rather than decorative palette. Display type is hashicorpSans set in 600/700 with tight 1.17–1.21 line-heights; body type runs the same family at 500 weight with relaxed 1.50–1.71 line-heights. Cards live as charcoal surfaces with 1px translucent gray borders; product showcase cards lift into per-product chromatic gradients. The system reads as confident, technical, and intentionally multi-product — every section quietly signals which HashiCorp tool it represents."
 
 colors:
   primary: "#000000"
@@ -20,16 +20,18 @@ colors:
   inverse-ink: "#000000"
   product-terraform: "#7b42bc"
   product-terraform-bright: "#911ced"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  product-vault: "#FFE56B"
   product-consul: "#e62b1e"
   product-waypoint: "#14c6cb"
   product-waypoint-deep: "#12b6bb"
   product-vagrant: "#1868f2"
   product-nomad: "#00ca8e"
   product-boundary: "#f24c53"
+  amber-100: "#FFF3B0"
+  amber-200: "#D9B400"
   blue-7: "#101a59"
   semantic-success: "#00ca8e"
+  semantic-warning: "#FFE56B"
   semantic-error: "#e62b1e"
   semantic-visited: "#a737ff"
 
@@ -159,8 +161,8 @@ components:
     rounded: "{rounded.md}"
     padding: 10px 18px
   button-product-vault:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.product-vault}"
+    textColor: "{colors.inverse-ink}"
     typography: "{typography.button}"
     rounded: "{rounded.md}"
     padding: 10px 18px
@@ -183,8 +185,8 @@ components:
     rounded: "{rounded.lg}"
     padding: 24px
   product-card-vault:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.product-vault}"
+    textColor: "{colors.inverse-ink}"
     typography: "{typography.body}"
     rounded: "{rounded.lg}"
     padding: 24px
@@ -263,15 +265,15 @@ components:
 
 ## Overview
 
-HashiCorp's marketing canvas is a near-black ground that serves a multi-product portfolio without ever feeling generic. The dominant surface is `{colors.canvas}` (pure black) layered with `{colors.surface-1}` charcoal cards and 1px translucent gray hairlines. The chrome is monochrome — white pill-rounded buttons (`{components.button-primary}`), white type, gray secondary type — but the system is held together by a **palette of per-product accent colors** that signal which HashiCorp tool a given section belongs to: Terraform purple, Vault neon yellow, Consul red, Waypoint cyan, Vagrant blue, Nomad green, Boundary coral.
+HashiCorp's marketing canvas is a near-black ground that serves a multi-product portfolio without ever feeling generic. The dominant surface is `{colors.canvas}` (pure black) layered with `{colors.surface-1}` charcoal cards and 1px translucent gray hairlines. The chrome is monochrome — white pill-rounded buttons (`{components.button-primary}`), white type, gray secondary type — but the system is held together by a **palette of per-product accent colors** that signal which HashiCorp tool a given section belongs to: Terraform purple, Vault yellow, Consul red, Waypoint cyan, Vagrant blue, Nomad green, Boundary coral.
 
 Display type is **hashicorpSans** at weights 600/700 with tight line-heights (1.17–1.21); body type is the same family at 500 weight with deliberately relaxed line-heights (1.50–1.71) — the contrast feels editorial, not enterprise-templated. CTAs use small `{rounded.md}` 8px corners rather than pills, which keeps the system reading as developer-facing rather than consumer-y.
 
-The signature device is the **product-card** family — each HashiCorp product gets its own colored card variant on the home and infrastructure pages, lifting Terraform into a violet ground, Vault into neon yellow, Waypoint into cyan. These aren't decorative gradients — they're identity surfaces. A reader scrolling the page can tell which product a section is about from the corner of their eye.
+The signature device is the **product-card** family — each HashiCorp product gets its own colored card variant on the home and infrastructure pages, lifting Terraform into a violet ground, Vault into yellow, Waypoint into cyan. These aren't decorative gradients — they're identity surfaces. A reader scrolling the page can tell which product a section is about from the corner of their eye.
 
 **Key Characteristics:**
 - Black-canvas marketing system: `{colors.canvas}` is the surface for hero, body, pricing, comparison tables, and footer alike.
-- **Per-product color identity**: Terraform `{colors.product-terraform}`, Vault `{colors.neon-yellow}`, Waypoint `{colors.product-waypoint}`, Vagrant `{colors.product-vagrant}`, Consul `{colors.product-consul}`, Nomad `{colors.product-nomad}`, Boundary `{colors.product-boundary}` — each with its own button + card variant.
+- **Per-product color identity**: Terraform `{colors.product-terraform}`, Vault `{colors.product-vault}`, Waypoint `{colors.product-waypoint}`, Vagrant `{colors.product-vagrant}`, Consul `{colors.product-consul}`, Nomad `{colors.product-nomad}`, Boundary `{colors.product-boundary}` — each with its own button + card variant.
 - Display headlines run hashicorpSans 600/700 with line-height 1.17–1.21 (tight); body runs the same family at 500 with 1.50–1.71 (relaxed) — the proportional gap is the brand's voice.
 - CTA shape is `{rounded.md}` 8px — not a pill — keeping the system reading as developer-tool rather than consumer-app.
 - Charcoal surface lift (canvas → surface-1 → surface-2) instead of shadow-driven elevation.
@@ -307,7 +309,7 @@ HashiCorp's marketing isn't held together by a single accent color — it's held
 
 - **Terraform Purple** ({colors.product-terraform}): Terraform sections, terraform CTAs, the violet 3D cube on the home hero.
 - **Terraform Bright** ({colors.product-terraform-bright}): Saturated highlight — link emphasis on Terraform pages.
-- **Vault neon yellow** ({colors.neon-yellow}): Vault sections and CTAs.
+- **Vault Yellow** ({colors.product-vault}): Vault sections and CTAs.
 - **Consul Red** ({colors.product-consul}): Consul sections.
 - **Waypoint Cyan** ({colors.product-waypoint}): Waypoint sections, deep variant `{colors.product-waypoint-deep}` for hover/active.
 - **Vagrant Blue** ({colors.product-vagrant}): Vagrant sections.
@@ -316,10 +318,10 @@ HashiCorp's marketing isn't held together by a single accent color — it's held
 
 ### Semantic
 - **Success** ({colors.semantic-success}): Positive states (also reused as Nomad green).
-- **Warning** ({colors.neon-yellow}): Warning states (also Vault neon yellow).
+- **Warning** ({colors.semantic-warning}): Warning states (also Vault yellow).
 - **Error** ({colors.semantic-error}): Error states (also Consul red).
-- **neon yellow 100** ({colors.neon-yellow}): Soft warm highlight — extracted but used sparingly.
-- **neon yellow 200** ({colors.neon-yellow}): Saturated neon yellow for caution badges.
+- **Amber 100** ({colors.amber-100}): Soft warm highlight — extracted but used sparingly.
+- **Amber 200** ({colors.amber-200}): Saturated amber for caution badges.
 - **Blue 7** ({colors.blue-7}): Deep navy used in unified-core gradients.
 
 ## Typography
@@ -386,13 +388,13 @@ The dark canvas IS the whitespace. Sections separate by surface lift (canvas →
 | 0 (flat) | No shadow, no border | Canvas-mounted display type, hero, footer |
 | 1 (charcoal lift) | `{colors.surface-1}` background + 1px `rgba(178,182,189,0.1)` border | Default cards, resource tiles, pricing cards |
 | 2 (surface-2 lift) | `{colors.surface-2}` background + 1px `{colors.hairline}` border | Featured pricing card, hovered cards, sub-nav |
-| 3 (product chromatic) | Per-product accent color background — Terraform purple, Vault neon yellow, Waypoint cyan | Product showcase cards |
+| 3 (product chromatic) | Per-product accent color background — Terraform purple, Vault yellow, Waypoint cyan | Product showcase cards |
 
 The product chromatic level isn't a "modal lift" — it's an identity device. A Terraform card sits at the same z-plane as a feature-card; the difference is meaning, not depth.
 
 ### Decorative Depth
 
-- **3D product visuals** — isometric purple cubes (Terraform), translucent neon yellow safes (Vault), and similar product-tinted illustrations sit in the right column of hero sections.
+- **3D product visuals** — isometric purple cubes (Terraform), translucent yellow safes (Vault), and similar product-tinted illustrations sit in the right column of hero sections.
 - **1px translucent gray hairlines** are the dominant edge — borders are visible without competing.
 - **No drop shadows on dark.** Cards lift via surface change, never shadow.
 
@@ -434,8 +436,8 @@ The product chromatic level isn't a "modal lift" — it's an identity device. A 
 **`button-product-terraform`** — Terraform-tinted CTA on Terraform pages.
 - Background `{colors.product-terraform}`, text `{colors.ink}`, type `{typography.button}`, rounded `{rounded.md}`, padding 10px 18px.
 
-**`button-product-vault`** — Vault-neon-yellow CTA.
-- Background `{colors.neon-yellow}`, text `{colors.inverse-ink}` (neon yellow needs dark text), type `{typography.button}`, rounded `{rounded.md}`, padding 10px 18px.
+**`button-product-vault`** — Vault-yellow CTA.
+- Background `{colors.product-vault}`, text `{colors.inverse-ink}` (yellow needs dark text), type `{typography.button}`, rounded `{rounded.md}`, padding 10px 18px.
 
 **`button-product-waypoint`** — Waypoint-cyan CTA.
 - Background `{colors.product-waypoint}`, text `{colors.inverse-ink}`, type `{typography.button}`, rounded `{rounded.md}`, padding 10px 18px.
@@ -450,8 +452,8 @@ The product chromatic level isn't a "modal lift" — it's an identity device. A 
 **`product-card-terraform`** — Product card with Terraform purple ground (used as identity surface, not modal elevation).
 - Background `{colors.product-terraform}`, text `{colors.ink}`, type `{typography.body}`, rounded `{rounded.lg}`, padding 24px.
 
-**`product-card-vault`** — Vault-neon-yellow ground.
-- Background `{colors.neon-yellow}`, text `{colors.inverse-ink}`, otherwise identical structure.
+**`product-card-vault`** — Vault-yellow ground.
+- Background `{colors.product-vault}`, text `{colors.inverse-ink}`, otherwise identical structure.
 
 **`product-card-waypoint`** — Waypoint-cyan ground.
 - Background `{colors.product-waypoint}`, text `{colors.inverse-ink}`, otherwise identical structure.

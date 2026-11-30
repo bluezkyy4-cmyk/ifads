@@ -8,7 +8,13 @@ const stations = new Map([
   ['fdc-right', { id: 'fdc-right', scenarioId }],
 ]);
 const ownerships = new Map([
+  ['fdo-higher', ['fdc-higher']],
   ['fdo-left', ['fdc-left']],
+]);
+const stationOwners = new Map([
+  ['fdc-higher', ['fdo-higher']],
+  ['fdc-left', ['btryfdc', 'petch']],
+  ['fdc-right', []],
 ]);
 let transactionCalls = 0;
 
@@ -17,16 +23,65 @@ const prisma = {
     findUnique: async ({ where }) => (where.id === scenarioId ? { id: scenarioId } : null),
   },
   fireStation: {
-    findUnique: async ({ where }) => stations.get(String(where.id)) || null,
+    findUnique: async ({ where, include }) => {
+      const station = stations.get(String(where.id)) || null;
+      if (!station || !include) return station;
+      const ownerUserIds = stationOwners.get(String(where.id)) || [];
+      return {
+        ...station,
+        matchedUserId: ownerUserIds.length === 1 ? ownerUserIds[0] : null,
+        firingUnits: [],
+        ownerAssignments: ownerUserIds.map((userId) => ({
+          userId,
+          user: {
+            id: userId,
+            username: userId,
+            displayName: userId,
+            role: 'FDO',
+            status: 'APPROVED',
+          },
+        })),
+      };
+    },
     findFirst: async ({ where }) => {
       const station = stations.get(String(where.id)) || null;
       return station && String(station.scenarioId) === String(where.scenarioId) ? station : null;
     },
     findMany: async () => [],
+    update: async ({ where }) => stations.get(String(where.id)) || null,
   },
   fireStationOwner: {
-    findMany: async ({ where }) => (ownerships.get(String(where.userId)) || [])
-      .map((fireStationId) => ({ fireStationId })),
+    findMany: async ({ where }) => {
+      if (where.userId) {
+        return (ownerships.get(String(where.userId)) || [])
+          .map((fireStationId) => ({ fireStationId }));
+      }
+      return (stationOwners.get(String(where.fireStationId)) || [])
+        .map((userId) => ({ userId }));
+    },
+    deleteMany: async ({ where }) => {
+      const current = stationOwners.get(String(where.fireStationId)) || [];
+      const next = where.userId?.notIn
+        ? current.filter((userId) => where.userId.notIn.includes(userId))
+        : [];
+      stationOwners.set(String(where.fireStationId), next);
+      return { count: current.length - next.length };
+    },
+    create: async ({ data }) => {
+      const current = stationOwners.get(String(data.fireStationId)) || [];
+      stationOwners.set(String(data.fireStationId), [...current, data.userId]);
+      return data;
+    },
+  },
+  user: {
+    findUnique: async ({ where }) => ({
+      id: String(where.id),
+      username: String(where.id),
+      displayName: String(where.id),
+      role: 'FDO',
+      status: 'APPROVED',
+    }),
+    findMany: async () => [],
   },
   fdcHierarchyEdge: {
     findMany: async () => [
@@ -99,6 +154,27 @@ test('station mutation route rejects a sibling Lower FDO and performs no write t
   assert.equal(res.statusCode, 403);
   assert.equal(res.body.code, 'FDC_OPERATION_OUT_OF_SCOPE');
   assert.equal(transactionCalls, 0);
+});
+
+test('Higher FDO may remove a Lower FDC owner without becoming its sole owner', async () => {
+  transactionCalls = 0;
+  stationOwners.set('fdc-left', ['btryfdc', 'petch']);
+  const handler = routeHandler(stationsRouter, '/stations/:id/owners', 'put');
+  const req = requestFor({ id: 'fdo-higher', role: 'FDO', status: 'APPROVED' }, {
+    params: { id: 'fdc-left' },
+    body: {
+      userIds: ['btryfdc'],
+      expectedUserIds: ['btryfdc', 'petch'],
+    },
+  });
+  const res = responseRecorder();
+
+  await handler(req, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body.ownerUserIds, ['btryfdc']);
+  assert.equal(res.body.ownerUserIds.includes('fdo-higher'), false);
+  assert.equal(transactionCalls, 1);
 });
 
 test('station delete route rejects an unmapped FDO before deleting the station', async () => {

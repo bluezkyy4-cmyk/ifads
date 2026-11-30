@@ -27,6 +27,9 @@ function buildObserverFireAlertPayload(alert) {
     fireEventId: alert.fireEventId,
     scenarioId: alert.scenarioId,
     missionId: alert.missionId,
+    executionId: alert.fireEvent?.executionId || null,
+    firingUnitId: alert.fireEvent?.firingUnitId || null,
+    firingPointId: alert.fireEvent?.firingPointId || null,
     observerId: alert.observerId,
     shotNumber: alert.shotNumber,
     targetNumber: alert.targetLabel,
@@ -62,7 +65,12 @@ async function createObserverFireAlert(client, { fireEvent, mission } = {}) {
     update: {},
     include: {
       fireEvent: {
-        select: { firingUnit: { select: { callSign: true, unitName: true } } },
+        select: {
+          executionId: true,
+          firingUnitId: true,
+          firingPointId: true,
+          firingUnit: { select: { callSign: true, unitName: true } },
+        },
       },
       observer: { select: { callSign: true, name: true } },
     },
@@ -104,7 +112,12 @@ async function listPendingObserverFireAlerts(client, user) {
     },
     include: {
       fireEvent: {
-        select: { firingUnit: { select: { callSign: true, unitName: true } } },
+        select: {
+          executionId: true,
+          firingUnitId: true,
+          firingPointId: true,
+          firingUnit: { select: { callSign: true, unitName: true } },
+        },
       },
       observer: { select: { callSign: true, name: true } },
     },
@@ -135,7 +148,12 @@ async function emitObserverFireAlert(client, io, alert) {
         where: { id: alert.id },
         include: {
           fireEvent: {
-            select: { firingUnit: { select: { callSign: true, unitName: true } } },
+            select: {
+              executionId: true,
+              firingUnitId: true,
+              firingPointId: true,
+              firingUnit: { select: { callSign: true, unitName: true } },
+            },
           },
           observer: { select: { callSign: true, name: true } },
         },

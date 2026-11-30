@@ -169,6 +169,7 @@ async function emitFireAlert(io, client, alert) {
     globalRoles: ['ADMIN', 'COMMANDER', 'HCO'],
     deliveryModeOverride: 'WATCH',
     dedupePerUser: true,
+    occurredAt: alert.firedAt,
   });
   const userIds = new Set([
     ...recipients.gunUserIds,

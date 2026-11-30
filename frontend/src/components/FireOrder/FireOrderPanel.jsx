@@ -480,7 +480,7 @@ export default function FireOrderPanel({
         <div className="py-8 text-center text-fdc-muted">เลือกภารกิจจากแถบซ้ายก่อน</div>
       ) : currentPairFireOrder && !reissue ? (
         <div className="py-8 text-center text-fdc-muted">
-          <div className="text-detail font-bold tracking-widest uppercase text-fdc-neon-yellow">ออกคำสั่งยิงแล้ว</div>
+          <div className="text-detail font-bold tracking-widest uppercase text-fdc-yellow-text">ออกคำสั่งยิงแล้ว</div>
           <div className="mt-1 text-label">ลบคำสั่งยิงเดิมก่อน หากต้องการออกคำสั่งใหม่</div>
         </div>
       ) : (
@@ -564,7 +564,7 @@ export default function FireOrderPanel({
                       <div>
                         <label className="field-label">ส่วนบรรจุ</label>
                         <input
-                          className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-neon-yellow"
+                          className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-yellow-text"
                           value={fo.adjCharge}
                           readOnly
                           aria-readonly="true"
@@ -639,10 +639,10 @@ export default function FireOrderPanel({
                         key={option.value}
                         className={`flex min-h-[2rem] items-center justify-between gap-2 border px-2 py-1 text-detail font-bold ${spansTwoColumns ? 'col-span-2' : ''} ${
                           locked
-                            ? 'border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow'
+                            ? 'border-fdc-yellow-border bg-fdc-yellow-accent text-fdc-on-yellow'
                             : exclusiveBlocked
                               ? 'border-fdc-muted/20 bg-gray-700/20 text-fdc-muted/50'
-                              : 'border-fdc-olive/30 bg-black/20 text-fdc-neon-yellow'
+                              : 'border-fdc-olive/30 bg-black/20 text-fdc-yellow-text'
                         }`}
                         title={locked ? 'Locked by Primary Computation Panel' : undefined}
                       >
@@ -726,7 +726,7 @@ export default function FireOrderPanel({
                   <div>
                     <label className="field-label">ส่วนบรรจุ</label>
                     <input
-                      className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-neon-yellow"
+                      className="input-field cursor-not-allowed bg-fdc-black/60 text-fdc-yellow-text"
                       value={fo.effectCharge}
                       readOnly
                       aria-readonly="true"

@@ -188,6 +188,17 @@ Operations: `ingest`, `query`, `lint`, `content`, `wikilinks`, `fix` — prepend
 - ก่อนออกแบบ/แก้จริง ต้องล็อกว่าแสดงผลที่ route/page/modal/panel ไหน, role ใดใช้, รองรับ Desktop/Mobile/Tablet แบบใด, และจุดใดห้ามเปลี่ยน backend/payload/permission/workflow
 - ถ้า user ระบุ surface ชัดแล้ว ให้สรุป assumption สั้น ๆ แล้วทำต่อ; ถ้าไม่ชัดและกระทบ layout/interaction ให้ถามก่อน
 
+### Design Change Parity
+- งานปรับ design, color, typography, hover/focus/pressed/disabled state หรือ component interaction ให้ถือเป็น cross-surface change โดยปริยาย: ต้องตรวจ HUB, DUAL และ surface ที่ใช้ component/semantic เดียวกัน พร้อม Desktop, Tablet, Mobile, portrait/landscape ที่เกี่ยวข้อง และ Day/Night ก่อนส่งงาน
+- ห้ามแก้เฉพาะ screenshot, viewport หรือ mode ที่ผู้ใช้ยกตัวอย่างเมื่อ selector/component เดียวกันถูกใช้ที่อื่น; ถ้าจงใจจำกัด scope ต้องระบุข้อยกเว้นและเหตุผลไว้ใน implementation/log
+- ใช้ shared semantic token/class เป็นค่าเริ่มต้น และเพิ่ม responsive/theme override เฉพาะเมื่อ geometry หรือ contrast จำเป็นต้องต่าง; interaction บน touch ต้องไม่พึ่ง hover และ focus-visible/disabled semantics ต้องยังอยู่ครบ
+
+### Primary Computation Feedback
+- `PRIMARY COMPUTATION` ใช้ state machine ร่วมของ HUB/DUAL: โหลด Firing Table จริงเป็น `COMPUTING` + cyan `#67E8F9` border pulse, ผลคำนวณใหม่สำเร็จเป็น `UPDATED` + neon-green flash ชั่วครู่, Fire Order ที่พร้อมใช้งานเป็น `READY` + neon-green cue คงที่ และ EOM/error เป็นแดง
+- ห้ามสร้างสถานะ `COMPUTING` ปลอมให้ synchronous calculation; การเปลี่ยน input ที่คำนวณจบทันทีต้องข้ามไป `UPDATED`. DUAL MIRROR ไม่แสดง transient compute ของตนเอง แต่ยังแสดง lifecycle `READY/EOM` จาก issued state
+- สถานะต้องมีข้อความและ icon/shape ร่วมกับสี, ไม่ใช้ full-panel fill, ไม่ใช้ text glow และภายใต้ `prefers-reduced-motion` ต้องคงสี/ข้อความแต่หยุด animation. Firing-data yellow semantic ยังคงแยกจาก green READY lifecycle
+- Gunline `READY` ใช้ neon-green border และตัวอักษรเขียวแบบคมโดยไม่มี text glow. ใน CFF/TGT list ค่า warning order/location method เช่น `FFE`/`GRD` ใช้ green text แบบไม่มี text glow; record ที่เลือกยังใช้ neon-green fill + black foreground ตาม selection semantic
+
 ### Typography System
 - งานที่แตะ font, font-size, density, label/value contrast, badge, table, modal, responsive readability, chart label, canvas label, หรือ SVG label ต้องอ่าน `fontset.md` และ [[fontset|FDC Font Set]] ก่อน
 - ใช้ Chakra Petch เท่านั้น: Thai/mixed UI, English tactical labels, numeric values, canvas/SVG/chart labels ใช้ stack เดียวกัน พร้อม tabular figures สำหรับตัวเลข

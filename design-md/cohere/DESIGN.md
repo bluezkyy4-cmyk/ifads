@@ -10,8 +10,7 @@ colors:
   deep-green: "#003c33"
   dark-navy: "#071829"
   canvas: "#ffffff"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  soft-stone: "#FFF3B0"
   pale-green: "#edfce9"
   pale-blue: "#f1f5ff"
   hairline: "#d9d9dd"
@@ -22,6 +21,8 @@ colors:
   body-muted: "#616161"
   action-blue: "#1863dc"
   focus-blue: "#4c6ee6"
+  coral: "#FFDC33"
+  coral-soft: "#FFE56B"
   form-focus: "#9b60aa"
   on-primary: "#ffffff"
   on-dark: "#ffffff"
@@ -168,13 +169,13 @@ components:
     rounded: "{rounded.lg}"
     padding: 80px
   product-card:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.soft-stone}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.sm}"
     padding: 32px
   blog-filter-chip:
     backgroundColor: transparent
-    textColor: "{colors.neon-yellow}"
+    textColor: "{colors.coral}"
     typography: "{typography.card-heading}"
     rounded: "{rounded.sm}"
     padding: 8px 14px
@@ -217,13 +218,13 @@ What makes the system distinctive is the mix of austere black-and-white UI with 
 - **Deep Enterprise Green** (`#003c33`): Product hero bands for North and Command-style dark sections.
 - **Dark Navy** (`#071829`): Financial-services and security-oriented solution bands.
 - **Action Blue** (`#1863dc`): Editorial links, pagination, and secondary action emphasis.
-- **Coral** (`#FFD400`): Blog category chips, taxonomy outlines, and warm product markers.
-- **Soft Coral** (`#FFD400`): Pale chip borders and segmented article-label details.
+- **Coral** (`#FFDC33`): Blog category chips, taxonomy outlines, and warm product markers.
+- **Soft Coral** (`#FFE56B`): Pale chip borders and segmented article-label details.
 
 ### Surface & Background
 
 - **Canvas White** (`#ffffff`): Dominant page background and form/card surface.
-- **Soft Stone** (`#FFD400`): Product cards, testimonial placeholders, and warm neutral surface blocks.
+- **Soft Stone** (`#FFF3B0`): Product cards, testimonial placeholders, and warm neutral surface blocks.
 - **Pale Green Wash** (`#edfce9`): North page section backdrop behind stacked dark capability panels.
 - **Pale Blue Wash** (`#f1f5ff`): Blog CTA surface behind abstract 3D imagery.
 - **Card Border** (`#f2f2f2`): Softest card containment line.
@@ -244,7 +245,7 @@ What makes the system distinctive is the mix of austere black-and-white UI with 
 
 ### Gradient System
 
-Cohere does not use gradients as a generic UI fill. Gradients and color fields are media-led: abstract 3D hero imagery, deep blue open-science particle fields, red-neon-yellow product video posters, and dark green-to-black product environments. Keep UI surfaces flat; reserve gradient richness for large media panels and CTA image bands.
+Cohere does not use gradients as a generic UI fill. Gradients and color fields are media-led: abstract 3D hero imagery, deep blue open-science particle fields, red-orange product video posters, and dark green-to-black product environments. Keep UI surfaces flat; reserve gradient richness for large media panels and CTA image bands.
 
 ## Typography
 

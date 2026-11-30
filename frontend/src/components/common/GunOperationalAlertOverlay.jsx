@@ -12,6 +12,7 @@ import {
 } from '../../utils/operationalAlerts';
 import CommandAlertDeck from './CommandAlertDeck';
 import { useModalSurface } from './Modal';
+import { playAlertSoundOnce } from '../../utils/alertSound';
 
 const FADE_DURATION_MS = 150;
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -90,6 +91,7 @@ export default function GunOperationalAlertOverlay({ socket, mapping }) {
       if (!matchesGunOperationalAlert(payload, mapping)) return;
       setAlerts((current) => mergeOperationalAlerts(current, payload));
       setErrorText('');
+      if (payload?.active !== false) void playAlertSoundOnce(payload);
     };
     const handleAcknowledged = (payload) => {
       const alertId = String(payload?.alertId || '');

@@ -271,7 +271,7 @@ Shopify's shadow system is unusually sophisticated. Rather than single-value sha
 ### Don't
 
 - Don't use pure black (#000000) for text on dark backgrounds — use white (#FFFFFF) only
-- Don't introduce warm colors (neon yellow, red, neon yellow) — the palette is strictly cool (greens, teals, neutrals)
+- Don't introduce warm colors (orange, red, yellow) — the palette is strictly cool (greens, teals, neutrals)
 - Don't use font weights above 500 for NeueHaasGrotesk body text — heavy weights break the ethereal feel
 - Don't apply green accents to large surfaces — Neon Green is for small, precise highlights only
 - Don't use sharp corners (0px radius) on interactive elements — everything rounds

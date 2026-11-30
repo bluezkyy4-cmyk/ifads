@@ -20,8 +20,7 @@ colors:
   on-dark: "#ffffff"
   on-photo: "#ffffff"
   link: "#c3d9f3"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  warning: "#FFDC33"
   success: "#5fa657"
 
 typography:
@@ -242,7 +241,7 @@ Display sizes use weight 400 (regular) — never bold. Visual emphasis comes fro
 - **Muted Soft** (`{colors.muted-soft}` — #666666): A second-tier muted for very-secondary text (legal disclaimer, copyright line).
 
 ### Semantic
-- **Warning** (`{colors.neon-yellow}` — #FFD400): Reserved for technical-warning callouts (specifications, recall notices). Almost never appears on marketing surfaces.
+- **Warning** (`{colors.warning}` — #FFDC33): Reserved for technical-warning callouts (specifications, recall notices). Almost never appears on marketing surfaces.
 - **Success** (`{colors.success}` — #5fa657): Order confirmation states (rare on marketing pages).
 
 ## Typography

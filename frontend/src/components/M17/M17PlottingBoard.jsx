@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { layoutM17Labels } from '../../utils/m17PlotLayout';
+import { FDC_YELLOW_CSS } from '../../styles/yellowPalette';
 
 // Position box near (hpCx, hpCy), avoiding guide segments and plotted points.
 // lines = [[x1,y1,x2,y2], ...], pointBlockers = [{ cx, cy, r }, ...]
@@ -60,16 +61,16 @@ const C = {
   gun: '#69ff7a',
   gunPrimary: '#c8ff5a',
   gunHot: '#ff2d2d',
-  gunHotPrimary: '#FFD400',
+  gunHotPrimary: FDC_YELLOW_CSS.accentHover,
   gunFill: 'rgba(105,255,122,0.18)',
   gunPrimaryFill: 'rgba(200,255,90,0.2)',
   gunHotFill: 'rgba(255,45,45,0.18)',
-  gunHotPrimaryFill: '#FFD400',
-  target: '#FFD400',
-  targetFill: '#FFD400',
-  aimpoint: '#FFD400',
-  aimpointFill: '#FFD400',
-  aimpointLine: '#FFD400',
+  gunHotPrimaryFill: 'rgb(var(--fdc-yellow-accent-rgb) / 0.20)',
+  target: FDC_YELLOW_CSS.accent,
+  targetFill: 'rgb(var(--fdc-yellow-accent-rgb) / 0.15)',
+  aimpoint: FDC_YELLOW_CSS.value,
+  aimpointFill: 'rgb(var(--fdc-yellow-value-rgb) / 0.16)',
+  aimpointLine: FDC_YELLOW_CSS.border,
   targetAttitude: '#ff2d2d',
   adjustHover: '#ffffff',
   tooltipBg: '#08120c',
@@ -77,7 +78,7 @@ const C = {
   tooltipBorder: '#8aaa70',
   tooltipMuted: '#8aaa70',
   tooltipLateral: '#67e8f9',
-  tooltipRange: '#FFD400',
+  tooltipRange: FDC_YELLOW_CSS.value,
   text: '#5a8060',
   textBright: '#8aaa70',
   border: '#1e3e28',
@@ -89,10 +90,10 @@ const FRAME_STYLE = {
     rail: '#BEF264',
     railGlow: 'rgba(190,242,100,0.56)',
     point: '#D9FF75',
-    pointStroke: '#FFD400',
+    pointStroke: '#F3FFB7',
     pointFill: 'rgba(190,242,100,0.13)',
     pointFillStrong: 'rgba(190,242,100,0.22)',
-    label: '#FFD400',
+    label: '#E9FF9F',
   },
   gtl: {
     rail: '#F87171',

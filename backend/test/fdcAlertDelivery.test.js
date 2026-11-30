@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  DELIVERY_POLICY_BRANCH_UPWARD,
   DELIVERY_POLICY_EXACT,
   DELIVERY_POLICY_UPWARD,
   acknowledgeStationDelivery,
@@ -75,6 +76,25 @@ test('Gunline state policies keep local alerts exact and group alerts upward-onl
   assert.equal(upward.some((item) => item.fireStationId === 'fdc-4'), false);
 });
 
+test('branch-upward delivery keeps one explicit Lower branch plus Higher chain and excludes siblings', async () => {
+  const deliveries = await resolveFdcAlertStationDeliveries(client(), 'scenario-1', 'fdc-1', {
+    deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
+    branchFireStationId: 'fdc-4',
+  });
+  assert.deepEqual(deliveries.map((item) => [item.fireStationId, item.deliveryMode]), [
+    ['fdc-4', 'WATCH'],
+    ['fdc-3', 'WATCH'],
+    ['fdc-1', 'ACTION'],
+  ]);
+  assert.equal(deliveries.some((item) => item.fireStationId === 'fdc-2'), false);
+
+  const unrelatedBranch = await resolveFdcAlertStationDeliveries(client(), 'scenario-1', 'fdc-3', {
+    deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
+    branchFireStationId: 'fdc-2',
+  });
+  assert.deepEqual(unrelatedBranch.map((item) => item.fireStationId), ['fdc-3', 'fdc-1']);
+});
+
 test('Higher FDO receives an exact Lower alert only as a requested DUAL proxy', async () => {
   const dual = await resolveAlertDeliveriesForUser(client(), {
     user: { id: 'fdo-1', role: 'FDO' },
@@ -133,7 +153,7 @@ test('Higher FDO may acknowledge an exact Lower alert from DUAL but a sibling FD
   }), null);
 });
 
-test('DUAL exposes the owner delivery plus requested eligible panels only', async () => {
+test('DUAL CFF exposes only owned deliveries and never creates a requested Lower proxy', async () => {
   const deliveries = await resolveAlertDeliveriesForUser(client(), {
     user: { id: 'fdo-1', role: 'FDO' },
     source: 'CFF',
@@ -148,7 +168,6 @@ test('DUAL exposes the owner delivery plus requested eligible panels only', asyn
     proxy: item.isProxyAcknowledgement,
   })), [
     { station: 'fdc-1', mode: 'WATCH', proxy: false },
-    { station: 'fdc-3', mode: 'ACTION', proxy: true },
   ]);
 });
 
@@ -229,4 +248,39 @@ test('acknowledgement-only delivery emits one WATCH alert per user across owned 
     ['fdo-many', 'WATCH'],
     ['commander-1', 'WATCH'],
   ]);
+});
+
+test('new FDC owner receives only alerts occurring after the ownership assignment', async () => {
+  const prisma = client();
+  prisma.fireStationOwner.findMany = async ({ where }) => ([{
+    fireStationId: 'fdc-3',
+    userId: 'fdo-new',
+    createdAt: new Date('2026-11-30T03:00:00.000Z'),
+  }].filter((item) => (
+    (!where.fireStationId?.in || where.fireStationId.in.includes(item.fireStationId))
+    && (!where.userId || where.userId === item.userId)
+  )));
+
+  const beforeAssignment = await resolveAlertDeliveriesForUser(prisma, {
+    user: { id: 'fdo-new', role: 'FDO' },
+    source: 'CFF',
+    alertId: 'cff:old',
+    scenarioId: 'scenario-1',
+    actionFireStationId: 'fdc-3',
+    occurredAt: '2026-11-30T02:59:59.000Z',
+  });
+  const afterAssignment = await resolveAlertDeliveriesForUser(prisma, {
+    user: { id: 'fdo-new', role: 'FDO' },
+    source: 'CFF',
+    alertId: 'cff:new',
+    scenarioId: 'scenario-1',
+    actionFireStationId: 'fdc-3',
+    occurredAt: '2026-11-30T03:00:01.000Z',
+  });
+
+  assert.deepEqual(beforeAssignment, []);
+  assert.deepEqual(afterAssignment.map((item) => [
+    item.deliveryFireStationId,
+    item.deliveryMode,
+  ]), [['fdc-3', 'ACTION']]);
 });

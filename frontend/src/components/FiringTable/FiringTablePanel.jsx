@@ -194,7 +194,7 @@ export default function FiringTablePanel({ selectedCharge, fillHeight = false })
       <div className="panel flex-shrink-0">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <div className="text-sm font-bold text-fdc-neon-yellow">{selectedCharge.charge}</div>
+            <div className="text-sm font-bold text-fdc-yellow-text">{selectedCharge.charge}</div>
             <div className="text-xs text-fdc-muted">{selectedCharge.weaponType}</div>
           </div>
           <div className="grid w-full max-w-md grid-cols-7 gap-1">
@@ -210,7 +210,7 @@ export default function FiringTablePanel({ selectedCharge, fillHeight = false })
                     activeTableType === tableType
                       ? 'border-fdc-olive text-fdc-lime'
                       : exists
-                        ? 'border-transparent text-fdc-muted hover:border-fdc-olive/40 hover:text-fdc-neon-yellow'
+                        ? 'border-transparent text-fdc-muted hover:border-fdc-olive/40 hover:text-fdc-yellow-text'
                         : 'border-transparent text-gray-700 cursor-not-allowed'
                   }`}
                 >
@@ -238,7 +238,7 @@ export default function FiringTablePanel({ selectedCharge, fillHeight = false })
                 ))}
               </colgroup>
               <thead>
-                <tr className="border-b border-fdc-grid text-fdc-neon-yellow">
+                <tr className="border-b border-fdc-grid text-fdc-yellow-text">
                   {columns.map((column, index) => (
                     <th key={column} className="px-2 py-1 text-center whitespace-nowrap font-bold">
                       {index + 1}
@@ -257,7 +257,7 @@ export default function FiringTablePanel({ selectedCharge, fillHeight = false })
                 {rows.map((row, index) => (
                   <tr key={index} className="border-b border-fdc-grid hover:bg-fdc-panel/50">
                     {columns.map((column) => (
-                      <td key={column} className="px-2 py-1 whitespace-nowrap text-center text-fdc-neon-yellow">
+                      <td key={column} className="px-2 py-1 whitespace-nowrap text-center text-fdc-yellow-text">
                         {formatValue(row[column])}
                       </td>
                     ))}

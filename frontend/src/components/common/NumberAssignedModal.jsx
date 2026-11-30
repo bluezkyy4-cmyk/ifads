@@ -42,14 +42,14 @@ export default function NumberAssignedModal({
                 <dt className="border-b border-fdc-border/60 px-3 py-2 text-label font-bold text-fdc-muted last:border-b-0">
                   {item.label}
                 </dt>
-                <dd className="min-w-0 break-words border-b border-fdc-border/60 px-3 py-2 text-detail font-bold text-fdc-neon-yellow last:border-b-0">
+                <dd className="min-w-0 break-words border-b border-fdc-border/60 px-3 py-2 text-detail font-bold text-fdc-yellow-text last:border-b-0">
                   {item.value}
                 </dd>
               </React.Fragment>
             ))}
           </dl>
         ) : null}
-        <div className="mt-5 text-detail font-bold text-fdc-neon-yellow">กดที่ใดก็ได้เพื่อปิด</div>
+        <div className="mt-5 text-detail font-bold text-fdc-yellow-text">กดที่ใดก็ได้เพื่อปิด</div>
       </div>
     </Modal>
   );

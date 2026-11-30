@@ -183,7 +183,7 @@ test('FIRE progress persists direct FDC routing and WATCH-only acknowledgement m
   assert.equal(created[0].payload.acknowledgementOnly, true);
   assert.deepEqual(created[0].payload.routing, {
     actionFireStationId: 'fdc-unit',
-    deliveryPolicy: 'CHAIN',
+    deliveryPolicy: 'UPWARD',
   });
   assert.deepEqual(created[0].payload.recipient, {
     callSign: 'FDC-UNIT',
@@ -227,6 +227,53 @@ test('DUAL pending FIRE gives a Higher FDO one personal WATCH card without Lower
   assert.equal(pending[0].deliveryMode, 'WATCH');
   assert.equal(pending[0].deliveryFireStationId, 'fdc-higher');
   assert.equal(pending[0].isProxyAcknowledgement, false);
+});
+
+test('new FDC owner does not inherit operational alerts from before assignment', async () => {
+  let occurredAt = new Date('2026-11-30T03:59:59.000Z');
+  const row = alert({
+    id: 'operational-owner-cutoff',
+    eventType: 'GUN_UNIT_STATE',
+    occurredAt,
+    acknowledgements: [],
+    firingUnit: {
+      callSign: 'GUNNER', unitName: 'ร้อย.ป.473', fireStationId: 'fdc-lower', activeFiringPointId: 'fp-1',
+    },
+    mission: { destinationFireStationId: 'fdc-lower', cff: {} },
+    payload: { routing: { actionFireStationId: 'fdc-lower', deliveryPolicy: 'CHAIN' } },
+  });
+  const client = {
+    scenario: { findUnique: async () => ({ id: 'scenario-1' }) },
+    operationalAlert: {
+      findMany: async () => [{ ...row, occurredAt }],
+    },
+    fdcHierarchyEdge: { findMany: async () => [] },
+    fireStationOwner: {
+      findMany: async ({ where }) => ([{
+        fireStationId: 'fdc-lower',
+        userId: 'fdo-new',
+        createdAt: new Date('2026-11-30T04:00:00.000Z'),
+      }].filter((item) => (
+        (!where.fireStationId?.in || where.fireStationId.in.includes(item.fireStationId))
+        && (!where.userId || where.userId === item.userId)
+      ))),
+    },
+    fireStation: { findMany: async () => [] },
+    fdcAlertStationAcknowledgement: { findMany: async () => [] },
+  };
+  const user = { id: 'fdo-new', role: 'FDO' };
+
+  assert.deepEqual(
+    await listPendingOperationalAlerts(client, user, { scenarioId: 'scenario-1' }),
+    [],
+  );
+
+  occurredAt = new Date('2026-11-30T04:00:01.000Z');
+  assert.deepEqual(
+    (await listPendingOperationalAlerts(client, user, { scenarioId: 'scenario-1' }))
+      .map((item) => item.alertId),
+    ['operational-owner-cutoff'],
+  );
 });
 
 test('legacy operational alerts hydrate the sender without exposing a user identity', () => {

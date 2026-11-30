@@ -11,8 +11,9 @@ colors:
   on-primary: "#ffffff"
   link-light: "#0064b7"
   link-dark: "#53b1ff"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  commerce: "#D9B400"
+  commerce-pressed: "#B08F00"
+  commerce-link-base: "#D9B400"
   on-commerce: "#ffffff"
   ink: "#000000"
   ink-deep: "#121314"
@@ -36,6 +37,10 @@ colors:
   on-dark: "#ffffff"
   on-dark-mute: "#cccccc"
   warning: "#c81b3a"
+  ps-plus-gold-start: "#FFE56B"
+  ps-plus-gold-mid: "#FFDC33"
+  ps-plus-gold-end: "#FFDC33"
+  marathon-yellow: "#FFF3B0"
 
 typography:
   display-xl:
@@ -154,15 +159,15 @@ components:
     typography: "{typography.button-lg}"
     rounded: "{rounded.full}"
   button-commerce:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.commerce}"
+    textColor: "{colors.on-commerce}"
     typography: "{typography.button-lg}"
     rounded: "{rounded.full}"
     padding: 12px 28px
     height: 48px
   button-commerce-pressed:
-    backgroundColor: "{colors.neon-yellow}"
-    textColor: "{colors.on-neon-yellow}"
+    backgroundColor: "{colors.commerce-pressed}"
+    textColor: "{colors.on-commerce}"
     typography: "{typography.button-lg}"
     rounded: "{rounded.full}"
   button-secondary-light:
@@ -319,7 +324,7 @@ The typography is the system's most distinctive choice. PlayStation SST renders 
 **Key Characteristics:**
 - Three-canvas chapter system: `{colors.canvas-dark}` (black), `{colors.canvas-light}` (white), `{colors.primary}` (PlayStation Blue) alternating down the page
 - PlayStation Blue (`{colors.primary}` — `#0070d1`) is the universal primary CTA — fully-rounded pill at `{rounded.full}` (9999px)
-- Commerce neon yellow (`{colors.neon-yellow}` — `#FFD400`) is the secondary CTA reserved for "Buy now" / "Pre-order" / store actions
+- Commerce orange (`{colors.commerce}` — `#D9B400`) is the secondary CTA reserved for "Buy now" / "Pre-order" / store actions
 - PlayStation SST display tier renders at **weight 300** with -0.1px to +0.4px tracking — the brand's signature airy editorial voice
 - 8px-radius (`{rounded.md}`) for product cards and feature panels; 4px-radius (`{rounded.sm}`) for inputs; pills (`{rounded.full}`) for every CTA
 - Game tiles, console renders, and PS Plus tier illustrations occupy 60-90% of each section — imagery does the storytelling
@@ -333,9 +338,9 @@ The typography is the system's most distinctive choice. PlayStation SST renders 
 - **PlayStation Blue** (`{colors.primary}` — `#0070d1`): the brand's universal primary. Every primary CTA pill, the active filter chip, the footer surface, badge fills, and inline link color on dark surfaces.
 - **PlayStation Blue Pressed** (`{colors.primary-pressed}` — `#0064b7`): pressed state for the primary pill — also doubles as the inline link color on light surfaces.
 - **PlayStation Blue Active** (`{colors.primary-active}` — `#004d8d`): deeply-pressed state for the primary button.
-- **Commerce neon yellow** (`{colors.neon-yellow}` — `#FFD400`): the secondary CTA reserved for store/buy/pre-order actions. The only warm color in the system.
-- **Commerce neon yellow Pressed** (`{colors.neon-yellow}` — `#FFD400`): pressed state for commerce buttons.
-- **Marathon neon yellow** (`{colors.neon-yellow}` — `#FFD400`): a single high-saturation game-page accent extracted from Marathon's product palette — used only inside the dedicated `/marathon/` game page chrome and not part of the system's general accent vocabulary.
+- **Commerce Orange** (`{colors.commerce}` — `#D9B400`): the secondary CTA reserved for store/buy/pre-order actions. The only warm color in the system.
+- **Commerce Orange Pressed** (`{colors.commerce-pressed}` — `#B08F00`): pressed state for commerce buttons.
+- **Marathon Yellow** (`{colors.marathon-yellow}` — `#FFF3B0`): a single high-saturation game-page accent extracted from Marathon's product palette — used only inside the dedicated `/marathon/` game page chrome and not part of the system's general accent vocabulary.
 
 ### Surface
 - **Canvas Dark** (`{colors.canvas-dark}` — `#000000`): pure black hero band, primary nav background, footer base. The dominant surface for editorial product moments.
@@ -366,7 +371,7 @@ The typography is the system's most distinctive choice. PlayStation SST renders 
 - **Link Dark** (`{colors.link-dark}` — `#53b1ff`): inline body-prose anchor link on dark canvas — a brightened blue for dark-mode legibility.
 
 ### Brand Gradient
-- **PlayStation Plus neon yellow Gradient** — a horizontal three-stop neon yellow gradient `{colors.neon-yellow}` (`#FFD400`) → `{colors.neon-yellow}` (`#FFD400`) → `{colors.neon-yellow}` (`#FFD400`) that anchors the PS Plus banner on the home page. The only gradient in the system; reserved exclusively for PS Plus chrome.
+- **PlayStation Plus Gold Gradient** — a horizontal three-stop gold gradient `{colors.ps-plus-gold-start}` (`#FFE56B`) → `{colors.ps-plus-gold-mid}` (`#FFDC33`) → `{colors.ps-plus-gold-end}` (`#FFDC33`) that anchors the PS Plus banner on the home page. The only gradient in the system; reserved exclusively for PS Plus chrome.
 
 ## Typography
 
@@ -437,7 +442,7 @@ The system has effectively no resting shadow on cards; depth is built from surfa
 Depth comes from the alternating-band rhythm and from the imagery itself:
 - **Console product photography** — DualSense controller and PS5 console renders shot on neutral white with crisp edge lighting, full-bleed inside the light-canvas band.
 - **Game key art** — full-bleed cinematic stills (Marathon, the latest blockbuster releases) inside dark-canvas bands with title lockup overlaid in the lower-left.
-- **PS Plus tier banner** — a subtle horizontal neon yellow gradient (`{colors.neon-yellow}` → `{colors.neon-yellow}`) sits as the only chrome gradient in the system, anchoring the "Discover PlayStation Plus" CTA.
+- **PS Plus tier banner** — a subtle horizontal gold gradient (`{colors.ps-plus-gold-start}` → `{colors.ps-plus-gold-end}`) sits as the only chrome gradient in the system, anchoring the "Discover PlayStation Plus" CTA.
 - **"ON PLAYSTATION" gradient band** — top-to-bottom deepening from `{colors.surface-dark-elevated}` (`#121314`) to `{colors.canvas-dark}` (`#000000`) creates a cinematic dimming effect under the anniversary callout.
 
 ## Shapes
@@ -457,7 +462,7 @@ The radius vocabulary works on a 4 / 8 / pill rhythm for chrome with structural 
 ### Photography Geometry
 - **Hero console render:** large centered console + DualSense composition on white, ~70% width of the band, with copy slot to the left.
 - **Game tiles:** 16:9 key art at `{rounded.md}` (8px), 4-up rail at desktop with horizontal carousel.
-- **Marathon game page hero:** full-bleed cinematic 16:9 still with the "MARATHON" wordmark in the lower-left at light weight, brand neon yellow `{colors.neon-yellow}` accent on a few small UI tags.
+- **Marathon game page hero:** full-bleed cinematic 16:9 still with the "MARATHON" wordmark in the lower-left at light weight, brand yellow `{colors.marathon-yellow}` accent on a few small UI tags.
 - **News card thumbnails:** 16:9 imagery at `{rounded.md}` with a small text block below.
 - **Avatar / brand icons:** 32–40px circles for sub-nav social row.
 
@@ -472,10 +477,10 @@ The radius vocabulary works on a 4 / 8 / pill rhythm for chrome with structural 
 - Used for "Add to bag", "Sign up", "Learn more", "Subscribe" — every primary action across both light and dark canvases.
 - Pressed state lives in `button-primary-pressed` — background drops to `{colors.primary-pressed}` (`#0064b7`).
 
-**`button-commerce`** — neon yellow store CTA
-- Background `{colors.neon-yellow}` (`#FFD400`), text `{colors.on-commerce}`, type `{typography.button-lg}`, padding `12px 28px`, height ~48px, rounded `{rounded.full}`.
+**`button-commerce`** — orange store CTA
+- Background `{colors.commerce}` (`#D9B400`), text `{colors.on-commerce}`, type `{typography.button-lg}`, padding `12px 28px`, height ~48px, rounded `{rounded.full}`.
 - Reserved for "Buy now", "Pre-order", "Add to cart" — store actions only. The only warm color in the system.
-- Pressed state lives in `button-commerce-pressed` — background drops to `{colors.neon-yellow}`.
+- Pressed state lives in `button-commerce-pressed` — background drops to `{colors.commerce-pressed}`.
 
 **`button-secondary-light`** — outline variant on light canvas
 - Background transparent, text `{colors.ink}`, 1px solid `{colors.ash-light}` border, type `{typography.button-lg}`, padding `12px 28px`, height ~48px, rounded `{rounded.full}`.
@@ -537,7 +542,7 @@ The radius vocabulary works on a 4 / 8 / pill rhythm for chrome with structural 
 - The console showcase band ("Discover all PS5 consoles and accessories") and the support page top.
 
 **`ps-plus-banner`** — PlayStation Plus tier callout
-- Background `{colors.surface-dark-elevated}` with the `{colors.neon-yellow}` → `{colors.neon-yellow}` neon yellow gradient as a horizontal accent bar across the top, text `{colors.on-dark}` in `{typography.heading-xl}`, padding `48px 32px`, rounded `{rounded.md}`.
+- Background `{colors.surface-dark-elevated}` with the `{colors.ps-plus-gold-start}` → `{colors.ps-plus-gold-end}` gold gradient as a horizontal accent bar across the top, text `{colors.on-dark}` in `{typography.heading-xl}`, padding `48px 32px`, rounded `{rounded.md}`.
 - The "Discover PlayStation Plus" full-width banner on the home page.
 
 **`carousel-paddle`** — circular carousel control
@@ -587,21 +592,21 @@ The radius vocabulary works on a 4 / 8 / pill rhythm for chrome with structural 
 
 ### Do
 - Reserve `{colors.primary}` (PlayStation Blue) for primary CTAs and the footer surface only. The blue band is precious — at most one full-bleed blue band per page.
-- Reserve `{colors.neon-yellow}` (neon yellow) for store/buy/pre-order CTAs only. It is never used on marketing chrome or hero pills.
+- Reserve `{colors.commerce}` (orange) for store/buy/pre-order CTAs only. It is never used on marketing chrome or hero pills.
 - Use PlayStation SST at weight 300 for display headings (54 / 44 / 35 / 28 / 22). The light weight is the brand voice.
 - Stack content sections at `{spacing.section}` (96px) rhythm with the next band's surface color taking over the page edge-to-edge — no decorative dividers between bands.
 - Use `{rounded.full}` (9999px) on every CTA pill and `{rounded.md}` (8px) on every product card. The two-radius vocabulary is the entire shape system aside from inputs.
 - Pair full-bleed game key art and console renders inside dark or light bands; let imagery occupy 60-90% of the band's vertical height.
-- Use `{component.ps-plus-banner}` with the neon yellow gradient exclusively for the PlayStation Plus tier callout — never decorate other components with the neon-yellow.
+- Use `{component.ps-plus-banner}` with the gold gradient exclusively for the PlayStation Plus tier callout — never decorate other components with the gold.
 
 ### Don't
 - Don't introduce drop shadows on resting cards. The system is flat-on-canvas; cards lift only on press.
 - Don't replace `{colors.primary}` with another shade of blue. The brand blue is precise — `#0070d1` for default and `#0064b7` for pressed.
-- Don't use `{colors.neon-yellow}` (neon yellow) on marketing/hero CTAs. It's reserved exclusively for store actions.
+- Don't use `{colors.commerce}` (orange) on marketing/hero CTAs. It's reserved exclusively for store actions.
 - Don't introduce a sans-serif body font, italic, or monospace style. PlayStation SST carries every text role.
 - Don't soften pill geometry. CTAs are always `{rounded.full}` — no medium-radius buttons.
-- Don't use the neon yellow PS Plus gradient on anything that isn't the PS Plus banner. It is a tier-specific brand asset.
-- Don't put a gradient on chrome. The only allowed gradient is the neon yellow PS Plus accent and the soft top-to-bottom darkening of the "ON PLAYSTATION" band.
+- Don't use the gold PS Plus gradient on anything that isn't the PS Plus banner. It is a tier-specific brand asset.
+- Don't put a gradient on chrome. The only allowed gradient is the gold PS Plus accent and the soft top-to-bottom darkening of the "ON PLAYSTATION" band.
 
 ## Responsive Behavior
 
@@ -652,5 +657,5 @@ All interactive elements meet WCAG AAA (≥ 44×44px). `{component.button-primar
 - **Hover states not documented** by system policy.
 - **Sign-in / authentication chrome** (login modal, account dashboard, profile pages) not in the captured pages.
 - **PlayStation Store** in-store browsing surfaces (PDP / cart / checkout) are not in the captured set — those use a more dense data-table layout that this document does not describe.
-- **Game-page-specific theming** — the `/marathon/` page uses `{colors.neon-yellow}` as a chapter accent. Other game pages may pull in their own per-title brand colors that vary outside the documented system.
+- **Game-page-specific theming** — the `/marathon/` page uses `{colors.marathon-yellow}` as a chapter accent. Other game pages may pull in their own per-title brand colors that vary outside the documented system.
 - **Form validation states** (success / error inline messages) not present in the captured surfaces beyond the `{colors.warning}` color token.

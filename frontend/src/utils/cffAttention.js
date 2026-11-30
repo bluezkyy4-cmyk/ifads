@@ -1,3 +1,6 @@
+import { hierarchyAncestorIds } from './fdcHierarchy.js';
+import { getFireStationOwnerIds } from './fdoWorkspace.js';
+
 function isObjectRecord(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
@@ -28,7 +31,7 @@ export function canUserReceiveCffAttention(user, mission, fireStations = [], hie
   if (!['FDO', 'COMPUTER'].includes(role) || !user?.id) return false;
   const stationId = destinationFireStationId(mission);
   if (!stationId) return false;
-  const eligibleStationIds = new Set(hierarchyDescendantIds(stationId, hierarchyEdges));
+  const eligibleStationIds = new Set(hierarchyAncestorIds(stationId, hierarchyEdges));
   return (fireStations || []).some((station) => (
     eligibleStationIds.has(String(station?.id || ''))
     && getFireStationOwnerIds(station).includes(String(user.id))
@@ -36,13 +39,26 @@ export function canUserReceiveCffAttention(user, mission, fireStations = [], hie
 }
 
 export function shouldShowNewCffAttention(user, mission, fireStations = [], options = {}) {
+  if (!isAwaitingFirstFireOrder(mission)) return false;
   const hasStationScope = Object.prototype.hasOwnProperty.call(options || {}, 'fireStationId');
   const scopedStationId = String(options?.fireStationId || '').trim();
-  if (hasStationScope && (!scopedStationId || destinationFireStationId(mission) !== scopedStationId)) return false;
-  if (hasStationScope) return isAwaitingFirstFireOrder(mission);
-  return isAwaitingFirstFireOrder(mission)
-    && canUserReceiveCffAttention(user, mission, fireStations, options?.hierarchyEdges);
+  if (hasStationScope) {
+    const eligibleStationIds = new Set(hierarchyAncestorIds(
+      destinationFireStationId(mission),
+      options?.hierarchyEdges,
+    ));
+    if (!scopedStationId || !eligibleStationIds.has(scopedStationId)) return false;
+    const role = String(user?.role || '').toUpperCase();
+    if (role === 'ADMIN' || role === 'COMMANDER') return true;
+    if (!['FDO', 'COMPUTER'].includes(role) || !user?.id) return false;
+    const scopedStation = (fireStations || []).find((station) => (
+      String(station?.id || '') === scopedStationId
+    ));
+    return Boolean(
+      scopedStation
+      && getFireStationOwnerIds(scopedStation).includes(String(user.id))
+    );
+  }
+  return canUserReceiveCffAttention(user, mission, fireStations, options?.hierarchyEdges);
 }
-import { hierarchyDescendantIds } from './fdcHierarchy.js';
-import { getFireStationOwnerIds } from './fdoWorkspace.js';
 

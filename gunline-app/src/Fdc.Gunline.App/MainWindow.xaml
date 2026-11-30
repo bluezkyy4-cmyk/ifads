@@ -11,7 +11,7 @@
         WindowStyle="SingleBorderWindow"
         ResizeMode="CanResize"
         Background="#050A04"
-        Foreground="#FFD400"
+        Foreground="{DynamicResource YellowTextBrush}"
         FontFamily="Segoe UI"
         Stylus.IsPressAndHoldEnabled="False"
         Stylus.IsFlicksEnabled="False"
@@ -20,7 +20,16 @@
         <SolidColorBrush x:Key="PanelBrush" Color="#0D1609" />
         <SolidColorBrush x:Key="PanelBorderBrush" Color="#4A6320" />
         <SolidColorBrush x:Key="MutedBrush" Color="#8A9674" />
-        <SolidColorBrush x:Key="NeonYellowBrush" Color="#FFD400" />
+        <SolidColorBrush x:Key="YellowTextBrush" Color="#FFF3B0" />
+        <SolidColorBrush x:Key="YellowValueBrush" Color="#FFE56B" />
+        <SolidColorBrush x:Key="YellowBorderBrush" Color="#806800" />
+        <SolidColorBrush x:Key="YellowSurfaceBrush" Color="#1F1900" />
+        <SolidColorBrush x:Key="YellowSurfaceRaisedBrush" Color="#332900" />
+        <SolidColorBrush x:Key="YellowFocusBrush" Color="#FFDC33" />
+        <SolidColorBrush x:Key="YellowAccentBrush" Color="#FFD400" />
+        <SolidColorBrush x:Key="YellowAccentHoverBrush" Color="#FFDC33" />
+        <SolidColorBrush x:Key="YellowAccentPressedBrush" Color="#D9B400" />
+        <SolidColorBrush x:Key="OnYellowBrush" Color="#020603" />
         <SolidColorBrush x:Key="CyanBrush" Color="#67E8F9" />
         <SolidColorBrush x:Key="LimeBrush" Color="#84CC16" />
         <SolidColorBrush x:Key="RedBrush" Color="#F87171" />
@@ -29,9 +38,9 @@
             <Setter Property="Padding" Value="18,10" />
             <Setter Property="FontSize" Value="22" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="#050A04" />
-            <Setter Property="Background" Value="#FFD400" />
-            <Setter Property="BorderBrush" Value="#FFD400" />
+            <Setter Property="Foreground" Value="{StaticResource OnYellowBrush}" />
+            <Setter Property="Background" Value="{StaticResource YellowAccentBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource YellowBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False" />
@@ -44,17 +53,17 @@
             <Setter Property="BorderBrush" Value="#BEF264" />
         </Style>
         <Style x:Key="HoldButtonStyle" TargetType="Button" BasedOn="{StaticResource TouchButton}">
-            <Setter Property="Foreground" Value="#050A04" />
-            <Setter Property="Background" Value="#FFD400" />
-            <Setter Property="BorderBrush" Value="#FFD400" />
+            <Setter Property="Foreground" Value="{StaticResource OnYellowBrush}" />
+            <Setter Property="Background" Value="{StaticResource YellowAccentBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource YellowBorderBrush}" />
         </Style>
         <Style x:Key="FireButtonStyle" TargetType="Button" BasedOn="{StaticResource TouchButton}">
-            <Setter Property="Foreground" Value="#FFD400" />
+            <Setter Property="Foreground" Value="{StaticResource YellowTextBrush}" />
             <Setter Property="Background" Value="#B91C1C" />
             <Setter Property="BorderBrush" Value="#F87171" />
         </Style>
         <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource TouchButton}">
-            <Setter Property="Foreground" Value="#FFD400" />
+            <Setter Property="Foreground" Value="{StaticResource YellowTextBrush}" />
             <Setter Property="Background" Value="#18230F" />
             <Setter Property="BorderBrush" Value="#4A6320" />
         </Style>
@@ -68,7 +77,7 @@
             <Setter Property="MinHeight" Value="54" />
             <Setter Property="FontSize" Value="24" />
             <Setter Property="Padding" Value="14,8" />
-            <Setter Property="Foreground" Value="#FFD400" />
+            <Setter Property="Foreground" Value="{StaticResource YellowTextBrush}" />
             <Setter Property="Background" Value="#050A04" />
             <Setter Property="BorderBrush" Value="#4A6320" />
             <Setter Property="BorderThickness" Value="1" />
@@ -77,7 +86,7 @@
             <Setter Property="MinHeight" Value="54" />
             <Setter Property="FontSize" Value="24" />
             <Setter Property="Padding" Value="14,8" />
-            <Setter Property="Foreground" Value="#FFD400" />
+            <Setter Property="Foreground" Value="{StaticResource YellowTextBrush}" />
             <Setter Property="Background" Value="#050A04" />
             <Setter Property="BorderBrush" Value="#4A6320" />
             <Setter Property="BorderThickness" Value="1" />
@@ -88,7 +97,7 @@
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style x:Key="InfoValue" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFD400" />
+            <Setter Property="Foreground" Value="{StaticResource YellowValueBrush}" />
             <Setter Property="FontSize" Value="24" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -114,7 +123,7 @@
                                 <Setter TargetName="RowBorder" Property="Background" Value="#101C0A" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="#FFD400" />
+                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="{StaticResource YellowBorderBrush}" />
                                 <Setter TargetName="RowBorder" Property="Background" Value="#1C2A10" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -147,7 +156,7 @@
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="RowBorder" Property="Background" Value="#0D1609" />
-                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="#FFD400" />
+                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="{StaticResource YellowBorderBrush}" />
                                 <Setter TargetName="RowBorder" Property="BorderThickness" Value="0,0,0,3" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -166,7 +175,7 @@
             <Setter Property="FontWeight" Value="Bold" />
         </Style>
         <Style x:Key="DetailValue" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFD400" />
+            <Setter Property="Foreground" Value="{StaticResource YellowValueBrush}" />
             <Setter Property="FontSize" Value="24" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -196,7 +205,7 @@
                            Text="Gunline"
                            FontSize="26"
                            FontWeight="Bold"
-                           Foreground="{StaticResource NeonYellowBrush}"
+                           Foreground="{StaticResource YellowTextBrush}"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -218,7 +227,7 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center">
                 <StackPanel>
-                    <TextBlock Text="เชื่อมต่อเครื่องแม่ / FDC" FontSize="32" FontWeight="Bold" Foreground="{StaticResource NeonYellowBrush}" Margin="0,0,0,8" />
+                    <TextBlock Text="เชื่อมต่อเครื่องแม่ / FDC" FontSize="32" FontWeight="Bold" Foreground="{StaticResource YellowTextBrush}" Margin="0,0,0,8" />
                     <TextBlock Text="กรอก Master IP และบัญชีที่ Admin ผูกกับ Scenario + Unit + Gun No." FontSize="18" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,28" />
 
                     <TextBlock Text="Master IP" Style="{StaticResource InfoLabel}" />
@@ -248,13 +257,13 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <StackPanel Margin="0,0,0,12">
-                            <TextBlock Text="TARGET LIST" FontSize="22" FontWeight="Bold" Foreground="{StaticResource NeonYellowBrush}" />
+                            <TextBlock Text="TARGET LIST" FontSize="22" FontWeight="Bold" Foreground="{StaticResource YellowTextBrush}" />
                         </StackPanel>
                         <ListBox x:Name="CommandList"
                                  Grid.Row="1"
                                  ItemContainerStyle="{StaticResource CommandListItem}"
                                  Background="Transparent"
-                                 Foreground="#FFD400"
+                                 Foreground="{StaticResource YellowTextBrush}"
                                  BorderThickness="0"
                                  FontSize="18"
                                  Stylus.IsPressAndHoldEnabled="False"
@@ -269,7 +278,7 @@
                                             <ColumnDefinition Width="86" />
                                             <ColumnDefinition Width="86" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding TargetLabel}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource NeonYellowBrush}" TextTrimming="CharacterEllipsis" TextAlignment="Center" HorizontalAlignment="Stretch" />
+                                        <TextBlock Text="{Binding TargetLabel}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource YellowTextBrush}" TextTrimming="CharacterEllipsis" TextAlignment="Center" HorizontalAlignment="Stretch" />
                                         <TextBlock Grid.Column="1" Text="{Binding DfLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" HorizontalAlignment="Stretch" />
                                         <TextBlock Grid.Column="2" Text="{Binding QeLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" HorizontalAlignment="Stretch" />
                                     </Grid>
@@ -417,7 +426,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="FIRING POINT" FontSize="28" FontWeight="Bold" Foreground="{StaticResource NeonYellowBrush}" />
+                            <TextBlock Text="FIRING POINT" FontSize="28" FontWeight="Bold" Foreground="{StaticResource YellowTextBrush}" />
                             <TextBlock Text="เลือก FP เพื่อกรอง TARGET LIST บนเครื่องปืน" FontSize="16" Foreground="{StaticResource MutedBrush}" />
                         </StackPanel>
                         <Button Grid.Column="1" Content="ปิด" Style="{StaticResource HeaderButton}" Click="CloseModalButton_Click" />
@@ -429,7 +438,7 @@
                              ItemContainerStyle="{StaticResource TargetListItem}"
                              Background="#050A04"
                              BorderBrush="#4A6320"
-                             Foreground="#FFD400"
+                             Foreground="{StaticResource YellowTextBrush}"
                              Stylus.IsPressAndHoldEnabled="False"
                              Stylus.IsFlicksEnabled="False"
                              PreviewTouchDown="FiringPointList_PreviewTouchDown"
@@ -442,8 +451,8 @@
                                         <ColumnDefinition Width="132" />
                                         <ColumnDefinition Width="86" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource NeonYellowBrush}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="1" Text="{Binding GridText}" FontSize="20" FontWeight="Bold" Foreground="#FFD400" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource YellowTextBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GridText}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource YellowTextBrush}" HorizontalAlignment="Right" />
                                     <TextBlock Grid.Column="2" Text="{Binding AltText}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource LimeBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                             </DataTemplate>
@@ -455,7 +464,7 @@
                                Text="FP -"
                                FontSize="18"
                                FontWeight="SemiBold"
-                               Foreground="#FFD400"
+                               Foreground="{StaticResource YellowTextBrush}"
                                TextWrapping="Wrap" />
                 </Grid>
             </Border>
@@ -480,7 +489,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="GUNLINE LOG" FontSize="28" FontWeight="Bold" Foreground="{StaticResource NeonYellowBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="GUNLINE LOG" FontSize="28" FontWeight="Bold" Foreground="{StaticResource YellowTextBrush}" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Content="ปิด" Style="{StaticResource HeaderButton}" Click="CloseModalButton_Click" />
                     </Grid>
                     <TextBox x:Name="LogBox"
@@ -519,7 +528,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="บันทึกการยิง" FontSize="28" FontWeight="Bold" Foreground="{StaticResource NeonYellowBrush}" />
+                            <TextBlock Text="บันทึกการยิง" FontSize="28" FontWeight="Bold" Foreground="{StaticResource YellowTextBrush}" />
                             <TextBlock Text="เลือกนัดเพื่อแสดงค่าบนหน้าหลัก" FontSize="16" Foreground="{StaticResource MutedBrush}" />
                         </StackPanel>
                         <Button Grid.Column="1" Content="ปิด" Style="{StaticResource HeaderButton}" Click="CloseModalButton_Click" />
@@ -529,7 +538,7 @@
                              ItemContainerStyle="{StaticResource RecordListItem}"
                              Background="#050A04"
                              BorderBrush="#4A6320"
-                             Foreground="#FFD400"
+                             Foreground="{StaticResource YellowTextBrush}"
                              Stylus.IsPressAndHoldEnabled="False"
                              Stylus.IsFlicksEnabled="False"
                              PreviewTouchDown="RecordList_PreviewTouchDown"
@@ -546,9 +555,9 @@
                                         <ColumnDefinition Width="110" />
                                         <ColumnDefinition Width="110" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding ShotLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource NeonYellowBrush}" TextAlignment="Center" />
+                                    <TextBlock Text="{Binding ShotLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource YellowTextBrush}" TextAlignment="Center" />
                                     <TextBlock Grid.Column="1" Text="{Binding CountLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource CyanBrush}" TextAlignment="Center" />
-                                    <TextBlock Grid.Column="2" Text="{Binding AmmoTypeLabel}" FontSize="18" FontWeight="Bold" Foreground="#FFD400" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2" Text="{Binding AmmoTypeLabel}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource YellowTextBrush}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="3" Text="{Binding ChtDfLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" />
                                     <TextBlock Grid.Column="4" Text="{Binding RangeLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" />
                                     <TextBlock Grid.Column="5" Text="{Binding DfLabel}" FontSize="20" FontWeight="Black" Foreground="{StaticResource LimeBrush}" TextAlignment="Center" />

@@ -6,7 +6,7 @@ Together AI's interface is a pastel-gradient dreamscape built for enterprise AI 
 
 The design straddles two worlds: a bright, white-canvas light side where pastel gradients and stats cards create an approachable platform overview, and a dark navy universe (`#010120` — not gray-black but a deep midnight blue) where research papers and technical content live. This dual-world approach elegantly separates the "business" messaging (light, friendly, stat-driven) from the "research" messaging (dark, serious, academic).
 
-What makes Together AI distinctive is its type system. "The Future" handles all display and body text with a geometric modernist aesthetic, while "PP Neue Montreal Mono" provides uppercase labels with meticulous letter-spacing — creating a "technical infrastructure company with taste" personality. The brand accents — magenta (`#ef2cc1`) and neon yellow (`#FFD400`) — appear sparingly in the gradient and illustrations, never polluting the clean UI.
+What makes Together AI distinctive is its type system. "The Future" handles all display and body text with a geometric modernist aesthetic, while "PP Neue Montreal Mono" provides uppercase labels with meticulous letter-spacing — creating a "technical infrastructure company with taste" personality. The brand accents — magenta (`#ef2cc1`) and orange (`#FFD400`) — appear sparingly in the gradient and illustrations, never polluting the clean UI.
 
 **Key Characteristics:**
 - Soft pastel gradients (pink, blue, lavender) against pure white canvas
@@ -14,7 +14,7 @@ What makes Together AI distinctive is its type system. "The Future" handles all 
 - Custom "The Future" font with aggressive negative letter-spacing throughout
 - PP Neue Montreal Mono for uppercase technical labels
 - Sharp geometry (4px, 8px radius) — not rounded, not pill
-- Magenta (#ef2cc1) + neon yellow (#FFD400) brand accents in illustrations only
+- Magenta (#ef2cc1) + orange (#FFD400) brand accents in illustrations only
 - Lavender (#bdbbff) as a soft secondary accent
 - Enterprise stats prominently displayed (2x, 60%, 90%)
 - Dark-blue-tinted shadows (rgba(1, 1, 32, 0.1))
@@ -23,7 +23,7 @@ What makes Together AI distinctive is its type system. "The Future" handles all 
 
 ### Primary
 - **Brand Magenta** (`#ef2cc1`): The primary brand accent — a vivid pink-magenta used in gradient illustrations and the highest-signal brand moments. Never used as UI chrome.
-- **Brand neon yellow** (`#FFD400`): The secondary brand accent — a vivid neon yellow for gradient endpoints and warm accent moments.
+- **Brand Orange** (`#FFD400`): The secondary brand accent — a vivid orange for gradient endpoints and warm accent moments.
 - **Dark Blue** (`#010120`): The primary dark surface — a deep midnight blue-black used for research sections, footer, and dark containers. Not gray, not black — distinctly blue.
 
 ### Secondary & Accent
@@ -199,7 +199,7 @@ What makes Together AI distinctive is its type system. "The Future" handles all 
 - Show enterprise stats prominently with large display numbers
 
 ### Don't
-- Don't use Brand Magenta (#ef2cc1) or Brand neon yellow (#FFD400) as UI colors — they're for illustrations only
+- Don't use Brand Magenta (#ef2cc1) or Brand Orange (#FFD400) as UI colors — they're for illustrations only
 - Don't use pill-shaped or generously rounded corners — the geometry is sharp
 - Don't use generic gray-black for dark sections — always Dark Blue (#010120)
 - Don't use positive letter-spacing on "The Future" — it's always negative
@@ -243,7 +243,7 @@ What makes Together AI distinctive is its type system. "The Future" handles all 
 - Page Background: "Pure White (#ffffff)"
 - Dark Surface: "Dark Blue (#010120)"
 - Brand Accent 1: "Brand Magenta (#ef2cc1)"
-- Brand Accent 2: "Brand neon yellow (#FFD400)"
+- Brand Accent 2: "Brand Orange (#FFD400)"
 - Soft Accent: "Soft Lavender (#bdbbff)"
 - Border (light): "rgba(0, 0, 0, 0.08)"
 

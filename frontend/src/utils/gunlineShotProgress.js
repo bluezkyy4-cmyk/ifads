@@ -24,8 +24,7 @@ export function formatGunlineShotProgressLabel(progress = {}, shotNumber = null)
   const groupEnd = Math.max(groupStart, Math.floor(Number(progress.groupEndShot || currentShot) || currentShot));
   const groupCount = Math.max(1, Math.floor(Number(progress.groupShotCount || (groupEnd - groupStart + 1)) || 1));
   if (groupCount <= 1) return `นัดที่ ${currentShot}`;
-  const remaining = Math.max(0, groupEnd - currentShot + 1);
-  return `นัดที่ ${currentShot} · เหลือ ${remaining} นัด`;
+  return `นัดที่ ${groupStart}–${groupEnd} · ${groupCount} นัด`;
 }
 
 export const GUNLINE_WAITING_FOR_FDC_LABEL = 'รอคำสั่งจากศูนย์อำนวยการยิง';

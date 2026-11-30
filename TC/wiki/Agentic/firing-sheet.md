@@ -31,6 +31,7 @@ Rule hub สำหรับ behavior ของแผ่นบันทึกก�
 - **Cell 133**: header แสดง `ทข` เท่านั้น; `ทข` หมายถึง Chart Deflection (`CHT DF`) ของ row นั้น และอธิบายผ่าน tooltip/detail
 - **Absolute mil display**: `DIR / CHT DF / ท ที่ใช้ยิง` แสดง 4 หลักหลัง Round Half to Even และ normalize `0000–6399`: Cell 30/46, Cell 89/106 และ record `base + 6 / base + 8` ทุกประเภท Firing Sheet. Correction magnitude เช่น `base + 7` คงรูปแบบตัวเลขปกติ.
 - **Worksheet typography**: label/value/badge ต้องย่อด้วย responsive clamp + ellipsis/nowrap เพื่อไม่ให้ตัวอักษรล้น cell
+- **Record header surface**: Cell 128–143 (`worksheet-header`) ใช้ tactical-green surface แทน family เหลือง/น้ำตาล—Night เป็นเขียวเข้ม, Day เป็น tonal green—ร่วมกันใน HUB/DUAL/Classic และทุก responsive consumer โดยไม่เปลี่ยน A–U grid, cell number, mapping, print geometry หรือเพิ่ม glow
 
 ## Firing-Sheet-specific (เฉพาะที่นี่)
 
@@ -137,7 +138,7 @@ Rule hub สำหรับ behavior ของแผ่นบันทึกก�
 - Desktop action column ใช้ row track เดียวกับ worksheet โดยตรงและกว้างคงที่ `42px` เพื่อให้ปุ่มตรงกึ่งกลาง record row ทุกแถวโดยไม่ใช้ overlay หรือ row offset แยก. ปุ่มบน desktop แสดงเฉพาะไอคอน Lucide ขนาดเล็ก; สถานะเต็มต้องอยู่ใน `title`/`aria-label` และห้ามให้ข้อความขยายความกว้างคอลัมน์. Mobile action dock ยังคงแสดงข้อความเต็ม.
 - ADMIN/FDO ส่งได้เฉพาะ saved correction/combined row ที่พร้อมยิง: record ปกติต้องมี correction และ DF/QE ส่วน repeat ต้อง reuse immutable evidence snapshot กับ recipient Gun set จาก dispatch ก่อนหน้าแบบ exact; ไม่รวม draft, observation-only, EOM, M17, TPQ-36 และ Special Correction.
 - DUAL MIRROR เปิด Firing Sheet ของ exact Mission+Unit+FP ได้จากปุ่ม `ดู Firing Sheet` เพื่อตรวจสอบเท่านั้น. Surface ต้องเป็น read-only โดยไม่ render action column/mobile dock ส่งหลักฐาน และห้ามเรียก gun-dispatch GET/POST; CONTROL คงพฤติกรรมเดิม.
-- Correction record ที่ `ammo.count=N` แสดงหนึ่ง worksheet row และ dispatch snapshot เดียวพร้อม `shotSpan`; Gun ทำ READY/FIRE แยก actual shot ต่อเนื่อง N นัดด้วยหลักฐานชุดเดียวกัน. Observation-only ของแต่ละนัดไม่สร้าง worksheet row.
+- Correction record ที่ `ammo.count=N` แสดงหนึ่ง worksheet row และ dispatch snapshot เดียวพร้อม `shotSpan`; Gun ทำ READY/FIRE หนึ่งรอบต่อ row และ FIRE สำเร็จสร้าง actual-shot event ครบ N นัดใน transaction เดียว. Observation-only ของแต่ละนัดยังแยกตาม event และไม่สร้าง worksheet row.
 - Dispatch snapshot ผูก `MissionRound + FiringSheet + FP`, ส่ง final fire data และค่าแก้ไปทุก Gun ใน Unit to Fire, แล้วตั้ง shot เป็น NOT READY. Edit หลังส่งต้องส่ง version ใหม่; confirmed FIRE ห้ามส่งซ้ำ.
 - Dispatch record เก็บ `shell`, `fuze` และ `fuzeSetting` จากช่อง `ว.` (`base + 5`) ของแถวเดียวกับ DF/QE. Snapshot ใหม่ที่มีค่าแล้วต้องชนะ Sheet ปัจจุบัน; snapshot เก่าที่ไม่มี `fuzeSetting` fallback จาก exact row ของ linked Firing Sheet เท่านั้น และห้ามใช้ `ใน ยผ.` หรือ initial Fire Order แทน.
 - Dispatch refresh เป็น `mission-round-gun-dispatch` ไม่ใช่การแก้ `firing-sheet`; UI ต้องรักษา Sheet/FP/Record ที่กำลังเปิดและห้ามล้างข้อมูลจาก transient refresh failure.
@@ -188,3 +189,9 @@ Rule hub สำหรับ behavior ของแผ่นบันทึกก�
 - Observer projection เปิดเผยเฉพาะ normalized message ไม่เปิดเผย worksheet และแสดงใต้ Fuze ของ target/execution ที่ตรงกัน. Mass Fire deduplicate message id จากสามแผ่น.
 - `หน่วยที่จะยิง` ต้องเป็น DDL เสมอ. Normal ใช้ `FiringUnit.shortName → unitName → callSign`; Mass Fire ใช้ `FireStation.massFireUnitName` (`นามหน่วยยิง *`) ของ Higher FDC โดยยังเก็บ member Unit+FP จริงเพื่อ routing.
 - หลังส่ง Cell 110 และหน้า Observer แสดง compact summary แบบ `นามหน่วยยิง + จำนวนนัดเลขวงกลม + หมายเลขเป้าหมาย` เช่น `พัน.ป.47 ① AA1059`; Observer ใช้ข้อความสองบรรทัดไม่มีกรอบ.
+
+## Registration Source Freeze Before ADMIN Target Clear (2026-11-30)
+
+- ก่อนลบ source mission ของ `RegistrationCorrection` ต้อง freeze หลักฐานที่ใช้สร้างตัวแก้ลง `RegistrationCorrection.sourceSnapshot`; FK `sourceMissionId` จึงค่อยเปลี่ยนเป็น `NULL`.
+- Snapshot ต้องเก็บ exact source cells/cell values, computation snapshot/factors/worksheet/diagram, Fire Order, Firing Sheet identity, `missionId + firingUnitId + firingPointId + executionId`, setup, rounds, Gun evidence dispatch และ FIRE events ที่เกี่ยวข้อง. ห้ามเลือก newest sheet หรือ fallback ข้าม Unit/FP.
+- Snapshot เป็น read-only provenance สำหรับตัวแก้ที่ยังใช้งานหลังเคลียเป้าหมาย; worksheet auto-sync, socket refresh และการสร้าง target ใหม่ห้ามเขียนทับ snapshot นี้.

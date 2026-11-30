@@ -21,3 +21,9 @@ test('batched refresh policies are unioned and initial loads fetch both', () => 
   assert.deepEqual(resolveScenarioRefreshPlan([{ source: 'initial' }]), { scenario: true, missions: true });
 });
 
+test('targets cleared refreshes scenario and missions together', () => {
+  assert.deepEqual(resolveScenarioRefreshPlan([
+    { source: 'socket', eventName: 'targets:cleared' },
+  ]), { scenario: true, missions: true });
+});
+

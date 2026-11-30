@@ -325,3 +325,10 @@ Eight-Direction Met precomputes met corrections for directions 0, 800, 1600, 240
 - `TC/wiki/Agentic/dtg.md` - DTG mirror
 - `TC/wiki/Agentic/fire-mission-processing.md` - mission lifecycle and cleanup
 - `TC/wiki/TC-3-09.81/ch11-meteorological-techniques.md` - primary met doctrine
+
+## ADMIN Target Clear MET Ownership (2026-11-30)
+
+- Scenario target clear ห้ามลบ `MetMessage` ต้นทางหรือ `MetCorrectionRecord` ที่ reusable/shared/ownerless.
+- ลบ derived Met/Special record ได้เฉพาะเมื่อ `computeMeta.cleanupOwner.missionId` หรือ `computeMeta.specialCorrection.missionId` ระบุ mission ที่ถูกเคลียอย่างชัดเจน.
+- Record ที่ ownership ไม่ชัดต้องคงไว้และรายงาน warning ใน Audit Log; ห้าม infer จาก active UI, newest mission, Unit หรือ FP ปัจจุบัน.
+- หลัง commit backend emit `met:record:deleted` แยกราย record เพื่อให้ client อื่นล้างเฉพาะ derived record ที่ถูกลบ โดยไม่ reload/reset MET workspace ที่เหลือ.

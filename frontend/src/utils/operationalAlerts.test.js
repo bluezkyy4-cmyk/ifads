@@ -72,7 +72,7 @@ test('DUAL operational alerts enter only the side selecting the exact Unit', () 
   assert.deepEqual(resolveDualOperationalAlertSides({ scenarioId: 's2', firingUnitId: 'u-right' }, routing), []);
 });
 
-test('DUAL operational routing uses FP and focused side to avoid duplicate cards', () => {
+test('DUAL operational routing uses exact FP and shows all matching Unit panels without focus gating', () => {
   const routing = {
     scenarioId: 's1',
     focusedSide: 'right',
@@ -86,7 +86,7 @@ test('DUAL operational routing uses FP and focused side to avoid duplicate cards
   }, routing), ['right']);
   assert.deepEqual(resolveDualOperationalAlertSides({
     scenarioId: 's1', firingUnitId: 'u1', firingPointId: null,
-  }, routing), ['right']);
+  }, routing), ['left', 'right']);
 });
 
 test('Unit context wins over a conflicting delivery FDC', () => {

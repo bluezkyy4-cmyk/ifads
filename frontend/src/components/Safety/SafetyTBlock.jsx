@@ -3,12 +3,12 @@ import { computeDF } from './safetyMath';
 import { pol } from '../../utils/military';
 
 // ── T Block cell styles ───────────────────────────────────────────────────────
-const CELL = 'border border-fdc-lime/60 bg-black/40 text-center font-numeric font-bold text-sm text-fdc-neon-yellow px-3 py-1.5 min-w-[72px]';
+const CELL = 'border border-fdc-lime/60 bg-black/40 text-center font-numeric font-bold text-sm text-fdc-yellow-text px-3 py-1.5 min-w-[72px]';
 const CELL_AUTO = 'border border-fdc-lime/60 bg-fdc-lime/8 text-center font-numeric font-bold text-sm text-fdc-lime px-3 py-1.5 min-w-[72px]';
-const CELL_INPUT = 'border border-fdc-lime/40 bg-black/60 text-center font-numeric font-bold text-sm text-fdc-neon-yellow px-1 py-1 min-w-[72px] w-full outline-none focus:border-fdc-lime focus:bg-fdc-lime/10';
+const CELL_INPUT = 'border border-fdc-lime/40 bg-black/60 text-center font-numeric font-bold text-sm text-fdc-yellow-text px-1 py-1 min-w-[72px] w-full outline-none focus:border-fdc-lime focus:bg-fdc-lime/10';
 const EMPTY_CELL = 'border-0 bg-transparent min-w-[72px]';
 const LABEL_RIGHT = 'pl-2 font-numeric text-xs font-bold tracking-widest uppercase text-fdc-muted whitespace-nowrap self-center';
-const HEADER_INPUT = 'bg-transparent border-b border-fdc-lime/30 font-numeric text-xs text-fdc-neon-yellow text-center outline-none focus:border-fdc-lime w-full';
+const HEADER_INPUT = 'bg-transparent border-b border-fdc-lime/30 font-numeric text-xs text-fdc-yellow-text text-center outline-none focus:border-fdc-lime w-full';
 
 // ── Editable cell ─────────────────────────────────────────────────────────────
 function TCell({ value, onChange, isAuto = false, colSpan = 1, rowSpan = 1, placeholder = '—' }) {
@@ -114,12 +114,12 @@ export default function SafetyTBlock({ firingUnits, safetyConfig, onSave }) {
 
       {/* Status warnings */}
       {!hasGun && (
-        <div className="text-xs font-numeric text-fdc-neon-yellow border border-fdc-neon-yellow px-3 py-2">
+        <div className="text-xs font-numeric text-fdc-yellow-text border border-fdc-yellow-border px-3 py-2">
           ⚠ No gun selected — go to Pre-Occupation and select a Firing Unit
         </div>
       )}
       {hasGun && !hasZone && (
-        <div className="text-xs font-numeric text-fdc-neon-yellow border border-fdc-neon-yellow px-3 py-2">
+        <div className="text-xs font-numeric text-fdc-yellow-text border border-fdc-yellow-border px-3 py-2">
           ⚠ No safety zone defined — define rectangle in Pre-Occupation first
         </div>
       )}
@@ -137,7 +137,7 @@ export default function SafetyTBlock({ firingUnits, safetyConfig, onSave }) {
           </div>
           <div className="flex items-center justify-center gap-2">
             <select
-              className="bg-transparent border-b border-fdc-lime/30 font-numeric text-xs text-fdc-neon-yellow outline-none focus:border-fdc-lime px-1"
+              className="bg-transparent border-b border-fdc-lime/30 font-numeric text-xs text-fdc-yellow-text outline-none focus:border-fdc-lime px-1"
               value={angle}
               onChange={e => setAngle(e.target.value)}
             >

@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: BMW
-description: BMW's corporate site — distinct from BMW M's motorsport-bombastic variant, this is a measured and settled corporate-automotive interface. On a light (neon-yellow-tinted white) canvas, BMW corporate blue (#1c69d4) carries every primary CTA; dark navy hero bands frame model photography. BMW Type Next Latin sets the entire hierarchy on two weights — heavy 700 display and Light 300 body. Configuration and reservation flows ride a card-based 4-up grid, where each card holds a model render, a name, and a "Learn More" link.
+description: BMW's corporate site — distinct from BMW M's motorsport-bombastic variant, this is a measured and settled corporate-automotive interface. On a light (cream-tinted white) canvas, BMW corporate blue (#1c69d4) carries every primary CTA; dark navy hero bands frame model photography. BMW Type Next Latin sets the entire hierarchy on two weights — heavy 700 display and Light 300 body. Configuration and reservation flows ride a card-based 4-up grid, where each card holds a model render, a name, and a "Learn More" link.
 
 colors:
   primary: "#1c69d4"
@@ -27,8 +27,7 @@ colors:
   m-blue-dark: "#1c69d4"
   m-red: "#e22718"
   success: "#22c55e"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  warning: "#FFDC33"
   error: "#dc2626"
 
 typography:
@@ -319,7 +318,7 @@ The configuration and reservation flows add a dealer-side inventory UI on top of
 
 ### Semantic
 - **Success** (`{colors.success}` — #22c55e): Confirmation messages and "available" indicators.
-- **Warning** (`{colors.neon-yellow}` — #FFD400): Warning callouts.
+- **Warning** (`{colors.warning}` — #FFDC33): Warning callouts.
 - **Error** (`{colors.error}` — #dc2626): Validation errors.
 
 ## Typography

@@ -140,7 +140,7 @@ function SopSubRow({ label, children }) {
 function SopSelect({ value, onChange, options, disabled, formatOption = (option) => option }) {
   return (
     <select
-      className="w-full min-w-0 border border-fdc-olive/40 bg-fdc-black/80 px-2 py-1 text-detail font-numeric font-bold text-fdc-neon-yellow outline-none transition-colors focus:border-fdc-lime/60 disabled:opacity-50"
+      className="w-full min-w-0 border border-fdc-olive/40 bg-fdc-black/80 px-2 py-1 text-detail font-numeric font-bold text-fdc-yellow-text outline-none transition-colors focus:border-fdc-lime/60 disabled:opacity-50"
       value={value}
       onChange={onChange}
       disabled={disabled}
@@ -153,7 +153,7 @@ function SopSelect({ value, onChange, options, disabled, formatOption = (option)
 function SopInput({ value, onChange, placeholder, disabled }) {
   return (
     <input
-      className="w-full min-w-0 border border-fdc-olive/40 bg-fdc-black/80 px-2 py-1 text-detail font-numeric font-bold text-fdc-neon-yellow outline-none transition-colors focus:border-fdc-lime/60 disabled:opacity-50"
+      className="w-full min-w-0 border border-fdc-olive/40 bg-fdc-black/80 px-2 py-1 text-detail font-numeric font-bold text-fdc-yellow-text outline-none transition-colors focus:border-fdc-lime/60 disabled:opacity-50"
       value={value}
       onChange={onChange}
       placeholder={placeholder}
@@ -169,7 +169,7 @@ function SopCheckboxGroup({ value, onToggle, options, disabled }) {
       {options.map(option => (
         <label
           key={option.value}
-          className="flex min-h-[1.9rem] items-center gap-2 border border-fdc-olive/30 bg-fdc-black/60 px-2 py-1 text-label font-bold text-fdc-neon-yellow"
+          className="flex min-h-[1.9rem] items-center gap-2 border border-fdc-olive/30 bg-fdc-black/60 px-2 py-1 text-label font-bold text-fdc-yellow-text"
         >
           <input
             type="checkbox"
@@ -291,7 +291,7 @@ export default function FireCommandOrderPanel({ selectedUnitId }) {
     <div className="flex h-full flex-col gap-0 overflow-hidden">
       {/* Header bar */}
       <div className="flex shrink-0 items-center gap-3 border-b border-fdc-olive/30 px-4 py-2">
-        <span className="font-condensed text-detail font-bold tracking-widest uppercase text-fdc-neon-yellow">
+        <span className="font-condensed text-detail font-bold tracking-widest uppercase text-fdc-yellow-text">
           {selectedUnit?.callSign || '—'}
         </span>
         {selectedUnit?.unitName && (
@@ -310,7 +310,7 @@ export default function FireCommandOrderPanel({ selectedUnitId }) {
           <div className="shrink-0 border-b border-fdc-olive/30 bg-fdc-dark/60 px-4 py-2">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-condensed text-detail font-bold tracking-widest uppercase text-fdc-neon-yellow">
+                <div className="font-condensed text-detail font-bold tracking-widest uppercase text-fdc-yellow-text">
                   Standard Fire Command
                 </div>
                 <div className="mt-0.5 text-label text-fdc-muted">คำสั่งยิงมาตรฐาน → หน่วยยิง</div>
@@ -320,7 +320,7 @@ export default function FireCommandOrderPanel({ selectedUnitId }) {
                   type="button"
                   onClick={saveFC}
                   disabled={savingFC || !dirtyFC}
-                  className="shrink-0 rounded border border-fdc-olive/50 bg-fdc-olive/10 px-3 py-1 text-label font-bold tracking-wider uppercase text-fdc-neon-yellow transition-colors hover:border-fdc-lime/60 hover:bg-fdc-lime/10 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="shrink-0 rounded border border-fdc-olive/50 bg-fdc-olive/10 px-3 py-1 text-label font-bold tracking-wider uppercase text-fdc-yellow-text transition-colors hover:border-fdc-lime/60 hover:bg-fdc-lime/10 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   {savingFC ? 'กำลังบันทึก...' : dirtyFC ? 'บันทึก ★' : 'บันทึก'}
                 </button>
@@ -406,7 +406,7 @@ export default function FireCommandOrderPanel({ selectedUnitId }) {
           <div className="shrink-0 border-b border-fdc-olive/30 bg-fdc-dark/60 px-4 py-2">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-condensed text-detail font-bold tracking-widest uppercase text-fdc-neon-yellow">
+                <div className="font-condensed text-detail font-bold tracking-widest uppercase text-fdc-yellow-text">
                   Standard Fire Order
                 </div>
                 <div className="mt-0.5 text-label text-fdc-muted">คำสั่งการยิงมาตรฐาน (10 องค์ประกอบ)</div>
@@ -416,7 +416,7 @@ export default function FireCommandOrderPanel({ selectedUnitId }) {
                   type="button"
                   onClick={saveFO}
                   disabled={savingFO || !dirtyFO}
-                  className="shrink-0 rounded border border-fdc-olive/50 bg-fdc-olive/10 px-3 py-1 text-label font-bold tracking-wider uppercase text-fdc-neon-yellow transition-colors hover:border-fdc-lime/60 hover:bg-fdc-lime/10 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="shrink-0 rounded border border-fdc-olive/50 bg-fdc-olive/10 px-3 py-1 text-label font-bold tracking-wider uppercase text-fdc-yellow-text transition-colors hover:border-fdc-lime/60 hover:bg-fdc-lime/10 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   {savingFO ? 'กำลังบันทึก...' : dirtyFO ? 'บันทึก ★' : 'บันทึก'}
                 </button>

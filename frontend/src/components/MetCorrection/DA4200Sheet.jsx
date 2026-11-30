@@ -534,10 +534,10 @@ function signedSplitValue(value, { showZero = false } = {}) {
 /* ─── design tokens — edit here to restyle globally ─── */
 const CELL_H = '40px';                              // ← cell height (all cells)
 const BD     = '1px solid rgba(150,160,140,0.50)';
-const C_VAL  = '#FFD400';
+const C_VAL  = 'var(--fdc-yellow-value)';
 const C_HL   = '#7A9A3A';
 const C_LBL  = '#8A9A80';
-const C_HDR  = '#FFD400';
+const C_HDR  = 'var(--fdc-yellow-value)';
 const C_NUM  = '#FF6B6B';
 
 function entryRangeDisplay(raw, tableEntry) {
@@ -803,7 +803,7 @@ const DA4200LazyZSkeleton = ({ n, data = null }) => {
 
   const box = (x, y, _label, value) => (
     <g>
-      <text x={x} y={y + 2} textAnchor="middle" dominantBaseline="middle" fill="#FFD400" fontSize="16.4" fontFamily="var(--font-family-numeric)" fontWeight="800">
+      <text x={x} y={y + 2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="16.4" fontFamily="var(--font-family-numeric)" fontWeight="800">
         {value}
       </text>
     </g>
@@ -1125,7 +1125,7 @@ export default function DA4200Sheet({ computeResult, regCorr, metData, mode, avg
           </div>
         ) : null}
         <div className="flex items-center justify-center h-full text-fdc-muted text-xs text-center px-4">
-          เลือกข้อมูลและกด <span className="text-fdc-neon-yellow font-bold mx-1">คำนวณ</span> เพื่อแสดง DA Form 4200
+          เลือกข้อมูลและกด <span className="text-fdc-yellow-text font-bold mx-1">คำนวณ</span> เพื่อแสดง DA Form 4200
         </div>
       </div>
     );
@@ -2881,7 +2881,7 @@ export default function DA4200Sheet({ computeResult, regCorr, metData, mode, avg
           </div>
         ) : null}
         {usesSubsequentLogic && (
-          <div style={{ position: 'absolute', top: 0, left: 0, zIndex: 5, fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)', fontWeight: 700, letterSpacing: 'var(--letter-spacing-label)', color: da4200Mode === 'metVE' ? '#FFD400' : '#38BDF8', lineHeight: 1 }}>
+          <div style={{ position: 'absolute', top: 0, left: 0, zIndex: 5, fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)', fontWeight: 700, letterSpacing: 'var(--letter-spacing-label)', color: da4200Mode === 'metVE' ? 'var(--fdc-yellow-value)' : '#38BDF8', lineHeight: 1 }}>
             {da4200Mode === 'metVE' ? 'MET + VE' : 'SUBSEQUENT MET'}
           </div>
         )}

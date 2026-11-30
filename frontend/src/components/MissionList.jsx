@@ -14,10 +14,10 @@ export default function MissionList({ missions, activeMissionId, onSelect }) {
         return (
           <button key={m.id} onClick={() => onSelect(m.id)}
             className={`w-full text-left p-3 border-b border-fdc-grid transition-colors hover:bg-fdc-panel
-              ${isActive ? 'bg-fdc-panel border-l-2 border-l-fdc-neon-yellow' : ''}`}
+              ${isActive ? 'bg-fdc-panel border-l-2 border-l-fdc-yellow-border' : ''}`}
           >
             <div className="flex items-center justify-between">
-              <span className="font-bold text-sm text-fdc-neon-yellow" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-value)' }}>
+              <span className="font-bold text-sm text-fdc-yellow-text" style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-value)' }}>
                 {missionDisplayName(m)}
               </span>
               <span className={st.css}>{st.en}</span>

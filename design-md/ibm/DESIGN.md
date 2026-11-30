@@ -22,8 +22,7 @@ colors:
   blue-80: "#002d9c"
   blue-hover: "#0050e6"
   semantic-success: "#24a148"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  semantic-warning: "#FFE56B"
   semantic-error: "#da1e28"
   semantic-info: "#0f62fe"
 
@@ -308,7 +307,7 @@ The system reaches for color rarely — IBM Blue marks links, primary CTAs, and 
 
 ### Semantic
 - **Success Green** ({colors.semantic-success}): Carbon green-50 — success states.
-- **Warning neon yellow** ({colors.neon-yellow}): Carbon neon-yellow-30 — warning states.
+- **Warning Yellow** ({colors.semantic-warning}): Carbon yellow-30 — warning states.
 - **Error Red** ({colors.semantic-error}): Carbon red-60 — error states; danger button background.
 - **Info Blue** ({colors.semantic-info}): Identical to primary — informational badges.
 
@@ -497,7 +496,7 @@ The brand commits to flat 0px corners. The other tokens exist for product / mobi
 - Don't round corners on buttons, cards, or inputs. Even 4px rounded corners break the Carbon look.
 - Don't bold display headlines. Plex Sans at weight 300 is the brand voice; weight 700 makes it look generic.
 - Don't add atmospheric depth (gradient backdrops, drop shadows, atmospheric overlays) outside the documented soft-blue hero gradient.
-- Don't introduce a second brand color. IBM Blue is the only chromatic accent; status semantics use the documented green / neon yellow / red.
+- Don't introduce a second brand color. IBM Blue is the only chromatic accent; status semantics use the documented green / yellow / red.
 - Don't replace IBM Plex Sans with Inter or Helvetica without preserving the `letter-spacing: 0.16px` and weight-300 display treatment.
 - Don't use pill-shaped buttons. Carbon uses square corners; pills read as a different brand.
 - Don't write all-caps tracked eyebrows. Carbon's eyebrows are sentence case at 14px.

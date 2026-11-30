@@ -1,6 +1,7 @@
 const { staffScenarioRoom } = require('../socket/rooms');
 const { fireStationAlertSender, observerAlertSender } = require('./alertSender');
 const {
+  DELIVERY_POLICY_BRANCH_UPWARD,
   decorateAlertDelivery,
   emitPersonalizedAlert,
   resolveAlertDeliveriesForUser,
@@ -29,7 +30,13 @@ function isMissionAwaitingFirstFireOrder(mission) {
   return !(mission?.firingPointSetups || []).some(setupHasIssuedFireOrder);
 }
 
-async function canUserReceiveCffAlert(prisma, user, destinationFireStation, scenarioId = null) {
+async function canUserReceiveCffAlert(
+  prisma,
+  user,
+  destinationFireStation,
+  scenarioId = null,
+  occurredAt = null,
+) {
   const role = String(user?.role || '').toUpperCase();
   if (GLOBAL_CFF_ALERT_ROLES.has(role)) return true;
   if (!['FDO', 'COMPUTER'].includes(role) || !user?.id || !destinationFireStation?.id) return false;
@@ -39,6 +46,9 @@ async function canUserReceiveCffAlert(prisma, user, destinationFireStation, scen
     alertId: '',
     scenarioId: scenarioId || destinationFireStation.scenarioId,
     actionFireStationId: destinationFireStation.id,
+    branchFireStationId: destinationFireStation.id,
+    deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
+    occurredAt,
   });
   return deliveries.length > 0;
 }
@@ -95,7 +105,11 @@ async function findCffAlertRecipientIds(prisma, destinationFireStation) {
     ? (await resolveFdcAlertStationDeliveries(
       prisma,
       destinationFireStation.scenarioId,
-      destinationFireStation.id
+      destinationFireStation.id,
+      {
+        deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
+        branchFireStationId: destinationFireStation.id,
+      },
     )).flatMap((delivery) => delivery.ownerUserIds)
     : [];
   return [...new Set([...globalUsers.map((user) => user.id), ...hierarchyRecipients])];
@@ -109,7 +123,10 @@ async function emitNewCffAlert(prisma, io, mission) {
       eventName: 'cff:new-alert',
       scenarioId: mission.scenarioId,
       actionFireStationId: mission.destinationFireStationId,
+      branchFireStationId: mission.destinationFireStationId,
+      deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
       payload,
+      occurredAt: mission.createdAt,
     });
     io.to(staffScenarioRoom(mission.scenarioId)).emit('fdc-alerts:refresh', {
       scenarioId: mission.scenarioId,
@@ -213,7 +230,10 @@ async function listPendingCffAlerts(prisma, user, { scenarioId = '', requestedFi
       alertId: `cff:${mission.id}`,
       scenarioId: mission.scenarioId,
       actionFireStationId: mission.destinationFireStationId,
+      branchFireStationId: mission.destinationFireStationId,
+      deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
       requestedFireStationIds,
+      occurredAt: mission.createdAt,
     });
     deliveries.forEach((delivery) => {
       result.push(decorateAlertDelivery(

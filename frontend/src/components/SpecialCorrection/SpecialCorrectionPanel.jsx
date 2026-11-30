@@ -4059,7 +4059,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   const renderSetupTile = (label, value, className = '') => (
     <div className={`rounded border border-fdc-grid/50 bg-fdc-black/35 px-3 py-2 ${className}`.trim()}>
       <div className="text-micro font-bold uppercase tracking-widest text-fdc-muted">{label}</div>
-      <div className="mt-1 font-numeric text-lg font-bold text-fdc-neon-yellow">{value ?? '—'}</div>
+      <div className="mt-1 font-numeric text-lg font-bold text-fdc-yellow-text">{value ?? '—'}</div>
     </div>
   );
   const setupDisplay = (value) => (value == null || value === '' ? '—' : value);
@@ -4075,12 +4075,12 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     const rounded = roundHalfToEvenStep(Number(value), 1);
     return rounded == null ? '—' : String(rounded);
   };
-  const setupEvidenceTile = (label, value, tone = 'text-fdc-neon-yellow', comment = '') => (
+  const setupEvidenceTile = (label, value, tone = 'text-fdc-yellow-text', comment = '') => (
     <div className="group relative flex min-h-[52px] flex-col items-center justify-center rounded border border-fdc-grid/55 bg-fdc-black/35 px-1.5 py-1.5 text-center font-numeric">
       <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
       <div className={`mt-0.5 max-w-full break-words text-sm font-bold leading-tight ${tone}`}>{setupDisplay(value)}</div>
       {comment && (
-        <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-72 -translate-x-1/2 rounded border border-fdc-lime/60 bg-fdc-black px-3 py-2 text-left text-label font-bold leading-relaxed text-fdc-neon-yellow shadow-[0_0_18px_rgba(128,255,96,0.2)] group-hover:block">
+        <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-72 -translate-x-1/2 rounded border border-fdc-lime/60 bg-fdc-black px-3 py-2 text-left text-label font-bold leading-relaxed text-fdc-yellow-text shadow-[0_0_18px_rgba(128,255,96,0.2)] group-hover:block">
           {comment}
         </div>
       )}
@@ -4096,14 +4096,14 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           }`}
         >
           <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">{item.label}</div>
-          <div className={`mt-0.5 max-w-full break-words text-sm font-bold leading-tight ${item.tone || 'text-fdc-neon-yellow'}`}>
+          <div className={`mt-0.5 max-w-full break-words text-sm font-bold leading-tight ${item.tone || 'text-fdc-yellow-text'}`}>
             {setupDisplay(item.value)}
           </div>
         </div>
       ))}
     </div>
   );
-  const setupInlineMetric = (label, value, tone = 'text-fdc-neon-yellow') => (
+  const setupInlineMetric = (label, value, tone = 'text-fdc-yellow-text') => (
     <span className="inline-flex min-w-0 max-w-full items-baseline gap-1 overflow-hidden whitespace-nowrap">
       <span className="shrink-0 text-micro font-bold uppercase tracking-wider text-fdc-muted">{label}</span>
       <span className={`min-w-0 truncate text-value font-bold ${tone}`} title={String(setupDisplay(value))}>{setupDisplay(value)}</span>
@@ -4218,7 +4218,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           <div className="space-y-0.5">
             <div className="text-cyan-300">DF {reportDisplay(concReport, 'posDfCorr')}</div>
             <div className="text-fdc-lime">VE {reportDisplay(concReport, 'posVe')}</div>
-            <div className="text-fdc-neon-yellow">FZ {reportDisplay(concReport, 'posFuzeCorr')}</div>
+            <div className="text-fdc-yellow-text">FZ {reportDisplay(concReport, 'posFuzeCorr')}</div>
           </div>
         </div>
         {showSubTemp ? (
@@ -4247,14 +4247,14 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           <div className="space-y-0.5">
             <div className="text-cyan-300">RG {reportDisplay(totalReport, 'totRangeCorr', resultRow?.subsequent?.result?.totalRgCorr == null ? '—' : signed(resultRow.subsequent.result.totalRgCorr, 0))}</div>
             <div className="text-fdc-lime">DF {reportDisplay(totalReport, 'totDfCorr', resultRow?.subsequent?.result?.totDfCorr == null ? '—' : signed(resultRow.subsequent.result.totDfCorr, 1))}</div>
-            <div className="text-fdc-neon-yellow">FZ {reportDisplay(totalReport, 'totFuzeCorr', resultRow?.subsequent?.result?.totFuzeCorr == null ? '—' : signed(resultRow.subsequent.result.totFuzeCorr, 1))}</div>
+            <div className="text-fdc-yellow-text">FZ {reportDisplay(totalReport, 'totFuzeCorr', resultRow?.subsequent?.result?.totFuzeCorr == null ? '—' : signed(resultRow.subsequent.result.totFuzeCorr, 1))}</div>
           </div>
         </div>
         <div>
           <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Met Flow</div>
           <button
             type="button"
-            className="mt-0.5 w-full rounded border border-fdc-grid/70 bg-fdc-black/40 px-2 py-1 text-micro font-bold uppercase tracking-wide text-fdc-neon-yellow hover:border-fdc-lime hover:text-fdc-lime disabled:opacity-40"
+            className="mt-0.5 w-full rounded border border-fdc-grid/70 bg-fdc-black/40 px-2 py-1 text-micro font-bold uppercase tracking-wide text-fdc-yellow-text hover:border-fdc-lime hover:text-fdc-lime disabled:opacity-40"
             disabled={!hasMetWorksheet}
             onClick={() => {
               setSetupModalView('metWorksheet');
@@ -4270,7 +4270,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <div className="grid grid-cols-3 gap-1 text-center">
               <span className="rounded bg-sky-400/10 px-1 py-0.5 text-sky-300">RG {finalData?.range == null ? '—' : expressRange10m(finalData.range)}</span>
               <span className="rounded bg-fdc-lime/10 px-1 py-0.5 text-fdc-lime">DF {finalData?.deflection ?? '—'}</span>
-              <span className="rounded bg-fdc-neon-yellow px-1 py-0.5 text-fdc-on-neon-yellow">QE {finalData?.qe ?? '—'}</span>
+              <span className="rounded bg-fdc-yellow-accent px-1 py-0.5 text-fdc-on-yellow">QE {finalData?.qe ?? '—'}</span>
             </div>
           </div>
           {specialEvidenceStale && <div className="mt-1 text-micro font-bold uppercase tracking-wider text-red-300">NEED COMPUTE</div>}
@@ -4279,7 +4279,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Fire Data</div>
           <button
             type="button"
-            className="mt-0.5 w-full rounded border border-fdc-neon-yellow bg-fdc-neon-yellow px-2 py-1 text-micro font-bold uppercase tracking-wide text-fdc-on-neon-yellow hover:border-fdc-neon-yellow hover:bg-fdc-neon-yellow disabled:cursor-not-allowed disabled:border-fdc-grid/70 disabled:bg-fdc-black/35 disabled:text-fdc-muted disabled:opacity-50"
+            className="mt-0.5 w-full rounded border border-fdc-yellow-border bg-fdc-yellow-accent px-2 py-1 text-micro font-bold uppercase tracking-wide text-fdc-on-yellow hover:border-fdc-yellow-border hover:bg-fdc-yellow-accent-hover disabled:cursor-not-allowed disabled:border-fdc-grid/70 disabled:bg-fdc-black/35 disabled:text-fdc-muted disabled:opacity-50"
             disabled={!resultRow?.finalData}
             onClick={() => {
               setSetupModalView('fireData');
@@ -4297,7 +4297,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     const registrationTi = getRegistrationTi(selectedRegCorr);
     const displayValue = (value) => (value == null || value === '' ? '—' : value);
     const displayRange = (value) => (Number.isFinite(Number(value)) ? `${expressRange10m(value)} m` : '—');
-    const metricTile = (label, value, tone = 'text-fdc-neon-yellow') => (
+    const metricTile = (label, value, tone = 'text-fdc-yellow-text') => (
       <div className="flex min-h-[58px] flex-col items-center justify-center bg-fdc-black/25 px-2 py-1.5 text-center font-numeric text-xs">
         <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
         <div className={`font-bold ${tone}`}>{displayValue(value)}</div>
@@ -4311,7 +4311,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <label className="block min-w-0">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Precision Registration</span>
               <select
-                className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-neon-yellow outline-none focus:border-fdc-lime"
+                className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-yellow-text outline-none focus:border-fdc-lime"
                 value={selectedRegCorrId}
                 onChange={(event) => setSelectedRegCorrId(event.target.value)}
               >
@@ -4328,7 +4328,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <div className="mt-2 grid grid-cols-3 gap-2">
               {metricTile('CHT RG', displayRange(registrationBasis.chgRange), 'text-cyan-300')}
               {metricTile('ADJ ELEV', registrationBasis.adjElevation, 'text-fdc-lime')}
-              {metricTile('TI', registrationTi, 'text-fdc-neon-yellow')}
+              {metricTile('TI', registrationTi, 'text-fdc-yellow-text')}
             </div>
           </div>
           <div className="min-w-0 border-b border-fdc-grid/50 pb-2 md:border-b-0 md:border-r md:pb-0 md:pr-2">
@@ -4341,7 +4341,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
               <label className="block min-w-0">
                 <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Concurrent Met</span>
                 <select
-                  className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-neon-yellow outline-none focus:border-fdc-lime"
+                  className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-yellow-text outline-none focus:border-fdc-lime"
                   value={selectedConcurrentRecordId}
                   onChange={(event) => selectConcurrentRecordId(event.target.value)}
                 >
@@ -4370,7 +4370,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <div className="mt-2 grid grid-cols-3 gap-2">
               {metricTile('POS DF', reportDisplay(workflowConcurrentReport, 'posDfCorr'), 'text-cyan-300')}
               {metricTile('POS VE', reportDisplay(workflowConcurrentReport, 'posVe'), 'text-fdc-lime')}
-              {metricTile('POS FZ', reportDisplay(workflowConcurrentReport, 'posFuzeCorr'), 'text-fdc-neon-yellow')}
+              {metricTile('POS FZ', reportDisplay(workflowConcurrentReport, 'posFuzeCorr'), 'text-fdc-yellow-text')}
             </div>
           </div>
           <div className="min-w-0">
@@ -4378,7 +4378,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             <label className="block min-w-0">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Met Message</span>
               <select
-                className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-neon-yellow outline-none focus:border-sky-300"
+                className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-xs font-bold text-fdc-yellow-text outline-none focus:border-sky-300"
                 value={subMetMsgId}
                 onChange={(event) => selectSubMetMsgId(event.target.value)}
               >
@@ -4442,10 +4442,10 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         <div className="min-w-0">
           <div className="text-detail font-bold uppercase tracking-widest text-fdc-lime">Special Correction</div>
           <div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 font-numeric text-xs">
-            <span className="text-sm font-bold text-fdc-neon-yellow">{missionDisplayName(activeMission)}</span>
+            <span className="text-sm font-bold text-fdc-yellow-text">{missionDisplayName(activeMission)}</span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Firing Unit</span>
-              <span className="font-bold text-fdc-neon-yellow">{formatFiringUnitName(firingUnit, '—')}</span>
+              <span className="font-bold text-fdc-yellow-text">{formatFiringUnitName(firingUnit, '—')}</span>
             </span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">CHT RG</span>
@@ -4453,15 +4453,15 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             </span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">DEFL</span>
-              <span className="font-bold text-fdc-neon-yellow">{formatMils4(chartDeflection)}</span>
+              <span className="font-bold text-fdc-yellow-text">{formatMils4(chartDeflection)}</span>
             </span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">AOL</span>
-              <span className="font-bold text-fdc-neon-yellow">{formatMils4(azimuthOfLay)}</span>
+              <span className="font-bold text-fdc-yellow-text">{formatMils4(azimuthOfLay)}</span>
             </span>
             <span className="flex items-baseline gap-1">
               <span className="text-micro font-bold uppercase tracking-wider text-fdc-muted">GTL</span>
-              <span className="font-bold text-fdc-neon-yellow">{formatMils4(chartDirection)}</span>
+              <span className="font-bold text-fdc-yellow-text">{formatMils4(chartDirection)}</span>
             </span>
           </div>
         </div>
@@ -4471,7 +4471,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             className={`border-b-2 pb-1 transition-colors ${
               !isLinearMode
                 ? 'border-fdc-lime text-fdc-lime'
-                : 'border-transparent text-fdc-muted hover:border-fdc-lime/60 hover:text-fdc-neon-yellow'
+                : 'border-transparent text-fdc-muted hover:border-fdc-lime/60 hover:text-fdc-yellow-text'
             }`}
             onClick={() => {
               setManualModeSelection(true);
@@ -4484,8 +4484,8 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             type="button"
             className={`border-b-2 pb-1 transition-colors ${
               isLinearMode
-                ? 'border-fdc-neon-yellow text-fdc-neon-yellow'
-                : 'border-transparent text-fdc-muted hover:border-fdc-neon-yellow hover:text-fdc-neon-yellow'
+                ? 'border-fdc-yellow-border text-fdc-yellow-text'
+                : 'border-transparent text-fdc-muted hover:border-fdc-yellow-border hover:text-fdc-yellow-text'
             }`}
             onClick={() => {
               setManualModeSelection(true);
@@ -4499,7 +4499,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
             className={`border-b-2 pb-1 transition-colors ${
               isSpecialSheafMode
                 ? 'border-red-400 text-red-300'
-                : 'border-transparent text-fdc-muted hover:border-red-400/60 hover:text-fdc-neon-yellow'
+                : 'border-transparent text-fdc-muted hover:border-red-400/60 hover:text-fdc-yellow-text'
             }`}
             onClick={() => {
               setManualModeSelection(true);
@@ -4528,7 +4528,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         type="number"
                         min="0"
                         max="6399"
-                        className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-neon-yellow outline-none focus:border-fdc-neon-yellow"
+                        className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-yellow-text outline-none focus:border-fdc-yellow-border"
                         value={linearInputs.targetAttitude}
                         placeholder={chartDirection == null ? 'mils' : String(chartDirection)}
                         onChange={(event) => setLinearInputs((next) => ({ ...next, targetAttitude: event.target.value }))}
@@ -4540,7 +4540,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         <input
                           type="number"
                           min="0"
-                          className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-neon-yellow outline-none focus:border-fdc-neon-yellow"
+                          className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-yellow-text outline-none focus:border-fdc-yellow-border"
                           value={linearInputs.targetLength}
                           onChange={(event) => setLinearInputs((next) => ({ ...next, targetLength: event.target.value }))}
                         />
@@ -4551,7 +4551,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                       <input
                         type="number"
                         min="0"
-                        className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-neon-yellow outline-none focus:border-fdc-neon-yellow"
+                        className="mt-1 w-full rounded border border-fdc-grid/70 bg-fdc-black px-2 py-2 font-numeric text-sm font-bold text-fdc-yellow-text outline-none focus:border-fdc-yellow-border"
                         value={linearInputs.lethalRadius}
                         onChange={(event) => setLinearInputs((next) => ({ ...next, lethalRadius: event.target.value }))}
                       />
@@ -4618,7 +4618,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
 	                    const gunGrid = row.position
 	                      ? `${formatScenarioGridCoord(row.position.easting, scenario?.llhcEasting)} ${formatScenarioGridCoord(row.position.northing, scenario?.llhcNorthing)}`
 	                      : '—';
-	                    const col = row.isPrimaryGun ? 'text-fdc-lime' : 'text-fdc-neon-yellow';
+	                    const col = row.isPrimaryGun ? 'text-fdc-lime' : 'text-fdc-yellow-text';
 	                    return (
 	                      <div key={row.gun} className="grid gap-2 rounded border border-fdc-grid/60 bg-fdc-black/30 px-2 py-2 font-numeric text-xs md:grid-cols-[78px_1.1fr_0.9fr_1.05fr_0.8fr_80px_0.8fr_0.75fr_1fr_90px]">
                         <div className="flex items-center gap-2">
@@ -4627,12 +4627,12 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
 	                        </div>
 	                        <div>
 	                          <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Gun Position (Mode AOL)</div>
-                          <div className="text-fdc-neon-yellow">{gunGrid}</div>
+                          <div className="text-fdc-yellow-text">{gunGrid}</div>
                           <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
                             <span className="text-cyan-300">
                               {formatSignedAxis(row.gunPositionInAol?.lateral, 'ขวา', 'ซ้าย')}
                             </span>
-                            <span className="text-fdc-neon-yellow">
+                            <span className="text-fdc-yellow-text">
                               {formatSignedAxis(row.gunPositionInAol?.range, 'หน้า', 'หลัง')}
                             </span>
                           </div>
@@ -4643,7 +4643,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                             <span className="text-cyan-300">
                               {formatSignedAxis(row.convergedAdjust?.lateral, 'ขวา', 'ซ้าย')}
                             </span>
-                            <span className="text-fdc-neon-yellow">
+                            <span className="text-fdc-yellow-text">
                               {formatConvergeRangeAdjust(row.convergedAdjust?.range)}
                             </span>
                           </div>
@@ -4651,7 +4651,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         <div>
                           <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Gun Direction to Aimpoint</div>
                           <div className="grid grid-cols-2 gap-1 text-center">
-                            <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-neon-yellow">RG {row.range == null ? '—' : expressRange10m(row.range)}</span>
+                            <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-yellow-text">RG {row.range == null ? '—' : expressRange10m(row.range)}</span>
                             <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-lime">DF {row.deflection ?? '—'}</span>
                           </div>
                         </div>
@@ -4669,29 +4669,29 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                       return (
 	                        <div key={row.gun} className="grid gap-2 rounded border border-fdc-grid/60 bg-fdc-black/30 px-2 py-2 font-numeric text-xs md:grid-cols-[78px_1.1fr_0.9fr_1.05fr_0.8fr_80px_0.8fr_0.75fr_1fr_90px]">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-fdc-neon-yellow">{gunLabel(row.gun)}</span>
+                            <span className="font-bold text-fdc-yellow-text">{gunLabel(row.gun)}</span>
                             {row.isPrimaryGun && <span className="rounded border border-fdc-lime/50 px-1 py-0.5 text-micro text-fdc-lime">หลัก</span>}
                           </div>
                           <div>
                             <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Gun Position (Mode AOL)</div>
-                            <div className="text-fdc-neon-yellow">{gunGrid}</div>
+                            <div className="text-fdc-yellow-text">{gunGrid}</div>
                             <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
                               <span className="text-cyan-300">{formatLateralOffset(row.gunPositionAol?.lateral)}</span>
-                              <span className="text-fdc-neon-yellow">{formatRangeOffset(row.gunPositionAol?.range)}</span>
+                              <span className="text-fdc-yellow-text">{formatRangeOffset(row.gunPositionAol?.range)}</span>
                             </div>
                           </div>
                           <div>
                             <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">{isSpecialSheafMode ? 'Adjust To Burst' : 'Adjust To Linear'}</div>
-                            <div className="text-fdc-neon-yellow">{isSpecialSheafMode ? 'Burst Adjust' : 'G-T Adjust'}</div>
+                            <div className="text-fdc-yellow-text">{isSpecialSheafMode ? 'Burst Adjust' : 'G-T Adjust'}</div>
                             <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
                               <span className="text-cyan-300">{formatLateralOffset((isSpecialSheafMode ? row.specialSheafAdjust : row.linearAdjust)?.lateral)}</span>
-                              <span className="text-fdc-neon-yellow">{formatRangeMove((isSpecialSheafMode ? row.specialSheafAdjust : row.linearAdjust)?.range)}</span>
+                              <span className="text-fdc-yellow-text">{formatRangeMove((isSpecialSheafMode ? row.specialSheafAdjust : row.linearAdjust)?.range)}</span>
                             </div>
                           </div>
                           <div>
                             <div className="text-micro font-bold uppercase tracking-wider text-fdc-muted">Gun Direction to Aimpoint</div>
                             <div className="grid grid-cols-2 gap-1 text-center">
-                              <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-neon-yellow">RG {row.range == null ? '—' : expressRange10m(row.range)}</span>
+                              <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-yellow-text">RG {row.range == null ? '—' : expressRange10m(row.range)}</span>
                               <span className="rounded bg-fdc-dark/60 px-1 py-0.5 text-fdc-lime">DF {row.deflection ?? '—'}</span>
                             </div>
                           </div>
@@ -4703,7 +4703,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                 )}
 	                <button
 	                  type="button"
-	                  className="mt-2 w-full rounded border border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-2 text-xs font-bold uppercase tracking-wider text-fdc-on-neon-yellow transition-colors hover:bg-fdc-neon-yellow disabled:cursor-not-allowed disabled:border-fdc-grid/70 disabled:bg-fdc-black/35 disabled:text-fdc-muted disabled:opacity-60"
+	                  className="mt-2 w-full rounded border border-fdc-yellow-border bg-fdc-yellow-accent px-3 py-2 text-xs font-bold uppercase tracking-wider text-fdc-on-yellow transition-colors hover:bg-fdc-yellow-accent-hover disabled:cursor-not-allowed disabled:border-fdc-grid/70 disabled:bg-fdc-black/35 disabled:text-fdc-muted disabled:opacity-60"
 	                  disabled={!setupRows.length}
 	                  onClick={() => {
 	                    const firstSetupRow = setupRows[0];
@@ -4778,7 +4778,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           }}
           title={`MISSION / SETUP · ${gunLabel(selectedSetupRow?.gun)}`}
           headerContent={(
-            <span className="font-condensed text-label tracking-widest uppercase text-fdc-neon-yellow">
+            <span className="font-condensed text-label tracking-widest uppercase text-fdc-yellow-text">
               ▶ MISSION / SETUP · {gunLabel(selectedSetupRow?.gun)}
             </span>
           )}
@@ -4788,8 +4788,8 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                 type="button"
                 className={`px-3 py-1.5 transition-colors ${
                   effectiveSetupModalView === 'fireData'
-                    ? 'bg-fdc-neon-yellow text-fdc-on-neon-yellow'
-                    : 'text-fdc-muted hover:text-fdc-neon-yellow'
+                    ? 'bg-fdc-yellow-accent text-fdc-on-yellow'
+                    : 'text-fdc-muted hover:text-fdc-yellow-text'
                 }`}
                 onClick={() => setSetupModalView('fireData')}
               >
@@ -4830,15 +4830,15 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
           ) : selectedSetupRow?.finalData && (
             <div className="h-full overflow-auto bg-fdc-black/60 p-3 font-numeric text-xs">
               <div className="flex max-w-full flex-nowrap items-center gap-x-4 overflow-hidden rounded border border-fdc-grid/60 bg-fdc-black/25 px-3 py-2">
-                {setupInlineMetric('CFF', activeMission?.targetNumber || missionDisplayName(activeMission), 'text-fdc-neon-yellow')}
-                {setupInlineMetric('Mission', activeMission?.cff?.warningOrder || activeMission?.missionType || 'ADJUST FIRE', 'text-fdc-neon-yellow')}
-                {setupInlineMetric('Fire Unit', formatFiringUnitName(firingUnit), 'text-fdc-neon-yellow')}
-                {setupInlineMetric('Charge', setupReferenceRow?.subsequent?.meta?.firingConditions?.charge || activeMission?.computedData?.charge, 'text-fdc-neon-yellow')}
-                {setupInlineMetric('Shell', formatProjectileLabel(firstPresent(activeMission?.cff?.projectile, activeMission?.computedData?.config?.selectedShell)), 'text-fdc-neon-yellow')}
-                {setupInlineMetric('Fuze', formatFuzeLabel(firstPresent(setupReferenceRow?.subsequent?.meta?.firingConditions?.fuze, activeMission?.cff?.fuze)), 'text-fdc-neon-yellow')}
+                {setupInlineMetric('CFF', activeMission?.targetNumber || missionDisplayName(activeMission), 'text-fdc-yellow-text')}
+                {setupInlineMetric('Mission', activeMission?.cff?.warningOrder || activeMission?.missionType || 'ADJUST FIRE', 'text-fdc-yellow-text')}
+                {setupInlineMetric('Fire Unit', formatFiringUnitName(firingUnit), 'text-fdc-yellow-text')}
+                {setupInlineMetric('Charge', setupReferenceRow?.subsequent?.meta?.firingConditions?.charge || activeMission?.computedData?.charge, 'text-fdc-yellow-text')}
+                {setupInlineMetric('Shell', formatProjectileLabel(firstPresent(activeMission?.cff?.projectile, activeMission?.computedData?.config?.selectedShell)), 'text-fdc-yellow-text')}
+                {setupInlineMetric('Fuze', formatFuzeLabel(firstPresent(setupReferenceRow?.subsequent?.meta?.firingConditions?.fuze, activeMission?.cff?.fuze)), 'text-fdc-yellow-text')}
                 {setupInlineMetric('CHT RG', chartRange == null ? '—' : `${expressRange10m(chartRange)} m`, 'text-cyan-300')}
                 {setupInlineMetric('GTL', formatMils4(chartDirection), 'text-fdc-lime')}
-                {setupInlineMetric('CHT DEFL', formatMils4(chartDeflection), 'text-fdc-neon-yellow')}
+                {setupInlineMetric('CHT DEFL', formatMils4(chartDeflection), 'text-fdc-yellow-text')}
               </div>
 
               <div className="mt-3 space-y-3">
@@ -4948,9 +4948,9 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                               ? setupInlineMetric('ENTRY RG', entryRangeValue == null ? '—' : expressRange10m(entryRangeValue), 'text-cyan-300')
                               : setupInlineMetric('TOT RG', totalRangeCorrection, 'text-cyan-300')}
 	                        {setupInlineMetric(isRegistrationRangeCorrection ? 'DFT+DK' : 'TOT DF', isRegistrationRangeCorrection ? directionCorrectionDisplay : totalDeflectionCorrection, 'text-fdc-lime')}
-	                        {setupInlineMetric('TOT TI', totalFuzeCorrection, 'text-fdc-neon-yellow')}
-	                        {setupInlineMetric('ELEV', setupMil01(elevation), 'text-fdc-neon-yellow')}
-	                        {setupInlineMetric('QE', setupQe(qeRaw), 'text-fdc-neon-yellow')}
+	                        {setupInlineMetric('TOT TI', totalFuzeCorrection, 'text-fdc-yellow-text')}
+	                        {setupInlineMetric('ELEV', setupMil01(elevation), 'text-fdc-yellow-text')}
+	                        {setupInlineMetric('QE', setupQe(qeRaw), 'text-fdc-yellow-text')}
 	                      </div>
 	                      <div className={`grid gap-2 ${isRegistrationRangeCorrection ? 'md:grid-cols-5' : 'md:grid-cols-6'}`}>
 	                        {setupEvidenceTile('CHT RG', chartRangeValue == null ? '—' : `${expressRange10m(chartRangeValue)} m`, 'text-cyan-300')}
@@ -4961,7 +4961,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         {setupEvidenceTile('CHT DF', chartDeflectionValue ?? '—', 'text-fdc-lime')}
                         {isRegistrationRangeCorrection
                           ? setupSplitEvidenceTile([
-                            { label: 'DK', value: dkDisplay, tone: 'text-fdc-neon-yellow' },
+                            { label: 'DK', value: dkDisplay, tone: 'text-fdc-yellow-text' },
                             { label: 'DRIFT', value: driftDisplay, tone: 'text-sky-300' },
                             { label: 'TOT DF CORR', value: directionCorrectionDisplay, tone: 'text-fdc-lime' },
                           ])
@@ -4969,12 +4969,12 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
                         {setupEvidenceTile('DF TO FIRE', firingData?.deflection ?? '—', 'text-fdc-lime')}
                       </div>
 	                      <div className="grid gap-2 md:grid-cols-6">
-                        {setupEvidenceTile('VI', site.vi ?? '—', 'text-fdc-neon-yellow')}
-                        {setupEvidenceTile('∠SI', setupMil01(site.angleSi), 'text-fdc-neon-yellow')}
-                        {setupEvidenceTile('CAS', setupMil01(site.cas), 'text-fdc-neon-yellow', casComment)}
+                        {setupEvidenceTile('VI', site.vi ?? '—', 'text-fdc-yellow-text')}
+                        {setupEvidenceTile('∠SI', setupMil01(site.angleSi), 'text-fdc-yellow-text')}
+                        {setupEvidenceTile('CAS', setupMil01(site.cas), 'text-fdc-yellow-text', casComment)}
                         {setupEvidenceTile('SI', setupMil01(siteValue), 'text-fdc-lime')}
-                        {setupEvidenceTile('ELEV', setupMil01(elevation), 'text-fdc-neon-yellow')}
-                        {setupEvidenceTile('QE', setupQe(qeRaw), 'text-fdc-neon-yellow', qeComment)}
+                        {setupEvidenceTile('ELEV', setupMil01(elevation), 'text-fdc-yellow-text')}
+                        {setupEvidenceTile('QE', setupQe(qeRaw), 'text-fdc-yellow-text', qeComment)}
                       </div>
                     </div>
                   );

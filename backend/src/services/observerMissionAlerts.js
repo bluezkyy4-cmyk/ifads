@@ -8,6 +8,7 @@ const {
   observerAlertSender,
 } = require('./alertSender');
 const {
+  DELIVERY_POLICY_BRANCH_UPWARD,
   decorateAlertDelivery,
   emitPersonalizedAlert,
   resolveAlertDeliveriesForUser,
@@ -73,17 +74,35 @@ function describeObserverMissionEvent(eventType, options = {}) {
   return { ...copy, detail, shotNumber };
 }
 
+function observerMissionAlertRouting(alert) {
+  const payload = alert?.payload && typeof alert.payload === 'object' && !Array.isArray(alert.payload)
+    ? alert.payload
+    : {};
+  const routing = payload.routing && typeof payload.routing === 'object' && !Array.isArray(payload.routing)
+    ? payload.routing
+    : {};
+  return {
+    deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
+    branchFireStationId: String(
+      routing.branchFireStationId || alert?.fireStationId || alert?.fireStation?.id || ''
+    ).trim() || null,
+  };
+}
+
 async function canUserReceiveObserverMissionAlert(prisma, user, alert) {
   if (SUPPRESSED_OBSERVER_ALERT_TYPES.has(String(alert?.eventType || ''))) return false;
   const role = String(user?.role || '').toUpperCase();
   if (GLOBAL_OBSERVER_ALERT_ROLES.has(role)) return true;
   if (!['FDO', 'COMPUTER'].includes(role) || !alert?.fireStation?.id || !user?.id) return false;
+  const routing = observerMissionAlertRouting(alert);
   const deliveries = await resolveAlertDeliveriesForUser(prisma, {
     user,
     source: 'OBSERVER_EVENT',
     alertId: alert.id,
     scenarioId: alert.scenarioId,
     actionFireStationId: alert.fireStation.id,
+    ...routing,
+    occurredAt: alert.occurredAt,
   });
   return deliveries.length > 0;
 }
@@ -107,6 +126,8 @@ function buildObserverMissionAlertPayload(alert) {
     missionId: alert.missionId,
     scenarioId: alert.scenarioId,
     destinationFireStationId: alert.fireStationId || null,
+    firingUnitId: String(payload.firingUnitId || payload.executionContext?.firingUnitId || '').trim() || null,
+    firingPointId: String(payload.firingPointId || payload.executionContext?.firingPointId || '').trim() || null,
     createdAt: alert.occurredAt,
     occurredAt: alert.occurredAt,
   };
@@ -138,6 +159,7 @@ async function createObserverMissionAlert(tx, {
   ).trim() || null;
   const actionFireStationId = controllingHigherFireStationId
     || (firingUnitId ? executionUnit?.fireStationId || null : mission.destinationFireStationId || null);
+  const branchFireStationId = String(executionUnit?.fireStationId || actionFireStationId || '').trim() || null;
   const routingBasis = controllingHigherFireStationId
     ? 'MASS_FIRE_HIGHER_FDC'
     : firingUnitId
@@ -171,6 +193,12 @@ async function createObserverMissionAlert(tx, {
         scenarioName: scenario?.name || '',
         destinationLabel: stationLabel(station),
         routingBasis,
+        routing: {
+          deliveryPolicy: DELIVERY_POLICY_BRANCH_UPWARD,
+          branchFireStationId,
+        },
+        firingUnitId,
+        firingPointId,
         executionContext: firingUnitId ? { firingUnitId, firingPointId } : null,
       },
     },
@@ -189,11 +217,13 @@ async function findObserverMissionAlertRecipientIds(prisma, alert) {
     },
     select: { id: true },
   });
+  const routing = observerMissionAlertRouting(alert);
   const hierarchyRecipients = alert?.fireStation?.id
     ? (await resolveFdcAlertStationDeliveries(
       prisma,
       alert.scenarioId,
-      alert.fireStation.id
+      alert.fireStation.id,
+      routing,
     )).flatMap((delivery) => delivery.ownerUserIds)
     : [];
   return [...new Set([...globalUsers.map((user) => user.id), ...hierarchyRecipients])];
@@ -212,11 +242,14 @@ async function emitObserverMissionAlert(prisma, io, alert) {
     });
     if (!hydrated) return [];
     const payload = buildObserverMissionAlertPayload(hydrated);
+    const routing = observerMissionAlertRouting(hydrated);
     const recipientIds = await emitPersonalizedAlert(prisma, io, {
       eventName: 'observer:mission-alert',
       scenarioId: hydrated.scenarioId,
       actionFireStationId: hydrated.fireStationId,
+      ...routing,
       payload,
+      occurredAt: hydrated.occurredAt,
     });
     io.to(staffScenarioRoom(hydrated.scenarioId)).emit('fdc-alerts:refresh', {
       scenarioId: hydrated.scenarioId,
@@ -249,8 +282,12 @@ async function listPendingObserverMissionAlerts(prisma, user, { scenarioId = '',
   const result = [];
   for (const alert of alerts) {
     const role = String(user?.role || '').toUpperCase();
+    const routing = observerMissionAlertRouting(alert);
     if (GLOBAL_OBSERVER_ALERT_ROLES.has(role)) {
-      if (scenarioId && !requestedStationSet.has(String(alert.fireStationId || ''))) {
+      if (scenarioId && ![
+        String(alert.fireStationId || ''),
+        String(routing.branchFireStationId || ''),
+      ].some((stationId) => requestedStationSet.has(stationId))) {
         continue;
       }
       const personalAcknowledged = await prisma.observerMissionAlertAcknowledgement.findUnique({
@@ -272,7 +309,9 @@ async function listPendingObserverMissionAlerts(prisma, user, { scenarioId = '',
       alertId: alert.id,
       scenarioId: alert.scenarioId,
       actionFireStationId: alert.fireStationId,
+      ...routing,
       requestedFireStationIds,
+      occurredAt: alert.occurredAt,
     });
     deliveries.forEach((delivery) => result.push(decorateAlertDelivery(
       buildObserverMissionAlertPayload(alert),
@@ -303,5 +342,6 @@ module.exports = {
   findObserverMissionAlertRecipientIds,
   listPendingObserverMissionAlerts,
   listPendingObserverMissionAlertsForScenario,
+  observerMissionAlertRouting,
   shotDetail,
 };

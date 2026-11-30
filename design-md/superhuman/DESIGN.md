@@ -6,13 +6,13 @@ Superhuman's website feels like opening a luxury envelope — predominantly whit
 
 The typography is the true signature: Super Sans VF, a custom variable font with unconventional weight stops (460, 540, 600, 700) that sit between traditional font weight categories. Weight 460 — slightly heavier than regular but lighter than medium — is the workhorse, creating text that feels more confident than typical 400-weight but never aggressive. The tight line-heights (0.96 on display text) compress headlines into dense, powerful blocks, while generous 1.50 line-height on body text provides airy readability. This tension between compressed power and breathing room defines the Superhuman typographic voice.
 
-The design philosophy is maximum confidence through minimum decoration. Warm neon yellow buttons (`#FFD400`) instead of bright CTAs, a near-absence of borders and shadows, and lavender purple (`#cbb7fb`) as the sole accent color. It's a productivity tool that markets itself like a luxury brand — every pixel earns its place, nothing is merely decorative. The brand naming convention extends to colors: the primary purple is called "Mysteria," straddling blue and purple with deliberate ambiguity.
+The design philosophy is maximum confidence through minimum decoration. Warm cream buttons (`#FFF3B0`) instead of bright CTAs, a near-absence of borders and shadows, and lavender purple (`#cbb7fb`) as the sole accent color. It's a productivity tool that markets itself like a luxury brand — every pixel earns its place, nothing is merely decorative. The brand naming convention extends to colors: the primary purple is called "Mysteria," straddling blue and purple with deliberate ambiguity.
 
 **Key Characteristics:**
 - Deep purple gradient hero (`#1b1938`) contrasting against a predominantly white content body
 - Super Sans VF variable font with non-standard weight stops (460, 540, 600, 700) — sits between conventional weight categories
 - Ultra-tight display line-height (0.96) creating compressed, powerful headlines
-- Warm neon yellow (`#FFD400`) buttons instead of bright/saturated CTAs — understated luxury
+- Warm Cream (`#FFF3B0`) buttons instead of bright/saturated CTAs — understated luxury
 - Lavender Purple (`#cbb7fb`) as the singular accent color — a soft, approachable purple
 - Minimal border-radius scale: only 8px and 16px — no micro-rounding, no pill shapes
 - Product screenshots dominate the content — the UI sells itself with minimal surrounding decoration
@@ -22,7 +22,7 @@ The design philosophy is maximum confidence through minimum decoration. Warm neo
 ### Primary
 - **Mysteria Purple** (`#1b1938`): Hero gradient background, deep purple that straddles blue-purple — the darkest expression of the brand
 - **Lavender Glow** (`#cbb7fb`): Primary accent and highlight color — soft purple used for emphasis, decorative elements, and interactive highlights
-- **Charcoal Ink** (`#FFD400`): Primary text and heading color on light surfaces — warm near-black with faint neon yellow undertone
+- **Charcoal Ink** (`#292827`): Primary text and heading color on light surfaces — warm near-black with faint brown undertone
 
 ### Secondary & Accent
 - **Amethyst Link** (`#714cb6`): Underlined link text — mid-range purple that connects to the brand palette while signaling interactivity
@@ -31,11 +31,11 @@ The design philosophy is maximum confidence through minimum decoration. Warm neo
 
 ### Surface & Background
 - **Pure White** (`#ffffff`): Primary page background — the dominant canvas color for all content sections
-- **Warm neon yellow** (`#FFD400`): Button background — a warm, neutral neon yellow that avoids the coldness of pure gray
-- **Parchment Border** (`#FFD400`): Card and divider borders — warm light gray with slight pink undertone
+- **Warm Cream** (`#FFF3B0`): Button background — a warm, neutral cream that avoids the coldness of pure gray
+- **Parchment Border** (`#FFF3B0`): Card and divider borders — warm light gray with slight pink undertone
 
 ### Neutrals & Text
-- **Charcoal Ink** (`#FFD400`): Primary heading and body text on white surfaces
+- **Charcoal Ink** (`#292827`): Primary heading and body text on white surfaces
 - **Amethyst Link** (`#714cb6`): In-content links with underline decoration
 - **Translucent White 95%** (`color(srgb 1 1 1 / 0.95)`): Primary text on dark/purple surfaces
 - **Translucent White 80%** (`color(srgb 1 1 1 / 0.8)`): Secondary text on dark/purple surfaces
@@ -43,7 +43,7 @@ The design philosophy is maximum confidence through minimum decoration. Warm neo
 ### Semantic & Accent
 - Superhuman operates with extreme color restraint — Lavender Glow (`#cbb7fb`) is the only true accent
 - Interactive states are communicated through opacity shifts and underline decorations rather than color changes
-- The warm neon yellow button palette avoids any saturated semantic colors (no red errors, green success visible on marketing)
+- The warm cream button palette avoids any saturated semantic colors (no red errors, green success visible on marketing)
 
 ### Gradient System
 - **Hero Gradient**: Deep purple gradient starting from `#1b1938`, transitioning through purple-to-twilight tones across the hero section — the most dramatic visual element on the entire site
@@ -89,15 +89,15 @@ The design philosophy is maximum confidence through minimum decoration. Warm neo
 ## 4. Component Stylings
 
 ### Buttons
-- **Warm neon yellow Primary**: `#FFD400` background, Charcoal Ink (`#FFD400`) text, subtle rounded corners (8px radius), no visible border. The signature CTA — warm, muted, luxurious rather than aggressive
-- **Dark Primary** (on light sections): `#FFD400` background with white text, 8px radius — inverse of the warm neon yellow for contrast sections
+- **Warm Cream Primary**: `#FFF3B0` background, Charcoal Ink (`#292827`) text, subtle rounded corners (8px radius), no visible border. The signature CTA — warm, muted, luxurious rather than aggressive
+- **Dark Primary** (on light sections): `#292827` background with white text, 8px radius — inverse of the warm cream for contrast sections
 - **Ghost / Text Link**: No background, underline decoration, Amethyst Link (`#714cb6`) or Charcoal Ink color depending on context
-- **Hero CTA**: Warm neon yellow on the dark purple gradient — the neon yellow color pops dramatically against `#1b1938`
+- **Hero CTA**: Warm Cream on the dark purple gradient — the cream color pops dramatically against `#1b1938`
 - **Hover**: Subtle opacity or brightness shift — no dramatic color transformations
 
 ### Cards & Containers
-- **Content Card**: White background, Parchment Border (`#FFD400`) 1px border, 16px border-radius — clean and minimal
-- **Dark Surface Card**: `#FFD400` border on dark sections, maintaining warm-neutral tone
+- **Content Card**: White background, Parchment Border (`#FFF3B0`) 1px border, 16px border-radius — clean and minimal
+- **Dark Surface Card**: `#292827` border on dark sections, maintaining warm-neutral tone
 - **Hero Surface**: Semi-transparent white border (`rgba(255, 255, 255, 0.2)`) on purple gradient — ghostly containment
 - **Product Screenshot Cards**: Large product UI images with clean edges, minimal framing — the product itself is the visual
 - **Hover**: Minimal state changes — consistency and calm over flashy interactions
@@ -110,7 +110,7 @@ The design philosophy is maximum confidence through minimum decoration. Warm neo
 ### Navigation
 - **Top nav**: Clean white background on content sections, transparent on hero gradient
 - **Nav links**: Super Sans VF at 16px, weight 460/600 for hierarchy
-- **CTA button**: Warm neon yellow (`#FFD400`) pill in the nav — subtle, not attention-grabbing
+- **CTA button**: Warm Cream (`#FFF3B0`) pill in the nav — subtle, not attention-grabbing
 - **Sticky behavior**: Nav remains fixed on scroll with background transition
 - **Mobile**: Collapses to hamburger menu with simplified layout
 
@@ -155,14 +155,14 @@ The design philosophy is maximum confidence through minimum decoration. Warm neo
 | Level | Treatment | Use |
 |-------|-----------|-----|
 | Level 0 (Flat) | No shadow, white background | Primary page canvas, most content surfaces |
-| Level 1 (Border) | `1px solid #FFD400` (Parchment Border) | Card containment, section dividers |
-| Level 2 (Dark Border) | `1px solid #FFD400` | Header elements, dark section separators |
+| Level 1 (Border) | `1px solid #FFF3B0` (Parchment Border) | Card containment, section dividers |
+| Level 2 (Dark Border) | `1px solid #292827` | Header elements, dark section separators |
 | Level 3 (Glow) | Subtle shadow (from 6 shadow definitions detected) | Product screenshot containers, elevated cards |
 | Level 4 (Hero Depth) | `rgba(255, 255, 255, 0.2)` transparent border | Elements on the dark purple gradient hero |
 
 ### Shadow Philosophy
 Superhuman's elevation system is remarkably restrained on the marketing site. Depth is primarily communicated through:
-- **Border containment**: Warm-toned borders (`#FFD400`) at 1px create gentle separation
+- **Border containment**: Warm-toned borders (`#FFF3B0`) at 1px create gentle separation
 - **Color contrast**: The hero gradient creates massive depth through color shift rather than shadows
 - **Product screenshots**: Screenshots themselves create depth by showing a layered UI within the flat page
 - **Opacity layering**: Semi-transparent whites on the hero gradient create atmospheric depth layers
@@ -178,7 +178,7 @@ Superhuman's elevation system is remarkably restrained on the marketing site. De
 ### Do
 - Use Super Sans VF at weight 460 as the default — it's slightly heavier than regular, which is the brand's typographic signature
 - Keep display headlines at 0.96 line-height — the compression is intentional and powerful
-- Use Warm neon yellow (`#FFD400`) for primary buttons — not white, not gray, specifically warm neon yellow
+- Use Warm Cream (`#FFF3B0`) for primary buttons — not white, not gray, specifically warm cream
 - Limit border-radius to 8px (small) and 16px (large) — the binary radius system is deliberate
 - Apply negative letter-spacing on headlines only (-0.63px to -1.32px) — body text stays at 0px
 - Use Lavender Glow (`#cbb7fb`) as the only accent color — it's the sole color departure from the neutral palette
@@ -187,13 +187,13 @@ Superhuman's elevation system is remarkably restrained on the marketing site. De
 
 ### Don't
 - Use conventional font weights (400, 500, 600) — Superhuman's 460 and 540 are deliberately between standard stops
-- Add bright or saturated CTA colors (blue, green, red) — buttons are intentionally muted in Warm neon yellow or Charcoal
+- Add bright or saturated CTA colors (blue, green, red) — buttons are intentionally muted in Warm Cream or Charcoal
 - Introduce additional accent colors beyond Lavender Glow — the palette is deliberately restrained to one accent
 - Apply shadows generously — depth comes from borders, color contrast, and photography, not box-shadows
 - Use tight line-height on body text — display is compressed (0.96) but body is generous (1.50)
 - Add decorative elements, icons, or illustrations — Superhuman relies on product UI and minimal typography
 - Create pill-shaped buttons — the system uses 8px radius, not rounded pills
-- Use pure black (`#000000`) for text — Charcoal Ink (`#FFD400`) is warmer and softer
+- Use pure black (`#000000`) for text — Charcoal Ink (`#292827`) is warmer and softer
 
 ## 8. Responsive Behavior
 
@@ -208,7 +208,7 @@ Superhuman's elevation system is remarkably restrained on the marketing site. De
 ### Touch Targets
 - Buttons: 8px radius with comfortable padding — meets touch target guidelines
 - Nav links: 16px text with adequate surrounding padding
-- Mobile CTAs: Full-width Warm neon yellow buttons for easy thumb reach
+- Mobile CTAs: Full-width Warm Cream buttons for easy thumb reach
 - Links: Underline decoration provides clear tap affordance
 
 ### Collapsing Strategy
@@ -228,25 +228,25 @@ Superhuman's elevation system is remarkably restrained on the marketing site. De
 
 ### Quick Color Reference
 - Hero Background: Mysteria Purple (`#1b1938`)
-- Primary Text (light bg): Charcoal Ink (`#FFD400`)
+- Primary Text (light bg): Charcoal Ink (`#292827`)
 - Primary Text (dark bg): Translucent White (`color(srgb 1 1 1 / 0.95)` — use `rgba(255,255,255,0.95)`)
 - Accent: Lavender Glow (`#cbb7fb`)
-- Button Background: Warm neon yellow (`#FFD400`)
-- Border: Parchment Border (`#FFD400`)
+- Button Background: Warm Cream (`#FFF3B0`)
+- Border: Parchment Border (`#FFF3B0`)
 - Link: Amethyst Link (`#714cb6`)
 - Page Background: Pure White (`#ffffff`)
 
 ### Example Component Prompts
-- "Create a hero section with deep purple gradient background (#1b1938), 64px Super Sans heading at weight 540, line-height 0.96, white text at 95% opacity, and a warm neon yellow button (#FFD400, 8px radius, #FFD400 text)"
-- "Design a feature card with white background, 1px #FFD400 border, 16px radius, 20px Super Sans heading at weight 460, and 16px body text at weight 460 with 1.50 line-height in #FFD400"
-- "Build a navigation bar with white background, Super Sans links at 16px weight 460, a warm neon yellow CTA button (#FFD400, 8px radius), sticky positioning"
-- "Create a product showcase section with centered 48px heading (weight 460, -1.32px letter-spacing, #FFD400), a large product screenshot below, on white background"
+- "Create a hero section with deep purple gradient background (#1b1938), 64px Super Sans heading at weight 540, line-height 0.96, white text at 95% opacity, and a warm cream button (#FFF3B0, 8px radius, #292827 text)"
+- "Design a feature card with white background, 1px #FFF3B0 border, 16px radius, 20px Super Sans heading at weight 460, and 16px body text at weight 460 with 1.50 line-height in #292827"
+- "Build a navigation bar with white background, Super Sans links at 16px weight 460, a warm cream CTA button (#FFF3B0, 8px radius), sticky positioning"
+- "Create a product showcase section with centered 48px heading (weight 460, -1.32px letter-spacing, #292827), a large product screenshot below, on white background"
 - "Design an accent badge using Lavender Glow (#cbb7fb) background, 8px radius, 12px bold text (weight 700), for category labels"
 
 ### Iteration Guide
 When refining existing screens generated with this design system:
 1. Verify font weight is 460 (not 400 or 500) for body and 540 for display — the non-standard weights are essential
 2. Check that display line-height is 0.96 — if headlines look too spaced, they're wrong
-3. Ensure buttons use Warm neon yellow (#FFD400) not pure white or gray — the warmth is subtle but critical
+3. Ensure buttons use Warm Cream (#FFF3B0) not pure white or gray — the warmth is subtle but critical
 4. Confirm the only accent color is Lavender Glow (#cbb7fb) — no other hues should appear
 5. The overall tone should feel like a luxury product presentation — minimal, confident, with one dramatic color gesture in the hero

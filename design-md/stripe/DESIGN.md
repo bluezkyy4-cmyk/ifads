@@ -254,7 +254,7 @@ What truly distinguishes Stripe is its shadow system. Rather than the flat or si
 - Don't use neutral gray shadows -- always tint with blue (`rgba(50,50,93,...)`)
 - Don't skip `"ss01"` on any sohne-var text -- the alternate glyphs define the personality
 - Don't use pure black (`#000000`) for headings -- always `#061b31` deep navy
-- Don't use warm accent colors (neon yellow, neon yellow) for interactive elements -- purple is primary
+- Don't use warm accent colors (orange, yellow) for interactive elements -- purple is primary
 - Don't apply positive letter-spacing at display sizes -- Stripe tracks tight
 - Don't use the magenta/ruby accents for buttons or links -- they're decorative/gradient only
 

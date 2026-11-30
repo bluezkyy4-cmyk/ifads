@@ -137,6 +137,7 @@ function GunLayoutGraphic({ guns, primaryGun }) {
 
 export default function FiringUnitManager({
   scenarioId,
+  scenario,
   units,
   onUpdate,
   detailOnly = false,
@@ -154,6 +155,13 @@ export default function FiringUnitManager({
   const [saving, setSaving] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitting, setSplitting] = useState(false);
+  const [splitOwnerCandidates, setSplitOwnerCandidates] = useState([]);
+  const [splitOwners, setSplitOwners] = useState({
+    [FIRST_GUN_PLATOON]: [],
+    [SECOND_GUN_PLATOON]: [],
+  });
+  const [splitOwnersLoading, setSplitOwnersLoading] = useState(false);
+  const [splitOwnersError, setSplitOwnersError] = useState('');
   const [sourceMissing, setSourceMissing] = useState(false);
   const selectedUnitSignatureRef = useRef(unitDetailRecordSignature(initialUnit));
   const baselineFormRef = useRef(initialForm);
@@ -439,11 +447,71 @@ export default function FiringUnitManager({
     }
   }
 
+  async function openSplitModal() {
+    if (!selectedId || splitOwnersLoading || splitting) return;
+    const sourceUnit = safeUnits.find((unit) => String(unit.id) === String(selectedId));
+    if (!sourceUnit) return;
+    const scenarioStations = Array.isArray(scenario?.fireStations) ? scenario.fireStations : [];
+    const sourceStation = scenarioStations.find((station) => (
+      String(station.id) === String(sourceUnit.fireStationId || '')
+    )) || null;
+    const children = safeUnits.filter((unit) => (
+      String(unit.parentFiringUnitId || '') === String(sourceUnit.id)
+    ));
+    const defaultOwners = (platoonKey) => {
+      const child = children.find((unit) => unit.platoonKey === platoonKey) || null;
+      const childStation = child?.fireStationId && String(child.fireStationId) !== String(sourceStation?.id || '')
+        ? scenarioStations.find((station) => String(station.id) === String(child.fireStationId)) || null
+        : null;
+      const ownerIds = childStation?.ownerUserIds?.length
+        ? childStation.ownerUserIds
+        : sourceStation?.ownerUserIds || [];
+      return [...new Set(ownerIds.map((id) => String(id || '')).filter(Boolean))];
+    };
+    setSplitOwners({
+      [FIRST_GUN_PLATOON]: defaultOwners(FIRST_GUN_PLATOON),
+      [SECOND_GUN_PLATOON]: defaultOwners(SECOND_GUN_PLATOON),
+    });
+    setSplitOwnersError('');
+    setSplitOpen(true);
+    setSplitOwnersLoading(true);
+    try {
+      const { data } = await api.get(`/scenarios/${scenarioId}/station-owner-candidates`);
+      setSplitOwnerCandidates(Array.isArray(data) ? data : []);
+    } catch (error) {
+      const message = error.response?.data?.error || 'โหลดรายชื่อเจ้าหน้าที่ FDC ไม่ได้';
+      setSplitOwnersError(message);
+      toast.error(message);
+    } finally {
+      setSplitOwnersLoading(false);
+    }
+  }
+
+  function toggleSplitOwner(platoonKey, userId) {
+    const normalizedId = String(userId || '');
+    if (!normalizedId) return;
+    setSplitOwners((current) => {
+      const selected = new Set(current[platoonKey] || []);
+      if (selected.has(normalizedId)) selected.delete(normalizedId);
+      else selected.add(normalizedId);
+      return { ...current, [platoonKey]: [...selected] };
+    });
+  }
+
   async function handleSplitConfirm() {
     if (!selectedId || splitting) return;
+    if (!splitOwners[FIRST_GUN_PLATOON]?.length || !splitOwners[SECOND_GUN_PLATOON]?.length) {
+      toast.error('เลือกเจ้าหน้าที่ FDC ให้ครบทั้ง มว.1 และ มว.2');
+      return;
+    }
     setSplitting(true);
     try {
-      const { data } = await api.post(`/firing-units/${selectedId}/split-platoons`);
+      const { data } = await api.post(`/firing-units/${selectedId}/split-platoons`, {
+        stations: [
+          { platoonKey: FIRST_GUN_PLATOON, ownerUserIds: splitOwners[FIRST_GUN_PLATOON] },
+          { platoonKey: SECOND_GUN_PLATOON, ownerUserIds: splitOwners[SECOND_GUN_PLATOON] },
+        ],
+      });
       const createdUnits = Array.isArray(data?.units) ? data.units : [];
       if (createdUnits.length !== 2) throw new Error('ข้อมูลหน่วยหมวดไม่ครบ');
       const createdIds = new Set(createdUnits.map((unit) => String(unit.id)));
@@ -454,7 +522,7 @@ export default function FiringUnitManager({
       onUpdate(nextUnits);
       setSplitOpen(false);
       selectRecord(createdUnits[0]);
-      toast.success(data?.alreadySplit ? 'หน่วยยิงนี้แยกหมวดแล้ว' : 'แยก มว.1 และ มว.2 แล้ว');
+      toast.success(data?.alreadySplit ? 'ตั้งค่า FDC ของ มว.1 และ มว.2 แล้ว' : 'แยกหน่วยยิงและ FDC เป็น มว.1 / มว.2 แล้ว');
     } catch (error) {
       toast.error(error.response?.data?.error || error.message || 'แยกหมวดปืนไม่ได้');
     } finally {
@@ -471,6 +539,10 @@ export default function FiringUnitManager({
   const selectedParent = selectedUnit?.parentFiringUnitId
     ? safeUnits.find((unit) => String(unit.id) === String(selectedUnit.parentFiringUnitId)) || null
     : null;
+  const scenarioStations = Array.isArray(scenario?.fireStations) ? scenario.fireStations : [];
+  const selectedUnitStation = selectedUnit?.fireStationId
+    ? scenarioStations.find((station) => String(station.id) === String(selectedUnit.fireStationId)) || null
+    : null;
   const assignmentFiringUnitId = selectedParent?.id || selectedUnit?.parentFiringUnitId || selectedId || '';
   const splitMembershipLocked = Boolean(selectedUnit?.parentFiringUnitId || selectedUnitChildren.length);
   const splitPreviewRows = selectedUnit && !selectedUnit.parentFiringUnitId
@@ -478,7 +550,28 @@ export default function FiringUnitManager({
     : [];
   const firstPlatoonGuns = splitPreviewRows.filter((row) => row.platoon === FIRST_GUN_PLATOON).map((row) => row.gun);
   const secondPlatoonGuns = splitPreviewRows.filter((row) => row.platoon === SECOND_GUN_PLATOON).map((row) => row.gun);
-  const canSplit = Boolean(selectedUnit && !selectedUnit.parentFiringUnitId && !selectedUnitChildren.length && firstPlatoonGuns.length && secondPlatoonGuns.length);
+  const firstPlatoonUnit = selectedUnitChildren.find((unit) => unit.platoonKey === FIRST_GUN_PLATOON) || null;
+  const secondPlatoonUnit = selectedUnitChildren.find((unit) => unit.platoonKey === SECOND_GUN_PLATOON) || null;
+  const childStationIds = [firstPlatoonUnit?.fireStationId, secondPlatoonUnit?.fireStationId]
+    .map((id) => String(id || '').trim())
+    .filter(Boolean);
+  const splitFdcComplete = Boolean(
+    firstPlatoonUnit
+    && secondPlatoonUnit
+    && childStationIds.length === 2
+    && new Set(childStationIds).size === 2
+    && childStationIds.every((id) => id !== String(selectedUnit?.fireStationId || ''))
+  );
+  const canManagePlatoonFdc = ['ADMIN', 'FDO'].includes(String(user?.role || '').toUpperCase());
+  const canSplit = Boolean(
+    selectedUnit
+    && !selectedUnit.parentFiringUnitId
+    && selectedUnit.fireStationId
+    && firstPlatoonGuns.length
+    && secondPlatoonGuns.length
+    && !splitFdcComplete
+    && canManagePlatoonFdc
+  );
   const orderedUnits = useMemo(() => {
     const roots = safeUnits.filter((unit) => !unit.parentFiringUnitId);
     const ordered = roots.flatMap((root) => [
@@ -557,7 +650,11 @@ export default function FiringUnitManager({
           {selectedParent && (
             <div className="unit-platoon-parent-cue">
               <GitFork size={17} aria-hidden="true" />
-              <span>{selectedUnit?.platoonKey === FIRST_GUN_PLATOON ? 'มว.1' : 'มว.2'} จาก <strong>{selectedParent.shortName || selectedParent.unitName || selectedParent.callSign}</strong> · Gun User ผูกตามเลขปืนเดิม</span>
+              <span>
+                {selectedUnit?.platoonKey === FIRST_GUN_PLATOON ? 'มว.1' : 'มว.2'} จาก <strong>{selectedParent.shortName || selectedParent.unitName || selectedParent.callSign}</strong>
+                {selectedUnitStation && <> · FDC <strong>{selectedUnitStation.callSign}</strong></>}
+                {' · '}Gun User ผูกตามเลขปืนเดิม
+              </span>
             </div>
           )}
           {selectedUnit?.parentFiringUnitId && !selectedUnit?.activeFiringPointId && (
@@ -764,12 +861,22 @@ export default function FiringUnitManager({
                   <button
                     type="button"
                     className="btn-primary unit-manager-footer-button unit-manager-split-button"
-                    onClick={() => setSplitOpen(true)}
+                    onClick={openSplitModal}
                     disabled={!canSplit}
-                    title={selectedUnitChildren.length ? 'แยกหมวดแล้ว' : !canSplit ? 'ต้องมีปืนใน มว.1 และ มว.2' : 'สร้าง Firing Unit แยกสองหมวด'}
+                    title={splitFdcComplete
+                      ? 'หน่วยยิงและ FDC แยกเป็นสองหมวดแล้ว'
+                      : !canManagePlatoonFdc
+                        ? 'เฉพาะ ADMIN หรือ FDO เท่านั้น'
+                        : !selectedUnit.fireStationId
+                          ? 'ต้องผูกหน่วยยิงเดิมกับ FDC ก่อน'
+                          : !firstPlatoonGuns.length || !secondPlatoonGuns.length
+                            ? 'ต้องมีปืนใน มว.1 และ มว.2'
+                            : selectedUnitChildren.length
+                              ? 'ตั้งค่า FDC แยกให้หน่วยหมวดเดิม'
+                              : 'สร้างหน่วยยิงและ FDC แยกสองหมวด'}
                   >
                     <GitFork size={17} aria-hidden="true" />
-                    {selectedUnitChildren.length ? 'แยกหมวดแล้ว' : 'แยกหมวดปืน'}
+                    {splitFdcComplete ? 'แยกหมวดแล้ว' : selectedUnitChildren.length ? 'ตั้งค่า FDC มว.1 / มว.2' : 'แยกหมวดปืน'}
                   </button>
                 )}
                 {onConfirm && (
@@ -805,26 +912,68 @@ export default function FiringUnitManager({
       >
         <div className="unit-platoon-split-content">
           <p className="unit-platoon-split-summary">
-            สร้าง Firing Unit ใหม่ 2 หน่วยจาก <strong>{selectedUnit?.shortName || selectedUnit?.unitName || selectedUnit?.callSign || 'หน่วยยิง'}</strong>
+            แยกหน่วยยิงและ FDC ของ <strong>{selectedUnit?.shortName || selectedUnit?.unitName || selectedUnit?.callSign || 'หน่วยยิง'}</strong> เป็นสองสายงานอิสระ
           </p>
           <div className="unit-platoon-split-grid">
             <section>
-              <span>หน่วยใหม่</span>
+              <span>หน่วยยิง / Lower Level FDC</span>
               <strong>{selectedUnit ? `${selectedUnit.shortName || selectedUnit.unitName || selectedUnit.callSign} มว.1` : 'มว.1'}</strong>
               <small>ปืน {firstPlatoonGuns.map((gun) => `#${gun}`).join(', ') || '—'}</small>
+              <fieldset className="unit-platoon-owner-fieldset" disabled={splitOwnersLoading || splitting}>
+                <legend>เจ้าหน้าที่ประจำ FDC มว.1 *</legend>
+                {splitOwnersLoading && <div className="unit-platoon-owner-state">กำลังโหลดรายชื่อ...</div>}
+                {!splitOwnersLoading && splitOwnerCandidates.map((candidate) => {
+                  const checked = splitOwners[FIRST_GUN_PLATOON]?.includes(String(candidate.id));
+                  return (
+                    <label key={`first-${candidate.id}`} className={`unit-platoon-owner-option ${checked ? 'is-selected' : ''}`}>
+                      <input type="checkbox" checked={checked} onChange={() => toggleSplitOwner(FIRST_GUN_PLATOON, candidate.id)} />
+                      <span><strong>{candidate.displayName || candidate.username}</strong><small>{candidate.role} · {candidate.username}</small></span>
+                    </label>
+                  );
+                })}
+                {!splitOwnersLoading && !splitOwnerCandidates.length && <div className="unit-platoon-owner-state">ไม่พบบัญชี FDO/Computer ที่อนุมัติแล้ว</div>}
+              </fieldset>
             </section>
             <section>
-              <span>หน่วยใหม่</span>
+              <span>หน่วยยิง / Lower Level FDC</span>
               <strong>{selectedUnit ? `${selectedUnit.shortName || selectedUnit.unitName || selectedUnit.callSign} มว.2` : 'มว.2'}</strong>
               <small>ปืน {secondPlatoonGuns.map((gun) => `#${gun}`).join(', ') || '—'}</small>
+              <fieldset className="unit-platoon-owner-fieldset" disabled={splitOwnersLoading || splitting}>
+                <legend>เจ้าหน้าที่ประจำ FDC มว.2 *</legend>
+                {splitOwnersLoading && <div className="unit-platoon-owner-state">กำลังโหลดรายชื่อ...</div>}
+                {!splitOwnersLoading && splitOwnerCandidates.map((candidate) => {
+                  const checked = splitOwners[SECOND_GUN_PLATOON]?.includes(String(candidate.id));
+                  return (
+                    <label key={`second-${candidate.id}`} className={`unit-platoon-owner-option ${checked ? 'is-selected' : ''}`}>
+                      <input type="checkbox" checked={checked} onChange={() => toggleSplitOwner(SECOND_GUN_PLATOON, candidate.id)} />
+                      <span><strong>{candidate.displayName || candidate.username}</strong><small>{candidate.role} · {candidate.username}</small></span>
+                    </label>
+                  );
+                })}
+                {!splitOwnersLoading && !splitOwnerCandidates.length && <div className="unit-platoon-owner-state">ไม่พบบัญชี FDO/Computer ที่อนุมัติแล้ว</div>}
+              </fieldset>
             </section>
           </div>
+          {splitOwnersError && <div className="unit-platoon-split-error" role="alert">{splitOwnersError}</div>}
           <div className="unit-platoon-split-note">
-            หน่วยเดิมยังอยู่ · Gun User คงตามเลขปืนเดิม · หน่วยใหม่ยังไม่มี Active Firing Point
+            หน่วยและ FDC เดิมยังเป็น Higher · Alert ของ มว.1 และ มว.2 แยกจากกัน · Gun User คงตามเลขปืนเดิม · หน่วยใหม่ยังไม่มี Active Firing Point
           </div>
           <div className="unit-platoon-split-actions">
             <button type="button" className="btn-secondary" onClick={() => setSplitOpen(false)} disabled={splitting}>ยกเลิก</button>
-            <button type="button" className="btn-primary" onClick={handleSplitConfirm} disabled={splitting || !canSplit} data-modal-autofocus>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={handleSplitConfirm}
+              disabled={
+                splitting
+                || splitOwnersLoading
+                || Boolean(splitOwnersError)
+                || !canSplit
+                || !splitOwners[FIRST_GUN_PLATOON]?.length
+                || !splitOwners[SECOND_GUN_PLATOON]?.length
+              }
+              data-modal-autofocus
+            >
               {splitting ? 'กำลังแยก...' : 'ยืนยันและแยกหมวด'}
             </button>
           </div>

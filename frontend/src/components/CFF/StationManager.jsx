@@ -88,17 +88,11 @@ export default function StationManager({ scenarioId, scenario, stations, firingU
     || getFireStationOwners(effectiveStation).find((candidate) => String(candidate.id) === String(ownerId))
     || { id: ownerId, displayName: 'Unknown user', role: 'FDO' }
   ));
-  const matchCandidates = hierarchyUsers.filter((candidate) => {
-    const liveOwnerStation = hierarchyStations.find((station) => (
-      getFireStationOwnerIds(station).includes(String(candidate.id))
-    ));
-    const ownerFireStationId = hierarchyStations.length
-      ? liveOwnerStation?.id
-      : candidate.ownerFireStationId;
-    return candidate.status === 'APPROVED'
-      && (!ownerFireStationId || String(ownerFireStationId) === String(selectedId || ''))
-      && !effectiveOwnerUserIds.includes(String(candidate.id));
-  });
+  const matchCandidates = hierarchyUsers.filter((candidate) => (
+    candidate.status === 'APPROVED'
+    && ['FDO', 'COMPUTER'].includes(String(candidate.role || '').toUpperCase())
+    && !effectiveOwnerUserIds.includes(String(candidate.id))
+  ));
   const effectiveFiringUnitIds = Array.isArray(form.firingUnitIds) ? form.firingUnitIds : [];
   const firingUnitStationById = new Map();
   safeStations.forEach((station) => {

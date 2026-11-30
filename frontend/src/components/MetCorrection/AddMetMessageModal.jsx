@@ -411,7 +411,7 @@ export function AddMetMessageForm({
 
         {/* Packed message section */}
         <div className="bg-fdc-panel/20">
-          <div className="text-center text-fdc-neon-yellow font-bold tracking-widest mb-2 pb-1"
+          <div className="text-center text-fdc-yellow-text font-bold tracking-widest mb-2 pb-1"
             style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)', paddingTop: '8px' }}>
             COMPUTER MET MESSAGE — GROUP FORMAT
           </div>
@@ -423,7 +423,7 @@ export function AddMetMessageForm({
                   return (
                     <div key={key} className="border border-fdc-grid/40 p-1.5 bg-fdc-dark/30">
                       <div className="flex items-center justify-center mb-1">
-                        <span className="text-fdc-neon-yellow font-bold tracking-wider" style={{ fontSize: 'var(--font-size-micro)' }}>{def?.label}</span>
+                        <span className="text-fdc-yellow-text font-bold tracking-wider" style={{ fontSize: 'var(--font-size-micro)' }}>{def?.label}</span>
                       </div>
                       <div className="grid grid-cols-6 gap-1.5">
                         {Array.from({ length: 6 }).map((_, index) => (
@@ -461,7 +461,7 @@ export function AddMetMessageForm({
 	        </div>
 
 	        <div className="bg-fdc-panel/20">
-          <div className="text-center text-fdc-neon-yellow font-bold tracking-widest mb-2 pb-1"
+          <div className="text-center text-fdc-yellow-text font-bold tracking-widest mb-2 pb-1"
             style={{ fontFamily: 'var(--font-family-heading)', fontSize: 'var(--font-size-label)', paddingTop: '8px' }}>
             LINE DETAIL
           </div>
@@ -475,7 +475,7 @@ export function AddMetMessageForm({
               <div key={zone.lineNumber}
                 className="grid gap-1.5 items-center px-1 py-1 border border-fdc-grid/30 bg-fdc-dark/25"
                 style={{ gridTemplateColumns: '44px 72px 72px 96px 96px' }}>
-                <div className="text-fdc-neon-yellow font-numeric font-bold text-center" style={{ fontSize: 'var(--font-size-detail)' }}>{zone.lineNumber}</div>
+                <div className="text-fdc-yellow-text font-numeric font-bold text-center" style={{ fontSize: 'var(--font-size-detail)' }}>{zone.lineNumber}</div>
                 {LINE_FIELD_SPECS.map(spec => (
                   <div key={`${zone.lineNumber}-${spec.field}`} className="grid gap-1" style={{ gridTemplateColumns: `repeat(${spec.length}, minmax(0, 1fr))` }}>
                     {Array.from({ length: spec.length }).map((_, index) => (
@@ -507,7 +507,7 @@ export function AddMetMessageForm({
 	            </button>
 	            <button
 	              type="button"
-	              className="border border-fdc-neon-yellow bg-fdc-neon-yellow px-3 py-1 text-xs font-bold text-fdc-on-neon-yellow transition-colors hover:bg-fdc-neon-yellow disabled:opacity-40 disabled:cursor-not-allowed"
+	              className="border border-fdc-yellow-border bg-fdc-yellow-accent px-3 py-1 text-xs font-bold text-fdc-on-yellow transition-colors hover:bg-fdc-yellow-accent-hover disabled:opacity-40 disabled:cursor-not-allowed"
 	              onClick={handleRandomize}
 	              disabled={saving}
 	            >

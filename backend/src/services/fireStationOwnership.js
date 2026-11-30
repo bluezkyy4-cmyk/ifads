@@ -36,15 +36,6 @@ async function resolveCreateStationOwnerIds(client, user, requestedUserIds) {
   if (!fallback.length) {
     throw fdcHierarchyError('กรุณาเลือก Match to User อย่างน้อย 1 คน', 400, 'STATION_OWNER_REQUIRED');
   }
-  if (role !== 'ADMIN' && (
-    fallback.length !== 1 || String(fallback[0]) !== String(user?.id || '')
-  )) {
-    throw fdcHierarchyError(
-      'FDO กำหนด Owner ได้เฉพาะบัญชีของตนเอง',
-      403,
-      'FDC_OWNER_ASSIGNMENT_FORBIDDEN'
-    );
-  }
   const owners = await Promise.all(fallback.map((userId) => validateMatchedUser(client, userId)));
   return owners.map((owner) => owner.id);
 }
@@ -53,7 +44,6 @@ async function replaceFireStationOwners(client, {
   stationId,
   userIds,
   expectedUserIds,
-  actor = null,
 }) {
   const normalizedStationId = String(stationId || '').trim();
   const nextOwnerIds = normalizeOwnerUserIds(userIds);
@@ -82,16 +72,6 @@ async function replaceFireStationOwners(client, {
     }
 
     const owners = await Promise.all(nextOwnerIds.map((userId) => validateMatchedUser(tx, userId)));
-    const actorRole = String(actor?.role || '').trim().toUpperCase();
-    if (actor && actorRole !== 'ADMIN' && (
-      nextOwnerIds.length !== 1 || String(nextOwnerIds[0]) !== String(actor?.id || '')
-    )) {
-      throw fdcHierarchyError(
-        'FDO แก้ Owner ได้เฉพาะบัญชีของตนเอง',
-        403,
-        'FDC_OWNER_ASSIGNMENT_FORBIDDEN'
-      );
-    }
 
     await tx.fireStationOwner.deleteMany({
       where: {

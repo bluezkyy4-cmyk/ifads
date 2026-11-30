@@ -37,6 +37,23 @@ export function hierarchyDescendantIds(rootFireStationId, edges = [], includeRoo
   return [...visited];
 }
 
+export function hierarchyAncestorIds(rootFireStationId, edges = [], includeRoot = true) {
+  const rootId = String(rootFireStationId || '');
+  if (!rootId) return [];
+  const parents = hierarchyParentMap(edges);
+  const visited = new Set([rootId]);
+  const ancestors = includeRoot ? [rootId] : [];
+  let currentId = rootId;
+  while (parents.has(currentId)) {
+    const parentId = String(parents.get(currentId) || '');
+    if (!parentId || visited.has(parentId)) break;
+    visited.add(parentId);
+    ancestors.push(parentId);
+    currentId = parentId;
+  }
+  return ancestors;
+}
+
 export function actorOwnedFireStationIds(actor, stations = []) {
   const actorId = String(actor?.id || '');
   if (!actorId) return [];

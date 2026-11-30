@@ -14,7 +14,7 @@ function DetailField({ label, value, wide = false }) {
       <div className="font-condensed text-micro font-bold uppercase tracking-widest text-fdc-muted">
         {label}
       </div>
-      <div className="mt-1 min-w-0 truncate font-numeric text-value font-bold text-fdc-neon-yellow" title={String(valueOrDash(value))}>
+      <div className="mt-1 min-w-0 truncate font-numeric text-value font-bold text-fdc-yellow-text" title={String(valueOrDash(value))}>
         {valueOrDash(value)}
       </div>
     </div>
@@ -24,11 +24,11 @@ function DetailField({ label, value, wide = false }) {
 function SectionHeader({ icon: Icon, title, subtitle }) {
   return (
     <div className="flex shrink-0 items-center gap-3 border-b border-fdc-olive/30 bg-fdc-dark/60 px-4 py-3">
-      <div className="flex h-8 w-8 items-center justify-center border border-fdc-neon-yellow bg-fdc-neon-yellow text-fdc-on-neon-yellow">
+      <div className="flex h-8 w-8 items-center justify-center border border-fdc-yellow-border bg-fdc-yellow-accent text-fdc-on-yellow">
         <Icon size={16} strokeWidth={1.8} />
       </div>
       <div className="min-w-0">
-        <div className="font-condensed text-body font-bold uppercase tracking-widest text-fdc-neon-yellow">
+        <div className="font-condensed text-body font-bold uppercase tracking-widest text-fdc-yellow-text">
           {title}
         </div>
         <div className="mt-0.5 truncate text-label text-fdc-muted">

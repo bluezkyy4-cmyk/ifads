@@ -128,3 +128,47 @@ test('Observer fire alert emits only to exact active mapped user rooms', async (
   assert.deepEqual(buildObserverFireAlertPayload(alert).recipient, { callSign: 'EAGLE', unitName: 'ชุดตรวจการณ์ 1' });
   assert.deepEqual(buildObserverFireAlertPayload(alert).sender, { callSign: 'GUNNER', unitName: 'ร้อย.ป.1' });
 });
+
+test('Observer FIRE alert payload carries its exact execution context', () => {
+  const payload = buildObserverFireAlertPayload({
+    id: 'observer-alert-1',
+    fireEventId: 'fire-event-1',
+    scenarioId: 'scenario-1',
+    missionId: 'mission-1',
+    observerId: 'observer-1',
+    shotNumber: 4,
+    targetLabel: 'AA1044 #2',
+    source: 'GUNLINE',
+    firedAt: new Date('2026-11-30T08:00:00.000Z'),
+    createdAt: new Date('2026-11-30T08:00:01.000Z'),
+    fireEvent: {
+      executionId: 'execution-2',
+      firingUnitId: 'unit-2',
+      firingPointId: 'fp-2',
+      firingUnit: { callSign: 'B2', unitName: 'ร้อย.ป.2' },
+    },
+    observer: { callSign: 'OBS-1', name: 'ผตน.1' },
+  });
+
+  assert.equal(payload.executionId, 'execution-2');
+  assert.equal(payload.firingUnitId, 'unit-2');
+  assert.equal(payload.firingPointId, 'fp-2');
+  assert.equal(payload.missionId, 'mission-1');
+  assert.equal(payload.targetNumber, 'AA1044 #2');
+});
+
+test('legacy Observer FIRE alert payload keeps nullable execution context', () => {
+  const payload = buildObserverFireAlertPayload({
+    id: 'observer-alert-legacy',
+    scenarioId: 'scenario-1',
+    missionId: 'mission-1',
+    observerId: 'observer-1',
+    shotNumber: 1,
+    targetLabel: 'AA1001',
+    source: 'GUNLINE',
+  });
+
+  assert.equal(payload.executionId, null);
+  assert.equal(payload.firingUnitId, null);
+  assert.equal(payload.firingPointId, null);
+});

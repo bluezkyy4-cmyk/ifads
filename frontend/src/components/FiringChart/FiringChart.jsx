@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { EyeOff, PencilLine, Trash2 } from 'lucide-react';
 import { expandScenarioGridCoord, expressRange10m, formatChargeCanonicalLabel, formatFiringUnitName, formatFuzeLabel, formatScenarioGridCoord, getSpecialInstructionValueList, missionDisplayName, normalizeScenarioGridInput, parseScenarioGridCoord, pol } from '../../utils/military';
 import { FDC_CANVAS_FONT } from '../../styles/typography';
+import { getYellowPalette, yellowWithAlpha } from '../../styles/yellowPalette';
 import {
   DIMMED_FIRING_POINT_COLOR,
   OBSERVER_MARKER_COLOR,
@@ -818,7 +819,7 @@ function drawGrid(ctx, scenario, width, height, bounds = null, frameOverride = n
     ctx.fillText(label, frame.startX + frame.gridWidth + 8, y);
   }
 
-  ctx.fillStyle = '#FFD400';
+  ctx.fillStyle = getYellowPalette().value;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.font = FDC_CANVAS_FONT.heading(Math.max(13, gridFontSize), 700);
@@ -836,7 +837,7 @@ function drawGrid(ctx, scenario, width, height, bounds = null, frameOverride = n
 
   if (bounds?.hasOutOfOriginBounds && !frame.fixedViewportFrame) {
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#FFD400';
+    ctx.fillStyle = getYellowPalette().accentHover;
     ctx.font = FDC_CANVAS_FONT.numeric(smallFontSize, 700);
     ctx.fillText('พิกัดบางจุดอยู่ต่ำกว่า/ซ้ายกว่า LLHC', frame.startX, Math.max(18, frame.startY - gridFontSize - smallFontSize - 18));
   }
@@ -989,10 +990,9 @@ function isBravoFiringUnit(unit) {
 }
 
 function getFiringUnitPlotColor(unit, alpha = 1) {
-  if (isBravoFiringUnit(unit)) {
-    return alpha >= 1 ? '#FFD400' : `#FFD400`;
-  }
-  return alpha >= 1 ? '#FFD400' : `#FFD400`;
+  const yellow = getYellowPalette();
+  const color = isBravoFiringUnit(unit) ? yellow.text : yellow.accent;
+  return alpha >= 1 ? color : yellowWithAlpha(color, alpha);
 }
 
 const ACTIVE_HUB_FIRING_POINT_COLOR = '#a3e635';
@@ -1305,8 +1305,9 @@ function drawSelectedPoint(ctx, scenario, selectedPoint, frame) {
   const labelX = x + 10;
   const labelY = y - 12;
 
-  ctx.strokeStyle = '#FFD400';
-  ctx.fillStyle = '#FFD400';
+  const yellow = getYellowPalette();
+  ctx.strokeStyle = yellow.focus;
+  ctx.fillStyle = yellow.accent;
   ctx.lineWidth = 1.75;
 
   ctx.beginPath();
@@ -1338,10 +1339,10 @@ function drawSelectedPoint(ctx, scenario, selectedPoint, frame) {
 
   ctx.fillStyle = 'rgba(7, 13, 5, 0.96)';
   ctx.fillRect(labelRectX, labelRectY, labelWidth, labelHeight);
-  ctx.strokeStyle = '#FFD400';
+  ctx.strokeStyle = yellow.border;
   ctx.strokeRect(labelRectX, labelRectY, labelWidth, labelHeight);
 
-  ctx.fillStyle = '#FFD400';
+  ctx.fillStyle = yellow.value;
   ctx.textAlign = 'left';
   ctx.fillText(label, labelX, labelY);
   ctx.restore();
@@ -1567,8 +1568,9 @@ function drawSafetyZone(ctx, safetyConfig, llhcE, llhcN, frame, options = {}) {
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
   ctx.closePath();
   if (variant === 'soft-white') {
-    ctx.fillStyle = `#FFD400`;
-    ctx.strokeStyle = `#FFD400`;
+    const yellow = getYellowPalette();
+    ctx.fillStyle = yellowWithAlpha(yellow.text, 0.08 * opacity);
+    ctx.strokeStyle = yellowWithAlpha(yellow.value, 0.68 * opacity);
     ctx.lineWidth = 0.85;
   } else if (variant === 'light-green') {
     ctx.fillStyle = `rgba(190,242,100,${0.16 * opacity})`;
@@ -1588,7 +1590,7 @@ function drawSafetyZone(ctx, safetyConfig, llhcE, llhcN, frame, options = {}) {
   if (showLabels) {
     ctx.font = FDC_CANVAS_FONT.numeric(9, 700);
     ctx.fillStyle = variant === 'soft-white'
-      ? `#FFD400`
+      ? yellowWithAlpha(getYellowPalette().value, 0.78 * opacity)
       : variant === 'light-green'
         ? `rgba(190,242,100,${0.78 * opacity})`
       : `rgba(163,230,53,${0.8 * opacity})`;
@@ -1605,7 +1607,7 @@ function drawSafetyZone(ctx, safetyConfig, llhcE, llhcN, frame, options = {}) {
     const centerY = pts.reduce((s, p) => s + p.y, 0) / pts.length;
     ctx.font = FDC_CANVAS_FONT.numeric(9, 700);
     ctx.fillStyle = variant === 'soft-white'
-      ? `#FFD400`
+      ? yellowWithAlpha(getYellowPalette().value, 0.55 * opacity)
       : variant === 'light-green'
         ? `rgba(190,242,100,${0.55 * opacity})`
       : `rgba(163,230,53,${0.55 * opacity})`;
@@ -1637,7 +1639,7 @@ function drawHipShootOverlay(ctx, overlay, llhcE, llhcN, frame) {
   ctx.save();
   refs.forEach((ref, index) => {
     const from = worldToCanvas(ref.easting, ref.northing, llhcE, llhcN, frame);
-    const color = index === 0 ? '#67E8F9' : '#FFD400';
+    const color = index === 0 ? '#67E8F9' : getYellowPalette().accent;
 
     if (ref.backDirection != null) {
       const toWorld = overlay.solution?.easting != null && overlay.solution?.northing != null
@@ -1645,7 +1647,7 @@ function drawHipShootOverlay(ctx, overlay, llhcE, llhcN, frame) {
         : hipShootProjectedPoint(ref);
       if (toWorld) {
         const to = worldToCanvas(toWorld.easting, toWorld.northing, llhcE, llhcN, frame);
-        ctx.strokeStyle = index === 0 ? 'rgba(103,232,249,0.88)' : '#FFD400';
+        ctx.strokeStyle = index === 0 ? 'rgba(103,232,249,0.88)' : getYellowPalette().focus;
         ctx.lineWidth = 2;
         ctx.setLineDash([8, 5]);
         ctx.beginPath();
@@ -2907,9 +2909,9 @@ export default function FiringChart({
         <div className="text-micro font-bold uppercase tracking-wider text-lime-300/70">Deflection</div>
         <div className="mt-0.5 font-numeric text-input font-black leading-none text-lime-200">{polar?.deflection ?? '—'}</div>
       </div>
-      <div className="rounded-sm border border-fdc-neon-yellow bg-fdc-neon-yellow px-1.5 py-1 text-center">
-        <div className="text-micro font-bold uppercase tracking-wider text-fdc-neon-yellow">Chart Range</div>
-        <div className="mt-0.5 font-numeric text-input font-black leading-none text-fdc-neon-yellow">
+      <div className="rounded-sm border border-fdc-yellow-border bg-fdc-yellow-accent px-1.5 py-1 text-center">
+        <div className="text-micro font-bold uppercase tracking-wider text-fdc-yellow-text">Chart Range</div>
+        <div className="mt-0.5 font-numeric text-input font-black leading-none text-fdc-yellow-text">
           {polar?.distanceMeters != null ? `${expressRange10m(polar.distanceMeters)} m` : '—'}
         </div>
       </div>
@@ -2950,7 +2952,7 @@ export default function FiringChart({
             <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[60%] truncate rounded border border-fdc-grid/70 bg-fdc-black/85 px-2 py-1 text-detail font-bold text-cyan-300 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
               POL LIVE / Direction <span className="text-cyan-200">{livePolar.directionMils}</span>
               {' '} / Deflection <span className="text-lime-200">{livePolar.deflection ?? '—'}</span>
-              {' '} / Chart Range <span className="text-fdc-neon-yellow">{expressRange10m(livePolar.distanceMeters)} m</span>
+              {' '} / Chart Range <span className="text-fdc-yellow-text">{expressRange10m(livePolar.distanceMeters)} m</span>
             </div>
           )}
           {selectedPoint && canEdit && !selectedPointCommentOpen && (
@@ -2978,14 +2980,14 @@ export default function FiringChart({
           {showTargetCommentBox && canEdit && (
             <form
               onSubmit={addPosition}
-              className="absolute z-20 rounded-sm border border-cyan-400/70 bg-fdc-panel px-2 py-1.5 text-fdc-neon-yellow shadow-[0_14px_34px_rgba(0,0,0,0.72)] ring-1 ring-cyan-300/15"
+              className="absolute z-20 rounded-sm border border-cyan-400/70 bg-fdc-panel px-2 py-1.5 text-fdc-yellow-text shadow-[0_14px_34px_rgba(0,0,0,0.72)] ring-1 ring-cyan-300/15"
               style={targetFormStyle}
               onClick={(event) => event.stopPropagation()}
             >
               <div className="mb-1 flex items-center justify-between gap-2">
                 <div className="text-xs font-bold tracking-wide text-cyan-300">กรุยเป้าหมาย</div>
                 {pointGridDisplay && (
-                  <div className="rounded-sm border border-cyan-400/35 bg-fdc-black px-1.5 py-0.5 font-numeric text-label font-black leading-none text-fdc-neon-yellow">
+                  <div className="rounded-sm border border-cyan-400/35 bg-fdc-black px-1.5 py-0.5 font-numeric text-label font-black leading-none text-fdc-yellow-text">
                     GRID {pointGridDisplay}
                   </div>
                 )}
@@ -3066,16 +3068,16 @@ export default function FiringChart({
           {showPositionCommentBox && canEdit && (
             <form
               onSubmit={addPosition}
-              className="absolute z-20 rounded-sm border border-fdc-neon-yellow bg-fdc-panel px-2 py-1.5 text-fdc-neon-yellow shadow-[0_14px_34px_rgba(0,0,0,0.72)] ring-1 ring-fdc-neon-yellow"
+              className="absolute z-20 rounded-sm border border-fdc-yellow-border bg-fdc-panel px-2 py-1.5 text-fdc-yellow-text shadow-[0_14px_34px_rgba(0,0,0,0.72)] ring-1 ring-fdc-yellow-focus"
               style={positionFormStyle}
               onClick={(event) => event.stopPropagation()}
             >
               <div className="mb-1 flex items-center justify-between gap-2">
-                <div className="text-xs font-bold tracking-wide text-fdc-neon-yellow">
+                <div className="text-xs font-bold tracking-wide text-fdc-yellow-text">
                   {editingPositionId ? 'แก้ไขที่ตั้ง' : 'เพิ่มที่ตั้ง'}
                 </div>
                 {pointGridDisplay && (
-                  <div className="rounded-sm border border-fdc-neon-yellow bg-fdc-black px-1.5 py-0.5 font-numeric text-label font-black leading-none text-fdc-neon-yellow">
+                  <div className="rounded-sm border border-fdc-yellow-border bg-fdc-black px-1.5 py-0.5 font-numeric text-label font-black leading-none text-fdc-yellow-text">
                     GRID {pointGridDisplay}
                   </div>
                 )}
@@ -3125,7 +3127,7 @@ export default function FiringChart({
                   />
                 </label>
               </div>
-              <div className="mt-2 flex items-center justify-end gap-2 border-t border-fdc-neon-yellow pt-1.5">
+              <div className="mt-2 flex items-center justify-end gap-2 border-t border-fdc-yellow-border pt-1.5">
                 <button
                   type="button"
                   className="flex h-7 min-w-[76px] cursor-pointer items-center justify-center rounded-sm border border-red-400/60 bg-red-950/45 px-3 text-label font-bold leading-none text-red-200 transition hover:border-red-300 hover:bg-red-900/65 hover:text-red-100"
@@ -3180,7 +3182,7 @@ export default function FiringChart({
           )}
           {selectedEntity && (
             <div
-              className="pointer-events-auto absolute flex max-w-[calc(100%-36px)] flex-col items-center justify-center overflow-hidden rounded-sm border border-fdc-lime/60 bg-fdc-panel px-4 py-3 text-center text-xs text-fdc-neon-yellow shadow-[0_18px_42px_rgba(0,0,0,0.78)] ring-1 ring-fdc-lime/25"
+              className="pointer-events-auto absolute flex max-w-[calc(100%-36px)] flex-col items-center justify-center overflow-hidden rounded-sm border border-fdc-lime/60 bg-fdc-panel px-4 py-3 text-center text-xs text-fdc-yellow-text shadow-[0_18px_42px_rgba(0,0,0,0.78)] ring-1 ring-fdc-lime/25"
               style={selectedEntityBoxStyle}
             >
               <div className="font-condensed text-label font-black uppercase text-fdc-lime">
@@ -3199,7 +3201,7 @@ export default function FiringChart({
                   {getSelectedEntityPreviewHideLabel() && (
                     <button
                       type="button"
-                      className="fdc-chart-entity-action inline-flex items-center gap-1 border border-fdc-neon-yellow bg-fdc-neon-yellow px-2 py-1 font-condensed text-micro font-black uppercase tracking-wider text-fdc-on-neon-yellow transition-colors hover:border-fdc-neon-yellow hover:bg-fdc-neon-yellow hover:text-white disabled:cursor-wait disabled:opacity-60"
+                      className="fdc-chart-entity-action inline-flex items-center gap-1 border border-fdc-yellow-border bg-fdc-yellow-accent px-2 py-1 font-condensed text-micro font-black uppercase tracking-wider text-fdc-on-yellow transition-colors hover:border-fdc-yellow-border hover:bg-fdc-yellow-accent-hover hover:text-white disabled:cursor-wait disabled:opacity-60"
                       onClick={hideSelectedPreviewEntity}
                       disabled={hidingSelectedEntity}
                       title="ซ่อนจาก Firing Chart สำหรับผู้ใช้นี้"

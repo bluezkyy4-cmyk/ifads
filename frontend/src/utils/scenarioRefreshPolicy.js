@@ -8,6 +8,7 @@ const MISSION_EVENTS = new Set([
   'round:deleted',
   'mission:status',
   'mission:deleted',
+  'targets:cleared',
   'mission:fire-confirmed',
   'special-correction:batch:saved',
   'special-correction:applied',
@@ -48,6 +49,7 @@ function planForMeta(rawMeta = {}) {
   const entityType = String(meta.entityType || '');
   if (FULL_REFRESH_SOURCES.has(source) && !eventName && !entityType) return { scenario: true, missions: true };
   if (eventName === 'observer:refresh') return { scenario: true, missions: true };
+  if (eventName === 'targets:cleared') return { scenario: true, missions: true };
   if (eventName === 'gunline:commands:updated' || RESOURCE_ENTITY_TYPES.has(entityType)) return { scenario: false, missions: false };
   if (MISSION_EVENTS.has(eventName) || MISSION_ENTITY_TYPES.has(entityType)) return { scenario: false, missions: true };
   if (SCENARIO_EVENTS.has(eventName) || SCENARIO_ENTITY_TYPES.has(entityType)) return { scenario: true, missions: false };

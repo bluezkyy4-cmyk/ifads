@@ -10,11 +10,16 @@ const DELIVERY_WATCH = 'WATCH';
 const DELIVERY_POLICY_CHAIN = 'CHAIN';
 const DELIVERY_POLICY_EXACT = 'EXACT';
 const DELIVERY_POLICY_UPWARD = 'UPWARD';
+const DELIVERY_POLICY_BRANCH_UPWARD = 'BRANCH_UPWARD';
 const GLOBAL_WATCH_ROLES = new Set(['ADMIN', 'COMMANDER']);
 
 function normalizeDeliveryPolicy(value) {
   const policy = String(value || DELIVERY_POLICY_CHAIN).trim().toUpperCase();
-  return [DELIVERY_POLICY_EXACT, DELIVERY_POLICY_UPWARD].includes(policy)
+  return [
+    DELIVERY_POLICY_EXACT,
+    DELIVERY_POLICY_UPWARD,
+    DELIVERY_POLICY_BRANCH_UPWARD,
+  ].includes(policy)
     ? policy
     : DELIVERY_POLICY_CHAIN;
 }
@@ -25,14 +30,49 @@ function normalizedIds(values) {
     .filter(Boolean))];
 }
 
+function normalizedEventTime(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function ownershipPredatesEvent(createdAt, occurredAt) {
+  const eventTime = normalizedEventTime(occurredAt);
+  if (!eventTime || !createdAt) return true;
+  const ownershipTime = createdAt instanceof Date ? createdAt : new Date(createdAt);
+  return !Number.isNaN(ownershipTime.getTime()) && ownershipTime.getTime() <= eventTime.getTime();
+}
+
 function deliveryModeForStation(actionFireStationId, fireStationId) {
   return String(actionFireStationId || '') === String(fireStationId || '')
     ? DELIVERY_ACTION
     : DELIVERY_WATCH;
 }
 
+function branchUpwardFireStationIds(actionFireStationId, branchFireStationId, edges = []) {
+  const actionId = String(actionFireStationId || '').trim();
+  const branchId = String(branchFireStationId || '').trim();
+  if (!actionId) return [];
+  const actionAncestors = ancestorFireStationIds(actionId, edges);
+  if (!branchId || branchId === actionId) return normalizedIds([actionId, ...actionAncestors]);
+
+  const branchAncestors = ancestorFireStationIds(branchId, edges);
+  if (!branchAncestors.includes(actionId)) {
+    // Fail closed when the supplied branch is unrelated to the action FDC.
+    return normalizedIds([actionId, ...actionAncestors]);
+  }
+  const actionIndex = branchAncestors.indexOf(actionId);
+  return normalizedIds([
+    branchId,
+    ...branchAncestors.slice(0, actionIndex + 1),
+    ...actionAncestors,
+  ]);
+}
+
 async function resolveFdcAlertStationDeliveries(client, scenarioId, actionFireStationId, {
   deliveryPolicy = DELIVERY_POLICY_CHAIN,
+  branchFireStationId = null,
+  occurredAt = null,
 } = {}) {
   const normalizedScenarioId = String(scenarioId || '').trim();
   const actionId = String(actionFireStationId || '').trim();
@@ -43,18 +83,21 @@ async function resolveFdcAlertStationDeliveries(client, scenarioId, actionFireSt
     ? [actionId]
     : policy === DELIVERY_POLICY_UPWARD
       ? [actionId, ...ancestorFireStationIds(actionId, edges)]
+      : policy === DELIVERY_POLICY_BRANCH_UPWARD
+        ? branchUpwardFireStationIds(actionId, branchFireStationId, edges)
       : alertRecipientFireStationIds(actionId, edges);
   if (!stationIds.length) return [];
   const assignments = await client.fireStationOwner.findMany({
     where: {
       scenarioId: normalizedScenarioId,
       fireStationId: { in: stationIds },
+      ...(normalizedEventTime(occurredAt) ? { createdAt: { lte: normalizedEventTime(occurredAt) } } : {}),
       user: { role: { in: FDC_USER_ROLES }, status: 'APPROVED' },
     },
-    select: { fireStationId: true, userId: true },
+    select: { fireStationId: true, userId: true, createdAt: true },
   });
   const ownersByStation = new Map(stationIds.map((stationId) => [stationId, []]));
-  assignments.forEach((assignment) => {
+  assignments.filter((assignment) => ownershipPredatesEvent(assignment.createdAt, occurredAt)).forEach((assignment) => {
     const stationId = String(assignment.fireStationId || '');
     const userId = String(assignment.userId || '');
     if (!ownersByStation.has(stationId) || !userId) return;
@@ -67,24 +110,51 @@ async function resolveFdcAlertStationDeliveries(client, scenarioId, actionFireSt
   }));
 }
 
-async function findOwnedFireStationIds(client, userId, scenarioId) {
+async function findOwnedFireStationAssignments(client, userId, scenarioId, { occurredAt = null } = {}) {
   const normalizedUserId = String(userId || '').trim();
   const normalizedScenarioId = String(scenarioId || '').trim();
   if (!normalizedUserId || !normalizedScenarioId) return [];
+  const eventTime = normalizedEventTime(occurredAt);
   const [assignments, legacyStations] = await Promise.all([
     client.fireStationOwner.findMany({
-      where: { userId: normalizedUserId, scenarioId: normalizedScenarioId },
-      select: { fireStationId: true },
+      where: {
+        userId: normalizedUserId,
+        scenarioId: normalizedScenarioId,
+        ...(eventTime ? { createdAt: { lte: eventTime } } : {}),
+      },
+      select: { fireStationId: true, createdAt: true },
     }),
     client.fireStation.findMany({
-      where: { scenarioId: normalizedScenarioId, matchedUserId: normalizedUserId },
-      select: { id: true },
+      where: {
+        scenarioId: normalizedScenarioId,
+        matchedUserId: normalizedUserId,
+        ownerAssignments: { none: {} },
+      },
+      select: { id: true, createdAt: true },
     }),
   ]);
-  return normalizedIds([
-    ...assignments.map((assignment) => assignment.fireStationId),
-    ...legacyStations.map((station) => station.id),
-  ]);
+  const rows = [
+    ...assignments
+      .filter((assignment) => ownershipPredatesEvent(assignment.createdAt, eventTime))
+      .map((assignment) => ({
+        fireStationId: String(assignment.fireStationId || ''),
+        createdAt: assignment.createdAt || null,
+        source: 'OWNER_ASSIGNMENT',
+      })),
+    ...legacyStations
+      .filter((station) => ownershipPredatesEvent(station.createdAt, eventTime))
+      .map((station) => ({
+        fireStationId: String(station.id || ''),
+        createdAt: station.createdAt || null,
+        source: 'LEGACY_MATCH',
+      })),
+  ].filter((row) => row.fireStationId);
+  return [...new Map(rows.map((row) => [row.fireStationId, row])).values()];
+}
+
+async function findOwnedFireStationIds(client, userId, scenarioId, options = {}) {
+  return (await findOwnedFireStationAssignments(client, userId, scenarioId, options))
+    .map((assignment) => assignment.fireStationId);
 }
 
 async function findOwnedFireStationId(client, userId, scenarioId) {
@@ -114,7 +184,9 @@ async function resolveAlertDeliveriesForUser(client, {
   requestedFireStationIds = [],
   allowGlobalRoles = GLOBAL_WATCH_ROLES,
   deliveryPolicy = DELIVERY_POLICY_CHAIN,
+  branchFireStationId = null,
   surface = 'HUB',
+  occurredAt = null,
 }) {
   const role = String(user?.role || '').toUpperCase();
   const policy = normalizeDeliveryPolicy(deliveryPolicy);
@@ -134,8 +206,12 @@ async function resolveAlertDeliveriesForUser(client, {
     && normalizedSurface === 'DUAL';
   if ((!FDC_USER_ROLES.includes(role) && !isExactAdminProxy) || !user?.id || !actionFireStationId) return [];
   const [deliveries, ownedFireStationIds, edges] = await Promise.all([
-    resolveFdcAlertStationDeliveries(client, scenarioId, actionFireStationId, { deliveryPolicy: policy }),
-    findOwnedFireStationIds(client, user.id, scenarioId),
+    resolveFdcAlertStationDeliveries(client, scenarioId, actionFireStationId, {
+      deliveryPolicy: policy,
+      branchFireStationId,
+      occurredAt,
+    }),
+    findOwnedFireStationIds(client, user.id, scenarioId, { occurredAt }),
     policy === DELIVERY_POLICY_EXACT ? listScenarioEdges(client, scenarioId) : Promise.resolve([]),
   ]);
   const ownedSet = new Set(ownedFireStationIds);
@@ -155,7 +231,9 @@ async function resolveAlertDeliveriesForUser(client, {
   } else {
     const ownedEligibleIds = ownedFireStationIds.filter((stationId) => eligibleIds.has(stationId));
     if (!ownedEligibleIds.length) return [];
-    candidates = role === 'FDO'
+    const allowRequestedPanelProxy = role === 'FDO'
+      && String(source || '').trim().toUpperCase() !== 'CFF';
+    candidates = allowRequestedPanelProxy
       ? normalizedIds([...ownedEligibleIds, ...requestedFireStationIds])
       : ownedEligibleIds;
   }
@@ -198,7 +276,9 @@ async function acknowledgeStationDelivery(client, {
   deliveryFireStationId,
   revision = 1,
   deliveryPolicy = DELIVERY_POLICY_CHAIN,
+  branchFireStationId = null,
   surface = 'HUB',
+  occurredAt = null,
 }) {
   const role = String(user?.role || '').toUpperCase();
   const policy = normalizeDeliveryPolicy(deliveryPolicy);
@@ -208,8 +288,12 @@ async function acknowledgeStationDelivery(client, {
     && normalizedSurface === 'DUAL';
   if (!FDC_USER_ROLES.includes(role) && !isExactAdminProxy) return null;
   const [deliveries, ownedFireStationIds, edges] = await Promise.all([
-    resolveFdcAlertStationDeliveries(client, scenarioId, actionFireStationId, { deliveryPolicy: policy }),
-    findOwnedFireStationIds(client, user.id, scenarioId),
+    resolveFdcAlertStationDeliveries(client, scenarioId, actionFireStationId, {
+      deliveryPolicy: policy,
+      branchFireStationId,
+      occurredAt,
+    }),
+    findOwnedFireStationIds(client, user.id, scenarioId, { occurredAt }),
     policy === DELIVERY_POLICY_EXACT ? listScenarioEdges(client, scenarioId) : Promise.resolve([]),
   ]);
   const ownedSet = new Set(ownedFireStationIds);
@@ -269,8 +353,10 @@ async function emitPersonalizedAlert(client, io, {
   payload,
   globalRoles = ['ADMIN', 'COMMANDER'],
   deliveryPolicy = DELIVERY_POLICY_CHAIN,
+  branchFireStationId = null,
   deliveryModeOverride = '',
   dedupePerUser = false,
+  occurredAt = null,
 }) {
   if (!io?.toUser) return [];
   const normalizedModeOverride = [DELIVERY_ACTION, DELIVERY_WATCH]
@@ -278,7 +364,11 @@ async function emitPersonalizedAlert(client, io, {
     ? String(deliveryModeOverride).trim().toUpperCase()
     : '';
   const [deliveries, globalUsers] = await Promise.all([
-    resolveFdcAlertStationDeliveries(client, scenarioId, actionFireStationId, { deliveryPolicy }),
+    resolveFdcAlertStationDeliveries(client, scenarioId, actionFireStationId, {
+      deliveryPolicy,
+      branchFireStationId,
+      occurredAt,
+    }),
     client.user.findMany({
       where: { status: 'APPROVED', role: { in: globalRoles } },
       select: { id: true },
@@ -311,15 +401,18 @@ async function emitPersonalizedAlert(client, io, {
 
 module.exports = {
   DELIVERY_ACTION,
+  DELIVERY_POLICY_BRANCH_UPWARD,
   DELIVERY_POLICY_CHAIN,
   DELIVERY_POLICY_EXACT,
   DELIVERY_POLICY_UPWARD,
   DELIVERY_WATCH,
   GLOBAL_WATCH_ROLES,
   acknowledgeStationDelivery,
+  branchUpwardFireStationIds,
   decorateAlertDelivery,
   deliveryModeForStation,
   emitPersonalizedAlert,
+  findOwnedFireStationAssignments,
   findOwnedFireStationId,
   findOwnedFireStationIds,
   normalizeDeliveryPolicy,

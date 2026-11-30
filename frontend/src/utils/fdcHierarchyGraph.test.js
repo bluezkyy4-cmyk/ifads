@@ -66,6 +66,45 @@ test('highlights station ancestors and exposes station relationships', () => {
   assert.equal(details.incoming[0].parentFireStationId, 'station-a');
 });
 
+test('keeps split-platoon FDC nodes inside their own parent subtree', () => {
+  const splitStations = [
+    { id: 'battalion', callSign: 'พัน.ป.47', unitName: 'ศอย.พัน' },
+    { id: 'battery-472', callSign: 'ร้อย.ป.472', unitName: 'ศอย.ร้อย.ป.472' },
+    { id: 'battery-473', callSign: 'ร้อย.ป.473', unitName: 'ศอย.ร้อย.ป.473' },
+    { id: 'platoon-472-1', callSign: 'ร้อย.ป.472 มว.1', unitName: 'ศอย.ร้อย.ป.472 มว.1' },
+    { id: 'platoon-472-2', callSign: 'ร้อย.ป.472 มว.2', unitName: 'ศอย.ร้อย.ป.472 มว.2' },
+    { id: 'platoon-473-1', callSign: 'ร้อย.ป.473 มว.1', unitName: 'ศอย.ร้อย.ป.473 มว.1' },
+    { id: 'platoon-473-2', callSign: 'ร้อย.ป.473 มว.2', unitName: 'ศอย.ร้อย.ป.473 มว.2' },
+  ];
+  const splitEdges = [
+    { parentFireStationId: 'battalion', childFireStationId: 'battery-472' },
+    { parentFireStationId: 'battalion', childFireStationId: 'battery-473' },
+    { parentFireStationId: 'battery-472', childFireStationId: 'platoon-472-1' },
+    { parentFireStationId: 'battery-472', childFireStationId: 'platoon-472-2' },
+    { parentFireStationId: 'battery-473', childFireStationId: 'platoon-473-1' },
+    { parentFireStationId: 'battery-473', childFireStationId: 'platoon-473-2' },
+  ];
+  const graph = buildFdcHierarchyGraph({ stations: splitStations, edges: splitEdges });
+  const byEntityId = new Map(graph.nodes.map((node) => [node.entityId, node]));
+  const nodeCenter = (node) => node.x + (node.width / 2);
+  const parent472 = byEntityId.get('battery-472');
+  const parent473 = byEntityId.get('battery-473');
+  const children472 = ['platoon-472-1', 'platoon-472-2'].map((id) => byEntityId.get(id));
+  const children473 = ['platoon-473-1', 'platoon-473-2'].map((id) => byEntityId.get(id));
+
+  assert.ok(Math.max(...children472.map((node) => node.x + node.width)) < Math.min(...children473.map((node) => node.x)));
+  assert.equal(nodeCenter(parent472), (nodeCenter(children472[0]) + nodeCenter(children472[1])) / 2);
+  assert.equal(nodeCenter(parent473), (nodeCenter(children473[0]) + nodeCenter(children473[1])) / 2);
+  assert.deepEqual(
+    graph.edges.filter((edge) => edge.source === parent472.id).map((edge) => edge.target).sort(),
+    children472.map((node) => node.id).sort()
+  );
+  assert.deepEqual(
+    graph.edges.filter((edge) => edge.source === parent473.id).map((edge) => edge.target).sort(),
+    children473.map((node) => node.id).sort()
+  );
+});
+
 test('fit zoom preserves readable minimum scaling', () => {
   assert.equal(calculateFdcHierarchyFitZoom({ width: 1200, viewportWidth: 300 }), 0.65);
   assert.equal(calculateFdcHierarchyFitZoom({ width: 600, viewportWidth: 600 }), 1);

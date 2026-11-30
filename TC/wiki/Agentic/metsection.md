@@ -114,3 +114,10 @@ if negative, add 6400
 - [[correction-choice|Correction Choice Rule]]
 - [[dtg|DTG Rule]]
 - [[fire-mission-processing|Fire Mission Processing Rule]]
+
+## ADMIN Target Clear MET Ownership (2026-11-30)
+
+- Scenario target clear ห้ามลบ `MetMessage` ต้นทางหรือ `MetCorrectionRecord` ที่ reusable/shared/ownerless.
+- ลบ derived Met/Special record ได้เฉพาะเมื่อ `computeMeta.cleanupOwner.missionId` หรือ `computeMeta.specialCorrection.missionId` ระบุ mission ที่ถูกเคลียอย่างชัดเจน.
+- Record ที่ ownership ไม่ชัดต้องคงไว้และรายงาน warning ใน Audit Log; ห้าม infer จาก active UI, newest mission, Unit หรือ FP ปัจจุบัน.
+- หลัง commit backend emit `met:record:deleted` แยกราย record เพื่อให้ client อื่นล้างเฉพาะ derived record ที่ถูกลบ โดยไม่ reload/reset MET workspace ที่เหลือ.

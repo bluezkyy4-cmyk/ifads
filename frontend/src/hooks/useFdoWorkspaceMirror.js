@@ -61,10 +61,16 @@ export default function useFdoWorkspaceMirror({ scenarioId, user, socket }) {
       });
     };
     const handleConnect = () => loadWorkspaces();
+    const handleTargetsCleared = (payload = {}) => {
+      if (String(payload.scenarioId || '') !== String(scenarioId)) return;
+      loadWorkspaces();
+    };
     socket.on('fdc-workspace:updated', handleWorkspace);
+    socket.on('targets:cleared', handleTargetsCleared);
     socket.on('connect', handleConnect);
     return () => {
       socket.off('fdc-workspace:updated', handleWorkspace);
+      socket.off('targets:cleared', handleTargetsCleared);
       socket.off('connect', handleConnect);
     };
   }, [loadWorkspaces, scenarioId, socket]);

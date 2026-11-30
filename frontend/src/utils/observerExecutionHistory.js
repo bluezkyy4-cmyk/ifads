@@ -33,6 +33,62 @@ export function observerExecutionContextPayload(source = {}) {
   return { firingUnitId, firingPointId };
 }
 
+function normalizedStatus(value) {
+  return String(value || '').trim().toUpperCase();
+}
+
+function observerExecutions(mission = {}) {
+  return Array.isArray(mission?.executionSummaries)
+    ? mission.executionSummaries
+    : Array.isArray(mission?.executionHistories)
+      ? mission.executionHistories
+      : [];
+}
+
+export function resolveObserverCffListStatus(mission = {}) {
+  const missionStatus = normalizedStatus(mission?.status);
+  const fireSignal = mission?.fireSignal || {};
+  const executions = observerExecutions(mission);
+  const executionStatuses = executions.map((execution) => normalizedStatus(execution?.status)).filter(Boolean);
+  const currentExecution = executions.find((execution) => execution?.isCurrent)
+    || (executions.length === 1 ? executions[0] : null);
+  const currentExecutionStatus = normalizedStatus(currentExecution?.status);
+  const requiresResult = Boolean(
+    fireSignal?.canSubmitObservation
+    || fireSignal?.canSubmitCorrection
+    || executionStatuses.includes('ACTION_REQUIRED')
+  );
+
+  if (missionStatus === 'CANCELLED') {
+    return { key: 'cancelled', label: 'ยกเลิก', requiresAction: false };
+  }
+  if (requiresResult) {
+    return { key: 'action-required', label: 'รอส่งผลการแก้', requiresAction: true };
+  }
+  if (missionStatus === 'END_OF_MISSION' || currentExecutionStatus === 'END_OF_MISSION') {
+    return { key: 'end-of-mission', label: 'จภ.', requiresAction: false };
+  }
+
+  const waitingReason = normalizedStatus(fireSignal?.waitingReason);
+  const latestConfirmedShot = positiveInteger(fireSignal?.latestConfirmedShot, 0);
+  if (waitingReason.startsWith('WAITING FIRE') || executionStatuses.includes('WAITING_FIRE')) {
+    if (latestConfirmedShot > 0 || executionStatuses.some((status) => ['FIRED', 'RECORDED'].includes(status))) {
+      return { key: 'result-sent', label: 'ส่งผลการแก้แล้ว', requiresAction: false };
+    }
+    return { key: 'waiting-fire', label: 'รอยิง', requiresAction: false };
+  }
+  if (executionStatuses.some((status) => ['FIRED', 'RECORDED'].includes(status))) {
+    return { key: 'result-sent', label: 'ส่งผลการแก้แล้ว', requiresAction: false };
+  }
+  if (executionStatuses.length && executionStatuses.every((status) => status === 'LEGACY')) {
+    return { key: 'legacy', label: 'ข้อมูลเดิม', requiresAction: false };
+  }
+  if (['FIRE_ORDER_ISSUED', 'ADJUSTING', 'FFE'].includes(missionStatus)) {
+    return { key: 'waiting-fire', label: 'รอยิง', requiresAction: false };
+  }
+  return { key: 'submitted', label: 'ส่งคำขอยิงไปแล้ว', requiresAction: false };
+}
+
 export function buildObserverExecutionMission(mission, execution, total = 0) {
   if (!mission || !execution) return mission || null;
   const executionCount = positiveInteger(total, 0) || getObserverExecutionCount(mission) || 1;

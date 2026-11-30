@@ -39,6 +39,6 @@ export function buildAlternatingTargetTones(items = []) {
     if (!target || target === '—') return 'neutral';
     if (previousTarget !== null && target !== previousTarget) toneIndex = toneIndex === 0 ? 1 : 0;
     previousTarget = target;
-    return toneIndex === 0 ? 'neon-yellow' : 'cyan';
+    return toneIndex === 0 ? 'yellow-accent' : 'cyan';
   });
 }

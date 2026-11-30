@@ -40,14 +40,14 @@ export default function XoPage() {
 
   if (!mapping?.scenarioId) {
     return (
-      <main className="grid min-h-dvh place-items-center bg-fdc-black p-4 text-fdc-neon-yellow">
+      <main className="grid min-h-dvh place-items-center bg-fdc-black p-4 text-fdc-yellow-text">
         <div className="w-full max-w-md border border-red-500/60 bg-fdc-dark p-5 text-center">
           <h1 className="text-h3 font-bold text-red-200">XO MAPPING REQUIRED</h1>
           <p className="mt-3 text-body text-fdc-muted">{error || 'ยังไม่ได้กำหนด Scenario และ Firing Unit ให้ XO'}</p>
           <button
             type="button"
             onClick={handleLogout}
-            className="mt-5 min-h-12 w-full border border-fdc-border px-4 text-button font-bold text-fdc-neon-yellow active:bg-fdc-olive/30"
+            className="mt-5 min-h-12 w-full border border-fdc-border px-4 text-button font-bold text-fdc-yellow-text active:bg-fdc-olive/30"
           >
             ออกจากระบบ
           </button>

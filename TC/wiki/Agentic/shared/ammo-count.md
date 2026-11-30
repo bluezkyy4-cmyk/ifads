@@ -25,9 +25,9 @@ Adjust initial: Cell120 actualAmmoCount = adjustRounds * 1 adjusting piece
 - `ADJUST FIRE` initial shot ใช้ `Adjusting Element` เป็นปืนรายกระบอก เช่น `#2 ①` -> `Cell 120 = ①`
 - Correction Record `ยิงหาผล` เก็บ `ammo.count` เป็นจำนวนต่อกระบอก แต่ recipient scope เป็นทุกกระบอกของ Firing Unit และยอดจำหน่ายจริง = `ammo.count × FiringUnit.gunCount` (fallback 4); READY/FIRE ต้องครบทุกกระบอกก่อนสร้าง actual-shot event เดียว
 - Initial Fire Order ใช้ `Method of Fire for Effect` เป็น `roundsPerGun`; Firing Sheet cell 121 เป็นยอดรวมทั้ง Unit เท่านั้นและห้ามใช้เป็น Gun `shotSpan`. ตัวอย่าง 4 ปืน × 1 นัด: cell 121 = `④` แต่แต่ละ Gun มี `shotSpan.count = 1`
-- จำนวนต่อกระบอกจาก command line/active Gun record เป็น actual shots: `③` หมายถึงปืน eligible ต้องทำ `READY → FIRE` แยก 3 นัด พร้อมเลข actual shot และจำนวนที่เหลือ
-- READY/FIRE แสดง `เหลือ` เฉพาะเมื่อ `shotSpan.count > 1`; คำสั่งหนึ่งนัดแสดงเพียงเลขนัด ส่วนหลาย นัดนับ current shot รวมในจำนวนที่เหลือและลด `3 → 2 → 1`.
-- ใน Normal Adjust Fire ทุก actual shot ที่ปืน eligible ยิงครบสร้าง `MissionFireEvent` ของนัดนั้นทันที; นัดถัดไปกลับ `NOT_READY` และใช้หลักฐานเดิมตลอด `shotSpan`; RESET readiness ต้องไม่ลบ progress ที่ยิงจริง
+- จำนวนต่อกระบอกจาก command line/active Gun record เป็น actual shots: `③` หมายถึงหนึ่งคำสั่งยิงครอบคลุม 3 นัดจริงใน `shotSpan`; ปืน eligible ทำ `READY → FIRE` หนึ่งรอบต่อ evidence row.
+- READY/FIRE ของหลาย นัดต้องแสดงช่วงเลขนัดและจำนวนในชุดให้ชัด แต่ไม่แตกเป็น READY ใหม่รายนัด; ปุ่ม FIRE หนึ่งครั้งยืนยันการยิงครบทั้งช่วงตามคำสั่ง.
+- ใน Normal Adjust Fire เมื่อปืน eligible ยิงครบ ให้สร้าง `MissionFireEvent` แยกทุก actual shot ใน `shotSpan` ภายใน transaction เดียว; ห้ามเก็บเฉพาะนัดสุดท้าย และ retry ต้องไม่สร้าง event/ยอดกระสุนซ้ำ.
 - ไม่มีเงื่อนไขจำกัด `FIRE FOR EFFECT` / `SUPPRESSION` / `IMMEDIATE SUPPRESSION`; เมื่อเป็น non-adjust mission และมีคำสั่งยิงแล้ว `Cell 120` ใช้กฎคูณจำนวนกระบอกเสมอ
 - Normal worksheet Record `ยิงซ้ำ` ใช้ firing scope ของ correction ก่อนหน้า: `ปรับการยิง`/หลักฐานกะกำหนด = 1 กระบอก, `ยิงหาผล` = `FiringUnit.gunCount` (fallback 4), และยิงซ้ำต่อเนื่องสืบ scope เดิม; observation/EOM ไม่ร่วมตัดสิน
 - ถ้า `ยิงซ้ำ` เป็น correction แรก ให้ fallback ไปยัง firing scope ของ Initial Fire Order; Direct FFE `BATTERY` 4 ปืน + ยิงซ้ำ 3 ต้องจำหน่ายเพิ่ม 12 นัด

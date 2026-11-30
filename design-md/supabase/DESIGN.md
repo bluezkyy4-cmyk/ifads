@@ -20,7 +20,7 @@ The green accent (`#3ecf8e`) appears selectively — in the Supabase logo, in li
 - Neutral gray scale from `#171717` through `#898989` to `#fafafa`
 - Border system using dark grays (`#2e2e2e`, `#363636`, `#393939`)
 - Minimal shadows — depth through border contrast and transparency
-- Radix color primitives (crimson, purple, violet, indigo, neon yellow, tomato, neon yellow, slate)
+- Radix color primitives (crimson, purple, violet, indigo, yellow, tomato, orange, slate)
 
 ## 2. Color Palette & Roles
 
@@ -49,9 +49,9 @@ The green accent (`#3ecf8e`) appears selectively — in the Supabase logo, in li
 - **Violet**: `--colors-violet10` (`hsl(251, 63.2%, 63.2%)`) — vibrant accent
 - **Crimson**: `--colors-crimson4`, `--colors-crimsonA9` — warm accent / alert
 - **Indigo**: `--colors-indigoA2` — subtle blue wash
-- **neon yellow**: `--colors-yellowA7` — attention/warning
+- **Yellow**: `--colors-yellowA7` — attention/warning
 - **Tomato**: `--colors-tomatoA4` — error accent
-- **neon yellow**: `--colors-orange6` — warm accent
+- **Orange**: `--colors-orange6` — warm accent
 
 ### Surface & Overlay
 - **Glass Dark** (`rgba(41, 41, 41, 0.84)`): Translucent dark overlay
@@ -207,7 +207,7 @@ The green accent (`#3ecf8e`) appears selectively — in the Supabase logo, in li
 - Don't add box-shadows — they're invisible on dark backgrounds and break the border-defined depth system
 - Don't use bold (700) text weight — the system uses 400 and 500 only
 - Don't apply green to backgrounds or large surfaces — it's for borders, links, and small accents
-- Don't use warm colors (crimson, neon yellow) as primary design elements — they exist as semantic tokens for states
+- Don't use warm colors (crimson, orange) as primary design elements — they exist as semantic tokens for states
 - Don't increase hero line-height above 1.00 — the density is intentional
 - Don't use large border radius (16px+) on buttons — pills (9999px) or standard (6px), nothing in between
 - Don't lighten the background above `#171717` for primary surfaces — the darkness is structural

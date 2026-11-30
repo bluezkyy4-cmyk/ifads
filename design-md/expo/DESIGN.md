@@ -27,8 +27,7 @@ colors:
   on-dark-soft: "#b0b4ba"
   gradient-sky-light: "#cfe7ff"
   gradient-sky-mid: "#a8c8e8"
-  neon-yellow: "#FFD400"
-  on-neon-yellow: "#020603"
+  accent-warning: "#FFD400"
   accent-preview: "#8145b5"
   accent-link-bright: "#47c2ff"
   semantic-error: "#eb8e90"
@@ -319,7 +318,7 @@ The brand's strongest visual signature is the **device-mockup hero** — a cente
 - **On Dark Soft** (`{colors.on-dark-soft}` — #b0b4ba): Muted off-white on dark.
 
 ### Semantic
-- **Warning** (`{colors.neon-yellow}` — #FFD400): Warning text inside docs callouts.
+- **Warning** (`{colors.accent-warning}` — #FFD400): Warning text inside docs callouts.
 - **Preview** (`{colors.accent-preview}` — #8145b5): "Preview" tag color.
 - **Success** (`{colors.semantic-success}` — #16a34a): Confirmation.
 - **Error** (`{colors.semantic-error}` — #eb8e90): Validation errors.

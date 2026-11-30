@@ -7,6 +7,16 @@ tags: [agentic, safety, changelog]
 > Migrated from root `SafetyRule.md` (2026-05-28). Append-only; newest entries at top.
 > Rule sections live at [[safety-rule|Safety Rule (mirror)]] / root `SafetyRule.md`.
 
+## 2026-11-30 | waiting-surface-green-presentation | remove yellow Safety-T placeholder
+- Changed the shared Safety-T missing-Firing-Point placeholder from yellow-family fill to the tactical green waiting surface used by HUB/DUAL empty states.
+- Made the placeholder stretch across its panel body while preserving text wrapping, Day/Night contrast and responsive ownership.
+- Kept Safety formulas, verdicts, corridor geometry, execution signatures, snapshots, canonical `scenario.safetyConfig`, APIs and persisted state unchanged.
+
+## 2026-11-30 | yellow-family-semantic-presentation | tonal Safety UI
+- Migrated Safety and Safety-T yellow text, values, borders, focus cues, selected surfaces and controlled glows to the shared `#FFD400` tonal family.
+- Preserved success green, unsafe red and all non-color text/shape cues so Safety state never depends on yellow alone.
+- Kept Safety formulas, corridor geometry, diagram coordinates, execution signatures, snapshots, canonical `scenario.safetyConfig`, APIs and persisted state unchanged.
+
 ## 2026-11-23 | dual-mass-fire-gate | two-unit atomic issue
 - Added explicit Common Survey / Common Azimuth confirmation before two-unit Mass Fire and server validation for each FP grid, altitude, AOL and CHG snapshot.
 - Kept Safety-T, danger-close, ammunition compatibility, corridor geometry and canonical `scenario.safetyConfig` unchanged; confirmation is an additional issue gate, not a replacement safety computation.

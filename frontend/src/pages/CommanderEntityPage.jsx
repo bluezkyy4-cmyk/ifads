@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { ScenarioProvider, useScenario } from '../context/ScenarioContext';
 import { useTheme } from '../hooks/useTheme';
 import { matchesCommanderFireAlert } from '../utils/fireAlert';
+import AlertSoundSettingsButton from '../components/common/AlertSoundSettingsButton';
 
 function CommanderEntitySurface() {
   const { user, logout } = useAuth();
@@ -53,6 +54,7 @@ function CommanderEntitySurface() {
           <button type="button" className="commander-entity-icon-btn" onClick={toggle} aria-label={theme === 'night' ? 'เปลี่ยนเป็น Day Mode' : 'เปลี่ยนเป็น Night Mode'}>
             {theme === 'night' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
+          <AlertSoundSettingsButton className="commander-entity-icon-btn" />
           <button type="button" className="commander-entity-icon-btn" onClick={() => loadScenario({ source: 'commander-manual-refresh' }, { immediate: true })} aria-label="รีเฟรช Entity">
             <RefreshCw size={18} aria-hidden="true" />
           </button>

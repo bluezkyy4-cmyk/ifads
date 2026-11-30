@@ -883,7 +883,8 @@ model FiringSheet {
 model RegistrationCorrection {
   id              String   @id @default(uuid())
   scenarioId      String   @map("scenario_id")
-  sourceMissionId String   @map("source_mission_id")
+  sourceMissionId String?  @map("source_mission_id")
+  sourceSnapshot  Json?    @map("source_snapshot")
   firingUnitId    String?  @map("firing_unit_id")
   weaponType      String?  @map("weapon_type")
   charge          String?
@@ -894,7 +895,7 @@ model RegistrationCorrection {
   createdAt       DateTime @default(now()) @map("created_at")
 
   scenario      Scenario    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  sourceMission FireMission @relation(fields: [sourceMissionId], references: [id], onDelete: Cascade)
+  sourceMission FireMission? @relation(fields: [sourceMissionId], references: [id], onDelete: SetNull)
 
   @@index([scenarioId])
   @@index([sourceMissionId])

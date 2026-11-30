@@ -75,6 +75,8 @@ If the user explicitly asks for non-TC work, follow the user's scope instead.
 
 Full detail in `TC/wiki/Agentic/schema.md`. Non-negotiable essentials:
 - **Display surface lock:** before UI/display, responsive browser, modal/table/chart overflow, or user-visible API output work, follow `TC/wiki/Agentic/responsive-web.md`; if the surface is clear, state the assumption and continue, otherwise ask where it displays before implementation.
+- **Design parity:** treat every design/color/interaction-state change as cross-surface by default; inspect HUB, DUAL, shared component consumers, Desktop/Tablet/Mobile and Day/Night. Do not patch only the screenshot viewport unless the user explicitly limits scope.
+- **Primary computation feedback:** actual Firing Table loading = cyan `COMPUTING`; synchronous success = brief green `UPDATED`; issued-ready = static green `READY`; EOM/error = red. Always include text/icon, remove text glow, respect reduced motion, and keep HUB/DUAL parity without faking compute latency.
 - **Typography system:** any font, font-size, density, label/value contrast, badge, chart label, canvas/SVG label, table, modal, or responsive readability change must follow `fontset.md`; use Chakra Petch tokens and do not reintroduce IBM Plex, `Orbitron`, or `JetBrains Mono`.
 - **Real-time reactivity:** any input change re-computes immediately (no save). Pattern: `useEffect` + 350 ms debounce → `handleCompute({ silent: true })`.
 - **Cascading:** upstream change (target alt → VI → SI → QE → Adj QE → Met Line No) cascades through all downstream automatically.

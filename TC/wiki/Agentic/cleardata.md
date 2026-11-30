@@ -91,3 +91,13 @@ Standing rule สำหรับงาน `Delete Record`, cleanup, DB bloat aud
 - Normal cancel ลบ exact `Mission + Unit + FP` เท่านั้น รวม setup/sheet/commands/dispatch/FIRE/alerts ของ context; FP อย่างเดียวไม่พอเมื่อหลาย Unit ใช้ FP เดียว.
 - คง context อื่นและ CFF; last-context cancel จึงคืน mission lifecycle. EOM ปกติเป็น exact pair ส่วน Mass Fire EOM/cancel เป็น group atomic.
 - Legacy owner ไม่ครบต้อง warning/fail closed ห้าม newest/active fallback. Audit read-only: `cd backend && npm run db:audit-mission-flow -- --scenario=<scenarioId> --strict`.
+
+## ADMIN Scenario Target Clear (2026-11-30)
+
+- `POST /scenarios/:scenarioId/targets/clear` เป็น destructive operation ระดับ Scenario สำหรับ `ADMIN` เท่านั้น และต้องพิมพ์ชื่อ Scenario ตรงกันก่อนเริ่ม transaction. Operation นี้ต่างจาก CFF delete และ Fire Order cancel ปกติ.
+- ลบเฉพาะ target-owned operational data: `FireMission/CFF`, logical TGT, manual `Position` ชนิด `TARGET/TGT` และ child artifacts ที่ cascade จาก mission เช่น setup, execution, rounds, Firing Sheet, Gunline command/evidence, FIRE/EOM และ operational alert ของ mission นั้น.
+- คง `FiringUnit`, `FiringPoint`, `Observer`, `FireStation/FDC`, hierarchy/owner mapping, `MetMessage`, Safety config/execution, Audit Log, Unit/Entity history และ reusable records ที่ไม่ยืนยัน target owner.
+- `RegistrationCorrection` ที่อ้าง mission ซึ่งกำลังถูกลบต้อง freeze `sourceSnapshot` ก่อน แล้วเปลี่ยน FK เป็น `NULL`; snapshot ต้องมี mission identity, correction data, computation snapshot/source cells, Firing Sheet cells, exact Unit/FP, setup และ execution. ห้ามลบตัวแก้จาก Precision Registration.
+- `MetCorrectionRecord` ลบได้เฉพาะ record ที่ `computeMeta.cleanupOwner.missionId` หรือ `computeMeta.specialCorrection.missionId` ตรงกับ mission ที่เคลีย. Shared/raw/ownerless หรือ ownership ไม่ชัดต้องคงไว้และบันทึก warning ใน Audit Log.
+- Persisted FDO workspace ล้างเฉพาะ `missionId` และ `targetPositionId`; ต้องรักษา Unit, active FP, FDC, side mode, hidden panels และ layout state. reset `cffCounter=0` และ `missionCounter=1000` เพื่อให้รายการใหม่เริ่ม CFF#1/Target prefix 1000.
+- Transaction ต้อง atomic; failure ต้อง rollback ทั้งหมด. หลัง commit จึง emit `targets:cleared`, per-record `met:record:deleted`, empty `gunline:commands:updated` และ `chart:update` เพื่อป้องกัน stale state ทุก client.

@@ -74,8 +74,8 @@ const alert = {
   },
 };
 
-function hierarchyPrisma(alerts = [alert]) {
-  const ownerships = [
+function hierarchyPrisma(alerts = [alert], ownershipRows = null) {
+  const ownerships = ownershipRows || [
     { fireStationId: 'fdc-1', userId: 'fdo-1' },
     { fireStationId: 'fdc-2', userId: 'computer-1' },
   ];
@@ -105,10 +105,10 @@ function hierarchyPrisma(alerts = [alert]) {
   };
 }
 
-test('Observer alerts are routed by the captured Fire Station hierarchy', async () => {
+test('legacy Observer alerts stay on the captured station and its Higher chain without child branches', async () => {
   const prisma = hierarchyPrisma();
   assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'fdo-1', role: 'FDO' }, alert), true);
-  assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'computer-1', role: 'COMPUTER' }, alert), true);
+  assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'computer-1', role: 'COMPUTER' }, alert), false);
   assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'fdo-2', role: 'FDO' }, alert), false);
   assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'admin', role: 'ADMIN' }, { ...alert, fireStationId: null }), true);
   assert.equal(await canUserReceiveObserverMissionAlert(prisma, { id: 'commander', role: 'COMMANDER' }, { ...alert, fireStationId: null }), true);
@@ -117,6 +117,34 @@ test('Observer alerts are routed by the captured Fire Station hierarchy', async 
     prisma,
     { id: 'fdo-1', role: 'FDO' },
     { ...alert, eventType: 'OBSERVATION_SAVED' },
+  ), false);
+});
+
+test('Mass Fire Observer alert reaches only its explicit Lower branch and Higher action station', async () => {
+  const massAlert = {
+    ...alert,
+    fireStationId: 'fdc-1',
+    fireStation: { ...alert.fireStation, id: 'fdc-1' },
+    payload: {
+      ...alert.payload,
+      firingUnitId: 'unit-2',
+      firingPointId: 'fp-2',
+      routing: { deliveryPolicy: 'BRANCH_UPWARD', branchFireStationId: 'fdc-2' },
+    },
+  };
+  const prisma = hierarchyPrisma([massAlert], [
+    { fireStationId: 'fdc-1', userId: 'fdo-1' },
+    { fireStationId: 'fdc-2', userId: 'computer-1' },
+    { fireStationId: 'fdc-sibling', userId: 'fdo-sibling' },
+  ]);
+  assert.equal(await canUserReceiveObserverMissionAlert(
+    prisma, { id: 'fdo-1', role: 'FDO' }, massAlert,
+  ), true);
+  assert.equal(await canUserReceiveObserverMissionAlert(
+    prisma, { id: 'computer-1', role: 'COMPUTER' }, massAlert,
+  ), true);
+  assert.equal(await canUserReceiveObserverMissionAlert(
+    prisma, { id: 'fdo-sibling', role: 'FDO' }, massAlert,
   ), false);
 });
 
@@ -153,6 +181,12 @@ test('Observer operational alert routes to the Direct FDC of the validated execu
     unitName: 'ศอย.ทดสอบ 473 มว.2',
   });
   assert.equal(created.payload.routingBasis, 'EXECUTION_CONTEXT');
+  assert.deepEqual(created.payload.routing, {
+    deliveryPolicy: 'BRANCH_UPWARD',
+    branchFireStationId: 'fdc-execution',
+  });
+  assert.equal(created.payload.firingUnitId, 'unit-473-2');
+  assert.equal(created.payload.firingPointId, 'fp-473');
   assert.deepEqual(created.payload.executionContext, {
     firingUnitId: 'unit-473-2',
     firingPointId: 'fp-473',
@@ -192,6 +226,10 @@ test('Observer operational alert routes Mass Fire ACTION to its persisted Higher
     unitName: 'ศอย.พัน.ป.47',
   });
   assert.equal(created.payload.routingBasis, 'MASS_FIRE_HIGHER_FDC');
+  assert.deepEqual(created.payload.routing, {
+    deliveryPolicy: 'BRANCH_UPWARD',
+    branchFireStationId: 'fdc-execution',
+  });
   assert.deepEqual(created.payload.executionContext, {
     firingUnitId: 'unit-473-2',
     firingPointId: 'fp-473',
@@ -230,7 +268,7 @@ test('pending query keeps multiple events for one mission and exposes opaque ale
   assert.equal(buildObserverMissionAlertPayload(alert).targetLabel, 'AA1031');
 });
 
-test('DUAL pending Observer events expose only eligible station perspectives', async () => {
+test('DUAL pending legacy Observer events do not leak into a requested child branch', async () => {
   let receivedWhere;
   const prisma = hierarchyPrisma();
   prisma.observerMissionAlert.findMany = async ({ where }) => {
@@ -243,10 +281,10 @@ test('DUAL pending Observer events expose only eligible station perspectives', a
     'scenario-1',
     ['fdc-2', 'fdc-outside']
   );
-  assert.equal(result.length, 2);
+  assert.equal(result.length, 1);
   assert.equal(result[0].destinationFireStationId, 'fdc-1');
-  assert.deepEqual(result.map((item) => item.deliveryFireStationId), ['fdc-1', 'fdc-2']);
-  assert.deepEqual(result.map((item) => item.deliveryMode), ['ACTION', 'WATCH']);
+  assert.deepEqual(result.map((item) => item.deliveryFireStationId), ['fdc-1']);
+  assert.deepEqual(result.map((item) => item.deliveryMode), ['ACTION']);
   assert.equal(receivedWhere.scenarioId, 'scenario-1');
   assert.equal(receivedWhere.fireStation, undefined);
 });
@@ -262,4 +300,25 @@ test('ADMIN and COMMANDER DUAL queues include only selected FDC observer events'
     );
     assert.deepEqual(result.map((item) => item.alertId), ['alert-1']);
   }
+});
+
+test('new FDC owner does not inherit Observer events created before assignment', async () => {
+  const prisma = hierarchyPrisma([alert], [{
+    fireStationId: 'fdc-1',
+    userId: 'fdo-new',
+    createdAt: new Date('2026-11-18T10:00:00.000Z'),
+  }]);
+  const user = { id: 'fdo-new', role: 'FDO' };
+
+  assert.deepEqual(await listPendingObserverMissionAlerts(prisma, user), []);
+
+  prisma.observerMissionAlert.findMany = async () => [{
+    ...alert,
+    id: 'alert-after-assignment',
+    occurredAt: new Date('2026-11-18T10:00:01.000Z'),
+  }];
+  assert.deepEqual(
+    (await listPendingObserverMissionAlerts(prisma, user)).map((item) => item.alertId),
+    ['alert-after-assignment'],
+  );
 });

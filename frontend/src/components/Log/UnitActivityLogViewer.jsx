@@ -10,7 +10,7 @@ import {
 
 function actionTone(code = '') {
   if (/DELETE|CANCEL|EOM/.test(code)) return 'danger';
-  if (/FIRE|ISSUED|DISPATCH/.test(code)) return 'neon-yellow';
+  if (/FIRE|ISSUED|DISPATCH/.test(code)) return 'yellow-accent';
   if (/CFF|OBSERVER|OBSERVATION|CORRECTION/.test(code)) return 'cyan';
   if (/READY|ACTIVATED|LINKED|SAVED|CREATED/.test(code)) return 'lime';
   return 'muted';

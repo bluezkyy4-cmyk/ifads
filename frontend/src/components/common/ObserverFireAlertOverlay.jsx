@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CircleAlert } from 'lucide-react';
 import api from '../../utils/api';
 import {
   mergeObserverFireAlerts,
+  matchesObserverFireAlertContext,
   observerFireAlertIdentity,
   removeObserverFireAlert,
   sortObserverFireAlerts,
@@ -11,11 +12,12 @@ import {
 import { useModalSurface } from './Modal';
 import { alertRecipientText, alertSenderText } from '../../utils/alertSender';
 import { alertDisplayTitle } from '../../utils/alertPresentation';
+import { playAlertSoundOnce } from '../../utils/alertSound';
 
 const FADE_DURATION_MS = 150;
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-export default function ObserverFireAlertOverlay({ socket }) {
+export default function ObserverFireAlertOverlay({ socket, activeContext = {}, onPendingAlertsChange = null }) {
   const [alerts, setAlerts] = useState([]);
   const [acknowledging, setAcknowledging] = useState(false);
   const [errorText, setErrorText] = useState('');
@@ -23,7 +25,14 @@ export default function ObserverFireAlertOverlay({ socket }) {
   const requestGenerationRef = useRef(0);
   const eventVersionRef = useRef(0);
   const acknowledgedIdsRef = useRef(new Set());
-  const currentAlert = alerts[0] || null;
+  const activeAlerts = useMemo(() => alerts.filter((alert) => (
+    matchesObserverFireAlertContext(alert, activeContext)
+  )), [activeContext, alerts]);
+  const currentAlert = activeAlerts[0] || null;
+
+  useEffect(() => {
+    onPendingAlertsChange?.(alerts);
+  }, [alerts, onPendingAlertsChange]);
 
   const refreshAlerts = useCallback(async () => {
     const generation = ++requestGenerationRef.current;
@@ -90,6 +99,7 @@ export default function ObserverFireAlertOverlay({ socket }) {
     const handleNewAlert = (payload) => {
       eventVersionRef.current += 1;
       setAlerts((current) => mergeObserverFireAlerts(current, payload));
+      void playAlertSoundOnce(payload);
     };
     const handleAcknowledged = (payload) => {
       const alertId = String(payload?.alertId || '');
@@ -125,7 +135,7 @@ export default function ObserverFireAlertOverlay({ socket }) {
   const currentSender = alertSenderText(currentAlert);
   const statusText = acknowledging
     ? 'กำลังรับทราบ…'
-    : errorText || (alerts.length > 1 ? `รายการที่ 1 จาก ${alerts.length}` : '');
+    : errorText || (activeAlerts.length > 1 ? `รายการที่ 1 จาก ${activeAlerts.length}` : '');
 
   return createPortal(
     <div
