@@ -1,5 +1,5 @@
-import { expressRange10m } from './military';
-import { formatDtgParts, formatDtgStamp } from './dtg';
+import { expressRange10m } from './military.js';
+import { formatDtgParts, formatDtgStamp } from './dtg.js';
 
 function firstPresent(...values) {
   return values.find((value) => value != null && value !== '');
@@ -148,8 +148,59 @@ export function getCorrectionIdentity(item) {
     || null;
 }
 
+/**
+ * Resolve the canonical firing-unit owner of a Precision Registration record.
+ *
+ * The database column is authoritative for current records. Embedded fields
+ * are read only as a compatibility path for legacy records that predate that
+ * column. Labels and the currently selected UI context are deliberately not
+ * used because neither one proves ownership.
+ */
+export function resolveRegistrationCorrectionFiringUnitId(item) {
+  const value = firstPresent(
+    item?.firingUnitId,
+    item?.data?.firingConditions?.firingUnitId,
+    item?.data?.correctionIdentity?.formation?.firingUnitId,
+    item?.data?.snapshot?.firingConditions?.firingUnitId,
+    item?.data?.snapshot?.correctionIdentity?.formation?.firingUnitId
+  );
+  return value == null || value === '' ? null : String(value);
+}
+
+export function registrationCorrectionMatchesUnit(item, firingUnitId) {
+  const ownerId = resolveRegistrationCorrectionFiringUnitId(item);
+  const contextId = firingUnitId == null || firingUnitId === '' ? null : String(firingUnitId);
+  return Boolean(ownerId && contextId && ownerId === contextId);
+}
+
+function matchesOptionalCorrectionField(recordValue, contextValue, normalizer = (value) => String(value)) {
+  if (recordValue == null || recordValue === '') return true;
+  if (contextValue == null || contextValue === '') return false;
+  return normalizer(recordValue) === normalizer(contextValue);
+}
+
+export function filterRegistrationCorrectionsForUnit(
+  corrections,
+  firingUnitId,
+  { weaponType = null, charge = null, curve = null } = {}
+) {
+  return (Array.isArray(corrections) ? corrections : []).filter((item) => (
+    registrationCorrectionMatchesUnit(item, firingUnitId)
+    && matchesOptionalCorrectionField(item?.weaponType, weaponType)
+    && matchesOptionalCorrectionField(item?.charge, charge)
+    && matchesOptionalCorrectionField(item?.curve, curve, (value) => String(value))
+  ));
+}
+
 export function getCorrectionDisplayName(item, fallback = '') {
+  // A transferred record is operationally owned by its destination battery.
+  // Prefer its persisted destination GFT label over stale source identities
+  // left by records created before destination-identity backfill existed.
+  const transferredLabel = (item?.transferredFromCorrectionId || item?.data?.transfer)
+    ? item?.data?.registration?.gftLabel
+    : null;
   return firstPresent(
+    transferredLabel,
     getCorrectionIdentity(item)?.displayName,
     item?.data?.correctionIdentity?.displayName,
     item?.computeMeta?.correctionIdentity?.displayName,

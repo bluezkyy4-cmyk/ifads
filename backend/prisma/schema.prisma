@@ -75,6 +75,12 @@ model User {
   unitActivityLogEvents             UnitActivityLogEvent[]
   fdcWorkspaceStates                FdcWorkspaceState[]                   @relation("FdcWorkspaceUser")
   issuedFireOrderExecutions         FireOrderExecution[]                  @relation("FireOrderExecutionIssuedBy")
+  createdFiringPlans                FiringPlan[]                          @relation("FiringPlanCreatedBy")
+  updatedFiringPlans                FiringPlan[]                          @relation("FiringPlanUpdatedBy")
+  createdFiringPlanSpecialBatches   FiringPlanSpecialBatch[]              @relation("FiringPlanSpecialCreatedBy")
+  activatedFiringPlanExecutions     FiringPlanExecution[]                 @relation("FiringPlanExecutionActivatedBy")
+  cancelledFiringPlanExecutions     FiringPlanExecution[]                 @relation("FiringPlanExecutionCancelledBy")
+  firingPlanExecutionAcks           FiringPlanExecutionAcknowledgement[]
   reviewedBy                        User?                                 @relation("UserAccountReviews", fields: [reviewedById], references: [id], onDelete: SetNull)
   reviewedUsers                     User[]                                @relation("UserAccountReviews")
 
@@ -128,6 +134,9 @@ model Scenario {
   fireStationOwners               FireStationOwner[]
   fdcAlertStationAcknowledgements FdcAlertStationAcknowledgement[]
   fireOrderExecutions             FireOrderExecution[]
+  firingPlans                     FiringPlan[]
+  firingPlanExecutions            FiringPlanExecution[]
+  firingPlanPairs                 FiringPlanPair[]
 
   @@map("scenarios")
 }
@@ -273,6 +282,8 @@ model FiringUnit {
   firingSheets                  FiringSheet[]
   operationalAlerts             OperationalAlert[]
   fireOrderExecutions           FireOrderExecution[]
+  firingPlans                   FiringPlan[]
+  firingPlanPairs              FiringPlanPair[]
 
   @@unique([parentFiringUnitId, platoonKey])
   @@index([scenarioId])
@@ -309,6 +320,8 @@ model FiringPoint {
   firingSheets                  FiringSheet[]
   operationalAlerts             OperationalAlert[]
   fireOrderExecutions           FireOrderExecution[]
+  firingPlans                   FiringPlan[]
+  firingPlanPairs              FiringPlanPair[]
 
   @@index([scenarioId])
   @@index([scenarioId, sortOrder])
@@ -376,6 +389,7 @@ model Position {
 
   scenario                   Scenario                    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
   chartVisibilityPreferences ChartVisibilityPreference[]
+  firingPlanEngagements      FiringPlanEngagement[]
 
   @@map("positions")
 }
@@ -436,10 +450,191 @@ model FireMission {
   operationalAlerts              OperationalAlert[]
   FdcAlertStationAcknowledgement FdcAlertStationAcknowledgement[]
   fireOrderExecutions            FireOrderExecution[]
+  firingPlanEngagements          FiringPlanEngagement[]
 
   @@unique([scenarioId, cffNumber])
   @@index([destinationFireStationId])
   @@map("fire_missions")
+}
+
+// Scenario-scoped planning record. This is intentionally isolated from
+// FireMission/FireOrder execution state: a plan never issues a fire command.
+model FiringPlan {
+  id              String   @id @default(uuid())
+  scenarioId      String   @map("scenario_id")
+  name            String
+  firingUnitId    String   @map("firing_unit_id")
+  firingPointId   String   @map("firing_point_id")
+  startsAt        DateTime @map("starts_at")
+  hHourAt         DateTime @map("h_hour_at")
+  endsAt          DateTime @map("ends_at")
+  ratePerMinute   Int      @map("rate_per_minute")
+  durationMinutes Int      @map("duration_minutes")
+  createdById     String   @map("created_by_id")
+  updatedById     String   @map("updated_by_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  scenario    Scenario               @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  firingUnit  FiringUnit             @relation(fields: [firingUnitId], references: [id], onDelete: Restrict)
+  firingPoint FiringPoint            @relation(fields: [firingPointId], references: [id], onDelete: Restrict)
+  createdBy   User                   @relation("FiringPlanCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy   User                   @relation("FiringPlanUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  engagements FiringPlanEngagement[]
+  pairs       FiringPlanPair[]
+  executions  FiringPlanExecution[]
+
+  @@index([scenarioId, startsAt])
+  @@index([scenarioId, firingUnitId, startsAt, endsAt])
+  @@map("firing_plans")
+}
+
+// A planning-only Unit + Firing Point binding. The legacy scalar Unit/FP on
+// FiringPlan remains the first-pair compatibility projection for old clients.
+model FiringPlanPair {
+  id            String   @id @default(uuid())
+  firingPlanId  String   @map("firing_plan_id")
+  scenarioId    String   @map("scenario_id")
+  firingUnitId  String   @map("firing_unit_id")
+  firingPointId String   @map("firing_point_id")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  firingPlan     FiringPlan                     @relation(fields: [firingPlanId], references: [id], onDelete: Cascade)
+  scenario       Scenario                       @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  firingUnit     FiringUnit                     @relation(fields: [firingUnitId], references: [id], onDelete: Restrict)
+  firingPoint    FiringPoint                    @relation(fields: [firingPointId], references: [id], onDelete: Restrict)
+  assignments    FiringPlanEngagementPair[]
+
+  @@unique([firingPlanId, firingUnitId])
+  @@unique([firingPlanId, firingPointId])
+  @@index([scenarioId, firingUnitId])
+  @@index([firingPlanId, sortOrder])
+  @@map("firing_plan_pairs")
+}
+
+// Immutable, server-timed presentation run for a Firing Plan. This model is
+// deliberately isolated from FireMission, FireOrder, Gunline and FIRE records.
+model FiringPlanExecution {
+  id                String    @id @default(uuid())
+  firingPlanId      String    @map("firing_plan_id")
+  scenarioId        String    @map("scenario_id")
+  firingUnitId      String    @map("firing_unit_id")
+  firingPointId     String    @map("firing_point_id")
+  revision          Int
+  activatedById     String    @map("activated_by_id")
+  activatedAt       DateTime  @default(now()) @map("activated_at")
+  displayStartsAt   DateTime  @map("display_starts_at")
+  executionStartsAt DateTime  @map("execution_starts_at")
+  executionEndsAt   DateTime  @map("execution_ends_at")
+  scheduleSnapshot  Json      @map("schedule_snapshot")
+  cancelledById     String?   @map("cancelled_by_id")
+  cancelledAt       DateTime? @map("cancelled_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  firingPlan       FiringPlan                           @relation(fields: [firingPlanId], references: [id], onDelete: Cascade)
+  scenario         Scenario                             @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  activatedBy      User                                 @relation("FiringPlanExecutionActivatedBy", fields: [activatedById], references: [id], onDelete: Restrict)
+  cancelledBy      User?                                @relation("FiringPlanExecutionCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  acknowledgements FiringPlanExecutionAcknowledgement[]
+
+  @@unique([firingPlanId, revision])
+  @@index([scenarioId, executionEndsAt])
+  @@index([firingPlanId, executionEndsAt])
+  @@map("firing_plan_executions")
+}
+
+model FiringPlanExecutionAcknowledgement {
+  id             String   @id @default(uuid())
+  executionId    String   @map("execution_id")
+  userId         String   @map("user_id")
+  acknowledgedAt DateTime @default(now()) @map("acknowledged_at")
+
+  execution FiringPlanExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([executionId, userId])
+  @@index([userId, acknowledgedAt])
+  @@map("firing_plan_execution_acknowledgements")
+}
+
+model FiringPlanEngagement {
+  id                       String    @id @default(uuid())
+  firingPlanId             String    @map("firing_plan_id")
+  missionId                String?   @map("mission_id")
+  positionId               String?   @map("position_id")
+  startTick                Int       @map("start_tick")
+  requestedDurationMinutes Int       @map("requested_duration_minutes")
+  computationControls      Json?     @map("computation_controls")
+  computationSnapshot      Json?     @map("computation_snapshot")
+  sourceSignature          String?   @map("source_signature")
+  computationStatus        String    @default("REQUIRED") @map("computation_status")
+  computedAt               DateTime? @map("computed_at")
+  createdAt                DateTime  @default(now()) @map("created_at")
+  updatedAt                DateTime  @updatedAt @map("updated_at")
+
+  firingPlan     FiringPlan               @relation(fields: [firingPlanId], references: [id], onDelete: Cascade)
+  mission        FireMission?             @relation(fields: [missionId], references: [id], onDelete: Restrict)
+  position       Position?                @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  specialBatches FiringPlanSpecialBatch[]
+  pairAssignments FiringPlanEngagementPair[]
+
+  @@unique([firingPlanId, startTick])
+  @@index([firingPlanId, startTick])
+  @@index([missionId])
+  @@index([positionId])
+  @@map("firing_plan_engagements")
+}
+
+// Per-target computation state for one selected Unit + Firing Point pair.
+model FiringPlanEngagementPair {
+  id                  String    @id @default(uuid())
+  engagementId        String    @map("engagement_id")
+  firingPlanPairId    String    @map("firing_plan_pair_id")
+  computationControls Json?     @map("computation_controls")
+  computationSnapshot Json?     @map("computation_snapshot")
+  sourceSignature     String?   @map("source_signature")
+  computationStatus   String    @default("REQUIRED") @map("computation_status")
+  computedAt          DateTime? @map("computed_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  engagement    FiringPlanEngagement   @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  firingPlanPair FiringPlanPair         @relation(fields: [firingPlanPairId], references: [id], onDelete: Cascade)
+  specialBatches FiringPlanSpecialBatch[]
+
+  @@unique([engagementId, firingPlanPairId])
+  @@index([firingPlanPairId])
+  @@index([engagementId, computationStatus])
+  @@map("firing_plan_engagement_pairs")
+}
+
+model FiringPlanSpecialBatch {
+  id                String   @id @default(uuid())
+  engagementId      String   @map("engagement_id")
+  engagementPairId  String?  @map("engagement_pair_id")
+  specialMode       String   @map("special_mode")
+  sourceMode        String   @map("source_mode")
+  sourceReferenceId String?  @map("source_reference_id")
+  inputs            Json?
+  gunResults        Json     @map("gun_results")
+  sourceSignature   String?  @map("source_signature")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdById       String   @map("created_by_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  engagement FiringPlanEngagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagementPair FiringPlanEngagementPair? @relation(fields: [engagementPairId], references: [id], onDelete: Cascade)
+  createdBy  User                 @relation("FiringPlanSpecialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([engagementId, createdAt])
+  @@index([engagementId, isActive])
+  @@index([engagementPairId, createdAt])
+  @@index([engagementPairId, isActive])
+  @@map("firing_plan_special_batches")
 }
 
 model CffAlertAcknowledgement {
@@ -881,24 +1076,29 @@ model FiringSheet {
 }
 
 model RegistrationCorrection {
-  id              String   @id @default(uuid())
-  scenarioId      String   @map("scenario_id")
-  sourceMissionId String?  @map("source_mission_id")
-  sourceSnapshot  Json?    @map("source_snapshot")
-  firingUnitId    String?  @map("firing_unit_id")
-  weaponType      String?  @map("weapon_type")
-  charge          String?
-  curve           String?
-  projectile      String?
-  fuze            String?
-  data            Json
-  createdAt       DateTime @default(now()) @map("created_at")
+  id                          String   @id @default(uuid())
+  scenarioId                  String   @map("scenario_id")
+  sourceMissionId             String?  @map("source_mission_id")
+  sourceSnapshot              Json?    @map("source_snapshot")
+  firingUnitId                String?  @map("firing_unit_id")
+  transferredFromCorrectionId String?  @map("transferred_from_correction_id")
+  weaponType                  String?  @map("weapon_type")
+  charge                      String?
+  curve                       String?
+  projectile                  String?
+  fuze                        String?
+  data                        Json
+  createdAt                   DateTime @default(now()) @map("created_at")
 
-  scenario      Scenario    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  sourceMission FireMission? @relation(fields: [sourceMissionId], references: [id], onDelete: SetNull)
+  scenario                  Scenario                 @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  sourceMission             FireMission?             @relation(fields: [sourceMissionId], references: [id], onDelete: SetNull)
+  transferredFromCorrection RegistrationCorrection?  @relation("RegistrationCorrectionTransfers", fields: [transferredFromCorrectionId], references: [id], onDelete: Cascade)
+  transferredCorrections    RegistrationCorrection[] @relation("RegistrationCorrectionTransfers")
 
+  @@unique([transferredFromCorrectionId, firingUnitId])
   @@index([scenarioId])
   @@index([sourceMissionId])
+  @@index([transferredFromCorrectionId])
   @@index([scenarioId, firingUnitId, weaponType, charge, curve])
   @@map("registration_corrections")
 }
@@ -977,10 +1177,10 @@ model SpecialCorrectionBatch {
   subsMetCorrSource SpecialCorrectionSubsMetCorr?
   applications      SpecialCorrectionApplication[]
 
+  @@unique([dualPairId, dualWorkspaceSide])
   @@index([scenarioId])
   @@index([missionId])
   @@index([missionId, firingPointId, specialMode, sourceKey, savedAt])
-  @@unique([dualPairId, dualWorkspaceSide])
   @@index([missionId, dualPairId])
   @@map("tb_spc_correction_batches")
 }

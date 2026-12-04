@@ -10,6 +10,7 @@ import { ScenarioProvider, useScenario } from '../context/ScenarioContext';
 import { useTheme } from '../hooks/useTheme';
 import { matchesCommanderFireAlert } from '../utils/fireAlert';
 import AlertSoundSettingsButton from '../components/common/AlertSoundSettingsButton';
+import FiringPlanExecutionAlertDeck from '../components/common/FiringPlanExecutionAlertDeck';
 
 function CommanderEntitySurface() {
   const { user, logout } = useAuth();
@@ -98,6 +99,7 @@ export default function CommanderEntityPage() {
   const { id } = useParams();
   return (
     <ScenarioProvider scenarioId={id}>
+      <FiringPlanExecutionAlertDeck />
       <CommanderEntitySurface />
     </ScenarioProvider>
   );

@@ -109,13 +109,16 @@ export default function ObserverFireAlertOverlay({ socket, activeContext = {}, o
         setAlerts((current) => removeObserverFireAlert(current, alertId));
       }
     };
+    const handleFireConfirmed = () => refreshAlerts();
     const handleConnect = () => refreshAlerts();
     socket.on('observer:fire-alert', handleNewAlert);
     socket.on('observer:fire-alert-acknowledged', handleAcknowledged);
+    socket.on('mission:fire-confirmed', handleFireConfirmed);
     socket.on('connect', handleConnect);
     return () => {
       socket.off('observer:fire-alert', handleNewAlert);
       socket.off('observer:fire-alert-acknowledged', handleAcknowledged);
+      socket.off('mission:fire-confirmed', handleFireConfirmed);
       socket.off('connect', handleConnect);
     };
   }, [refreshAlerts, socket]);
@@ -143,7 +146,6 @@ export default function ObserverFireAlertOverlay({ socket, activeContext = {}, o
       onPointerDown={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        acknowledgeCurrent();
       }}
     >
       <div
@@ -154,6 +156,11 @@ export default function ObserverFireAlertOverlay({ socket, activeContext = {}, o
         aria-labelledby="observer-fire-alert-title"
         aria-describedby="observer-fire-alert-description"
         tabIndex={-1}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          acknowledgeCurrent();
+        }}
         onKeyDown={(event) => {
           if (!['Enter', ' '].includes(event.key)) return;
           event.preventDefault();

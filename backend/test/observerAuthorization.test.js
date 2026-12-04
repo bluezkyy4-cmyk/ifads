@@ -21,9 +21,10 @@ test('Observer HTTP authorization across actual routes', async (t) => {
       const snapshot = await request(user, '/scenarios/s1');
       assert.deepEqual(snapshot.body.missions.map((m) => m.id), ['m-a', 'm-legacy']);
       assert.equal(snapshot.body._count.missions, 2);
-      assert.deepEqual(snapshot.body.observers.map((o) => o.id), ['o1']);
+      assert.deepEqual(snapshot.body.observers.map((o) => o.id), ['o1', 'o2']);
+      assert.ok(snapshot.body.chartMissions.some((mission) => mission.id === 'm-b'));
+      assert.equal(snapshot.body.chartMissions.find((mission) => mission.id === 'm-b').fireOrder, undefined);
       assert.equal(JSON.stringify(snapshot.body).includes('REPORT-ONLY'), false);
-      assert.equal(JSON.stringify(snapshot.body).includes('m-b'), false);
       assert.equal((await request(user, '/scenarios')).body[0]._count.missions, 2);
       assert.deepEqual((await request(user, '/scenarios/s1/observers')).body.map((o) => o.id), ['o1']);
     }
@@ -198,6 +199,44 @@ test('Observer HTTP authorization across actual routes', async (t) => {
     fixture.revoked.add('a2');
     assert.equal((await request('a2', '/missions/m-a')).status, 401);
   });
+});
+
+test('Observer can end a suppression mission after its FIRE is confirmed', async (t) => {
+  delete require.cache[require.resolve('../src/routes/missions')];
+  const fixture = createObserverFixture();
+  const origin = await fixture.start();
+  t.after(() => fixture.close());
+  const mission = fixture.missions.get('m-a');
+  mission.status = 'FIRE_ORDER_ISSUED';
+  mission.cff = { ...mission.cff, warningOrder: 'SUPPRESSION' };
+  mission.fireOrder = { ...mission.fireOrder, methodOfFireEffect: '1' };
+  mission.firingPointSetups[0].controls.issuedFireOrder = structuredClone(mission.fireOrder);
+  fixture.rounds.delete('r-a');
+  const fireTemplate = fixture.fireEvents.get('fire-a-2');
+  fixture.fireEvents.delete('fire-a-2');
+  fixture.fireEvents.set('fire-a-1', { ...fireTemplate, id: 'fire-a-1', shotNumber: 1 });
+
+  const response = await fetch(`${origin}/api/missions/m-a/status`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${fixture.token('a')}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      status: 'END_OF_MISSION',
+      firingUnitId: 'u1',
+      firingPointId: 'fp1',
+    }),
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.status, 'END_OF_MISSION');
+  assert.equal(fixture.missions.get('m-a').status, 'END_OF_MISSION');
+  assert.equal(
+    [...fixture.rounds.values()].some((round) => round.corrections?.fireType === 'จบภารกิจ'),
+    true,
+  );
 });
 
 test('Observer Fire For Effect records every fired shot before repeat fire and rejects adjustment actions', async (t) => {

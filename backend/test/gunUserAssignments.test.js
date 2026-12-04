@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  canMoveGunUserMapping,
   publicGunUser,
   validateGunNumberForUnit,
 } = require('../src/services/gunUserAssignments');
@@ -23,14 +22,6 @@ test('validates sparse physical Gun Numbers for a split platoon unit', () => {
   assert.equal(validateGunNumberForUnit(2, platoon).valid, false);
 });
 
-test('ADMIN may move across scenarios while FDO and XO remain scenario scoped', () => {
-  const mapping = { scenarioId: 'scenario-a', active: true };
-  assert.equal(canMoveGunUserMapping({ role: 'ADMIN', scenarioId: 'scenario-b', mapping }), true);
-  assert.equal(canMoveGunUserMapping({ role: 'FDO', scenarioId: 'scenario-b', mapping }), false);
-  assert.equal(canMoveGunUserMapping({ role: 'XO', scenarioId: 'scenario-a', mapping }), true);
-  assert.equal(canMoveGunUserMapping({ role: 'XO', scenarioId: 'scenario-b', mapping: { ...mapping, active: false } }), true);
-});
-
 test('public Gun User exposes only the active operational mapping', () => {
   const user = publicGunUser({
     id: 'gun-user', username: 'gun1', displayName: 'Gun One', role: 'GUN', status: 'APPROVED',
@@ -41,6 +32,7 @@ test('public Gun User exposes only the active operational mapping', () => {
     }],
   });
   assert.equal(user.mapping.gunNumber, 2);
+  assert.equal(user.mapping.scenarioId, 'scenario-a');
   assert.equal(user.mapping.firingUnit.unitName, 'Unit A');
   assert.equal('passwordHash' in user, false);
 });

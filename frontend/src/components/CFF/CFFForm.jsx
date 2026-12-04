@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useId } from 'react';
+import { Map as MapIcon } from 'lucide-react';
 import api from '../../utils/api';
 import { useScenario } from '../../context/ScenarioContext';
 import toast from 'react-hot-toast';
@@ -7,6 +8,7 @@ import { calculateObserverTargetDirection, formatObserverTargetDirection } from 
 import Modal from '../common/Modal';
 import NumberAssignedModal from '../common/NumberAssignedModal';
 import GridCoordinateInput from '../common/GridCoordinateInput';
+import ObserverFiringChartModal from '../FiringChart/ObserverFiringChartModal';
 import {
   OBSERVER_ADJUST_FIRE_METHOD_OPTIONS,
 } from '../../utils/adjustFireMethod';
@@ -126,6 +128,7 @@ export default function CFFForm({
   const [observers, setObservers] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showMapPicker, setShowMapPicker] = useState(false);
   const [assignedMission, setAssignedMission] = useState(null);
   const observerLocked = Boolean(lockedObserverId);
   const isSuppressionShort = isSuppressionShortWarningOrder(form.warningOrder);
@@ -579,6 +582,7 @@ export default function CFFForm({
             observerTargetDirection={observerTargetDirection}
             filledFieldClass={filledFieldClass}
             requiredFieldClass={requiredFieldClass}
+            onOpenMapPicker={() => setShowMapPicker(true)}
           />
         ) : isSuppressionFlow ? (
           <div className={`cff-suppression-short ${isSuppressionShort ? 'cff-suppression-short-form' : 'cff-immediate-suppression-form'} min-h-0 flex-1 overflow-hidden`}>
@@ -1124,6 +1128,22 @@ export default function CFFForm({
         </div>
       </form>
 
+      {observerPresentation ? (
+        <ObserverFiringChartModal
+          open={showMapPicker}
+          onClose={() => setShowMapPicker(false)}
+          mode="pick"
+          onConfirm={({ easting, northing }) => {
+            setForm((current) => ({
+              ...current,
+              locMethod: 'grid',
+              gridEasting: easting,
+              gridNorthing: northing,
+            }));
+          }}
+        />
+      ) : null}
+
       {/* ── Confirmation Modal ── */}
       <Modal
         open={showConfirmModal}
@@ -1262,13 +1282,16 @@ export default function CFFForm({
   );
 }
 
-function ObserverTransmission({ number, title, children }) {
+function ObserverTransmission({ number, title, actions = null, children }) {
   const titleId = useId();
 
   return (
     <section className="cff-observer-transmission" aria-labelledby={titleId}>
-      <div id={titleId} className="cff-observer-transmission-title">
-        TRANSMISSION {number} — {title}
+      <div className="cff-observer-transmission-heading">
+        <div id={titleId} className="cff-observer-transmission-title">
+          TRANSMISSION {number} — {title}
+        </div>
+        {actions}
       </div>
       {children}
     </section>
@@ -1312,6 +1335,7 @@ function ObserverCffComposer({
   observerTargetDirection,
   filledFieldClass,
   requiredFieldClass,
+  onOpenMapPicker,
 }) {
   const showLocation = !isSuppressionFlow || immediateManualLocation;
   return (
@@ -1406,7 +1430,20 @@ function ObserverCffComposer({
         </ObserverTransmission>
 
         {showLocation ? (
-          <ObserverTransmission number="2" title="พิกัดเป้าหมาย">
+          <ObserverTransmission
+            number="2"
+            title="พิกัดเป้าหมาย"
+            actions={(
+              <button
+                type="button"
+                onClick={onOpenMapPicker}
+                className="cff-observer-map-picker-button"
+              >
+                <MapIcon aria-hidden="true" />
+                <span>เลือกจากแผนที่</span>
+              </button>
+            )}
+          >
             <ObserverLocationInputs
               form={form}
               setForm={setForm}

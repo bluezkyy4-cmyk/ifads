@@ -34,6 +34,7 @@ Unless the user explicitly instructs otherwise:
 | AN/TPQ-36 Adjust Fire Mode / TPQ burst-grid record / backend projection | `antpq36adjustfiringmode.md` | `TC/wiki/Agentic/antpq36adjustfiringmode.md` |
 | Hip Shoot / emergency FP self-location / FP chart preview activation | `hipshoot.md` | `TC/wiki/Agentic/hipshoot.md` |
 | Firing Sheet / worksheet / cell mapping / underline | `firingsheet.md` | `TC/wiki/Agentic/firing-sheet.md` |
+| Firing Plan / schedule timeline / planning computation | `firingplan.md` | `TC/wiki/Agentic/firing-plan.md` |
 | Delete / cleanup / DB bloat / stale worksheet or Firing Sheet | `cleardata.md` | `TC/wiki/Agentic/cleardata.md` |
 | Ammo count / phase boundary / Shell+Fuze identity | `Ammocount.md` | `TC/wiki/Agentic/shared/ammo-count.md` |
 | Correction choice UI (L/R, signs) | `CorrectionChoice.md` | `TC/wiki/Agentic/correction-choice.md` |

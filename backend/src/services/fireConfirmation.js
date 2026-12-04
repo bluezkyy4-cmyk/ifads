@@ -2,6 +2,7 @@ const {
   canGunFireCommand,
   getFireOrderRoundsPerGun,
   getGunlineShotProgress,
+  getGunlineShotStatus,
   isGunlineCommandEndOfMission,
 } = require('./gunline');
 const { scopeMissionRounds } = require('./missionRoundContext');
@@ -195,7 +196,11 @@ function buildFireAction({
     && Number(item.shotNumber) === shotNumber
   )) || null;
   const progresses = eligibleCommands.map((command) => getGunlineShotProgress(command, shotNumber));
-  const statuses = progresses.map((progress) => progress.status);
+  // A grouped evidence row advances its progress pointer to the next physical
+  // shot as soon as the current shot is fired.  Fire confirmation, however,
+  // must evaluate the exact requested shot or shots 2..N never receive their
+  // own canonical MissionFireEvent.
+  const statuses = eligibleCommands.map((command) => getGunlineShotStatus(command, shotNumber));
   const readyCount = statuses.filter((status) => status === 'READY').length;
   const firedCount = statuses.filter((status) => status === 'FIRED').length;
   const pendingCount = Math.max(0, eligibleCommands.length - readyCount - firedCount);
@@ -390,13 +395,17 @@ function buildObserverFireSignal(mission = {}, requestedContext = null) {
     .map((event) => Number(event.shotNumber))
     .filter((shotNumber) => Number.isInteger(shotNumber) && shotNumber > 0))]
     .sort((left, right) => left - right);
-  const pendingObservationShots = firedShotNumbers.filter((shotNumber) => !observedShots.has(shotNumber));
-  const pendingObservationEvent = [...matchingEvents]
-    .sort((left, right) => Number(left.shotNumber) - Number(right.shotNumber))
-    .find((event) => !observedShots.has(Number(event.shotNumber))) || null;
+  const recordMission = isObserverRecordMission(contextualMission);
+  const pendingObservationShots = recordMission
+    ? firedShotNumbers.filter((shotNumber) => !observedShots.has(shotNumber))
+    : [];
+  const pendingObservationEvent = recordMission
+    ? [...matchingEvents]
+      .sort((left, right) => Number(left.shotNumber) - Number(right.shotNumber))
+      .find((event) => !observedShots.has(Number(event.shotNumber))) || null
+    : null;
   const latestEvent = matchingEvents[0] || null;
   const requiredShotNumber = pendingObservationEvent?.shotNumber || ((Number(latestEvent?.shotNumber) || 0) + 1);
-  const recordMission = isObserverRecordMission(contextualMission);
   const canSubmitObservation = Boolean(hasExactContext && recordMission && pendingObservationEvent);
   const canSubmitCorrection = Boolean(
     hasExactContext
@@ -406,9 +415,16 @@ function buildObserverFireSignal(mission = {}, requestedContext = null) {
     && observedShots.has(Number(latestEvent.shotNumber))
     && Number(latestEvent.shotNumber) >= plannedEndShot
   );
+  const canSubmitEndOfMission = Boolean(
+    hasExactContext
+    && fireOrder
+    && latestEvent
+    && Number(latestEvent.shotNumber) >= plannedEndShot
+    && (!recordMission || canSubmitCorrection)
+  );
   let waitingReason = '';
   if (!fireOrder) waitingReason = 'WAITING FIRE ORDER';
-  else if (!pendingObservationEvent && !canSubmitCorrection) waitingReason = `WAITING FIRE · SHOT ${requiredShotNumber}`;
+  else if (!pendingObservationEvent && !canSubmitCorrection && !canSubmitEndOfMission) waitingReason = `WAITING FIRE · SHOT ${requiredShotNumber}`;
   const activeGroupEntry = shotGroups.find((entry) => (
     Number(requiredShotNumber) >= entry.start && Number(requiredShotNumber) <= entry.end
   ));
@@ -419,6 +435,7 @@ function buildObserverFireSignal(mission = {}, requestedContext = null) {
     latestConfirmedShot: latestEvent?.shotNumber || 0,
     canSubmitObservation,
     canSubmitCorrection,
+    canSubmitEndOfMission,
     activeGroup: activeGroupEntry
       ? { start: activeGroupEntry.start, end: activeGroupEntry.end, count: activeGroupEntry.count }
       : null,

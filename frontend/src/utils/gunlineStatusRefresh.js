@@ -55,3 +55,13 @@ export function gunlineStatusEventMatchesContext(payload = {}, context = {}) {
   });
 }
 
+export function isGunEvidenceDispatchMutation(detail = {}, context = {}) {
+  const method = String(detail?.method || '').toUpperCase();
+  const path = String(detail?.url || '').split('?')[0];
+  const missionId = String(context?.missionId || '').trim();
+  if (method !== 'POST' || !missionId || !path.endsWith('/gun-dispatch')) return false;
+  return path.split('/').some((segment, index, segments) => (
+    segment === 'missions' && String(segments[index + 1] || '') === missionId
+  ));
+}
+

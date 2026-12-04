@@ -3,7 +3,7 @@ import { useScenario } from '../../context/ScenarioContext';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
-import { EyeOff, PencilLine, Trash2 } from 'lucide-react';
+import { LocateFixed, Minus, Plus, EyeOff, PencilLine, Trash2 } from 'lucide-react';
 import { expandScenarioGridCoord, expressRange10m, formatChargeCanonicalLabel, formatFiringUnitName, formatFuzeLabel, formatScenarioGridCoord, getSpecialInstructionValueList, missionDisplayName, normalizeScenarioGridInput, parseScenarioGridCoord, pol } from '../../utils/military';
 import { FDC_CANVAS_FONT } from '../../styles/typography';
 import { getYellowPalette, yellowWithAlpha } from '../../styles/yellowPalette';
@@ -17,6 +17,12 @@ import {
 } from '../../utils/firingChartMarkers';
 import Modal from '../common/Modal';
 import GridCoordinateInput from '../common/GridCoordinateInput';
+import {
+  clampFiringChartZoom,
+  panFiringChartViewport,
+  pinchFiringChartZoom,
+  scaleFiringChartZoom,
+} from '../../utils/firingChartViewport';
 
 const GRID_SUBUNITS_PER_LINE = 100;
 const MIN_GRID_COLUMNS = 4;
@@ -28,8 +34,8 @@ const SAFETY_FIT_MARGIN_LINES = 2;
 const HIT_RADIUS_PX = 16;
 const SAFETY_PREVIEW_HIT_RADIUS_PX = 5;
 const PAN_DRAG_THRESHOLD_PX = 5;
-const POLAR_BOX_WIDTH = 236;
-const POLAR_BOX_HEIGHT = 112;
+const POLAR_BOX_WIDTH = 300;
+const POLAR_BOX_HEIGHT = 126;
 const EMPTY_UNIT_FORM = { firingUnitId: '', name: '', easting: '', northing: '', altitude: '' };
 const EMPTY_OBSERVER_FORM = { callSign: '', name: '', shortName: '', easting: '', northing: '', altitude: '' };
 const EMPTY_TARGET_FORM = {
@@ -556,6 +562,7 @@ function collectChartEntities(scenario, missions, options = {}) {
 
   for (const unit of (scenario.firingUnits || [])) {
     if (unit.easting == null || unit.northing == null) continue;
+    if (hiddenEntityIds.has(`fu:${unit.id}`)) continue;
     entities.push({
       id: `fu:${unit.id}`,
       type: 'FU',
@@ -1054,6 +1061,7 @@ function drawPositions(ctx, scenario, missions, frame, options = {}) {
 
   if (allowType('FU')) for (const unit of (firingUnits || [])) {
     if (unit.easting == null || unit.northing == null) continue;
+    if (hiddenEntityIds.has(`fu:${unit.id}`)) continue;
     const { x, y } = worldToCanvas(unit.easting, unit.northing, llhcE, llhcN, frame);
     const isSelectedEntity = selectedEntityId === `fu:${unit.id}`;
     drawCrosshairObject(ctx, x, y, getFiringUnitPlotColor(unit), {
@@ -1104,6 +1112,7 @@ function drawPositions(ctx, scenario, missions, frame, options = {}) {
     const missionFiringPoint = getMissionLineFiringPoint(scenario, mission);
     const missionFiringUnit = (firingUnits || []).find((unit) => (
       unit.id === mission.cff?.firingUnit?.id
+      && !hiddenEntityIds.has(`fu:${unit.id}`)
       && unit.easting != null
       && unit.northing != null
     ));
@@ -1111,10 +1120,15 @@ function drawPositions(ctx, scenario, missions, frame, options = {}) {
     const gtlOrigin = missionFiringPoint || missionFiringUnit || fallbackGtlOrigin;
     const missionObserver = (observers || []).find((observer) => (
       observer.id === mission.cff?.observer?.id
+      && !hiddenEntityIds.has(`ob:${observer.id}`)
       && observer.easting != null
       && observer.northing != null
     ));
-    const observerOrigin = missionObserver || (observers || []).find((observer) => observer.easting != null && observer.northing != null);
+    const observerOrigin = missionObserver || (observers || []).find((observer) => (
+      !hiddenEntityIds.has(`ob:${observer.id}`)
+      && observer.easting != null
+      && observer.northing != null
+    ));
 
     if (drawMissionLines && gtlOrigin) {
       const { x: gx, y: gy } = worldToCanvas(gtlOrigin.easting, gtlOrigin.northing, llhcE, llhcN, frame);
@@ -1755,8 +1769,19 @@ export default function FiringChart({
   hipShootOverlay = null,
   onDeleteMission = null,
   onEditMission = null,
+  gridSelectionMode = false,
+  onGridPointSelect = null,
+  interactiveViewport = false,
+  scenarioOverride = null,
+  missionsOverride = null,
 }) {
-  const { scenario, missions, loadScenario } = useScenario();
+  const {
+    scenario: contextScenario,
+    missions: contextMissions,
+    loadScenario,
+  } = useScenario();
+  const scenario = scenarioOverride || contextScenario;
+  const missions = Array.isArray(missionsOverride) ? missionsOverride : contextMissions;
   const { user } = useAuth();
   const canvasRef = useRef(null);
   const frameRef = useRef(null);
@@ -1803,6 +1828,9 @@ export default function FiringChart({
   const safetyPanDragRef = useRef(null);
   const safetySuppressClickRef = useRef(false);
   const safetyFitBoundsRef = useRef(null);
+  const viewportPointersRef = useRef(new Map());
+  const viewportGestureRef = useRef(null);
+  const viewportSuppressClickRef = useRef(false);
   const isSafetyPreviewViewportLocked = safetyPreviewMode && safetyPreviewLockViewport;
   const canUseSafetyPreviewTools = safetyMode && safetyPreviewMode && safetyPreviewInteractiveTools;
 
@@ -1856,20 +1884,33 @@ export default function FiringChart({
     chartEntityOptions,
   ]);
 
-  // Wheel / pinch zoom — only in safetyMode, passive:false to prevent page scroll
   useEffect(() => {
-    if (!safetyMode) return;
+    if (!interactiveViewport) return;
+    setSafetyZoom(1);
+    setSafetyPanOffset({ e: 0, n: 0 });
+    viewportPointersRef.current.clear();
+    viewportGestureRef.current = null;
+    viewportSuppressClickRef.current = false;
+  }, [interactiveViewport, scenario?.id]);
+
+  // Wheel / trackpad pinch zoom. The Observer chart also exposes visible button controls.
+  useEffect(() => {
+    if (!safetyMode && !interactiveViewport) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     function onWheel(e) {
       e.preventDefault();
       const normalizedDelta = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
       const sensitivity = e.ctrlKey ? 0.012 : 0.0012;
-      setSafetyZoom(prev => Math.max(0.25, Math.min(10, prev * Math.exp(-normalizedDelta * sensitivity))));
+      if (interactiveViewport) {
+        setSafetyZoom((previous) => clampFiringChartZoom(previous * Math.exp(-normalizedDelta * sensitivity)));
+      } else {
+        setSafetyZoom(prev => Math.max(0.25, Math.min(10, prev * Math.exp(-normalizedDelta * sensitivity))));
+      }
     }
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
-  }, [safetyMode]);
+  }, [interactiveViewport, safetyMode]);
 
   function resetPositionForm() {
     setPosForm(EMPTY_TARGET_FORM);
@@ -1919,10 +1960,15 @@ export default function FiringChart({
   }
 
   function getCurrentGridFrame() {
-    return alignFrameToScenarioGrid(
-      getGridFrame(chartSize.width, chartSize.height, getCurrentChartBounds()),
-      scenario
-    );
+    const baseFrame = getGridFrame(chartSize.width, chartSize.height, getCurrentChartBounds());
+    if (interactiveViewport) {
+      return alignFrameToScenarioGrid(
+        applySafetyZoom(baseFrame, safetyZoom, chartSize.width, chartSize.height),
+        scenario,
+        safetyPanOffset,
+      );
+    }
+    return alignFrameToScenarioGrid(baseFrame, scenario);
   }
 
   function getCurrentSafetyGridFrame(bounds = getLockedSafetyFitBounds()) {
@@ -2080,10 +2126,7 @@ export default function FiringChart({
     }
 
     const bounds = getChartFitBounds(scenario, missions, selectedPoint, dragState, null, chartEntityOptions);
-    const pannedFrame = alignFrameToScenarioGrid(
-      getGridFrame(chartSize.width, chartSize.height, bounds),
-      scenario
-    );
+    const pannedFrame = getCurrentGridFrame();
     const frame = drawGrid(ctx, scenario, chartSize.width, chartSize.height, bounds, pannedFrame);
     entitiesRef.current = collectChartEntities(scenario, missions, chartEntityOptions);
     drawSafetyZone(ctx, scenario.safetyConfig, scenario.llhcEasting, scenario.llhcNorthing, frame);
@@ -2136,6 +2179,7 @@ export default function FiringChart({
     hipShootOverlay,
     tpq36BurstOverlay,
     chartEntityOptions,
+    interactiveViewport,
   ]);
 
   useEffect(() => {
@@ -2669,6 +2713,168 @@ export default function FiringChart({
     });
   }
 
+  function getViewportPointer(event) {
+    const rect = frameRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    return getPointerPosition(event, rect, chartSize);
+  }
+
+  function getViewportPinchMetrics() {
+    const points = Array.from(viewportPointersRef.current.values());
+    if (points.length < 2) return null;
+    const [first, second] = points;
+    return {
+      distance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
+      midpoint: {
+        x: (first.x + second.x) / 2,
+        y: (first.y + second.y) / 2,
+      },
+    };
+  }
+
+  function beginViewportPinch() {
+    const metrics = getViewportPinchMetrics();
+    if (!metrics) return;
+    viewportGestureRef.current = {
+      mode: 'pinch',
+      startDistance: metrics.distance,
+      startMidpoint: metrics.midpoint,
+      startZoom: safetyZoom,
+      basePan: safetyPanOffset,
+      cellSize: getCurrentGridFrame().cellSize,
+      moved: false,
+    };
+  }
+
+  function handleViewportPointerDown(event) {
+    if (!interactiveViewport) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const point = getViewportPointer(event);
+    if (!point) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    viewportPointersRef.current.set(event.pointerId, point);
+
+    if (viewportPointersRef.current.size >= 2) {
+      beginViewportPinch();
+      return;
+    }
+
+    viewportGestureRef.current = {
+      mode: 'pan',
+      startPoint: point,
+      basePan: safetyPanOffset,
+      cellSize: getCurrentGridFrame().cellSize,
+      moved: false,
+    };
+  }
+
+  function handleViewportPointerMove(event) {
+    if (!interactiveViewport || !viewportPointersRef.current.has(event.pointerId)) return;
+    const point = getViewportPointer(event);
+    if (!point) return;
+    event.preventDefault();
+    viewportPointersRef.current.set(event.pointerId, point);
+
+    if (viewportPointersRef.current.size >= 2) {
+      if (viewportGestureRef.current?.mode !== 'pinch') beginViewportPinch();
+      const gesture = viewportGestureRef.current;
+      const metrics = getViewportPinchMetrics();
+      if (!gesture || !metrics) return;
+      const deltaX = metrics.midpoint.x - gesture.startMidpoint.x;
+      const deltaY = metrics.midpoint.y - gesture.startMidpoint.y;
+      const distanceDelta = Math.abs(metrics.distance - gesture.startDistance);
+      if (!gesture.moved && Math.max(Math.hypot(deltaX, deltaY), distanceDelta) < PAN_DRAG_THRESHOLD_PX) return;
+      gesture.moved = true;
+      setIsSafetyPanning(true);
+      setSafetyZoom(pinchFiringChartZoom(gesture.startZoom, gesture.startDistance, metrics.distance));
+      setSafetyPanOffset(panFiringChartViewport(
+        gesture.basePan,
+        deltaX,
+        deltaY,
+        gesture.cellSize,
+      ));
+      return;
+    }
+
+    const gesture = viewportGestureRef.current;
+    if (!gesture || gesture.mode !== 'pan') return;
+    const deltaX = point.x - gesture.startPoint.x;
+    const deltaY = point.y - gesture.startPoint.y;
+    if (!gesture.moved && Math.hypot(deltaX, deltaY) < PAN_DRAG_THRESHOLD_PX) return;
+    gesture.moved = true;
+    setIsSafetyPanning(true);
+    setSafetyPanOffset(panFiringChartViewport(
+      gesture.basePan,
+      deltaX,
+      deltaY,
+      gesture.cellSize,
+    ));
+  }
+
+  function handleViewportPointerUp(event) {
+    if (!interactiveViewport) return;
+    const gesture = viewportGestureRef.current;
+    if (gesture?.moved) {
+      viewportSuppressClickRef.current = true;
+      window.setTimeout(() => {
+        viewportSuppressClickRef.current = false;
+      }, 0);
+    }
+    viewportPointersRef.current.delete(event.pointerId);
+    try {
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // Pointer capture may already be released by the browser.
+    }
+    if (viewportPointersRef.current.size < 2) viewportGestureRef.current = null;
+    if (viewportPointersRef.current.size === 0) setIsSafetyPanning(false);
+  }
+
+  function changeViewportZoom(factor) {
+    setSafetyZoom((previous) => scaleFiringChartZoom(previous, factor));
+  }
+
+  function resetInteractiveViewport() {
+    setSafetyZoom(1);
+    setSafetyPanOffset({ e: 0, n: 0 });
+    setIsSafetyPanning(false);
+    viewportPointersRef.current.clear();
+    viewportGestureRef.current = null;
+    viewportSuppressClickRef.current = false;
+  }
+
+  function handleViewportKeyDown(event) {
+    if (!interactiveViewport || isTextEntryEventTarget(event.target)) return;
+    const panStep = 0.5;
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      changeViewportZoom(1.25);
+      return;
+    }
+    if (event.key === '-') {
+      event.preventDefault();
+      changeViewportZoom(0.8);
+      return;
+    }
+    if (event.key === '0') {
+      event.preventDefault();
+      resetInteractiveViewport();
+      return;
+    }
+    const nextDelta = {
+      ArrowLeft: { e: panStep, n: 0 },
+      ArrowRight: { e: -panStep, n: 0 },
+      ArrowUp: { e: 0, n: -panStep },
+      ArrowDown: { e: 0, n: panStep },
+    }[event.key];
+    if (!nextDelta) return;
+    event.preventDefault();
+    setSafetyPanOffset((current) => ({
+      e: current.e + nextDelta.e,
+      n: current.n + nextDelta.n,
+    }));
+  }
+
   function handleCanvasMouseDown(event) {
     if (!safetyMode || event.button !== 0) return;
     if (!safetyPreviewMode && (safetyCorners || []).length < 4) return;
@@ -2801,6 +3007,10 @@ export default function FiringChart({
 
   function handleCanvasClick(event) {
     if (!scenario || !frameRef.current) return;
+    if (viewportSuppressClickRef.current) {
+      viewportSuppressClickRef.current = false;
+      return;
+    }
     if (safetySuppressClickRef.current) {
       safetySuppressClickRef.current = false;
       return;
@@ -2830,6 +3040,16 @@ export default function FiringChart({
     const pointerX = pointer.x;
     const pointerY = pointer.y;
     const frame = getCurrentInteractionGridFrame();
+    const nextPoint = getGridPointDetails(pointerX, pointerY, scenario, frame);
+
+    if (gridSelectionMode) {
+      setSelectedPoint(nextPoint);
+      setSelectedEntity(null);
+      onSelectedPreviewEntityChange?.(null);
+      onGridPointSelect?.(nextPoint);
+      return;
+    }
+
     const clickedEntity = findEntityAtPointer(pointerX, pointerY, frame);
 
     if (clickedEntity) {
@@ -2838,8 +3058,6 @@ export default function FiringChart({
       setSelectedPoint(null);
       return;
     }
-
-    const nextPoint = getGridPointDetails(pointerX, pointerY, scenario, frame);
 
     setSelectedPoint((prev) => {
       if (
@@ -2896,24 +3114,27 @@ export default function FiringChart({
     width: `${selectedEntityBoxWidth}px`,
     minHeight: `${selectedEntityBoxHeight}px`,
   } : { top: '18px', right: '18px', width: '260px' };
-  const canvasCursorClass = safetyMode && (safetyPreviewMode || (safetyCorners || []).length >= 4)
+  const canvasCursorClass = interactiveViewport
+    ? isSafetyPanning ? 'cursor-grabbing' : 'cursor-grab'
+    : safetyMode && (safetyPreviewMode || (safetyCorners || []).length >= 4)
     ? isSafetyPanning ? 'cursor-grabbing' : canUseSafetyPreviewTools ? 'cursor-crosshair' : 'cursor-grab'
     : 'cursor-crosshair';
   const renderPolarEvidence = (polar) => (
-    <div className="mt-2 grid grid-cols-3 gap-1.5">
-      <div className="rounded-sm border border-cyan-400/25 bg-cyan-400/5 px-1.5 py-1 text-center">
-        <div className="text-micro font-bold uppercase tracking-wider text-cyan-300/70">Direction</div>
-        <div className="mt-0.5 font-numeric text-input font-black leading-none text-cyan-200">{polar?.directionMils ?? '—'}</div>
+    <div className="firing-chart-polar-grid">
+      <div className="firing-chart-polar-metric is-direction">
+        <span>DIRECTION</span>
+        <strong>{polar?.directionMils ?? '—'}</strong>
       </div>
-      <div className="rounded-sm border border-lime-400/25 bg-lime-400/5 px-1.5 py-1 text-center">
-        <div className="text-micro font-bold uppercase tracking-wider text-lime-300/70">Deflection</div>
-        <div className="mt-0.5 font-numeric text-input font-black leading-none text-lime-200">{polar?.deflection ?? '—'}</div>
+      <div className="firing-chart-polar-metric is-deflection">
+        <span>DEFLECTION</span>
+        <strong>{polar?.deflection ?? '—'}</strong>
       </div>
-      <div className="rounded-sm border border-fdc-yellow-border bg-fdc-yellow-accent px-1.5 py-1 text-center">
-        <div className="text-micro font-bold uppercase tracking-wider text-fdc-yellow-text">Chart Range</div>
-        <div className="mt-0.5 font-numeric text-input font-black leading-none text-fdc-yellow-text">
-          {polar?.distanceMeters != null ? `${expressRange10m(polar.distanceMeters)} m` : '—'}
-        </div>
+      <div className="firing-chart-polar-metric is-range">
+        <span>CHART RANGE</span>
+        <strong>
+          {polar?.distanceMeters != null ? expressRange10m(polar.distanceMeters) : '—'}
+          {polar?.distanceMeters != null ? <small>m</small> : null}
+        </strong>
       </div>
     </div>
   );
@@ -2931,6 +3152,15 @@ export default function FiringChart({
           <canvas
             ref={canvasRef}
             className={`block h-full w-full ${canvasCursorClass}`}
+            style={interactiveViewport ? { touchAction: 'none' } : undefined}
+            tabIndex={interactiveViewport ? 0 : undefined}
+            role={interactiveViewport ? 'application' : undefined}
+            aria-label={interactiveViewport ? 'Firing Chart: ลากเพื่อเลื่อน จีบสองนิ้วเพื่อย่อขยาย ใช้ปุ่มลูกศรเพื่อเลื่อน' : undefined}
+            onKeyDown={handleViewportKeyDown}
+            onPointerDown={handleViewportPointerDown}
+            onPointerMove={handleViewportPointerMove}
+            onPointerUp={handleViewportPointerUp}
+            onPointerCancel={handleViewportPointerUp}
             onMouseDown={handleCanvasMouseDown}
             onMouseUp={handleCanvasMouseUp}
             onMouseMove={handleCanvasMouseMove}
@@ -2943,13 +3173,43 @@ export default function FiringChart({
             onContextMenu={handleCanvasRightClick}
             onClick={handleCanvasClick}
           />
-          {safetyMode && safetyZoom !== 1 && (
+          {interactiveViewport ? (
+            <div className="firing-chart-viewport-controls" aria-label="ควบคุมแผนที่">
+              <button
+                type="button"
+                onClick={() => changeViewportZoom(0.8)}
+                aria-label="ย่อแผนที่"
+                title="ย่อแผนที่"
+              >
+                <Minus aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={resetInteractiveViewport}
+                className="firing-chart-viewport-reset"
+                aria-label="คืนขนาดและตำแหน่งแผนที่"
+                title="คืนขนาดและตำแหน่งแผนที่"
+              >
+                <LocateFixed aria-hidden="true" />
+                <span>{Math.round(safetyZoom * 100)}%</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => changeViewportZoom(1.25)}
+                aria-label="ขยายแผนที่"
+                title="ขยายแผนที่"
+              >
+                <Plus aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+          {safetyMode && !interactiveViewport && safetyZoom !== 1 && (
             <div className="pointer-events-none absolute bottom-2 right-2 z-10 font-numeric text-micro font-bold text-fdc-lime/60 border border-fdc-lime/20 bg-black/60 px-1.5 py-0.5">
               {Math.round(safetyZoom * 100)}%
             </div>
           )}
           {dragState?.from && livePolar && (
-            <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[60%] truncate rounded border border-fdc-grid/70 bg-fdc-black/85 px-2 py-1 text-detail font-bold text-cyan-300 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
+            <div className="firing-chart-polar-live pointer-events-none absolute left-2 top-2 z-10 truncate">
               POL LIVE / Direction <span className="text-cyan-200">{livePolar.directionMils}</span>
               {' '} / Deflection <span className="text-lime-200">{livePolar.deflection ?? '—'}</span>
               {' '} / Chart Range <span className="text-fdc-yellow-text">{expressRange10m(livePolar.distanceMeters)} m</span>
@@ -3153,10 +3413,10 @@ export default function FiringChart({
           )}
           {hoverInfo && !selectedEntity && !selectedPoint && (
             <div
-              className={`pointer-events-none absolute rounded-sm border bg-fdc-black/95 shadow-[0_12px_32px_rgba(0,0,0,0.42)] ${
+              className={`pointer-events-none absolute ${
                 dragState?.from && livePolar
-                  ? 'w-[236px] border-fdc-grid/80 px-2 py-2'
-                  : 'border-cyan-400/50 px-2 py-1 text-value'
+                  ? 'firing-chart-polar-overlay'
+                  : 'rounded-sm border border-cyan-400/50 bg-fdc-black/95 px-2 py-1 text-value shadow-[0_12px_32px_rgba(0,0,0,0.42)]'
               }`}
               style={{
                 left: `${Math.max(12, Math.min(chartSize.width - (dragState?.from && livePolar ? POLAR_BOX_WIDTH : 160) - 12, hoverInfo.pointerX + 18))}px`,
@@ -3165,7 +3425,7 @@ export default function FiringChart({
             >
               {dragState?.from && livePolar ? (
                 <>
-                  <div className="font-numeric text-label font-black uppercase tracking-widest text-fdc-lime">
+                  <div className="firing-chart-polar-title">
                     POL / {dragState.from.type}:{dragState.from.label}
                   </div>
                   {renderPolarEvidence(livePolar)}
@@ -3239,13 +3499,16 @@ export default function FiringChart({
           )}
           {polarSelection?.polar && (
             <div
-              className="pointer-events-none absolute w-[236px] rounded-sm border border-fdc-grid/80 bg-fdc-black/95 px-2 py-2 text-xs shadow-[0_16px_38px_rgba(0,0,0,0.48)]"
+              className="firing-chart-polar-overlay pointer-events-none absolute"
               style={{
                 left: `${polarSelection.anchorX}px`,
                 top: `${polarSelection.anchorY}px`,
               }}
             >
-              <div className="font-numeric text-label font-black uppercase tracking-widest text-fdc-lime">
+              <div
+                className="firing-chart-polar-title"
+                title={`POL ${polarSelection.from.type}:${polarSelection.from.label} → ${polarSelection.to.type}:${polarSelection.to.label}`}
+              >
                 POL {polarSelection.from.type}:{polarSelection.from.label} → {polarSelection.to.type}:{polarSelection.to.label}
               </div>
               {renderPolarEvidence(polarSelection.polar)}

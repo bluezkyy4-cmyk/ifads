@@ -24,7 +24,12 @@ import {
   PROJECTILES,
   rec,
 } from '../../utils/military';
-import { buildCorrectionIdentity, getCorrectionDisplayName } from '../../utils/correctionIdentity';
+import {
+  buildCorrectionIdentity,
+  filterRegistrationCorrectionsForUnit,
+  getCorrectionDisplayName,
+  resolveRegistrationCorrectionFiringUnitId,
+} from '../../utils/correctionIdentity';
 import { buildFiringTableChargeGroups } from '../../utils/firingTableChoices';
 import {
   buildFiringSheetNameForFireOrder,
@@ -45,7 +50,12 @@ import {
   reusePreviousFireComputation,
   withoutRepeatFireCorrections,
 } from '../../utils/repeatFireEvidence';
-import { resolvePrecisionRegistrationRecord } from '../../utils/precisionRegistration';
+import {
+  buildPrecisionTableFSource,
+  derivePrecisionTimeFactors,
+  interpolatePrecisionTableFTimeAtElevation,
+  resolvePrecisionRegistrationRecord,
+} from '../../utils/precisionRegistration';
 import { buildRecordEvidenceEomWorksheetCells } from '../../utils/endOfMission';
 import { calculateObserverTargetDirection, formatGridWithObserverDirection } from '../../utils/observerTargetDirection';
 import {
@@ -65,6 +75,7 @@ import {
   buildMassFireDisplayRows,
   isMassFireMemberOrder,
 } from '../../utils/massFireWorksheet';
+import SourceCellBadge from './PrecisionSourceBadge';
 
 const ADJUST_FIRE_METHOD_M17 = 'm17-adjust-fire';
 const ADJUST_FIRE_RECORD_KIND_OBSERVATION = 'observation';
@@ -1003,29 +1014,17 @@ function ReadingLine({ title, items }) {
   );
 }
 
-function SourceCellBadge({ cell }) {
-  if (cell == null) return null;
-  return (
-    <span
-      className="shrink-0 rounded-sm border border-fdc-grid/80 bg-fdc-black/70 px-1 py-0.5 font-numeric text-[10px] font-bold leading-none tracking-normal text-fdc-muted"
-      title={`อ้างอิง Firing Sheet Cell ${cell}`}
-    >
-      CELL {cell}
-    </span>
-  );
-}
-
 function PrecisionCell({ index, label, value, unit, sourceCell = null }) {
   return (
-    <div className="flex h-[56px] items-center justify-between gap-2 border-b border-fdc-grid/80 px-3 py-2">
+    <div className="precision-registration-row flex h-[56px] items-center justify-between gap-2 border-b border-fdc-grid/80 px-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="shrink-0 text-h2 font-bold text-gray-500">({index})</span>
-        <span className="min-w-0 truncate whitespace-nowrap text-input font-semibold leading-none text-fdc-muted">{label}</span>
+        <span className="precision-registration-index shrink-0 text-h2 font-bold text-gray-500">({index})</span>
+        <span className="precision-registration-label min-w-0 truncate whitespace-nowrap text-input font-semibold leading-none text-fdc-muted">{label}</span>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <SourceCellBadge cell={sourceCell} />
-        <span className="whitespace-nowrap font-numeric text-h2 font-bold leading-none text-fdc-yellow-text">{value ?? '—'}</span>
-        <span className="whitespace-nowrap text-input leading-none text-gray-500">{unit}</span>
+        <span className="precision-registration-value whitespace-nowrap font-numeric text-h2 font-bold leading-none text-fdc-yellow-text">{value ?? '—'}</span>
+        <span className="precision-registration-unit whitespace-nowrap text-input leading-none text-gray-500">{unit}</span>
       </div>
     </div>
   );
@@ -1070,33 +1069,33 @@ function LazyZDiagram({ data }) {
   const bottomDiagonalAngle = -(Math.atan2(bottomDiagonalY1 - bottomDiagonalY2, bottomDiagonalX2 - bottomDiagonalX1) * 180) / Math.PI;
 
   return (
-    <div className="-mt-2">
+    <div className="lazy-z-diagram -mt-2">
       <svg viewBox="0 0 1070 452" className="mx-auto h-[270px] w-full">
-        <text x={x2} y={y1} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x2} y={y1} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-registration-diagram-value)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(rangeAtAdjEl)}
         </text>
-        <text x={x1} y={y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x1} y={y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-registration-diagram-value)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(chtRg)}
         </text>
-        <text x={x2} y={y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x2} y={y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-registration-diagram-value)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(adjEl)}
         </text>
-        <text x={x3} y={y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x3} y={y2} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-registration-diagram-value)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(firstTi)}
         </text>
-        <text x={x2} y={y3} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-yellow-accent)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
+        <text x={x2} y={y3} textAnchor="middle" dominantBaseline="middle" fill="var(--fdc-registration-diagram-value)" fontSize="44" fontFamily="var(--font-family-numeric)" fontWeight="800">
           {String(tiAtAdjEl)}
         </text>
 
-        <line x1={topDiagonalX1} y1={topDiagonalY1} x2={topDiagonalX2} y2={topDiagonalY2} stroke="#2b6f93" strokeWidth="7" />
-        <line x1={x2} y1={y1 + 50} x2={x2} y2={y2 - 48} stroke="#2b6f93" strokeWidth="7" />
-        <line x1={x2} y1={y2 + 50} x2={x2} y2={y3 - 48} stroke="#2b6f93" strokeWidth="7" />
-        <line x1={bottomDiagonalX1} y1={bottomDiagonalY1} x2={bottomDiagonalX2} y2={bottomDiagonalY2} stroke="#2b6f93" strokeWidth="7" />
+        <line x1={topDiagonalX1} y1={topDiagonalY1} x2={topDiagonalX2} y2={topDiagonalY2} stroke="var(--fdc-registration-diagram-line, #FFFFFF)" strokeWidth="7" />
+        <line x1={x2} y1={y1 + 50} x2={x2} y2={y2 - 48} stroke="var(--fdc-registration-diagram-line, #FFFFFF)" strokeWidth="7" />
+        <line x1={x2} y1={y2 + 50} x2={x2} y2={y3 - 48} stroke="var(--fdc-registration-diagram-line, #FFFFFF)" strokeWidth="7" />
+        <line x1={bottomDiagonalX1} y1={bottomDiagonalY1} x2={bottomDiagonalX2} y2={bottomDiagonalY2} stroke="var(--fdc-registration-diagram-line, #FFFFFF)" strokeWidth="7" />
 
         <text
           x={(topDiagonalX1 + topDiagonalX2) / 2 - 8}
           y={(topDiagonalY1 + topDiagonalY2) / 2 - 18}
-          fill="#e5e7eb"
+          fill="var(--fdc-registration-diagram-label, #FFFFFF)"
           fontSize="30" fontFamily="var(--font-family-numeric)"
           fontWeight="800"
           textAnchor="middle"
@@ -1107,7 +1106,7 @@ function LazyZDiagram({ data }) {
         <text
           x={(bottomDiagonalX1 + bottomDiagonalX2) / 2 + 6}
           y={(bottomDiagonalY1 + bottomDiagonalY2) / 2 + 34}
-          fill="#e5e7eb"
+          fill="var(--fdc-registration-diagram-label, #FFFFFF)"
           fontSize="30" fontFamily="var(--font-family-numeric)"
           fontWeight="800"
           textAnchor="middle"
@@ -1588,14 +1587,16 @@ export default function ComputationPanel({
 
   const selectedTable = tableChoices.find((item) => item.key === selectedTableKey) || null;
   const matchingRegistrationCorrections = useMemo(() => {
-    const corrections = scenario?.registrationCorrections || [];
     const firingUnitId = firingUnit?.id || activeMission?.cff?.firingUnit?.id || null;
-    return corrections.filter((item) => (
-      (!item.firingUnitId || item.firingUnitId === firingUnitId)
-      && (!item.weaponType || item.weaponType === selectedTable?.weaponType)
-      && (!item.charge || item.charge === selectedTable?.charge)
-      && (!item.curve || String(item.curve) === String(selectedCurve))
-    ));
+    return filterRegistrationCorrectionsForUnit(
+      scenario?.registrationCorrections,
+      firingUnitId,
+      {
+        weaponType: selectedTable?.weaponType,
+        charge: selectedTable?.charge,
+        curve: selectedCurve,
+      }
+    );
   }, [
     activeMission?.cff?.firingUnit?.id,
     firingUnit?.id,
@@ -1674,8 +1675,20 @@ export default function ComputationPanel({
   ), [correctionMode, legacySelectedMetCorrection, matchingMetToTargetRecord, matchingMetVeRecord]);
   const activeMissionRegistrationCorrection = useMemo(() => {
     if (!activeMission?.id) return null;
-    return (scenario?.registrationCorrections || []).find((item) => item.sourceMissionId === activeMission.id) || null;
-  }, [activeMission?.id, scenario?.registrationCorrections]);
+    const currentFiringUnitId = firingUnit?.id || activeMission?.cff?.firingUnit?.id || null;
+    const originals = (scenario?.registrationCorrections || []).filter((item) => (
+      item.sourceMissionId === activeMission.id
+      && !item.transferredFromCorrectionId
+    ));
+    return originals.find((item) => resolveRegistrationCorrectionFiringUnitId(item) === String(currentFiringUnitId))
+      || originals.find((item) => !resolveRegistrationCorrectionFiringUnitId(item))
+      || null;
+  }, [
+    activeMission?.cff?.firingUnit?.id,
+    activeMission?.id,
+    firingUnit?.id,
+    scenario?.registrationCorrections,
+  ]);
 
   const selectedMetTotals = selectedMetCorrection?.totalCorrections
     || selectedMetCorrection?.metVeTotals
@@ -1847,8 +1860,8 @@ export default function ComputationPanel({
         ['ADJ QE', data.registration?.adjQe ?? data.dhd?.adjQe ?? data.dhd?.qe],
         ['CAS', carriedCas],
         ['RG @ ELEV', data.lazyZ?.rangeAtAdjEl],
-        ['DHD TI', data.dhd?.ti],
-        ['TI @ ELEV', data.lazyZ?.tiAtAdjEl],
+        ['DHD TI', data.dhd?.ti, data.sourceCells?.dhdTi ?? data.sourceCells?.tiAtElevation],
+        ['TI @ ELEV', data.lazyZ?.tiAtAdjEl, data.sourceReferences?.tiAtElevation ?? data.sourceCells?.tiAtElevation],
       ],
       worksheetRows: [
         { index: 1, label: 'ระยะแผ่นเรขา', value: data.shd?.range, unit: '(10 ม.)' },
@@ -1862,7 +1875,14 @@ export default function ComputationPanel({
         { index: 12, label: 'ตัวแก้มุมเยื้อง (ตรง สก)', value: data.lazyZ?.driftAtAdjEl == null ? '—' : formatLateralCorrectionThai(data.lazyZ.driftAtAdjEl, 1), unit: '(1 มิล)' },
         { index: 13, label: 'ตัวแก้มุมทิศประจำส่วนบรรจุ (11) − (12)', value: data.lazyZ?.gftDeflectionLabel, unit: '(1 มิล)' },
       ],
-      diagramData: { shd: data.shd, dhd: data.dhd, lazyZ: data.lazyZ, siteData: data.siteData },
+      diagramData: {
+        shd: data.shd,
+        dhd: data.dhd,
+        lazyZ: data.lazyZ,
+        siteData: data.siteData,
+        sourceReferences: data.sourceReferences,
+      },
+      sourceReferences: data.sourceReferences,
       factors: data.factors,
     });
   }, [selectedRegistrationCorrection]);
@@ -2618,7 +2638,7 @@ export default function ComputationPanel({
     const adjQe = precisionSourceRecord?.adjustedQe ?? precisionReferenceRound.adjQe ?? precisionReferenceRound.newQe;
     const adjSite = precisionReferenceRound.adjSite ?? initialSite;
     const adjDf = precisionSourceRecord?.dhdDf ?? precisionReferenceRound.newDf;
-    const adjFs = precisionSourceRecord?.tiAtElevation ?? precisionReferenceRound.newFsToFire;
+    const adjFs = precisionSourceRecord?.dhdTi ?? precisionReferenceRound.newFsToFire;
     const computedData = activeMission?.computedData || {};
     const computedChartData = computedData.chartData || {};
     const computedResult = computedData.result || {};
@@ -2638,8 +2658,7 @@ export default function ComputationPanel({
       : interpolateRowsByField(filteredFRows, 'elevation_mils', adjElevation);
     const rgAtAdjEl = precisionSourceRecord?.rangeAtElevation
       ?? (standardAtAdjEl?.range == null ? null : expressRange10m(standardAtAdjEl.range));
-    const tiAtAdjEl = precisionSourceRecord?.tiAtElevation
-      ?? (standardAtAdjEl?.fuze_setting_graze == null ? null : roundTo(standardAtAdjEl.fuze_setting_graze, 0.1));
+    const tiAtAdjEl = interpolatePrecisionTableFTimeAtElevation(filteredFRows, adjElevation);
     const driftAtAdjEl = standardAtAdjEl?.drift_mils == null ? null : roundTo(standardAtAdjEl.drift_mils, 1);
 
     const shdChartRangeRaw = firstPresent(computedChartData.chartRange, chartRange);
@@ -2665,7 +2684,10 @@ export default function ComputationPanel({
         );
 
     const totRangeCorr = rgAtAdjEl == null || shdRange == null ? null : roundTo(rgAtAdjEl - shdRange, 1);
-    const totFuzeCorr = firstTi == null || tiAtAdjEl == null ? null : roundTo(firstTi - tiAtAdjEl, 0.1);
+    const { totalFuzeCorrection: totFuzeCorr } = derivePrecisionTimeFactors({
+      dhdTi: firstTi,
+      tiAtElevation: tiAtAdjEl,
+    });
     const totDfCorrRaw = adjDf == null || shdDf == null ? null : normalizeMils(adjDf - shdDf);
     const normalizedDfDelta = totDfCorrRaw == null
       ? null
@@ -2700,6 +2722,11 @@ export default function ComputationPanel({
         hobCorr: precisionReferenceRound.hobCorr,
       },
       sourceCells: precisionSourceRecord?.sourceCells || null,
+      sourceReferences: {
+        tiAtElevation: tiAtAdjEl == null
+          ? null
+          : buildPrecisionTableFSource(adjElevation, precisionSourceRecord?.sourceCells?.dhdElevation),
+      },
       lazyZ: {
         rangeAtAdjEl: rgAtAdjEl,
         tiAtAdjEl,
@@ -2797,9 +2824,12 @@ export default function ComputationPanel({
     const liveRangeCorrection = rangeAtAdjEl == null || dhdRange == null
       ? precisionRegistrationData.lazyZ?.totalRangeCorrection
       : roundTo(Number(rangeAtAdjEl) - Number(dhdRange), 1);
-    const liveFuzeCorrection = precisionRegistrationData.dhd?.ti == null || precisionRegistrationData.lazyZ?.tiAtAdjEl == null
-      ? precisionRegistrationData.lazyZ?.totalFuzeCorrection
-      : roundTo(Number(precisionRegistrationData.dhd.ti) - Number(precisionRegistrationData.lazyZ.tiAtAdjEl), 0.1);
+    const liveTimeFactors = derivePrecisionTimeFactors({
+      dhdTi: precisionRegistrationData.dhd?.ti,
+      tiAtElevation: precisionRegistrationData.lazyZ?.tiAtAdjEl,
+    });
+    const liveFuzeCorrection = liveTimeFactors.totalFuzeCorrection
+      ?? precisionRegistrationData.lazyZ?.totalFuzeCorrection;
     const liveDfRaw = precisionWorksheet9 == null || precisionRegistrationData.shd?.df == null
       ? null
       : normalizeMils(Number(precisionWorksheet9) - Number(precisionRegistrationData.shd.df));
@@ -2815,12 +2845,7 @@ export default function ComputationPanel({
       || Number(dhdRange) === 0
       ? null
       : roundTo(Number(rangeAtAdjEl) / Number(dhdRange), 0.001);
-    const timeK = precisionRegistrationData.dhd?.ti == null
-      || precisionRegistrationData.lazyZ?.tiAtAdjEl == null
-      || !Number.isFinite(Number(precisionRegistrationData.lazyZ.tiAtAdjEl))
-      || Number(precisionRegistrationData.lazyZ.tiAtAdjEl) === 0
-      ? null
-      : roundTo(Number(precisionRegistrationData.dhd.ti) / Number(precisionRegistrationData.lazyZ.tiAtAdjEl), 0.001);
+    const timeK = liveTimeFactors.timeK;
 
     return {
       ...precisionRegistrationData,
@@ -2894,8 +2919,8 @@ export default function ComputationPanel({
           ['ADJ QE', precisionRegistrationData?.dhd?.adjQe ?? '—', precisionSourceRecord?.sourceCells?.adjustedQe],
           ['CAS', carriedCasDisplay],
           ['RG @ ELEV', precisionDiagramData?.lazyZ?.rangeAtAdjEl != null ? expressRange10m(precisionDiagramData.lazyZ.rangeAtAdjEl) : '—', precisionSourceRecord?.sourceCells?.rangeAtElevation],
-          ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
-          ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
+          ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—', precisionSourceRecord?.sourceCells?.dhdTi ?? precisionSourceRecord?.sourceCells?.tiAtElevation],
+          ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—', precisionRegistrationData?.sourceReferences?.tiAtElevation],
         ],
         worksheetRows: [
           { index: 1, label: 'ระยะแผ่นเรขา', value: precisionRegistrationData?.shd?.range, unit: '(10 ม.)' },
@@ -2917,8 +2942,10 @@ export default function ComputationPanel({
         sourceCells: {
           firingSheetId: precisionFiringSheet?.id || null,
           recordBaseCell: precisionSourceRecord?.baseCell ?? null,
+          recordEvidenceBaseCell: precisionSourceRecord?.recordEvidenceBaseCell ?? null,
           ...(precisionSourceRecord?.sourceCells || {}),
         },
+        sourceReferences: cloneSnapshot(precisionRegistrationData?.sourceReferences || {}),
         factors: {
           rk: precisionDiagramData.lazyZ.rangeKLabel,
           tk: precisionDiagramData.lazyZ.timeKLabel,
@@ -3017,8 +3044,10 @@ export default function ComputationPanel({
           sourceCells: {
             firingSheetId: precisionFiringSheet?.id || null,
             recordBaseCell: precisionSourceRecord?.baseCell ?? null,
+            recordEvidenceBaseCell: precisionSourceRecord?.recordEvidenceBaseCell ?? null,
             ...(precisionSourceRecord?.sourceCells || {}),
           },
+          sourceReferences: cloneSnapshot(precisionRegistrationData?.sourceReferences || {}),
           worksheet: {
             rangeSide: precisionRangeSide,
             rangeValue: precisionRangeValue === '' ? null : Number(precisionRangeValue),
@@ -4463,8 +4492,9 @@ export default function ComputationPanel({
           setShowPrecisionModal(false);
         }}
         title={`PRECISION REGISTRATION — ${activeMissionLabel}`}
-        panelClassName="w-[92vw] max-w-none"
+        panelClassName="precision-registration-modal-panel w-[92vw] max-w-none"
         panelStyle={{ maxHeight: '84vh', overflow: 'hidden' }}
+        accessible
       >
         <div className="space-y-4">
           <section className="border-b border-gray-800/80 pb-3">
@@ -4480,8 +4510,8 @@ export default function ComputationPanel({
                 ['ADJ QE', precisionRegistrationData?.dhd?.adjQe ?? '—', precisionSourceRecord?.sourceCells?.adjustedQe],
                 ['CAS', precisionSiteData.cas == null ? '—' : formatFixed(precisionSiteData.cas, 1)],
                 ['RG @ ELEV', precisionDiagramData?.lazyZ?.rangeAtAdjEl != null ? expressRange10m(precisionDiagramData.lazyZ.rangeAtAdjEl) : '—', precisionSourceRecord?.sourceCells?.rangeAtElevation],
-                ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
-                ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
+                ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—', precisionSourceRecord?.sourceCells?.dhdTi ?? precisionSourceRecord?.sourceCells?.tiAtElevation],
+                ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—', precisionRegistrationData?.sourceReferences?.tiAtElevation],
               ].map(([label, value, sourceCell]) => (
                 <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                   <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
@@ -4515,10 +4545,11 @@ export default function ComputationPanel({
                             key={option}
                             type="button"
                             onClick={() => setPrecisionRangeSide(option)}
-                            className={`px-2.5 py-1 text-input font-bold leading-none ${
+                            aria-pressed={precisionRangeSide === option}
+                            className={`precision-registration-segment-option px-2.5 py-1 text-input font-bold leading-none ${
                               precisionRangeSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-yellow-text'
-                                : 'text-fdc-muted'
+                                ? 'is-active'
+                                : 'is-inactive'
                             }`}
                           >
                             {option}
@@ -4552,10 +4583,11 @@ export default function ComputationPanel({
                             key={option}
                             type="button"
                             onClick={() => setPrecisionDeflectionSide(option)}
-                            className={`px-2.5 py-1 text-input font-bold leading-none ${
+                            aria-pressed={precisionDeflectionSide === option}
+                            className={`precision-registration-segment-option px-2.5 py-1 text-input font-bold leading-none ${
                               precisionDeflectionSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-yellow-text'
-                                : 'text-fdc-muted'
+                                ? 'is-active'
+                                : 'is-inactive'
                             }`}
                           >
                             {option}
@@ -4638,7 +4670,7 @@ export default function ComputationPanel({
                   type="button"
                   onClick={handleSaveRegistrationCorrection}
                   disabled={savingRegistrationCorrection}
-                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-yellow-text transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
+                  className="precision-registration-save self-center rounded border px-3 py-2 text-center text-value font-bold uppercase tracking-wider transition-colors"
                 >
                   {savingRegistrationCorrection ? 'กำลังบันทึก...' : 'บันทึกตัวแก้'}
                 </button>
@@ -5419,8 +5451,9 @@ export default function ComputationPanel({
           setShowPrecisionModal(false);
         }}
         title={`PRECISION REGISTRATION — ${activeMissionLabel}`}
-        panelClassName="w-[92vw] max-w-none"
+        panelClassName="precision-registration-modal-panel w-[92vw] max-w-none"
         panelStyle={{ maxHeight: '84vh', overflow: 'hidden' }}
+        accessible
       >
         <div className="space-y-4">
           <section className="border-b border-gray-800/80 pb-3">
@@ -5436,8 +5469,8 @@ export default function ComputationPanel({
                 ['ADJ QE', precisionRegistrationData?.dhd?.adjQe ?? '—', precisionSourceRecord?.sourceCells?.adjustedQe],
                 ['CAS', precisionSiteData.cas == null ? '—' : formatFixed(precisionSiteData.cas, 1)],
                 ['RG @ ELEV', precisionDiagramData?.lazyZ?.rangeAtAdjEl != null ? expressRange10m(precisionDiagramData.lazyZ.rangeAtAdjEl) : '—', precisionSourceRecord?.sourceCells?.rangeAtElevation],
-                ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
-                ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—', precisionSourceRecord?.sourceCells?.tiAtElevation],
+                ['DHD TI', precisionDiagramData?.dhd?.ti != null ? formatFixed(precisionDiagramData.dhd.ti, 1) : '—', precisionSourceRecord?.sourceCells?.dhdTi ?? precisionSourceRecord?.sourceCells?.tiAtElevation],
+                ['TI @ ELEV', precisionDiagramData?.lazyZ?.tiAtAdjEl != null ? formatFixed(precisionDiagramData.lazyZ.tiAtAdjEl, 1) : '—', precisionRegistrationData?.sourceReferences?.tiAtElevation],
               ].map(([label, value, sourceCell]) => (
                 <div key={label} className="flex min-w-0 flex-col items-center justify-center text-center">
                   <div className="w-full truncate text-xs font-bold uppercase tracking-wider text-fdc-muted">{label}</div>
@@ -5471,10 +5504,11 @@ export default function ComputationPanel({
                             key={option}
                             type="button"
                             onClick={() => setPrecisionRangeSide(option)}
-                            className={`px-2.5 py-1 text-input font-bold leading-none ${
+                            aria-pressed={precisionRangeSide === option}
+                            className={`precision-registration-segment-option px-2.5 py-1 text-input font-bold leading-none ${
                               precisionRangeSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-yellow-text'
-                                : 'text-fdc-muted'
+                                ? 'is-active'
+                                : 'is-inactive'
                             }`}
                           >
                             {option}
@@ -5508,10 +5542,11 @@ export default function ComputationPanel({
                             key={option}
                             type="button"
                             onClick={() => setPrecisionDeflectionSide(option)}
-                            className={`px-2.5 py-1 text-input font-bold leading-none ${
+                            aria-pressed={precisionDeflectionSide === option}
+                            className={`precision-registration-segment-option px-2.5 py-1 text-input font-bold leading-none ${
                               precisionDeflectionSide === option
-                                ? 'bg-fdc-olive/25 text-fdc-yellow-text'
-                                : 'text-fdc-muted'
+                                ? 'is-active'
+                                : 'is-inactive'
                             }`}
                           >
                             {option}
@@ -5605,7 +5640,7 @@ export default function ComputationPanel({
                   type="button"
                   onClick={handleSaveRegistrationCorrection}
                   disabled={savingRegistrationCorrection}
-                  className="self-center rounded border border-fdc-lime/60 bg-fdc-lime/10 px-3 py-2 text-center text-value font-bold uppercase tracking-wider text-fdc-yellow-text transition-colors hover:border-fdc-lime hover:bg-fdc-lime/15"
+                  className="precision-registration-save self-center rounded border px-3 py-2 text-center text-value font-bold uppercase tracking-wider transition-colors"
                 >
                   {savingRegistrationCorrection ? 'กำลังบันทึก...' : 'บันทึกตัวแก้'}
                 </button>

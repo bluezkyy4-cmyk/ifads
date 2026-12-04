@@ -24,7 +24,8 @@ export function formatGunlineShotProgressLabel(progress = {}, shotNumber = null)
   const groupEnd = Math.max(groupStart, Math.floor(Number(progress.groupEndShot || currentShot) || currentShot));
   const groupCount = Math.max(1, Math.floor(Number(progress.groupShotCount || (groupEnd - groupStart + 1)) || 1));
   if (groupCount <= 1) return `นัดที่ ${currentShot}`;
-  return `นัดที่ ${groupStart}–${groupEnd} · ${groupCount} นัด`;
+  const roundIndex = Math.min(groupCount, Math.max(1, currentShot - groupStart + 1));
+  return `นัดที่ ${currentShot} · รอบ ${roundIndex}/${groupCount}`;
 }
 
 export const GUNLINE_WAITING_FOR_FDC_LABEL = 'รอคำสั่งจากศูนย์อำนวยการยิง';
@@ -65,7 +66,7 @@ export function getGunlineShotProgress(command, shotNumber = 1, countValue = nul
   const groupEndShot = positiveInteger(record?.shotSpan?.end) || groupStartShot + groupShotCount - 1;
   const shotNumbers = Array.from({ length: groupEndShot - groupStartShot + 1 }, (_, index) => groupStartShot + index);
   const entry = hasShotStatuses ? statuses[key] || {} : {};
-  const status = String(entry.status || (hasShotStatuses ? 'NOT_READY' : command?.status) || 'NOT_READY').toUpperCase();
+  const legacyStatus = String(command?.status || 'NOT_READY').toUpperCase();
   const requiredRounds = shotNumbers.length;
   const storedCompleted = entry.completedRounds === undefined || entry.completedRounds === null
     ? null
@@ -79,12 +80,14 @@ export function getGunlineShotProgress(command, shotNumber = 1, countValue = nul
     || entry.groupEndShot != null;
   const completedRounds = hasActualShotState
     ? shotNumbers.filter((value) => String(statuses[String(value)]?.status || '').toUpperCase() === 'FIRED').length
-    : Math.min(requiredRounds, storedCompleted === null ? status === 'FIRED' ? requiredRounds : 0 : storedCompleted);
+    : Math.min(requiredRounds, storedCompleted === null ? legacyStatus === 'FIRED' ? requiredRounds : 0 : storedCompleted);
   const currentShotNumber = completedRounds >= requiredRounds
     ? groupEndShot
     : shotNumbers.find((value) => (
         String(statuses?.[String(value)]?.status || '').toUpperCase() !== 'FIRED'
       )) || groupEndShot;
+  const currentEntry = hasShotStatuses ? statuses[String(currentShotNumber)] || {} : entry;
+  const status = String(currentEntry.status || (hasShotStatuses ? 'NOT_READY' : legacyStatus) || 'NOT_READY').toUpperCase();
   return {
     status,
     requiredRounds,

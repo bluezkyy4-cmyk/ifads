@@ -73,6 +73,7 @@
 - [[Agentic/antpq36adjustfiringmode|AN/TPQ-36 Adjust Fire Mode Rule]]
 - [[Agentic/hipshoot|Hip Shoot FP Mode Rule]]
 - [[Agentic/firing-sheet|Firing Sheet Rule]]
+- [[Agentic/firing-plan|Firing Plan — Application Rule]]
 - [[Agentic/cleardata|Clear Data / DB Bloat Audit Rule]]
 - [[Agentic/correction-choice|Correction Choice Rule]]
 - [[Agentic/metsection|Met Section Rule]]

@@ -375,18 +375,39 @@ test('Firing Sheet presentation cannot overwrite immutable Initial Fire Order DF
   assert.deepEqual(built.commandData.recordRows[0].shotSpan, { start: 1, end: 2, count: 2 });
 });
 
-test('one FIRE completes every physical shot in a grouped evidence row', () => {
+test('each FIRE advances exactly one physical shot in a grouped evidence row', () => {
   const first = advanceGunlineShotFire(commandFixture(), 1, new Date('2026-11-16T08:00:00.000Z'));
-  assert.equal(first.status, 'FIRED');
-  assert.equal(first.completedRounds, 3);
-  assert.equal(first.remainingRounds, 0);
-  assert.deepEqual(first.firedShotNumbers, [1, 2, 3]);
+  assert.equal(first.status, 'NOT_READY');
+  assert.equal(first.completedRounds, 1);
+  assert.equal(first.remainingRounds, 2);
+  assert.equal(first.currentShotNumber, 2);
+  assert.deepEqual(first.firedShotNumbers, [1]);
 
   const afterFirst = { status: first.status, commandData: first.commandData };
-  assert.equal(getGunlineShotProgress(afterFirst, 1).status, 'FIRED');
-  assert.equal(getGunlineShotProgress(afterFirst, 1).currentShotNumber, 3);
-  assert.equal(getGunlineShotProgress(afterFirst, 2).status, 'FIRED');
-  assert.equal(getGunlineShotProgress(afterFirst, 3).status, 'FIRED');
+  assert.equal(getGunlineShotStatus(afterFirst, 1), 'FIRED');
+  assert.equal(getGunlineShotProgress(afterFirst, 1).status, 'NOT_READY');
+  assert.equal(getGunlineShotProgress(afterFirst, 1).currentShotNumber, 2);
+  assert.equal(getGunlineShotProgress(afterFirst, 2).status, 'NOT_READY');
+  assert.equal(getGunlineShotProgress(afterFirst, 3).status, 'NOT_READY');
+
+  const readySecond = {
+    status: 'READY',
+    commandData: withGunlineShotStatus(first.commandData, 2, 'READY'),
+  };
+  const second = advanceGunlineShotFire(readySecond, 2, new Date('2026-11-16T08:01:00.000Z'));
+  assert.equal(second.status, 'NOT_READY');
+  assert.deepEqual(second.firedShotNumbers, [2]);
+  assert.equal(second.currentShotNumber, 3);
+
+  const readyThird = {
+    status: 'READY',
+    commandData: withGunlineShotStatus(second.commandData, 3, 'READY'),
+  };
+  const third = advanceGunlineShotFire(readyThird, 3, new Date('2026-11-16T08:02:00.000Z'));
+  assert.equal(third.status, 'FIRED');
+  assert.equal(third.completedRounds, 3);
+  assert.equal(third.remainingRounds, 0);
+  assert.deepEqual(third.firedShotNumbers, [3]);
 });
 
 test('legacy partially-fired grouped evidence completes only its remaining shots', () => {
@@ -408,9 +429,10 @@ test('legacy partially-fired grouped evidence completes only its remaining shots
 
 test('HOLD and operational RESET preserve fired progress while replacement evidence clears it', () => {
   const afterOne = advanceGunlineShotFire(commandFixture(), 1).commandData;
-  const hold = withGunlineShotStatus(afterOne, 1, 'HOLD');
-  assert.equal(hold.shotStatuses[1].completedRounds, 1);
-  assert.equal(getGunlineShotStatus({ status: 'NOT_READY', commandData: hold }, 1), 'HOLD');
+  const readySecond = withGunlineShotStatus(afterOne, 2, 'READY');
+  const hold = withGunlineShotStatus(readySecond, 2, 'HOLD');
+  assert.equal(getGunlineShotStatus({ status: 'NOT_READY', commandData: hold }, 1), 'FIRED');
+  assert.equal(getGunlineShotStatus({ status: 'NOT_READY', commandData: hold }, 2), 'HOLD');
 
   const replacement = withGunlineShotStatus(afterOne, 1, 'NOT_READY', new Date(), { resetProgress: true });
   assert.equal(replacement.shotStatuses[1].completedRounds, 0);

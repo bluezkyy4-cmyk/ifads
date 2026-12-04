@@ -217,6 +217,62 @@ test('builds repeat fire as its own sendable shot without correction values', ()
   assert.equal(source.snapshot.unitToFire, 'BATTERY');
 });
 
+test('repeat fire preserves the preceding time-fuze setting exactly', () => {
+  const priorRound = {
+    id: 'round-time-prior',
+    roundSeq: 1,
+    firingPointId: 'fp-a',
+    firingUnitId: 'unit-a',
+    corrections: { recordKind: 'correction', fireType: 'ปรับการยิง', correctionBurst: 'ต่ำลง 20' },
+    ammo: { shell: 'HE', fuze: 'TIME', count: 1 },
+  };
+  const repeatRound = {
+    id: 'round-time-repeat',
+    roundSeq: 2,
+    firingPointId: 'fp-a',
+    firingUnitId: 'unit-a',
+    corrections: { recordKind: 'correction', fireType: 'ยิงซ้ำ' },
+    ammo: { shell: 'HE', fuze: 'TIME', count: 2 },
+  };
+  const source = buildGunEvidenceSource({
+    round: repeatRound,
+    rounds: [priorRound, repeatRound],
+    firingSheet: firingSheet({
+      144: 'ปย. รบ./ช.เวลา',
+      152: '3210',
+      157: '410',
+      158: '①',
+      159: 'รบ./ช.เวลา',
+      160: 'ยซ. รบ./ช.เวลา',
+      174: '③',
+      175: 'รบ./ช.เวลา',
+    }),
+    priorDispatch: {
+      payload: {
+        unitToFire: 'GUN_1',
+        recipientGunNumbers: [1],
+        record: {
+          roundId: priorRound.id,
+          shotNumber: 2,
+          recordFireType: 'ปรับการยิง',
+          df: '3210',
+          qe: '410',
+          count: '①',
+          shell: 'HE',
+          fuze: 'TIME',
+          fuzeSetting: '27.4',
+        },
+      },
+    },
+  });
+
+  assert.equal(source.eligible, true);
+  assert.equal(source.record.fuze, 'TIME');
+  assert.equal(source.record.fuzeSetting, '27.4');
+  assert.equal(source.record.count, '②');
+  assert.equal(source.record.correctionBurst, null);
+});
+
 test('repeat fire can reuse the direct Fire For Effect evidence before any round dispatch exists', () => {
   const repeatRound = {
     id: 'ffe-repeat',

@@ -169,20 +169,20 @@ export default function Modal({
         className={`hud-modal-bg ${animClass} ${panelBase} ${dismissOnPanelClick ? 'cursor-pointer' : ''} ${panelClassName}`.trim()}
         onClick={dismissOnPanelClick ? onClose : undefined}
         style={{
-          border: '1px solid rgba(42,61,28,0.65)',
-          boxShadow: '0 0 40px rgba(74,99,32,0.20), 0 0 0 1px var(--fdc-yellow-border), inset 0 0 60px rgba(0,0,0,0.25)',
+          border: '1px solid var(--hud-modal-frame-border, rgba(42,61,28,0.65))',
+          boxShadow: '0 0 40px var(--hud-modal-glow, rgba(74,99,32,0.20)), 0 0 0 1px var(--hud-modal-accent, var(--fdc-yellow-border)), inset 0 0 60px rgba(0,0,0,0.25)',
           ...panelStyle,
         }}
       >
         {/* Corner brackets */}
         <div style={{ position:'absolute', top:-1, left:-1, width:16, height:16,
-          borderTop:'2px solid var(--fdc-yellow-border)', borderLeft:'2px solid var(--fdc-yellow-border)', pointerEvents:'none', zIndex:3 }} />
+          borderTop:'2px solid var(--hud-modal-accent, var(--fdc-yellow-border))', borderLeft:'2px solid var(--hud-modal-accent, var(--fdc-yellow-border))', pointerEvents:'none', zIndex:3 }} />
         <div style={{ position:'absolute', top:-1, right:-1, width:16, height:16,
-          borderTop:'2px solid var(--fdc-yellow-border)', borderRight:'2px solid var(--fdc-yellow-border)', pointerEvents:'none', zIndex:3 }} />
+          borderTop:'2px solid var(--hud-modal-accent, var(--fdc-yellow-border))', borderRight:'2px solid var(--hud-modal-accent, var(--fdc-yellow-border))', pointerEvents:'none', zIndex:3 }} />
         <div style={{ position:'absolute', bottom:-1, left:-1, width:16, height:16,
-          borderBottom:'2px solid var(--fdc-yellow-border)', borderLeft:'2px solid var(--fdc-yellow-border)', pointerEvents:'none', zIndex:3 }} />
+          borderBottom:'2px solid var(--hud-modal-accent, var(--fdc-yellow-border))', borderLeft:'2px solid var(--hud-modal-accent, var(--fdc-yellow-border))', pointerEvents:'none', zIndex:3 }} />
         <div style={{ position:'absolute', bottom:-1, right:-1, width:16, height:16,
-          borderBottom:'2px solid var(--fdc-yellow-border)', borderRight:'2px solid var(--fdc-yellow-border)', pointerEvents:'none', zIndex:3 }} />
+          borderBottom:'2px solid var(--hud-modal-accent, var(--fdc-yellow-border))', borderRight:'2px solid var(--hud-modal-accent, var(--fdc-yellow-border))', pointerEvents:'none', zIndex:3 }} />
 
         {/* Scanline */}
         <div style={{
@@ -193,11 +193,11 @@ export default function Modal({
         {/* Header */}
         <div
           className="hud-modal-header relative z-[1] flex items-center justify-between px-4 py-2.5 flex-shrink-0"
-          style={{ borderBottom: '1px solid var(--fdc-yellow-border)', background: 'rgba(0,0,0,0.20)' }}
+          style={{ borderBottom: '1px solid var(--hud-modal-accent, var(--fdc-yellow-border))', background: 'var(--hud-modal-header-bg, rgba(0,0,0,0.20))' }}
         >
           <div id={accessible ? titleId : undefined} className="hud-modal-header-title min-w-0 flex-1">
             {headerContent || (
-              <span className="font-condensed text-label tracking-widest uppercase text-fdc-yellow-text">
+              <span className="font-condensed text-label tracking-widest uppercase text-fdc-yellow-text" style={{ color: 'var(--hud-modal-title, var(--fdc-yellow-text))' }}>
                 ▶ {title}
               </span>
             )}

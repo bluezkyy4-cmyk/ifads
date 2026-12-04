@@ -1,17 +1,6 @@
 import React, { useMemo } from 'react';
 import LazyZDiagram from '../ComputationPanel/LazyZDiagram';
-
-function SourceCellBadge({ cell }) {
-  if (cell == null) return null;
-  return (
-    <span
-      className="inline-flex rounded-sm border border-fdc-grid/80 bg-fdc-black/70 px-1 py-0.5 font-numeric text-[10px] font-bold leading-none text-fdc-muted"
-      title={`อ้างอิง Firing Sheet Cell ${cell}`}
-    >
-      CELL {cell}
-    </span>
-  );
-}
+import SourceCellBadge from '../ComputationPanel/PrecisionSourceBadge';
 
 function PrecisionCell({ index, label, value, unit, sourceCell = null }) {
   return (
@@ -42,8 +31,8 @@ function buildSnapshot(correction) {
       ['DHD ELEV', data.dhd?.el, data.sourceCells?.dhdElevation],
       ['ADJ QE', data.dhd?.adjQe, data.sourceCells?.adjustedQe],
       ['RG @ ELEV', data.lazyZ?.rangeAtAdjEl, data.sourceCells?.rangeAtElevation],
-      ['DHD TI', data.dhd?.ti, data.sourceCells?.tiAtElevation],
-      ['TI @ ELEV', data.lazyZ?.tiAtAdjEl, data.sourceCells?.tiAtElevation],
+      ['DHD TI', data.dhd?.ti, data.sourceCells?.dhdTi ?? data.sourceCells?.tiAtElevation],
+      ['TI @ ELEV', data.lazyZ?.tiAtAdjEl, data.sourceReferences?.tiAtElevation ?? data.sourceCells?.tiAtElevation],
     ],
     worksheetRows: [
       { index: 1, label: 'ระยะแผ่นเรขา', value: data.shd?.range, unit: '(10 ม.)' },

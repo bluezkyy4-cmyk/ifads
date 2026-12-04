@@ -14,6 +14,8 @@ FDC uses Chakra Petch as the approved tactical UI font system. It is the default
 | Numeric values | `"Chakra Petch", "Noto Sans Thai", Tahoma, Arial, sans-serif` + `font-variant-numeric: tabular-nums` | Use for grids, ranges, deflections, elevations, time, coordinates, and table values. |
 | Canvas / SVG / chart labels | `"Chakra Petch", "Noto Sans Thai", Tahoma, Arial, sans-serif` | Use the shared frontend helpers/tokens; chart micro labels are larger than the old baseline by 2px. |
 
+Firing Chart POL readout ใช้ `label` สำหรับ title, `micro` สำหรับ metric label และ Chakra Petch numeric `28px` บน desktop (`23px` เมื่อ viewport ไม่เกิน `420px`) สำหรับ Direction/Deflection/Chart Range. หน่วยใช้ `label` และอยู่ baseline เดียวกับค่า; ทุกส่วนต้องไม่มี text glow และห้าม wrap.
+
 Do not add a new font family or reintroduce IBM Plex, `Orbitron`, `JetBrains Mono`, generic `monospace`, or ad hoc imported fonts without updating this file and the root mirror first.
 
 ## Type Scale
@@ -86,19 +88,23 @@ Minimum target: WCAG AA 4.5:1 for normal text, 3:1 for large text or non-critica
 - กฎนี้ครอบคลุม App Header ของ HUB/DUAL, Classic sidebar, display mode, Unit Detail tabs, CFF/TGT switch, HUB preview switch และ Admin status tabs ทั้ง Day/Night. `Hip Shoot` เป็น primary operational action ในกลุ่มนี้และใช้ full neon-green surface ทั้ง HUB/DUAL.
 - Record ที่เลือกใน CFF/TGT LIST ใช้ full neon-green surface + black foreground โดยไม่มี yellow glow; record ที่ยังไม่เลือกใช้ green tint เฉพาะ hover/focus และต้องคง `aria-current` เพื่อประกาศสถานะ.
 - Observer CFF drawer ใช้ selection semantic เดียวกัน: selected record เป็น neon-green/black, `FIRE ORDER ISSUED` เป็น green/black และ `EOM` เป็น neon-red/black. Modal `การปฏิบัติต่อไป` ใช้ข้อความสว่างบนตัวเลือกที่ยังไม่เลือก, green/black เมื่อเลือก action ปกติ และ red/black เมื่อเลือก `จบภารกิจ`.
-- Special Correction source ที่เลือก, `FIRE DATA` และ Apply-ready ใช้ full neon-green surface + black foreground; source ที่ applied แต่ไม่ได้เลือกใช้ green tint และประกาศ `APPLIED` ผ่าน accessible name. Yellow ใน panel นี้คงไว้เฉพาะ firing-data value/warning ที่ไม่ใช่ปุ่ม interaction.
+- Special Correction source ที่เลือก, `FIRE DATA` และ Apply-ready ใช้ full neon-green surface + black foreground; source ที่ applied แต่ไม่ได้เลือกใช้ green tint และประกาศ `APPLIED` ผ่าน accessible name. แถบรายปืน `NEED APPLY` ใช้ tactical-green surface, green status text แบบไม่เรืองแสง และ theme-aware cyan/yellow เฉพาะ firing-data value; ห้ามใช้ yellow fill ครอบทั้งแถบ. Yellow ใน panel นี้คงไว้เฉพาะ firing-data value/warning ที่ไม่ใช่ปุ่ม interaction.
+- Precision Registration detail modal ใช้ tactical-green surface, green frame/divider/title/label และ neon-green สำหรับ segmented selection กับปุ่มบันทึก; ค่า worksheet คง yellow semantic แต่ Lazy Z ใช้ข้อมูลหลักสีเขียวนีออน ข้อความผลต่างและเส้นสีขาวบนพื้น tactical-dark. กฎเดียวกันใช้กับ HUB/DUAL, Day/Night และทุก responsive consumer โดยไม่มี text glow.
+- CORRECTION summary panel ของ HUB/DUAL ใช้หัวข้อไทย `ตัวแก้` และให้สีข้อความ/ไอคอนเหมือนหัวข้อ `SAFETY-T`; พื้น header ใช้ tactical-green shade ที่เข้มกว่า raised surface เล็กน้อยทั้ง Day/Night. Selector record ใช้พื้นเขียวนีออน ตัวอักษรดำ จัดข้อความกึ่งกลาง และไม่มี dropdown chevron โดยยังคง native select behavior กับ focus-visible. tactical-green surface ต่อเนื่องทั้ง metadata, Lazy Z และ correction factors พร้อม outer border สีเดียวกับกรอบมาตรฐานของ SAFETY-T ผ่าน shared panel-border token โดยไม่มี corner frame หรือ glow. Registration metadata ใช้หัวข้อไทย `ประเภท / หมู่วันเวลา / หมายเลขเป้าหมาย` สีเขียวนีออน และข้อมูล `ยิงหาหลักฐานประณีต / DTG / Target Number` สีขาวบนพื้น tactical-dark ทั้ง Day/Night. Lazy Z ใช้ข้อมูลหลักสีเขียวนีออน ข้อความผลต่างและเส้นสีขาวบนพื้น tactical-dark โดยไม่มีกรอบของตัวเอง และรับพื้นที่คืนจาก DELETE ที่ตัดออกโดยไม่เปลี่ยน panel geometry; RK/TK/DK ใช้กรอบรวมสีเขียวปกติเพียงชั้นเดียวกับ divider บาง ห้ามมีกล่องย่อยหรือ glow และสูง `26px` เท่ากันทั้งสามช่อง. CORRECTION summary ไม่แสดง DELETE. Snapshot SVG ที่แสดงผ่าน image ต้องมี standalone palette และห้ามพึ่ง CSS variable จาก document; legacy SVG ต้อง normalize ตอนแสดงโดยไม่แก้ persisted record.
 - ปุ่ม action ที่มี semantic ประจำอยู่แล้วต้อง hover ภายใน family เดิม: edit/information = blue, save/positive = green, destructive/cancel/Fire Order = red และ neutral = olive/neutral; ห้าม selector กลางทับทุกปุ่มเป็น yellow หรือ green. กฎเดียวกันต้องใช้ทั้ง HUB/DUAL, Day/Night และทุก responsive device.
 - Firing Point action ใช้คำไทยและ semantic คงที่: `แก้ไข` ใช้ blue family, `ใช้งาน` ใช้ green outline/tint และ `ใช้งานอยู่` ใช้ full neon-green surface + black foreground. Row hover ห้ามเปลี่ยน action เหล่านี้กลับเป็น yellow.
 - Danger/error/EOM คง red semantic; warning/HOLD และ firing-data yellow emphasis คง yellow semantic. ห้ามเปลี่ยนสีเหล่านี้เป็นเขียวเพียงเพื่อให้หน้าจอเหมือนกัน.
 
 ## Primary Computation Thai Control Row
 
-- Control row บนสุดใช้คำไทย `หน่วยยิง`, `ส่วนบรรจุ`, `มุมยิง`, `ชนิดกระสุน`, `ชนวน`, `ตัวแก้พิเศษ`; ค่า charge ใช้รูปแบบไทย `บจ. N` และ binary value ใช้ `เปิด/ปิด`.
+- Control row บนสุดใช้คำไทย `หน่วยยิง`, `ส่วนบรรจุ`, `มุมยิง`, `ชนิดกระสุน`, `ชนวน`, `ตัวแก้พิเศษ`; ค่า charge ใช้รูปแบบไทย `บจ. N`, โดย `CHG 3P`/`CHG 4P` แสดงเป็น `บจ. 3+`/`บจ. 4+`, และ binary value ใช้ `เปิด/ปิด`.
 - เมื่อ `หน่วยยิง` อยู่ภายนอก panel และ control ภายในถูกซ่อน ต้องกระจาย control ที่เหลือ 5 ช่องเต็มความกว้าง panel เท่ากัน ห้ามเหลือ grid track ว่างด้านขวา. ค่าในแต่ละ control จัดกึ่งกลางกล่อง และ HUB/DUAL, editable/read-only, Day/Night ต้องใช้ wording กับ state เดียวกัน.
+- หลังเลือกส่วนบรรจุแล้ว บล็อกตัวแก้ใน `PRIMARY COMPUTATION` ต้องใช้ prominent neon-green/black ชุดเดียวกันตั้งแต่ `ไม่ใช้ตัวแก้` จนถึง record ตัวแก้ที่เลือก และแถว `RK/TK/DK` ที่ active ต้องใช้ semantic เดียวกันทั้ง HUB/DUAL, CONTROL/MIRROR และ Day/Night; ห้ามลดเหลือเพียง green tint หรือใส่ text glow.
 
 ## Computation and Readiness Feedback
 
 - `PRIMARY COMPUTATION` ใช้ cyan `#67E8F9` เฉพาะ actual loading (`COMPUTING`), neon green เฉพาะ success/ready (`UPDATED`/`READY`) และ red สำหรับ EOM/error. Firing-data value ยังคงใช้ yellow semantic เพื่อแยกข้อมูลยิงออกจาก lifecycle.
+- หลัง compute สำเร็จ ข้อความ `UPDATED` หายได้ตาม transient feedback แต่ block firing-data output ที่ active ต้องคง neon-green surface/border glow ไว้จน context เปลี่ยนหรือข้อมูลไม่พร้อม โดยตัวอักษรต้องคมและไม่มี text glow; HUB/DUAL และ Day/Night ใช้กฎเดียวกัน.
 - State text ต้องเป็น Chakra Petch แบบคมและมี icon/label ร่วมกับสี; ห้ามใส่ text-shadow. Animation อยู่ที่ border/surface glow เท่านั้นและต้องปิดภายใต้ `prefers-reduced-motion`.
 - Gunline `READY` ใช้ neon-green border + green text ไม่มี text glow. CFF list ค่า warning order/location method เช่น `FFE` และ `GRD` ใช้ green text ไม่มี text glow; selected record ยังคง black foreground บน green fill.
 - Day theme ใช้ green/cyan tone ที่เข้มพอให้ผ่าน contrast แทนการบังคับ neon light tone บนพื้นสว่าง แต่ semantic และข้อความสถานะต้องเหมือน Night.

@@ -1,0 +1,132 @@
+.fp-execution-alert-deck {
+  position: fixed;
+  z-index: 92;
+  inset: 50% auto auto 50%;
+  width: min(680px, calc(100vw - 32px));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-family: var(--font-family-body);
+}
+
+.fp-execution-alert-card {
+  --fp-execution-tone: var(--fdc-nav-active-bg, #a3ec2d);
+  position: relative;
+  width: 100%;
+  min-height: 252px;
+  border: 2px solid var(--fp-execution-tone);
+  background: color-mix(in srgb, var(--hud-modal-bg, #030c07) 94%, black);
+  color: var(--fdc-modal-text, #fff);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .9), 0 18px 54px rgba(0, 0, 0, .54);
+  pointer-events: auto;
+  transition: opacity 150ms ease, transform 180ms ease;
+}
+
+.fp-execution-alert-card.is-stacked {
+  position: absolute;
+  inset: 0;
+  z-index: calc(3 - var(--fp-alert-stack-index));
+  transform: translateY(calc(var(--fp-alert-stack-index) * 12px)) scale(calc(1 - var(--fp-alert-stack-index) * .025));
+  opacity: calc(1 - var(--fp-alert-stack-index) * .28);
+  pointer-events: none;
+}
+
+.fp-execution-alert-card:first-child { z-index: 4; }
+.fp-execution-alert-card.is-fire,
+.fp-execution-alert-card.is-danger { --fp-execution-tone: var(--fdc-danger, #ff6767); }
+.fp-execution-alert-card.is-waiting { --fp-execution-tone: var(--fdc-compute-success, #a3ec2d); }
+.fp-execution-alert-card.is-countdown { --fp-execution-tone: var(--fdc-cyan, #67e8f9); }
+
+.fp-execution-alert-card > header {
+  min-height: 46px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--fp-execution-tone) 55%, transparent);
+  color: var(--fp-execution-tone);
+}
+
+.fp-execution-alert-kicker,
+.fp-execution-alert-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.fp-execution-alert-body {
+  min-height: 154px;
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: minmax(180px, .8fr) minmax(240px, 1.2fr);
+  align-items: center;
+  gap: 24px;
+}
+
+.fp-execution-alert-signal {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--fp-execution-tone);
+  text-align: center;
+}
+
+.fp-execution-alert-signal strong {
+  font: 700 clamp(3rem, 8vw, 5.5rem)/.95 var(--font-family-display);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+}
+
+.fp-execution-alert-signal span { color: var(--fdc-modal-text, #fff); font-weight: 700; }
+.fp-execution-alert-card.is-post .fp-execution-alert-signal span { animation: fp-execution-prepare 800ms steps(2, end) infinite; }
+.fp-execution-alert-context { min-width: 0; display: grid; gap: 5px; }
+.fp-execution-alert-context strong { color: var(--fdc-nav-active-bg, #a3ec2d); font-size: 1.1rem; }
+.fp-execution-alert-context span { color: var(--fdc-modal-text, #fff); font-variant-numeric: tabular-nums; }
+
+.fp-execution-alert-offline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 34px;
+  color: var(--fdc-danger, #ff6767);
+  border-top: 1px solid color-mix(in srgb, var(--fdc-danger, #ff6767) 45%, transparent);
+}
+
+.fp-execution-alert-ack {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-top: 1px solid var(--fp-execution-tone);
+  background: var(--fdc-nav-active-bg, #a3ec2d);
+  color: var(--fdc-nav-active-fg);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fp-execution-alert-ack:disabled { cursor: wait; opacity: .55; }
+.fp-execution-alert-ack:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+
+@media (max-width: 640px) {
+  .fp-execution-alert-deck { width: calc(100vw - 16px); }
+  .fp-execution-alert-card { min-height: 260px; }
+  .fp-execution-alert-body { grid-template-columns: 1fr; gap: 12px; padding: 14px; }
+  .fp-execution-alert-signal strong { font-size: clamp(2.8rem, 18vw, 4.4rem); }
+  .fp-execution-alert-context { text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-execution-alert-card { transition: none; }
+  .fp-execution-alert-card.is-post .fp-execution-alert-signal span { animation: none; }
+}
+
+@keyframes fp-execution-prepare {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}

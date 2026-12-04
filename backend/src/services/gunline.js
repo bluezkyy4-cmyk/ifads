@@ -478,7 +478,7 @@ function getGunlineShotProgress(command, shotNumber = 1) {
         String(statuses[String(value)]?.status || '').toUpperCase() !== 'FIRED'
       )) || shotSpan.end;
   const status = String(
-    statuses[String(requestedShot)]?.status
+    statuses[String(currentShotNumber)]?.status
       || (hasActualShotState ? 'NOT_READY' : getGunlineShotStatus(command, requestedShot)),
   ).toUpperCase();
   return {
@@ -554,48 +554,65 @@ function advanceGunlineShotFire(command, shotNumber = 1, at = new Date()) {
   const progress = getGunlineShotProgress(command, shotNumber);
   const requestedShotNumber = normalizeGunlineShotNumber(shotNumber);
   const firedAt = at instanceof Date ? at.toISOString() : new Date(at).toISOString();
-  const firedShotNumbers = [];
-  let nextCommandData = commandData;
+  if (requestedShotNumber !== progress.currentShotNumber) {
+    throw new Error(`Gunline shot ${progress.currentShotNumber} must be completed first`);
+  }
 
-  // One evidence row is one fire command. A grouped row such as "ยิงซ้ำ 2"
-  // therefore completes every physical shot in its shotSpan from a single
-  // READY/FIRE cycle. Keep an individual status for every shot so Observer,
-  // ammunition expenditure and audit consumers never collapse the group to
-  // only its final shot.
-  for (let actualShotNumber = progress.groupStartShot;
-    actualShotNumber <= progress.groupEndShot;
-    actualShotNumber += 1) {
-    const existingStatus = String(
-      nextCommandData?.shotStatuses?.[String(actualShotNumber)]?.status || '',
-    ).toUpperCase();
-    if (existingStatus === 'FIRED') continue;
+  // A grouped evidence row still shares one immutable firing solution, but
+  // every physical shot requires its own READY -> FIRE cycle.
+  let nextCommandData = withGunlineShotStatus(
+    commandData,
+    requestedShotNumber,
+    'FIRED',
+    at,
+    { requiredRounds: 1, completedRounds: 1 },
+  );
+  nextCommandData.shotStatuses[String(requestedShotNumber)] = {
+    ...nextCommandData.shotStatuses[String(requestedShotNumber)],
+    groupStartShot: progress.groupStartShot,
+    groupEndShot: progress.groupEndShot,
+    groupShotCount: progress.groupShotCount,
+    lastFiredAt: firedAt,
+  };
+
+  const groupShotNumbers = Array.from(
+    { length: progress.groupShotCount },
+    (_, index) => progress.groupStartShot + index,
+  );
+  const completedRounds = groupShotNumbers.filter((actualShotNumber) => (
+    String(nextCommandData.shotStatuses?.[String(actualShotNumber)]?.status || '').toUpperCase() === 'FIRED'
+  )).length;
+  const nextPendingShotNumber = groupShotNumbers.find((actualShotNumber) => (
+    String(nextCommandData.shotStatuses?.[String(actualShotNumber)]?.status || '').toUpperCase() !== 'FIRED'
+  ));
+  const final = nextPendingShotNumber == null;
+  const currentShotNumber = final ? progress.groupEndShot : nextPendingShotNumber;
+  if (!final) {
     nextCommandData = withGunlineShotStatus(
       nextCommandData,
-      actualShotNumber,
-      'FIRED',
+      currentShotNumber,
+      'NOT_READY',
       at,
-      { requiredRounds: 1, completedRounds: 1 },
+      { requiredRounds: 1, completedRounds: 0 },
     );
-    nextCommandData.shotStatuses[String(actualShotNumber)] = {
-      ...nextCommandData.shotStatuses[String(actualShotNumber)],
+    nextCommandData.shotStatuses[String(currentShotNumber)] = {
+      ...nextCommandData.shotStatuses[String(currentShotNumber)],
       groupStartShot: progress.groupStartShot,
       groupEndShot: progress.groupEndShot,
       groupShotCount: progress.groupShotCount,
-      lastFiredAt: firedAt,
     };
-    firedShotNumbers.push(actualShotNumber);
   }
 
-  const completedRounds = progress.requiredRounds;
   return {
     commandData: nextCommandData,
-    status: 'FIRED',
+    status: final ? 'FIRED' : 'NOT_READY',
     requiredRounds: progress.requiredRounds,
     completedRounds,
-    remainingRounds: 0,
-    final: true,
-    firedShotNumbers,
+    remainingRounds: Math.max(0, progress.requiredRounds - completedRounds),
+    final,
+    firedShotNumbers: [requestedShotNumber],
     requestedShotNumber,
+    currentShotNumber,
     groupStartShot: progress.groupStartShot,
     groupEndShot: progress.groupEndShot,
     groupShotCount: progress.groupShotCount,

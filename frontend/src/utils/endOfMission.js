@@ -1,7 +1,14 @@
 import { scopeMissionRounds } from './missionRoundContext.js';
 
 export const END_OF_MISSION_FIRE_TYPE = 'จบภารกิจ';
+export const END_OF_MISSION_WORKSHEET_LABEL = 'จภ.';
 export const RECORD_EVIDENCE_EOM_WORKSHEET_LABEL = 'บันทึกหลักฐานฯ/จภ.';
+
+export function isEndOfMissionWorksheetLabel(value) {
+  const label = String(value ?? '').trim();
+  return label === END_OF_MISSION_WORKSHEET_LABEL
+    || label === RECORD_EVIDENCE_EOM_WORKSHEET_LABEL;
+}
 
 export function isEndOfMissionRound(round = {}) {
   return String(round?.corrections?.fireType || '').trim() === END_OF_MISSION_FIRE_TYPE;

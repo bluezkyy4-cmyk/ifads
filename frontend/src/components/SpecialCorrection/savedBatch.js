@@ -1,8 +1,9 @@
 import { formatDtgStamp } from '../../utils/dtg.js';
 
 export function normalizeSpecialMode(value) {
-  if (value === 'linear') return 'linear';
-  if (value === 'specialSheaf') return 'specialSheaf';
+  const normalized = String(value || '').trim();
+  if (normalized === 'linear' || normalized === 'LINEAR_TARGET') return 'linear';
+  if (normalized === 'specialSheaf' || normalized === 'SPECIAL_SHEAF') return 'specialSheaf';
   return 'converge';
 }
 

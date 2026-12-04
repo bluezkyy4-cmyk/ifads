@@ -44,7 +44,6 @@ const {
   upsertGunProgressAlert,
 } = require('../services/operationalAlerts');
 const {
-  canMoveGunUserMapping,
   publicGunAssignment,
   publicGunUser,
   validateGunNumberForUnit,
@@ -256,14 +255,7 @@ function publicMassFireAction(action = {}) {
   };
 }
 
-function fireActionShotNumbers(action = {}) {
-  const requested = normalizeGunlineShotNumber(action.shotNumber, 1);
-  const start = Math.max(requested, normalizeGunlineShotNumber(action.groupStartShot, requested));
-  const end = Math.max(start, normalizeGunlineShotNumber(action.groupEndShot, start));
-  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
-}
-
-async function materializeShotGroupFireEvents(client, {
+async function materializeCurrentShotFireEvents(client, {
   mission,
   action,
   firingUnitId,
@@ -275,39 +267,33 @@ async function materializeShotGroupFireEvents(client, {
 }) {
   const exactExecutionId = String(executionId || '').trim() || null;
   const existingEvents = Array.isArray(mission?.fireEvents) ? mission.fireEvents : [];
-  const fireEvents = [];
-  for (const shotNumber of fireActionShotNumbers(action)) {
-    const existing = existingEvents.find((event) => (
-      Number(event?.shotNumber) === Number(shotNumber)
-      && String(event?.firingUnitId || '') === String(firingUnitId || '')
-      && String(event?.firingPointId || '') === String(firingPointId || '')
-      && (!exactExecutionId || String(event?.executionId || '') === exactExecutionId)
-    ));
-    if (existing) {
-      fireEvents.push(existing);
-      continue;
-    }
-    const data = {
-      ...(exactExecutionId ? { executionId: exactExecutionId } : {}),
-      scenarioId: mission.scenarioId,
-      missionId: mission.id,
-      firingUnitId: String(firingUnitId),
-      firingPointId: String(firingPointId),
-      shotNumber,
-      source,
-      confirmedById,
-      firedAt,
-    };
-    const fireEvent = exactExecutionId
-      ? await client.missionFireEvent.upsert({
-          where: { executionId_shotNumber: { executionId: exactExecutionId, shotNumber } },
-          create: data,
-          update: {},
-        })
-      : await client.missionFireEvent.create({ data });
-    fireEvents.push(fireEvent);
-  }
-  return fireEvents;
+  const shotNumber = normalizeGunlineShotNumber(action.shotNumber, 1);
+  const existing = existingEvents.find((event) => (
+    Number(event?.shotNumber) === Number(shotNumber)
+    && String(event?.firingUnitId || '') === String(firingUnitId || '')
+    && String(event?.firingPointId || '') === String(firingPointId || '')
+    && (!exactExecutionId || String(event?.executionId || '') === exactExecutionId)
+  ));
+  if (existing) return [existing];
+  const data = {
+    ...(exactExecutionId ? { executionId: exactExecutionId } : {}),
+    scenarioId: mission.scenarioId,
+    missionId: mission.id,
+    firingUnitId: String(firingUnitId),
+    firingPointId: String(firingPointId),
+    shotNumber,
+    source,
+    confirmedById,
+    firedAt,
+  };
+  const fireEvent = exactExecutionId
+    ? await client.missionFireEvent.upsert({
+        where: { executionId_shotNumber: { executionId: exactExecutionId, shotNumber } },
+        create: data,
+        update: {},
+      })
+    : await client.missionFireEvent.create({ data });
+  return [fireEvent];
 }
 
 async function confirmCompletedGunFire(client, command, shotNumber, confirmedById) {
@@ -323,6 +309,7 @@ async function confirmCompletedGunFire(client, command, shotNumber, confirmedByI
     fireEvents: mission.fireEvents,
     expectedFiringUnitId: command.firingUnitId,
     expectedFiringPointId: command.firingPointId,
+    shotNumberOverride: shotNumber,
   });
   let fireEvents = [];
   if (
@@ -334,7 +321,7 @@ async function confirmCompletedGunFire(client, command, shotNumber, confirmedByI
     if (!command.executionId) {
       throw httpError(409, 'Fire Order นี้ไม่มี execution context กรุณารีเฟรชคำสั่งยิง', 'FIRE_ORDER_EXECUTION_REQUIRED');
     }
-    fireEvents = await materializeShotGroupFireEvents(client, {
+    fireEvents = await materializeCurrentShotFireEvents(client, {
       mission,
       action,
       firingUnitId: command.firingUnitId,
@@ -485,13 +472,7 @@ router.get('/assignments', requireRole('ADMIN', 'FDO', 'XO', 'COMPUTER', 'HCO'),
     },
     orderBy: [{ displayName: 'asc' }, { username: 'asc' }],
   });
-  const visibleUsers = users
-    .map(publicGunUser)
-    .filter((user) => (
-      req.user.role === 'ADMIN'
-      || !user.mapping
-      || String(user.mapping.scenarioId) === scope.scenarioId
-    ));
+  const visibleUsers = users.map(publicGunUser);
   const assignments = await prisma.gunlineDeviceMapping.findMany({
     where: {
       scenarioId: scope.scenarioId,
@@ -538,17 +519,11 @@ router.put('/assignments', requireRole('ADMIN', 'FDO', 'COMPUTER', 'XO'), async 
       displayName: true,
       role: true,
       status: true,
-      gunlineDeviceMappings: { take: 1 },
     },
   }) : null;
   if (userId && (!selectedUser || selectedUser.role !== 'GUN' || selectedUser.status !== 'APPROVED')) {
     throw httpError(400, 'เลือกได้เฉพาะ Gun User ที่ได้รับอนุมัติ', 'INVALID_GUN_USER');
   }
-  const selectedPreviousMapping = selectedUser?.gunlineDeviceMappings?.[0] || null;
-  if (!canMoveGunUserMapping({ role: req.user.role, scenarioId, mapping: selectedPreviousMapping })) {
-    throw httpError(403, 'Gun User นี้ถูกกำหนดอยู่ใน Scenario อื่น', 'CROSS_SCENARIO_ASSIGNMENT_DENIED');
-  }
-
   let result;
   try {
     result = await prisma.$transaction(async (tx) => {
@@ -564,9 +539,6 @@ router.put('/assignments', requireRole('ADMIN', 'FDO', 'COMPUTER', 'XO'), async 
         await tx.gunlineDeviceMapping.delete({ where: { id: targetMapping.id } });
       }
       const existingUserMapping = await tx.gunlineDeviceMapping.findUnique({ where: { userId } });
-      if (!canMoveGunUserMapping({ role: req.user.role, scenarioId, mapping: existingUserMapping })) {
-        throw httpError(403, 'Gun User นี้ถูกกำหนดอยู่ใน Scenario อื่น', 'CROSS_SCENARIO_ASSIGNMENT_DENIED');
-      }
       const assignment = existingUserMapping
         ? await tx.gunlineDeviceMapping.update({
             where: { id: existingUserMapping.id },
@@ -1052,7 +1024,7 @@ router.post('/status/mass-fire/fire', requireRole('ADMIN', 'FDO'), async (req, r
           memberRows.push(updated);
         }
         const executionId = memberRows[0]?.executionId || memberRows[0]?.commandData?.executionId || null;
-        const fireEvents = await materializeShotGroupFireEvents(tx, {
+        const fireEvents = await materializeCurrentShotFireEvents(tx, {
           mission,
           action: memberAction,
           firingUnitId: memberAction.firingUnitId,
@@ -1176,12 +1148,21 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
     missionId,
     expectedFiringUnitId,
     expectedFiringPointId,
+    expectedShotNumber,
     fireStationId,
     simulationSurface,
   } = req.body || {};
-  if (!scenarioId || !missionId || !expectedFiringUnitId || !expectedFiringPointId) {
+  const normalizedExpectedShotNumber = Number(expectedShotNumber);
+  if (
+    !scenarioId
+    || !missionId
+    || !expectedFiringUnitId
+    || !expectedFiringPointId
+    || !Number.isInteger(normalizedExpectedShotNumber)
+    || normalizedExpectedShotNumber < 1
+  ) {
     return res.status(400).json({
-      error: 'scenarioId, missionId, expectedFiringUnitId, and expectedFiringPointId required',
+      error: 'scenarioId, missionId, expectedFiringUnitId, expectedFiringPointId, and expectedShotNumber required',
       code: 'FIRE_CONTEXT_REQUIRED',
     });
   }
@@ -1212,6 +1193,11 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
       });
       if (!fireAction.canFire) {
         throw httpError(409, fireAction.reason || 'ยังไม่พร้อม FIRE', 'FIRE_NOT_READY', { fireAction });
+      }
+      if (Number(fireAction.shotNumber) !== normalizedExpectedShotNumber) {
+        throw httpError(409, 'นัดปัจจุบันเปลี่ยนแล้ว กรุณารีเฟรชสถานะ', 'STALE_FIRE_SHOT', {
+          fireAction,
+        });
       }
 
       const now = new Date();
@@ -1244,7 +1230,7 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
         getGunlineShotStatus(command, fireAction.shotNumber) === 'FIRED'
       ));
       const fireEvents = completed
-        ? await materializeShotGroupFireEvents(tx, {
+        ? await materializeCurrentShotFireEvents(tx, {
             mission,
             action: fireAction,
             firingUnitId: expectedFiringUnitId,
@@ -1271,7 +1257,7 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
         completedRounds,
         requiredRounds,
         remainingRounds: Math.max(0, requiredRounds - completedRounds),
-        currentShotNumber: fireAction.shotNumber,
+        currentShotNumber: progresses[0]?.currentShotNumber || fireAction.shotNumber,
       };
       return {
         fireEvent: fireEvents[0] || null,
@@ -1367,6 +1353,7 @@ router.post('/status/fire', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req,
       completedRounds: result.progress.completedRounds,
       requiredRounds: result.progress.requiredRounds,
       remainingRounds: result.progress.remainingRounds,
+      currentShotNumber: result.progress.currentShotNumber,
       confirmed: Boolean(result.fireEvent),
       rows: publicRows,
     });
@@ -1825,6 +1812,7 @@ router.post('/status/reset', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req
 });
 
 router.get('/status', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const {
     scenarioId,
     firingUnitId,

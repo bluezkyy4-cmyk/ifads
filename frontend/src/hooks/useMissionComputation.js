@@ -13,6 +13,7 @@ import { calculateObserverTargetDirection, formatGridWithObserverDirection } fro
 import { computeBatteryMvv } from '../utils/firingUnitGuns';
 import { captureComputationSnapshot } from '../utils/computationSnapshot';
 import { loadFiringTableCatalog, loadFiringTableDetail } from '../utils/firingTableRepository';
+import { filterRegistrationCorrectionsForUnit } from '../utils/correctionIdentity';
 
 export const CORRECTION_MODE_MET_TO_TARGET = 'metToTarget';
 export const CORRECTION_MODE_MET_VE = 'metVE';
@@ -626,15 +627,28 @@ export function useMissionComputation({
   ), [chartRange, mvvRangeCorr, useUserMvvCorr, weightRangeCorr]);
 
   const matchingRegistrationCorrections = useMemo(() => {
-    const corrections = scenario?.registrationCorrections || [];
     const firingUnitId = firingUnit?.id || activeMission?.cff?.firingUnit?.id || null;
-    return corrections.filter((item) => (
-      (!item.firingUnitId || item.firingUnitId === firingUnitId)
-      && (!item.weaponType || item.weaponType === selectedTable?.weaponType)
-      && (!item.charge || item.charge === selectedTable?.charge)
-      && (!item.curve || String(item.curve) === String(selectedCurve))
-    ));
+    return filterRegistrationCorrectionsForUnit(
+      scenario?.registrationCorrections,
+      firingUnitId,
+      {
+        weaponType: selectedTable?.weaponType,
+        charge: selectedTable?.charge,
+        curve: selectedCurve,
+      }
+    );
   }, [activeMission?.cff?.firingUnit?.id, firingUnit?.id, scenario?.registrationCorrections, selectedCurve, selectedTable?.charge, selectedTable?.weaponType]);
+
+  useEffect(() => {
+    if (!selectedRegistrationCorrectionId
+      || selectedRegistrationCorrectionId.startsWith('met:')
+      || selectedRegistrationCorrectionId === CORRECTION_MODE_MET_TO_TARGET
+      || selectedRegistrationCorrectionId === CORRECTION_MODE_MET_VE) return;
+    if (matchingRegistrationCorrections.some((item) => String(item.id) === String(selectedRegistrationCorrectionId))) return;
+    correctionSelectionDirtyRef.current = true;
+    setSelectedRegistrationCorrectionId('');
+    setCorrectionLineOverride(null);
+  }, [matchingRegistrationCorrections, selectedRegistrationCorrectionId]);
   const matchingMetCorrections = useMemo(() => (
     (metRecords || []).filter((record) => ['subsequent', 'metVE'].includes(record?.mode))
   ), [metRecords]);

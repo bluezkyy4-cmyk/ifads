@@ -35,6 +35,18 @@ test('shows an action state after every observation in the completed shot group 
   assert.equal(status.summaryLabel, 'ผลการตรวจครบ · การปฏิบัติต่อไป');
 });
 
+test('shows EOM action after a non-record mission has fired', () => {
+  const status = getObserverFireButtonStatus({
+    latestConfirmedShot: 1,
+    requiredShotNumber: 2,
+    canSubmitEndOfMission: true,
+  });
+
+  assert.equal(status.state, 'end-of-mission-ready');
+  assert.equal(status.shotNumber, 1);
+  assert.equal(status.summaryLabel, 'ยิงครบแล้ว · เลือกจบภารกิจ');
+});
+
 test('falls back to shot one when signal data is unavailable', () => {
   const status = getObserverFireButtonStatus(null);
 

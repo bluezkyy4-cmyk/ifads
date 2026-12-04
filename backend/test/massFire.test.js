@@ -8,6 +8,7 @@ const {
   formatCircledNumber,
   memberAmmoCount,
   projectMassFireRecordRows,
+  selectMassFireCancellationArtifacts,
 } = require('../src/services/massFire');
 
 const mission = {
@@ -66,6 +67,30 @@ const members = [
     },
   },
 ];
+
+test('Mass Fire cancellation selects only the two exact Unit + FP contexts', () => {
+  const contexts = [
+    { firingUnitId: 'unit-472', firingPointId: 'fp-472' },
+    { firingUnitId: 'unit-473', firingPointId: 'fp-473' },
+  ];
+  const result = selectMassFireCancellationArtifacts({
+    rounds: [
+      { id: 'round-left-legacy', firingUnitId: 'unit-472', firingPointId: 'fp-472', corrections: {} },
+      { id: 'round-right', firingUnitId: 'unit-473', firingPointId: 'fp-473', corrections: { massFireGroupId: 'group-1' } },
+      { id: 'observer-result', firingUnitId: 'unit-472', firingPointId: 'fp-472', corrections: { recordKind: 'observation' } },
+      { id: 'round-other-fp', firingUnitId: 'unit-472', firingPointId: 'fp-other' },
+      { id: 'round-other-unit', firingUnitId: 'unit-other', firingPointId: 'fp-473' },
+    ],
+    fireEvents: [
+      { id: 'fire-left', firingUnitId: 'unit-472', firingPointId: 'fp-472' },
+      { id: 'fire-right', firingUnitId: 'unit-473', firingPointId: 'fp-473' },
+      { id: 'fire-other', firingUnitId: 'unit-472', firingPointId: 'fp-other' },
+    ],
+  }, contexts);
+
+  assert.deepEqual(result.rounds.map((round) => round.id), ['round-left-legacy', 'round-right']);
+  assert.deepEqual(result.fireEvents.map((event) => event.id), ['fire-left', 'fire-right']);
+});
 
 function withSpecialCorrectionRows(member, baseDf, baseQe) {
   return {

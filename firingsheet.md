@@ -218,6 +218,7 @@ Cell 001 + Cell 003 = Cell 006
 - เมื่อลบ/ยกเลิก Fire Order ผ่าน `DELETE /missions/:id/fire-order` และ route ลบ `MissionRound` เพราะไม่เหลือ issued Fire Order อื่น response ต้องส่ง `deletedRoundIds` และ `worksheetSyncRequired` เพื่อให้ frontend reload/sync record modal กับ worksheet state
 - เมื่อลบ Normal Adjust Fire correction route ต้องคืน suffix ids และ `worksheetSyncRequired`; frontend reload mission/sheets แล้ว rebuild Normal Firing Sheet จาก correction ที่ยังเหลือ เพื่อไม่ให้ worksheet ค้าง record ที่ถูกย้อน. ห้ามใช้ behavior นี้ overwrite M17/TPQ36/Special snapshot.
 - ถ้ายังมี Fire Order ของ FP อื่นอยู่ route ต้องคง `MissionRound` ไว้และ warning เพราะ worksheet/record rows ยังไม่รู้ owner ระดับ FP
+- ข้อยกเว้นสำหรับ issued Mass Fire group cancel: หลัง destructive confirmation ให้ลบ Firing Sheet `LEFT/RIGHT/HIGHER` และ Record rows ของ canonical member Unit+FP ทั้งสองพร้อมกัน รวม dispatch ที่ cascade จาก round; response ต้องคืน deleted ids/counts และ `worksheetSyncRequired` เพื่อปิด modal/reload state ทุก surface. การมี Record of Fire อยู่แล้วห้ามเปลี่ยนเป็น 409 block.
 
 ## Grid And Observer Direction In Cell 18
 
@@ -238,10 +239,12 @@ Cell 001 + Cell 003 = Cell 006
 
 ## Precision Registration Source Cells
 
-- Precision Registration ต้องใช้ record สุดท้ายที่มี Fire Data ครบก่อน `จภ.` เป็น DHD reference; `จภ.`, observation-only และ record ว่างห้ามเป็นแหล่งคำนวณ
-- Record row ใช้ `base = 144 + (rowIndex × 16)` และอ่าน `TI @ ELEV = base + 5`, `DHD DF/ท ใช้ยิง = base + 8`, `RG @ ELEV = base + 9`, `DHD ELEV = base + 12`, `ADJ QE/มุมยิง = base + 13`
-- `null`, ช่องว่าง, `-` และ `—` ห้ามถูกแปลงเป็นศูนย์; ถ้าไม่มี record ที่มี DHD DF, RG, ELEV และ QE ครบ ให้แสดงว่าไม่มีข้อมูลแทนการสร้างตัวเลข
-- Modal และ saved Registration Correction ต้องเก็บ/แสดงหมายเลข Firing Sheet Cell ที่เป็น source เพื่อ audit ย้อนกลับได้ โดย metadata นี้ไม่เปลี่ยน canonical worksheet cell mapping
+- Precision Registration ใช้ record สุดท้ายก่อน EOM ที่มี Fire Data ครบเป็น DHD reference สำหรับ `DHD DF`, `RG @ ELEV`, `DHD ELEV` และ `ADJ QE`; worksheet label `จภ.` และ `บันทึกหลักฐานฯ/จภ.` เป็น lifecycle boundary จึงไม่ใช่ firing solution row ปกติ
+- Record row ใช้ `base = 144 + (rowIndex × 16)`: TI ที่ยิงใน record `base + 5`, DHD DF/ท ใช้ยิง `base + 8`, RG @ ELEV `base + 9`, DHD ELEV `base + 12`, ADJ QE/มุมยิง `base + 13`
+- `DHD TI` คือค่าชนวนจริงหลัง registration. เมื่อมีแถว `บันทึกหลักฐานฯ/จภ.` ที่มี TI ให้ใช้ `base + 5` ของแถวนั้นเป็น DHD TI; ถ้าไม่มีหลักฐานดังกล่าวจึง fallback ไป TI ของ record ยิงสุดท้ายก่อน EOM
+- `TI @ ELEV` คือค่ามาตรฐานจาก Table F ที่ interpolate ด้วย DHD ELEV และต้องไม่คัดลอก DHD TI หรือ TI ของ record มาใช้แทน. ใช้ `TOT TI CORR = DHD TI − TI @ ELEV` และ `TK = DHD TI ÷ TI @ ELEV`
+- `null`, ช่องว่าง, `-` และ `—` ห้ามถูกแปลงเป็นศูนย์; ถ้า Table F ไม่มีช่วง DHD ELEV ให้แสดง `—` สำหรับ TI @ ELEV/TK แทนการสร้าง fallback ปลอม
+- Modal และ saved Registration Correction ต้องแยก source audit: DHD TI แสดง Firing Sheet Cell จริง ส่วน TI @ ELEV แสดง `TABLE F · EL <DHD ELEV>` พร้อม Cell ต้นทางของ DHD ELEV ใน tooltip โดยไม่เปลี่ยน canonical worksheet cell mapping
 
 ## ส่งหลักฐานไป Gun
 
@@ -250,12 +253,13 @@ Cell 001 + Cell 003 = Cell 006
 - Desktop action column ใช้ row track เดียวกับ worksheet โดยตรงและกว้างคงที่ `42px` เพื่อให้ปุ่มตรงกึ่งกลาง record row ทุกแถวโดยไม่ใช้ overlay หรือ row offset แยก. ปุ่มบน desktop แสดงเฉพาะไอคอน Lucide ขนาดเล็ก; สถานะเต็มต้องอยู่ใน `title`/`aria-label` และห้ามให้ข้อความขยายความกว้างคอลัมน์. Mobile action dock ยังคงแสดงข้อความเต็ม.
 - ปุ่มมีเฉพาะ saved correction/combined row ที่พร้อมยิง: record ปกติต้องมีค่าการแก้และ DF/QE ส่วน `ยิงซ้ำ` ต้อง reuse immutable evidence snapshot กับ recipient Gun set จาก dispatch ก่อนหน้าแบบ exact; ไม่แสดงกับ draft, observation-only, `จบภารกิจ`, M17, TPQ-36 หรือ Special Correction.
 - แถว `ยิงซ้ำ` ต้องคัดลอก Fire Data ที่คำนวณสำเร็จของแถวก่อนหน้าแบบ exact (`CHT RG / ADJ RG / CHT DF / DF / ELEV / QE / ว. / ชนวนตั้ง` ตามที่มี) และแสดงช่องผลการแก้เป็นว่าง; ห้าม apply `correctionDeflection`, `correctionRange*` หรือ `correctionBurst*` ซ้ำ. Record เก่าที่เคย persist ตัวแก้ไว้ต้อง normalize ตอนแสดง/คำนวณโดยไม่ใช้ค่าเหล่านั้น.
-- Correction record ที่ `ammo.count=N` แสดงเป็น Firing Sheet หนึ่งแถวและ dispatch snapshot เดียวพร้อม `shotSpan`; Gun ทำ READY/FIRE หนึ่งรอบต่อ row และ FIRE สำเร็จสร้าง actual-shot event ครบ N นัดใน transaction เดียว. Observation-only ของแต่ละนัดยังแยกตาม event และไม่สร้าง worksheet row.
+- Correction record ที่ `ammo.count=N` แสดงเป็น Firing Sheet หนึ่งแถวและ dispatch snapshot เดียวพร้อม `shotSpan`; actual shot ทุกนัดทำ READY/FIRE แยกกันโดย reuse snapshot เดิม. FIRE แต่ละรอบสร้าง event เฉพาะนัดปัจจุบันและตั้งนัดถัดไปเป็น NOT READY; observation-only ยังคงแยกหนึ่ง record ต่อ event และไม่สร้าง worksheet row.
 - ADMIN/FDO ส่งได้; COMPUTER/HCO อ่าน sheet ได้ตามเดิมแต่ส่งไม่ได้. สถานะบนแถวคือ `ส่ง`, `ส่งแล้ว`, `ส่งใหม่`, หรือ `FIRED` และบน mobile/coarse pointer ใช้ action dock ที่มี touch target อย่างน้อย 44px.
 - DUAL MIRROR เปิด Firing Sheet ของ exact Mission+Unit+FP ได้จากปุ่ม `ดู Firing Sheet` เพื่อตรวจสอบเท่านั้น. Surface ต้องเป็น read-only โดยไม่ render action column/mobile dock ส่งหลักฐาน และห้ามเรียก gun-dispatch GET/POST; CONTROL คงพฤติกรรมเดิม.
 - Payload เป็น immutable `MissionRoundGunDispatch` snapshot ต่อ `roundId + firingUnitId + firingPointId + sourceSignature` และรวม final fire data กับค่าแก้. การแก้ worksheet/round หลังส่งไม่แก้ snapshot ที่ Gun จนกดส่งใหม่.
 - Dispatch record ต้องเก็บ `shell`, `fuze` และค่า `fuzeSetting` จากช่อง `ว.` (`base + 5`) ของแถวเดียวกับ DF/QE. Snapshot ใหม่ที่มี `fuzeSetting` เป็น immutable source; snapshot เก่าที่ยังไม่มี field นี้ fallback จาก `base + 5` ของ Firing Sheet ที่ผูกอยู่เท่านั้น และห้าม fallback ไปค่า `ใน ยผ.` หรือค่า initial Fire Order.
 - Dispatch refresh เป็น `mission-round-gun-dispatch` ไม่ใช่การแก้ `firing-sheet`; UI ต้องรักษา Sheet/FP/Record ที่กำลังเปิดและห้ามล้างข้อมูลจาก transient refresh failure.
+- หลัง POST `gun-dispatch` สำเร็จ Firing Sheet ต้องแจ้ง mutation ภายใน browser ให้ HUB/DUAL CONTROL ของ Mission เดียวกัน refresh `GUNLINE STATUS` ทันทีผ่าน refresh queue เดิม เพื่อเปิด READY จาก canonical dispatch โดยไม่รอ Socket/polling; ห้ามกระทบ panel ของ Mission อื่นหรือ reset worksheet selection.
 - Record id ใหม่ที่ชนกับ FireEvent ของหมายเลขนัดเดิมต้องแสดง `ตรวจใหม่และส่งหลักฐาน` แทน FIRED; เมื่อส่งให้ rewind เฉพาะ shot นั้นทุก FP เป็น NOT READY โดยคงนัดอื่นไว้. Legacy round ที่ `gunDispatchRequired=false` ยังคงล็อกจาก FireEvent เดิม.
 
 ## Mass Fire Firing Sheets

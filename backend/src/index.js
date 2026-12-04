@@ -23,6 +23,7 @@ const observerFireAlertRoutes = require('./routes/observerFireAlerts');
 const operationalAlertRoutes = require('./routes/operationalAlerts');
 const fdoWorkspaceRoutes = require('./routes/fdoWorkspaces');
 const fdcHierarchyRoutes = require('./routes/fdcHierarchy');
+const firingPlanRoutes = require('./routes/firingPlans');
 const { setupSocketHandlers } = require('./socket/handlers');
 const {
   disconnectReplacedUserSessions,
@@ -151,6 +152,7 @@ app.use('/api/operational-alerts', operationalAlertRoutes);
 app.use('/api/scenarios', fdcHierarchyRoutes);
 app.use('/api/scenarios', fdoWorkspaceRoutes);
 app.use('/api', stationRoutes);
+app.use('/api', firingPlanRoutes);
 
 setupSocketHandlers(io);
 

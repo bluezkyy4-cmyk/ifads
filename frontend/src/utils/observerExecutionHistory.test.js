@@ -73,6 +73,10 @@ test('Observer CFF list status follows the Observer workflow', () => {
     status: 'FIRE_ORDER_ISSUED',
     fireSignal: { waitingReason: 'WAITING FIRE · SHOT 2', latestConfirmedShot: 1 },
   }), { key: 'result-sent', label: 'ส่งผลการแก้แล้ว', requiresAction: false });
+  assert.deepEqual(resolveObserverCffListStatus({
+    status: 'FIRE_ORDER_ISSUED',
+    fireSignal: { canSubmitEndOfMission: true, latestConfirmedShot: 1 },
+  }), { key: 'action-required', label: 'รอ จภ.', requiresAction: true });
   assert.deepEqual(resolveObserverCffListStatus({ status: 'END_OF_MISSION' }), {
     key: 'end-of-mission', label: 'จภ.', requiresAction: false,
   });

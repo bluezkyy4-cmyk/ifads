@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import {
   Activity,
+  ArrowRightLeft,
   BarChart3,
   Check,
   CheckCircle2,
@@ -29,7 +30,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { CHARGES, expandScenarioGridCoord, expressRange10m, formatChargeCanonicalLabel, formatChargeThaiLabel, formatFiringUnitName, formatFuzeLabel, formatProjectileLabel, formatScenarioGridCoord, missionDisplayName, pol, PROJECTILES, WARNING_ORDERS } from '../../utils/military';
-import api from '../../utils/api';
+import api, { subscribeMutationRefresh } from '../../utils/api';
 import GridCoordinateInput from '../common/GridCoordinateInput';
 import { getCorrectionDisplayName } from '../../utils/correctionIdentity';
 import { formatDtgParts, formatDtgStamp } from '../../utils/dtg';
@@ -84,6 +85,7 @@ import {
   writeGunlineSimulationPreference,
 } from '../../utils/gunlineSimulation';
 import { resolveFiringPointLayValue } from '../../utils/firingPointLay';
+import { normalizeLegacyLazyZSvg } from '../../utils/lazyZDiagram';
 import {
   canCancelEndOfMission as canUserCancelEndOfMission,
   endOfMissionActionKey,
@@ -96,6 +98,7 @@ import {
   resolveMirroredWorkspaceContext,
 } from '../../utils/fdoWorkspace';
 import { shouldShowNewCffAttention } from '../../utils/cffAttention';
+import { formatMissionCffRouteLabel } from '../../utils/cffRouteLabel';
 import { resolveDualSelectedMissionIds } from '../../utils/dualMissionSelection';
 import {
   buildDualWorkspaceSnapshot,
@@ -111,6 +114,7 @@ import {
 } from '../../utils/fdcFiringUnitScope';
 import UnitActivityLogViewer from '../Log/UnitActivityLogViewer';
 import MassFireOrderPanel from '../FireOrder/MassFireOrderPanel';
+import FiringPlanPanel from './FiringPlanPanel';
 import { hierarchyDescendantIds } from '../../utils/fdcHierarchy';
 import { captureComputationSnapshot, massFireWorkspaceFingerprint } from '../../utils/computationSnapshot';
 import { createRefreshQueue } from '../../utils/refreshQueue';
@@ -119,6 +123,7 @@ import {
   getGunlineReadyGatePresentation,
   gunlineStatusEventMatchesContext,
   hasCompleteGunlineStatusContext,
+  isGunEvidenceDispatchMutation,
   isGunlineStatusContextRequiredError,
 } from '../../utils/gunlineStatusRefresh';
 import { withScopedMissionRounds } from '../../utils/missionRoundContext';
@@ -429,6 +434,36 @@ function HubPanel({
         <div className="hub-panel-body">{children}</div>
       </section>
     </>
+  );
+}
+
+function HubSummarySurfaceToggle({ value, onChange }) {
+  return (
+    <div className="hub-summary-surface-control">
+      <span className="hub-summary-toggle-emoji" aria-hidden="true">
+        {value === 'firing-plan' ? '🗓️' : '🎯'}
+      </span>
+      <div className="hub-mission-list-toggle hub-summary-surface-toggle" role="group" aria-label="สลับ Target Summary และ Firing Plan">
+        <button
+          type="button"
+          className={value === 'summary' ? 'is-active' : ''}
+          aria-pressed={value === 'summary'}
+          onClick={() => onChange('summary')}
+          title="TARGET & CFF SUMMARY"
+        >
+          TARGET &amp; CFF SUMMARY
+        </button>
+        <button
+          type="button"
+          className={value === 'firing-plan' ? 'is-active' : ''}
+          aria-pressed={value === 'firing-plan'}
+          onClick={() => onChange('firing-plan')}
+          title="FIRING PLAN"
+        >
+          FIRING PLAN
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -1052,14 +1087,6 @@ function formatHubWarningOrderShort(value) {
   return short[normalized] || value || '—';
 }
 
-function formatHubObserverLabel(cff = {}) {
-  const observer = cff.observer || {};
-  const callSign = String(observer.callSign || '').trim();
-  const position = String(observer.shortName || observer.name || '').trim();
-  if (callSign && position) return `${callSign} - ${position}`;
-  return callSign || position || '—';
-}
-
 function formatHubTargetGrid(cff = {}) {
   const easting = firstPresent(cff.targetEasting, cff.gridEasting);
   const northing = firstPresent(cff.targetNorthing, cff.gridNorthing);
@@ -1648,6 +1675,7 @@ function MissionQueueSection({
   showNewCffAttention = false,
   attentionUser = null,
   attentionFireStations = [],
+  routeObservers = [],
   attentionHierarchyEdges = [],
   attentionFireStationId,
 }) {
@@ -1751,6 +1779,10 @@ function MissionQueueSection({
             : targetLabel;
           const targetGrid = manualTarget ? formatHubPositionGrid(position) : formatHubTargetGrid(cff);
           const targetAltitude = manualTarget ? formatHubPositionAltitude(position) : formatHubTargetAltitude(cff);
+          const cffRouteLabel = manualTarget ? '' : formatMissionCffRouteLabel(mission, {
+            fireStations: attentionFireStations,
+            observers: routeObservers,
+          });
           const rowCanDelete = manualTarget
             ? canDeleteTargetPosition
             : isTargetListMode
@@ -1818,8 +1850,11 @@ function MissionQueueSection({
                     )}
                   </span>
                   <span className="hub-mission-summary-strip">
-                    <span className="hub-mission-summary-cell hub-mission-summary-observer">
-                      {formatHubObserverLabel(cff)}
+                    <span
+                      className="hub-mission-summary-cell hub-mission-summary-observer hub-mission-summary-route"
+                      title={cffRouteLabel}
+                    >
+                      {cffRouteLabel}
                     </span>
                     <span className="hub-mission-summary-cell hub-mission-summary-wo">{formatHubWarningOrderShort(cff.warningOrder)}</span>
                     <span className="hub-mission-summary-cell hub-mission-summary-method">{formatHubLocationMethod(cff)}</span>
@@ -1909,6 +1944,7 @@ function TargetSummary({
   canSaveRound = true,
   embedded = false,
   expandable = true,
+  headerContent = null,
 }) {
   const cff = activeMission?.cff || {};
   const updateEdit = (field) => (value) => setEditForm?.((prev) => ({ ...prev, [field]: value }));
@@ -2072,7 +2108,7 @@ function TargetSummary({
   const EditingFields = embedded ? 'fieldset' : 'div';
   const containerProps = embedded
     ? { className: 'hub-target-summary-content' }
-    : { title: targetSummaryTitle, icon: Target, className: 'hub-target-panel', expandable };
+    : { title: targetSummaryTitle, icon: headerContent ? null : Target, className: 'hub-target-panel', expandable, titleContent: headerContent };
 
   return (
     <SummaryContainer {...containerProps}>
@@ -2228,13 +2264,16 @@ function TargetSummary({
 }
 
 function SnapshotLazyZ({ diagramData, diagramSvg }) {
-  const hasSnapshot = Boolean(diagramSvg || diagramData?.lazyZ);
+  const hasStructuredSnapshot = Boolean(diagramData?.lazyZ);
+  const legacyDiagramSvg = !hasStructuredSnapshot && diagramSvg
+    ? normalizeLegacyLazyZSvg(diagramSvg)
+    : '';
   return (
-    <div className="hub-lazyz-snapshot">
-      {diagramSvg ? (
-        <img className="hub-lazyz-snapshot-img" src={`data:image/svg+xml;utf8,${encodeURIComponent(diagramSvg)}`} alt="Lazy Z snapshot" />
-      ) : hasSnapshot ? (
+    <div className={`hub-lazyz-snapshot ${legacyDiagramSvg ? 'is-legacy-svg' : ''}`.trim()}>
+      {hasStructuredSnapshot ? (
         <LazyZDiagram data={diagramData} />
+      ) : legacyDiagramSvg ? (
+        <img className="hub-lazyz-snapshot-img" src={`data:image/svg+xml;utf8,${encodeURIComponent(legacyDiagramSvg)}`} alt="แผนภาพ Lazy Z ที่บันทึกไว้" />
       ) : (
         <div className="hub-lazyz-empty">NO SNAPSHOT LAZY Z</div>
       )}
@@ -2281,7 +2320,7 @@ function CorrectionLineSelector({ policy, disabled, onSelect, footerAction = nul
           <button
             key={row.id}
             type="button"
-            className={`hub-correction-line-choice ${checked ? 'is-active' : ''}`}
+            className={`hub-correction-line-choice ${checked ? 'is-active fdc-prominent-block' : ''}`}
             onClick={() => !disabled && onSelect?.(row.id)}
             disabled={disabled}
             aria-pressed={checked}
@@ -2307,8 +2346,12 @@ function CorrectionLineSelector({ policy, disabled, onSelect, footerAction = nul
 
 function MirrorCorrectionFactorReadout({ policy }) {
   const factorLine = policy?.factorLine || {};
+  const factorsActive = policy?.selectedLine === 'factors';
   return (
-    <div className="hub-mirror-correction-factors" aria-label="ตัวแก้ RK TK DK">
+    <div
+      className={`hub-mirror-correction-factors ${factorsActive ? 'fdc-prominent-block' : ''}`.trim()}
+      aria-label="ตัวแก้ RK TK DK"
+    >
       {[
         ['RK', factorLine.rk],
         ['TK', factorLine.tk],
@@ -2385,6 +2428,7 @@ function PrimaryComputation({
   cancellingEndOfMission = false,
   cancelEndOfMissionScope = 'PAIR',
   onCancelEndOfMission = null,
+  onOpenRegistrationTransfer = null,
   specialCorrectionEnabled,
   onSpecialCorrectionToggle,
   specialCorrectionSummary,
@@ -2422,7 +2466,7 @@ function PrimaryComputation({
   const correctionSelectValue = controls.selectedRegistrationCorrectionId?.startsWith?.('met:')
     ? model.correctionMode
     : controls.selectedRegistrationCorrectionId;
-  const correctionSelectClassName = 'is-correction-selected is-panel-glow';
+  const correctionSelectClassName = 'is-correction-selected fdc-prominent-block';
   const correctionLineDisabled = readOnly || hasFireOrder || !controls.selectedRegistrationCorrectionId || displayPolicy?.selectedLine === 'none';
   const isM17AdjustFirePrimary = Boolean(displayValues.isM17AdjustFirePrimary || activeAdjustFireMethod === ADJUST_FIRE_METHOD_M17);
   const chargeRequired = !hasFireOrder && !controls.selectedTableKey;
@@ -2517,6 +2561,7 @@ function PrimaryComputation({
   );
   const timeOfFlightDisplay = timeOfFlight == null ? '—' : `${formatCompactNumber(timeOfFlight)} s`;
   const [computationFeedbackState, setComputationFeedbackState] = useState('idle');
+  const [firingDataGlowLatched, setFiringDataGlowLatched] = useState(false);
   const computationFeedbackTimerRef = useRef(null);
   const computationFeedbackContextRef = useRef('');
   const computationFingerprintRef = useRef('');
@@ -2555,6 +2600,7 @@ function PrimaryComputation({
     if (contextChanged) {
       computationFeedbackContextRef.current = computationFeedbackContext;
       computationFingerprintRef.current = computationFingerprint;
+      setFiringDataGlowLatched(false);
       if (computationFeedbackTimerRef.current) clearTimeout(computationFeedbackTimerRef.current);
       computationFeedbackTimerRef.current = null;
       setComputationFeedbackState(
@@ -2582,6 +2628,7 @@ function PrimaryComputation({
     computationFeedbackTimerRef.current = null;
 
     if (!feedbackEnabled) {
+      setFiringDataGlowLatched(false);
       setComputationFeedbackState('idle');
       return;
     }
@@ -2592,6 +2639,7 @@ function PrimaryComputation({
     }
 
     if (wasLoading || fingerprintChanged) {
+      setFiringDataGlowLatched(true);
       setComputationFeedbackState('updated');
       computationFeedbackTimerRef.current = setTimeout(() => {
         setComputationFeedbackState('idle');
@@ -2624,7 +2672,9 @@ function PrimaryComputation({
         : computationFeedbackState === 'updated'
           ? { label: 'UPDATED', icon: CheckCircle2, className: 'is-updated' }
           : null;
-  const firingDataGlowEnabled = hasFireOrder || computationFeedbackState !== 'idle';
+  const firingDataGlowEnabled = hasFireOrder
+    || firingDataGlowLatched
+    || computationFeedbackState !== 'idle';
   useEffect(() => {
     if (!isAdjustFire) {
       setRegistrationWorkflow('');
@@ -2703,9 +2753,26 @@ function PrimaryComputation({
       <span>{cancellingEndOfMission ? 'กำลังยกเลิก…' : cancelEndOfMissionScope === 'GROUP' ? 'ยกเลิก EOM ทั้งกลุ่ม' : 'ยกเลิก EOM'}</span>
     </button>
   ) : null;
-  const primaryHeaderActions = lazyZHeaderAction || linkHeaderAction || cancelEndOfMissionHeaderAction ? (
+  const transferRegistrationHeaderAction = dualCompact
+    && !readOnly
+    && model.selectedRegistrationCorrection?.id
+    && !model.selectedRegistrationCorrection?.transferredFromCorrectionId
+    && onOpenRegistrationTransfer ? (
+      <button
+        type="button"
+        className="hub-panel-action hub-registration-transfer-header-action"
+        onClick={() => onOpenRegistrationTransfer(model.selectedRegistrationCorrection)}
+        aria-label="ถ่ายทอดตัวแก้ Precision Registration ไปหน่วยยิงอื่น"
+        title="ถ่ายทอดตัวแก้ไปหน่วยยิงอื่น"
+      >
+        <ArrowRightLeft size={13} aria-hidden="true" />
+        <span>ถ่ายทอดตัวแก้</span>
+      </button>
+    ) : null;
+  const primaryHeaderActions = lazyZHeaderAction || transferRegistrationHeaderAction || linkHeaderAction || cancelEndOfMissionHeaderAction ? (
     <>
       {lazyZHeaderAction}
+      {transferRegistrationHeaderAction}
       {linkHeaderAction}
       {cancelEndOfMissionHeaderAction}
     </>
@@ -2862,7 +2929,13 @@ function PrimaryComputation({
                 inline
                 label=""
                 value={correctionReadOnlyLabel}
-                className="hub-mirror-correction-value is-panel-glow"
+                className={`hub-mirror-correction-value ${
+                  displaySpecialCorrectionEnabled
+                  || correctionSelectValue
+                  || (displayPolicy?.selectedLine && displayPolicy.selectedLine !== 'none')
+                    ? 'fdc-prominent-block'
+                    : ''
+                }`.trim()}
               />
               <MirrorCorrectionFactorReadout policy={displayPolicy} />
             </>
@@ -4379,8 +4452,8 @@ function CorrectionPanel({
   records,
   activeRecord,
   onOpenCorrectionDetail,
+  onOpenRegistrationTransfer,
   onMetRecordsChanged,
-  onScenarioChanged,
   specialCorrectionEnabled = false,
   specialCorrectionSummary = null,
   specialCorrectionWorkflow = null,
@@ -4392,9 +4465,7 @@ function CorrectionPanel({
   applyingSpecialCorrection = false,
   specialCorrectionFireOrderIssued = false,
   onPrimaryMetRecordSaved = null,
-  onPrimaryMetRecordsDeleted = null,
 }) {
-  const [deletingCorrection, setDeletingCorrection] = useState(false);
   const { controls } = model;
   const counts = {
     concurrent: records.filter((record) => record.mode === 'concurrent').length,
@@ -4422,7 +4493,11 @@ function CorrectionPanel({
     : selectedMet
       ? { type: 'met', record: selectedMet, relatedConcurrentRecord: sourceConcurrentRecord }
       : null;
-  const canDeleteCorrection = Boolean(selectedRegistration?.id || selectedMet?.id);
+  const canTransferRegistration = Boolean(
+    selectedRegistration?.id
+    && !selectedRegistration?.transferredFromCorrectionId
+    && onOpenRegistrationTransfer
+  );
   const headerCounts = (
     <div className="hub-correction-header-counts">
       <span>CONC <strong>{counts.concurrent}</strong></span>
@@ -4430,61 +4505,6 @@ function CorrectionPanel({
       <span>SUB <strong>{counts.subsequent}</strong></span>
     </div>
   );
-
-  const handleDeleteSelectedCorrection = async () => {
-    if (!scenario?.id || deletingCorrection) return;
-
-    if (selectedRegistration?.id) {
-      const label = `ครั้งที่ ${registrationMeta.sequence ?? '—'} ${registrationMeta.dtg ?? ''}`.trim();
-      const confirmed = window.confirm(`ลบ Precision Registration ${label} ?`);
-      if (!confirmed) return;
-
-      setDeletingCorrection(true);
-      try {
-        await api.delete(`/scenarios/${scenario.id}/registration-corrections/${selectedRegistration.id}`);
-        controls.setSelectedRegistrationCorrectionId('');
-        await onScenarioChanged?.();
-        toast.success('ลบ Precision Registration แล้ว');
-      } catch (error) {
-        toast.error(error.response?.data?.error || 'ลบ Precision Registration ไม่สำเร็จ');
-      } finally {
-        setDeletingCorrection(false);
-      }
-      return;
-    }
-
-    if (!selectedMet?.id) return;
-
-    const isSubsequent = selectedMet.mode === 'subsequent';
-    const confirmText = isSubsequent
-      ? 'ลบ Met To Target นี้ ? POS CORR source จะไม่ถูกลบ'
-      : 'ลบ Met + VE นี้ ?';
-    const confirmed = window.confirm(confirmText);
-    if (!confirmed) return;
-
-    const idsToDelete = [selectedMet.id];
-
-    setDeletingCorrection(true);
-    try {
-      await Promise.all(idsToDelete.map((id) => api.delete(`/scenarios/${scenario.id}/met-records/${id}`)));
-      controls.setSelectedRegistrationCorrectionId('');
-      onPrimaryMetRecordsDeleted?.(idsToDelete);
-      await onMetRecordsChanged?.();
-      if (isSubsequent) {
-        toast.success('ลบ Met To Target แล้ว');
-      } else {
-        toast.success('ลบ Met + VE แล้ว');
-      }
-    } catch (error) {
-      const refCount = Array.isArray(error.response?.data?.referencedBy)
-        ? error.response.data.referencedBy.length
-        : 0;
-      const suffix = refCount ? ` (${refCount} references)` : '';
-      toast.error(`${error.response?.data?.error || 'ลบตัวแก้ MET ไม่สำเร็จ'}${suffix}`);
-    } finally {
-      setDeletingCorrection(false);
-    }
-  };
 
   if (specialCorrectionEnabled) {
     const specialSelectedRegCorr = (scenario?.registrationCorrections || []).find(
@@ -4521,9 +4541,9 @@ function CorrectionPanel({
 
   return (
     <HubPanel
-      title="CORRECTION"
+      title="ตัวแก้"
       icon={Activity}
-      className="hub-correction-summary-panel"
+      className="hub-correction-summary-panel hub-correction-standard-panel"
       actionLabel="DETAIL"
       onAction={() => selectedDetail && onOpenCorrectionDetail?.(selectedDetail)}
       actionDisabled={!selectedDetail}
@@ -4566,10 +4586,10 @@ function CorrectionPanel({
 
         {selectedRegistration && (
           <>
-            <div className="hub-correction-meta">
-              <HubMetric label="TYPE" value="REGISTRATION" tone="text-fdc-yellow-text" />
-              <HubMetric label="DATE" value={<DtgText value={registrationMeta.dtg || selectedRegistration.createdAt} />} />
-              <HubMetric label="MISSION" value={source.targetNumber || selectedRegistration.sourceMissionId} />
+            <div className="hub-correction-meta hub-correction-registration-meta">
+              <HubMetric label="ประเภท" value="ยิงหาหลักฐานประณีต" />
+              <HubMetric label="หมู่วันเวลา" value={<DtgText value={registrationMeta.dtg || selectedRegistration.createdAt} />} />
+              <HubMetric label="หมายเลขเป้าหมาย" value={source.targetNumber || selectedRegistration.sourceMissionId} />
             </div>
             <SnapshotLazyZ diagramData={model.diagramData} diagramSvg={model.diagramSvg} />
             <CorrectionPolicyFooter policy={policy} />
@@ -4592,18 +4612,20 @@ function CorrectionPanel({
           </>
         )}
 
-        <div className="hub-correction-delete-footer">
-          <button
-            type="button"
-            className="hub-primary-action-btn hub-primary-action-danger hub-correction-delete-btn"
-            onClick={handleDeleteSelectedCorrection}
-            disabled={!canDeleteCorrection || deletingCorrection}
-            title={canDeleteCorrection ? 'ลบตัวแก้ที่เลือกอยู่' : 'ไม่มีตัวแก้ให้ลบ'}
-          >
-            <Trash2 size={13} strokeWidth={2.1} />
-            <span>{deletingCorrection ? 'DELETING...' : 'DELETE'}</span>
-          </button>
-        </div>
+        {selectedRegistration && (
+          <div className="hub-correction-transfer-footer">
+            <button
+              type="button"
+              className="hub-primary-action-btn hub-correction-transfer-btn"
+              onClick={() => onOpenRegistrationTransfer?.(selectedRegistration)}
+              disabled={!canTransferRegistration}
+              title={canTransferRegistration ? 'ถ่ายทอดตัวแก้ Precision Registration ไปหน่วยยิงอื่น' : 'ตัวแก้นี้เกิดจากการถ่ายทอดและห้ามถ่ายทอดต่อ'}
+            >
+              <ArrowRightLeft size={14} strokeWidth={2.1} aria-hidden="true" />
+              <span>ถ่ายทอดตัวแก้</span>
+            </button>
+          </div>
+        )}
       </div>
     </HubPanel>
   );
@@ -4918,6 +4940,61 @@ function FdcFireConfirmModal({
   );
 }
 
+function MassFireCancelConfirmModal({
+  open,
+  onClose,
+  onConfirm,
+  busy = false,
+  error = '',
+  targetLabel = '',
+  firingUnitLabel = '',
+}) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="ลบ MASS FIRE FIRING SHEET"
+      ariaLabel="ยืนยันลบ Mass Fire Firing Sheet ทั้งกลุ่ม"
+      accessible
+      variant="hud-center"
+      panelClassName="fdc-fire-confirm-modal"
+    >
+      <div className="fdc-fire-confirm-content">
+        <div className="fdc-fire-confirm-warning" role="alert">
+          การลบนี้ถาวร: Firing Sheet ของ LEFT, RIGHT และ HIGHER รวม Record of Fire และประวัติ FIRE ของทั้งสองหน่วยจะถูกลบ และไม่สามารถกู้คืนได้
+        </div>
+        <dl className="fdc-fire-confirm-details">
+          <div><dt>เป้าหมาย</dt><dd>{targetLabel || '—'}</dd></div>
+          <div><dt>หน่วยยิง</dt><dd>{firingUnitLabel || '2 หน่วยยิง'}</dd></div>
+          <div><dt>Firing Sheet</dt><dd>LEFT + RIGHT + HIGHER</dd></div>
+          <div><dt>ข้อมูลที่จะลบ</dt><dd>Record of Fire · FIRE history · หลักฐานยิง</dd></div>
+        </dl>
+        {error ? <div className="fdc-fire-confirm-error" role="alert">{error}</div> : null}
+        <div className="fdc-fire-confirm-actions">
+          <button
+            type="button"
+            className="fdc-fire-confirm-cancel"
+            onClick={onClose}
+            disabled={busy}
+            data-modal-autofocus
+          >
+            กลับ
+          </button>
+          <button
+            type="button"
+            className="fdc-fire-confirm-submit"
+            onClick={onConfirm}
+            disabled={busy}
+            aria-busy={busy ? 'true' : 'false'}
+          >
+            {busy ? 'กำลังลบ Firing Sheet...' : 'ลบ Firing Sheet ทั้งกลุ่ม'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function GunlineStatusPanel({
   scenarioId,
   fireStationId = '',
@@ -5033,6 +5110,10 @@ function GunlineStatusPanel({
     socket?.on('gunline:commands:updated', refresh);
     socket?.on('fireorder:issued', refreshMission);
     socket?.on('firing-sheet:updated', refreshMission);
+    const unsubscribeMutationRefresh = subscribeMutationRefresh((detail = {}) => {
+      if (!isGunEvidenceDispatchMutation(detail, context)) return;
+      return queue.request({ source: 'local-gun-evidence-dispatch', ...detail }, { immediate: true });
+    });
     document.addEventListener('visibilitychange', refreshVisible);
     const realtimeOnline = connectionState
       ? connectionState === 'online'
@@ -5045,6 +5126,7 @@ function GunlineStatusPanel({
       socket?.off('gunline:commands:updated', refresh);
       socket?.off('fireorder:issued', refreshMission);
       socket?.off('firing-sheet:updated', refreshMission);
+      unsubscribeMutationRefresh();
       document.removeEventListener('visibilitychange', refreshVisible);
       queue.dispose();
     };
@@ -5075,14 +5157,11 @@ function GunlineStatusPanel({
         firingPointId,
         expectedFiringUnitId: firingUnitId,
         expectedFiringPointId: firingPointId,
+        expectedShotNumber: shotNumber,
         simulationSurface,
       });
       await loadStatus();
-      const groupCount = Number(fireAction.groupShotCount || 1);
-      const groupEndShot = Number(fireAction.groupEndShot || shotNumber);
-      toast.success(groupCount > 1
-        ? `FIRE CONFIRMED · SHOTS ${shotNumber}–${groupEndShot} · ${groupCount} ROUNDS`
-        : `FIRE CONFIRMED · SHOT ${data?.shotNumber ?? shotNumber}`);
+      toast.success(`FIRE CONFIRMED · SHOT ${data?.shotNumber ?? shotNumber}`);
       setFireConfirmationOpen(false);
     } catch (err) {
       const message = err.response?.data?.error || 'FIRE CONFIRMATION FAILED';
@@ -5403,6 +5482,7 @@ function HubSingleSurface({
   onOpenFireOrderIssue,
   onOpenFireSopDetail,
   onOpenCorrectionDetail,
+  onOpenRegistrationTransfer,
   onDeleteFireOrder,
   onCancelEndOfMission,
   onDeleteMission,
@@ -5451,6 +5531,7 @@ function HubSingleSurface({
   const [applyingHubSpecial, setApplyingHubSpecial] = useState(false);
   const [hubSpecialWorkflow, setHubSpecialWorkflow] = useState(null);
   const [hubMissionListMode, setHubMissionListMode] = useState('cff');
+  const [hubSummarySurface, setHubSummarySurface] = useState('summary');
   const [summaryPositionId, setSummaryPositionId] = useState(null);
   const summaryPosition = (scenario?.positions || []).find((position) => String(position.id) === String(summaryPositionId)) || null;
 
@@ -5530,6 +5611,28 @@ function HubSingleSurface({
   const hubUnitStorageKey = scenario?.id && user?.id
     ? `fdc:hub:firing-unit:${scenario.id}:${user.id}`
     : '';
+  const hubSummaryStorageKey = scenario?.id && user?.id
+    ? `fdc:hub:summary-surface:${scenario.id}:${user.id}`
+    : '';
+
+  useEffect(() => {
+    if (observerMode || !hubSummaryStorageKey) {
+      setHubSummarySurface('summary');
+      return;
+    }
+    try {
+      const stored = window.localStorage.getItem(hubSummaryStorageKey);
+      setHubSummarySurface(stored === 'firing-plan' ? 'firing-plan' : 'summary');
+    } catch {
+      setHubSummarySurface('summary');
+    }
+  }, [hubSummaryStorageKey, observerMode]);
+
+  const changeHubSummarySurface = (next) => {
+    setHubSummarySurface(next);
+    if (!hubSummaryStorageKey) return;
+    try { window.localStorage.setItem(hubSummaryStorageKey, next); } catch { /* no-op */ }
+  };
   const hubAvailableFiringUnits = useMemo(
     () => hubFiringUnitScope(scenario, user),
     [scenario, user]
@@ -7184,9 +7287,10 @@ function HubSingleSurface({
           showNewCffAttention={!observerMode}
           attentionUser={user}
           attentionFireStations={scenario?.fireStations || []}
+          routeObservers={scenario?.observers || []}
           attentionHierarchyEdges={scenario?.fdcHierarchyEdges || []}
         />
-        <TargetSummary
+        {(observerMode || hubSummarySurface === 'summary') ? <TargetSummary
           activeMission={activeMission}
           scenario={scenario}
           editing={observerMode ? editingCff : editingCff && !detailMission && String(editingMissionId || '') === String(activeMission?.id || '')}
@@ -7210,7 +7314,26 @@ function HubSingleSurface({
           canEdit={canEditActiveCff}
           canSaveRound={canRecordActiveCff}
           expandable={!observerMode}
-        />
+          headerContent={!observerMode ? (
+            <HubSummarySurfaceToggle value={hubSummarySurface} onChange={changeHubSummarySurface} />
+          ) : null}
+        /> : (
+          <HubPanel
+            title="FIRING PLAN"
+            className="hub-firing-plan-panel"
+            titleContent={<HubSummarySurfaceToggle value={hubSummarySurface} onChange={changeHubSummarySurface} />}
+            expandable={false}
+          >
+            <FiringPlanPanel
+              scenario={scenario}
+              missions={missions}
+              metRecords={effectiveMetRecords}
+              activeUnit={hubActiveUnit}
+              activeFiringPoint={hubActiveFiringPoint}
+              user={user}
+            />
+          </HubPanel>
+        )}
       </div>
 
       <div className="hub-center">
@@ -7400,16 +7523,12 @@ function HubSingleSurface({
           records={effectiveMetRecords}
           activeRecord={activeMetRecord}
           onMetRecordsChanged={onMetRecordsChanged}
-          onScenarioChanged={onScenarioChanged}
           onPrimaryMetRecordSaved={(record) => {
             if (!record?.id) return;
             setOptimisticPrimaryMetRecords((prev) => [record, ...prev.filter((item) => item.id !== record.id)]);
           }}
-          onPrimaryMetRecordsDeleted={(ids) => {
-            const deleteIds = new Set(ids || []);
-            setOptimisticPrimaryMetRecords((prev) => prev.filter((item) => !deleteIds.has(item.id)));
-          }}
           onOpenCorrectionDetail={onOpenCorrectionDetail}
+          onOpenRegistrationTransfer={onOpenRegistrationTransfer}
           specialCorrectionEnabled={specialCorrectionEnabled}
           specialCorrectionSummary={specialCorrectionSummary}
           specialCorrectionWorkflow={hubSpecialWorkflow}
@@ -8033,6 +8152,7 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
   clearTargetsBusy = false,
   onOpenModal,
   onOpenFireOrderIssue,
+  onOpenRegistrationTransfer,
   onDeleteFireOrder,
   onCancelEndOfMission,
   cancellingEndOfMissionKey = '',
@@ -8559,6 +8679,7 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
         showNewCffAttention
         attentionUser={user}
         attentionFireStations={scenario?.fireStations || []}
+        routeObservers={scenario?.observers || []}
         attentionHierarchyEdges={scenario?.fdcHierarchyEdges || []}
         attentionFireStationId={context.fireStationId}
       />
@@ -8608,6 +8729,7 @@ const HubDualSideWorkspace = React.memo(function HubDualSideWorkspace({
             eomScope: eomLifecycle.eomScope,
             massFireGroupId: eomLifecycle.massFireGroupId,
           })}
+          onOpenRegistrationTransfer={mirrorReadOnly ? null : onOpenRegistrationTransfer}
           specialCorrectionEnabled={dualSpecialEnabled}
           onSpecialCorrectionToggle={onDualSpecialToggle}
           specialCorrectionToggleDisabled={dualSpecialToggleDisabled}
@@ -9184,6 +9306,7 @@ function HubDualSurface({
   clearTargetsBusy = false,
   onOpenModal,
   onOpenFireOrderIssue,
+  onOpenRegistrationTransfer,
   onDeleteFireOrder,
   onCancelEndOfMission,
   cancellingEndOfMissionKey = '',
@@ -9228,6 +9351,8 @@ function HubDualSurface({
   const massFireSideSignatureRef = useRef({ left: '', right: '' });
   const [showMassFireOrder, setShowMassFireOrder] = useState(false);
   const [massFireCancelling, setMassFireCancelling] = useState(false);
+  const [massFireCancelConfirmation, setMassFireCancelConfirmation] = useState(null);
+  const [massFireCancelError, setMassFireCancelError] = useState('');
   const [massFireFireStatus, setMassFireFireStatus] = useState(null);
   const [massFireStatusLoading, setMassFireStatusLoading] = useState(false);
   const [massFireFiring, setMassFireFiring] = useState(false);
@@ -10204,22 +10329,42 @@ function HubDualSurface({
     }
   }, [loadMassFireFireStatus, massFireConfirmation, massFireFiring, massFireMissionId, scenario?.id]);
 
-  const cancelMassFire = useCallback(async ({ missionId, groupId, unitToFireName }) => {
+  const requestCancelMassFire = useCallback(({ missionId, groupId, unitToFireName, targetLabel = '' }) => {
     if (!missionId || !groupId || massFireCancelling) return false;
-    if (!window.confirm(`ยกเลิก Mass Fire ${unitToFireName || ''} ทั้ง 2 หน่วยหรือไม่?`)) return false;
+    const mission = (missions || []).find((item) => String(item?.id || '') === String(missionId));
+    setMassFireCancelError('');
+    setMassFireCancelConfirmation({
+      missionId,
+      groupId,
+      unitToFireName,
+      targetLabel: targetLabel || mission?.targetNumber || `CFF #${mission?.cffNumber || '—'}`,
+    });
+    return true;
+  }, [massFireCancelling, missions]);
+
+  const confirmCancelMassFire = useCallback(async () => {
+    const missionId = String(massFireCancelConfirmation?.missionId || '');
+    const groupId = String(massFireCancelConfirmation?.groupId || '');
+    if (!missionId || !groupId || massFireCancelling) return false;
+    setMassFireCancelError('');
     setMassFireCancelling(true);
     try {
-      await api.delete(`/missions/${missionId}/mass-fire-orders/${groupId}`);
-      toast.success('ยกเลิก Mass Fire ทั้งกลุ่มแล้ว');
+      const { data } = await api.delete(`/missions/${missionId}/mass-fire-orders/${groupId}`);
+      const sheetCount = Number(data?.deletedCounts?.firingSheets || data?.deletedFiringSheetIds?.length || 0);
+      const recordCount = Number(data?.deletedCounts?.records || data?.deletedRoundIds?.length || 0);
+      toast.success(`ลบ Mass Fire Firing Sheet ${sheetCount} แผ่น และ Record of Fire ${recordCount} รายการแล้ว`);
+      setMassFireCancelConfirmation(null);
       await Promise.all([onScenarioChanged?.(), onFiringSheetsChanged?.()]);
       return true;
     } catch (error) {
-      toast.error(error.response?.data?.error || 'ยกเลิก Mass Fire ไม่ได้');
+      const message = error.response?.data?.error || 'ลบ Mass Fire Firing Sheet ไม่ได้';
+      setMassFireCancelError(message);
+      toast.error(message);
       return false;
     } finally {
       setMassFireCancelling(false);
     }
-  }, [massFireCancelling, onFiringSheetsChanged, onScenarioChanged]);
+  }, [massFireCancelConfirmation, massFireCancelling, onFiringSheetsChanged, onScenarioChanged]);
 
   const handleMassFireSuccess = useCallback(async (data) => {
     setShowMassFireOrder(false);
@@ -10307,6 +10452,7 @@ function HubDualSurface({
         clearTargetsBusy={clearTargetsBusy}
         onOpenModal={onOpenModal}
         onOpenFireOrderIssue={onOpenFireOrderIssue}
+        onOpenRegistrationTransfer={onOpenRegistrationTransfer}
         onDeleteFireOrder={onDeleteFireOrder}
         onCancelEndOfMission={onCancelEndOfMission}
         cancellingEndOfMissionKey={cancellingEndOfMissionKey}
@@ -10338,7 +10484,7 @@ function HubDualSurface({
         onWorkspaceModeChange={changeLeftWorkspaceMode}
         onMassFireStateChange={handleMassFireStateChange}
         onEvidenceAttentionChange={handleEvidenceAttentionChange}
-        onCancelMassFire={cancelMassFire}
+        onCancelMassFire={requestCancelMassFire}
         dualSpecialEnabled={dualSpecialEnabled}
         onDualSpecialToggle={toggleDualSpecial}
         dualSpecialToggleDisabled={!dualSpecialReadiness.ready}
@@ -10443,10 +10589,11 @@ function HubDualSurface({
                   type="button"
                   className="hub-mass-fire-cancel"
                   disabled={massFireCancelling || !canControlMassFireGroup}
-                  onClick={() => cancelMassFire({
+                  onClick={() => requestCancelMassFire({
                     missionId: massFireMembers[0]?.mission?.id,
                     groupId: massFireIssuedGroup.groupId,
                     unitToFireName: massFireIssuedGroup.unitToFireName,
+                    targetLabel: massFireMembers[0]?.mission?.targetNumber || `CFF #${massFireMembers[0]?.mission?.cffNumber || '—'}`,
                   })}
                 >
                   {massFireCancelling ? 'กำลังยกเลิก...' : 'ยกเลิกทั้งกลุ่ม'}
@@ -10504,6 +10651,7 @@ function HubDualSurface({
         clearTargetsBusy={clearTargetsBusy}
         onOpenModal={onOpenModal}
         onOpenFireOrderIssue={onOpenFireOrderIssue}
+        onOpenRegistrationTransfer={onOpenRegistrationTransfer}
         onDeleteFireOrder={onDeleteFireOrder}
         onCancelEndOfMission={onCancelEndOfMission}
         cancellingEndOfMissionKey={cancellingEndOfMissionKey}
@@ -10535,7 +10683,7 @@ function HubDualSurface({
         onWorkspaceModeChange={changeRightWorkspaceMode}
         onMassFireStateChange={handleMassFireStateChange}
         onEvidenceAttentionChange={handleEvidenceAttentionChange}
-        onCancelMassFire={cancelMassFire}
+        onCancelMassFire={requestCancelMassFire}
         dualSpecialEnabled={dualSpecialEnabled}
         onDualSpecialToggle={toggleDualSpecial}
         dualSpecialToggleDisabled={!dualSpecialReadiness.ready}
@@ -10600,6 +10748,19 @@ function HubDualSurface({
           setMassFireConfirmationError('');
         }}
         onConfirm={confirmMassFireGroup}
+      />
+      <MassFireCancelConfirmModal
+        open={Boolean(massFireCancelConfirmation)}
+        busy={massFireCancelling}
+        error={massFireCancelError}
+        targetLabel={massFireCancelConfirmation?.targetLabel || ''}
+        firingUnitLabel={massFireCancelConfirmation?.unitToFireName || '2 หน่วยยิง'}
+        onClose={() => {
+          if (massFireCancelling) return;
+          setMassFireCancelConfirmation(null);
+          setMassFireCancelError('');
+        }}
+        onConfirm={confirmCancelMassFire}
       />
       <Modal
         open={showMassFireOrder}

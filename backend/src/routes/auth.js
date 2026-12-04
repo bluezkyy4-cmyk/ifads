@@ -283,7 +283,7 @@ router.get('/admin/users', authenticate, requireRole('ADMIN'), async (req, res) 
 });
 
 async function validateApprovalMapping(tx, role, mapping) {
-  if (!['GUN', 'XO', 'OBSERVER'].includes(role)) return null;
+  if (!['XO', 'OBSERVER'].includes(role)) return null;
   const scenarioId = String(mapping?.scenarioId || '');
   if (!scenarioId) throw Object.assign(new Error('Scenario is required for this role'), { status: 400 });
 
@@ -301,14 +301,6 @@ async function validateApprovalMapping(tx, role, mapping) {
   if (!unit || String(unit.scenarioId) !== scenarioId) {
     throw Object.assign(new Error('Firing Unit must belong to the selected scenario'), { status: 400 });
   }
-  if (role === 'GUN') {
-    const gunNumber = Number(mapping?.gunNumber);
-    const maxGunNumber = Math.max(1, Number(unit.gunCount) || 4);
-    if (!Number.isInteger(gunNumber) || gunNumber < 1 || gunNumber > maxGunNumber) {
-      throw Object.assign(new Error(`Gun number must be between 1 and ${maxGunNumber}`), { status: 400 });
-    }
-    return { scenarioId, firingUnitId, gunNumber };
-  }
   return { scenarioId, firingUnitId };
 }
 
@@ -323,6 +315,14 @@ async function applyAdminUserMapping(tx, target, role, status, mapping) {
     await tx.observerUserMapping.deleteMany({ where: { userId: target.id } });
     return null;
   }
+  if (role === 'GUN') {
+    await tx.xoUserMapping.deleteMany({ where: { userId: target.id } });
+    await tx.observerUserMapping.deleteMany({ where: { userId: target.id } });
+    if (target.role !== 'GUN') {
+      await tx.gunlineDeviceMapping.deleteMany({ where: { userId: target.id } });
+    }
+    return null;
+  }
   if (!hasMappingInput && !mappingRequired) {
     await tx.gunlineDeviceMapping.deleteMany({ where: { userId: target.id } });
     await tx.xoUserMapping.deleteMany({ where: { userId: target.id } });
@@ -334,15 +334,6 @@ async function applyAdminUserMapping(tx, target, role, status, mapping) {
   }
 
   const validated = await validateApprovalMapping(tx, role, mapping);
-  if (role === 'GUN') {
-    await tx.xoUserMapping.deleteMany({ where: { userId: target.id } });
-    await tx.observerUserMapping.deleteMany({ where: { userId: target.id } });
-    return tx.gunlineDeviceMapping.upsert({
-      where: { userId: target.id },
-      create: { userId: target.id, ...validated, active: mappingActive },
-      update: { ...validated, active: mappingActive },
-    });
-  }
   if (role === 'XO') {
     await tx.gunlineDeviceMapping.deleteMany({ where: { userId: target.id } });
     await tx.observerUserMapping.deleteMany({ where: { userId: target.id } });
@@ -469,13 +460,10 @@ router.post('/admin/users/:id/approve', authenticate, requireRole('ADMIN'), asyn
       if (!canTransitionAccountStatus(target.status, 'APPROVED')) {
         throw Object.assign(new Error('Only pending or rejected accounts can be approved'), { status: 409 });
       }
-      const hasMappingInput = Boolean(req.body?.mapping?.scenarioId);
-      const mapping = requiresApprovalMapping(role) || hasMappingInput
+      const mapping = requiresApprovalMapping(role)
         ? await validateApprovalMapping(tx, role, req.body?.mapping)
         : null;
-      if (role === 'GUN' && mapping) {
-        await tx.gunlineDeviceMapping.create({ data: { userId: target.id, ...mapping, active: true } });
-      } else if (role === 'XO') {
+      if (role === 'XO') {
         await tx.xoUserMapping.create({ data: { userId: target.id, ...mapping, active: true } });
       } else if (role === 'OBSERVER') {
         const observer = await tx.observer.create({

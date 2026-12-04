@@ -90,11 +90,14 @@ Standing rule สำหรับงาน `Delete Record`, cleanup, DB bloat aud
 
 - Normal cancel ลบ exact `Mission + Unit + FP` เท่านั้น รวม setup/sheet/commands/dispatch/FIRE/alerts ของ context; FP อย่างเดียวไม่พอเมื่อหลาย Unit ใช้ FP เดียว.
 - คง context อื่นและ CFF; last-context cancel จึงคืน mission lifecycle. EOM ปกติเป็น exact pair ส่วน Mass Fire EOM/cancel เป็น group atomic.
+- Mass Fire group cancel ต้องมี destructive confirmation แล้วลบ sheet `LEFT/RIGHT/HIGHER`, exact-context Record-of-Fire rounds/FIRE events, Gun dispatch/command และ alerts ของสมาชิกทั้งสองแบบ atomic. Exact Unit+FP ต้องครอบคลุม legacy record round ที่ไม่มี group metadata แต่คง observation-only round, CFF/Target/Unit/FP/source correction/MET/audit และ context อื่น. Response คืน deleted ids/counts + worksheet sync และ emit realtime invalidation หลัง commit.
 - Legacy owner ไม่ครบต้อง warning/fail closed ห้าม newest/active fallback. Audit read-only: `cd backend && npm run db:audit-mission-flow -- --scenario=<scenarioId> --strict`.
 
 ## ADMIN Scenario Target Clear (2026-11-30)
 
 - `POST /scenarios/:scenarioId/targets/clear` เป็น destructive operation ระดับ Scenario สำหรับ `ADMIN` เท่านั้น และต้องพิมพ์ชื่อ Scenario ตรงกันก่อนเริ่ม transaction. Operation นี้ต่างจาก CFF delete และ Fire Order cancel ปกติ.
+- ก่อนลบ CFF/manual targets, `Clear Targets` ต้องลบ `FiringPlan` ของ Scenario ใน serializable transaction เดียวกัน; cascade ลบ engagement/planning special batch และ response/audit summary ต้องมี `firingPlans`. ถ้า transaction fail ต้องคงทั้งแผนและเป้าหมายเดิม.
+- การลบ Firing Unit, Firing Point, CFF หรือ manual TARGET รายตัวต้องตอบ `409` เมื่อยังถูก Firing Plan อ้างถึง; ผู้ใช้ต้องลบแผน/engagement ก่อน ห้าม cascade เงียบ.
 - ลบเฉพาะ target-owned operational data: `FireMission/CFF`, logical TGT, manual `Position` ชนิด `TARGET/TGT` และ child artifacts ที่ cascade จาก mission เช่น setup, execution, rounds, Firing Sheet, Gunline command/evidence, FIRE/EOM และ operational alert ของ mission นั้น.
 - คง `FiringUnit`, `FiringPoint`, `Observer`, `FireStation/FDC`, hierarchy/owner mapping, `MetMessage`, Safety config/execution, Audit Log, Unit/Entity history และ reusable records ที่ไม่ยืนยัน target owner.
 - `RegistrationCorrection` ที่อ้าง mission ซึ่งกำลังถูกลบต้อง freeze `sourceSnapshot` ก่อน แล้วเปลี่ยน FK เป็น `NULL`; snapshot ต้องมี mission identity, correction data, computation snapshot/source cells, Firing Sheet cells, exact Unit/FP, setup และ execution. ห้ามลบตัวแก้จาก Precision Registration.

@@ -175,6 +175,55 @@ test('HUB advances 2 to 3 to 4 inside one shared evidence group', () => {
   assert.equal(action.remainingRounds, 2);
 });
 
+test('a completed physical shot in a grouped row is confirmed before progress advances', () => {
+  const groupedCommand = commandFixture(1, 'NOT_READY');
+  groupedCommand.commandData.recordRows = [{
+    roundId: 'round-grouped',
+    dispatchId: 'dispatch-grouped',
+    dispatchedAt: '2026-12-03T07:00:00.000Z',
+    shotNumber: 11,
+    shotSpan: { start: 11, end: 13, count: 3 },
+    count: '③',
+    recordFireType: 'ยิงซ้ำ',
+  }];
+  groupedCommand.commandData.gunEvidenceRows = {
+    'round-grouped': {
+      dispatchId: 'dispatch-grouped',
+      sentAt: '2026-12-03T07:00:00.000Z',
+      version: 1,
+      record: {
+        roundId: 'round-grouped',
+        shotNumber: 11,
+        shotSpan: { start: 11, end: 13, count: 3 },
+      },
+    },
+  };
+  groupedCommand.commandData.shotStatuses = {
+    11: { status: 'FIRED', firedAt: '2026-12-03T07:01:00.000Z', groupStartShot: 11, groupEndShot: 13 },
+    12: { status: 'NOT_READY', groupStartShot: 11, groupEndShot: 13 },
+    13: { status: 'NOT_READY', groupStartShot: 11, groupEndShot: 13 },
+  };
+
+  const completedShot = buildFireAction({
+    mission: missionFixture(),
+    commands: [groupedCommand],
+    fireEvents: Array.from({ length: 10 }, (_, index) => ({
+      firingPointId: 'fp-1',
+      firingUnitId: 'unit-1',
+      shotNumber: index + 1,
+    })),
+    expectedFiringUnitId: 'unit-1',
+    expectedFiringPointId: 'fp-1',
+    shotNumberOverride: 11,
+  });
+
+  assert.equal(completedShot.shotNumber, 11);
+  assert.equal(completedShot.firedCount, 1);
+  assert.equal(completedShot.pendingCount, 0);
+  assert.equal(completedShot.groupStartShot, 11);
+  assert.equal(completedShot.groupEndShot, 13);
+});
+
 test('stale Unit or FP cannot confirm latest Fire Order', () => {
   const action = buildFireAction({
     mission: missionFixture(),
@@ -551,6 +600,23 @@ test('direct Fire For Effect exposes the next action only after every ordered sh
   assert.equal(signal.canSubmitCorrection, true);
   assert.equal(signal.requiredShotNumber, 4);
   assert.deepEqual(signal.activeGroup, null);
+});
+
+test('non-record fire exposes EOM after FIRE without requiring an observation', () => {
+  const signal = buildObserverFireSignal(missionFixture({
+    cff: { warningOrder: 'SUPPRESSION' },
+    fireEvents: [{
+      firingUnitId: 'unit-1',
+      firingPointId: 'fp-1',
+      shotNumber: 1,
+    }],
+  }));
+
+  assert.equal(signal.canSubmitObservation, false);
+  assert.equal(signal.canSubmitCorrection, false);
+  assert.equal(signal.canSubmitEndOfMission, true);
+  assert.deepEqual(signal.pendingObservationShots, []);
+  assert.equal(signal.waitingReason, '');
 });
 
 test('Observer exposes every FIRE-confirmed shot for manual historical observation', () => {

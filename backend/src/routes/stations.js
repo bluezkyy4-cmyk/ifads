@@ -1027,6 +1027,13 @@ router.delete('/firing-units/:id', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'
   try {
     deletion = await prisma.$transaction(async (tx) => {
       const existing = await assertFiringUnitDeletionAllowed(tx, req.params.id);
+      const linkedPlanCount = await tx.firingPlan.count({ where: { firingUnitId: req.params.id } });
+      if (linkedPlanCount > 0) {
+        const error = new Error(`ลบ Firing Unit ไม่ได้: ถูกใช้ในแผนการยิง ${linkedPlanCount} แผน`);
+        error.status = 409;
+        error.code = 'FIRING_PLAN_UNIT_IN_USE';
+        throw error;
+      }
       const deleted = await tx.firingUnit.delete({
         where: { id: req.params.id },
         select: { id: true, scenarioId: true },
@@ -1297,6 +1304,14 @@ router.put('/firing-points/:id', requireRole('ADMIN', 'FDO', 'COMMANDER', 'COMPU
 router.delete('/firing-points/:id', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
   const existing = await prisma.firingPoint.findUnique({ where: { id: req.params.id } });
   if (!existing) return res.status(404).json({ error: 'ไม่พบ Firing Point' });
+  const linkedPlanCount = await prisma.firingPlan.count({ where: { firingPointId: existing.id } });
+  if (linkedPlanCount > 0) {
+    return res.status(409).json({
+      error: `ลบ Firing Point ไม่ได้: ถูกใช้ในแผนการยิง ${linkedPlanCount} แผน`,
+      code: 'FIRING_PLAN_POINT_IN_USE',
+      firingPlanCount: linkedPlanCount,
+    });
+  }
   const unitBeforeDelete = await prisma.firingUnit.findUnique({
     where: { id: existing.firingUnitId },
     include: { activeFiringPoint: true },

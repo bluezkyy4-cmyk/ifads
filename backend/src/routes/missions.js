@@ -116,6 +116,7 @@ const {
   massFireRoundRequiresPair,
   projectMassFireRecordRows,
   resolveMassFireGroup,
+  selectMassFireCancellationArtifacts,
   withMassFireActionMetadata,
 } = require('../services/massFire');
 const { patchFiringSheetMils } = require('../services/firingSheetMils');
@@ -800,7 +801,11 @@ function buildCanonicalObserverFireSignal(mission = {}, requested = {}) {
     const projected = missionProjectionForRoundContext(mission, context).mission;
     return buildObserverFireSignal(projected);
   });
-  const actionable = signals.filter((signal) => signal.canSubmitObservation || signal.canSubmitCorrection);
+  const actionable = signals.filter((signal) => (
+    signal.canSubmitObservation
+    || signal.canSubmitCorrection
+    || signal.canSubmitEndOfMission
+  ));
   if (actionable.length === 1) return actionable[0];
   if (actionable.length > 1) {
     throw Object.assign(new Error('มีมากกว่าหนึ่ง Unit/FP ที่รอผลจาก Observer'), {
@@ -1737,6 +1742,14 @@ router.delete('/:id', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req
     },
   });
   if (!existing) return res.status(404).json({ error: 'Mission not found' });
+  const linkedFiringPlanEngagementCount = await prisma.firingPlanEngagement.count({ where: { missionId } });
+  if (linkedFiringPlanEngagementCount > 0) {
+    return res.status(409).json({
+      error: `ลบ CFF ไม่ได้: ถูกใช้ในแผนการยิง ${linkedFiringPlanEngagementCount} รายการ`,
+      code: 'FIRING_PLAN_TARGET_IN_USE',
+      firingPlanEngagementCount: linkedFiringPlanEngagementCount,
+    });
+  }
   if (req.user?.role !== 'ADMIN') {
     const recipientIds = existing.destinationFireStationId
       ? await resolveFdcHierarchyRecipientIds(
@@ -2059,6 +2072,7 @@ router.put('/:id/mass-fire-order', requireRole('ADMIN', 'FDO'), async (req, res)
             unitName: true,
             shortName: true,
             gunCount: true,
+            gunMvvs: true,
           },
         }),
         tx.firingPoint.findMany({
@@ -2505,20 +2519,20 @@ router.delete('/:id/mass-fire-orders/:groupId', requireRole('ADMIN', 'FDO'), asy
         firingPointId: String(setup.firingPointId),
         firingUnitId: String(setup.firingUnitId || getFireOrderFiringUnitId(getSetupIssuedFireOrder(setup)) || ''),
       }));
-      const protectedRounds = mission.rounds.filter((round) => contexts.some((context) => (
-        String(round.firingPointId || '') === context.firingPointId
-        && String(round.firingUnitId || '') === context.firingUnitId
-      )));
-      if (protectedRounds.length) {
-        throw massFireRequestError('ยกเลิก Mass Fire ไม่ได้เพราะมี Record of Fire แล้ว', 409, 'MASS_FIRE_HAS_RECORDS');
+      const contextKeys = new Set(contexts.map((context) => `${context.firingUnitId}:${context.firingPointId}`));
+      if (contexts.some((context) => !context.firingUnitId || !context.firingPointId) || contextKeys.size !== 2) {
+        throw massFireRequestError(
+          'ยกเลิก Mass Fire ไม่ได้เพราะข้อมูล Unit/FP ของกลุ่มไม่ครบ',
+          409,
+          'MASS_FIRE_GROUP_CONTEXT_INVALID',
+        );
       }
-      const protectedFireEvents = mission.fireEvents.filter((event) => contexts.some((context) => (
-        String(event.firingPointId || '') === context.firingPointId
-        && String(event.firingUnitId || '') === context.firingUnitId
-      )));
-      if (protectedFireEvents.length) {
-        throw massFireRequestError('ยกเลิก Mass Fire ไม่ได้เพราะมีประวัติ FIRE แล้ว', 409, 'MASS_FIRE_HAS_FIRE_EVENTS');
-      }
+      const cancellationArtifacts = selectMassFireCancellationArtifacts({
+        rounds: mission.rounds,
+        fireEvents: mission.fireEvents,
+      }, contexts);
+      const deletedRoundIds = cancellationArtifacts.rounds.map((round) => round.id);
+      const deletedFireEventIds = cancellationArtifacts.fireEvents.map((event) => event.id);
       await tx.gunlineCommand.deleteMany({
         where: {
           missionId: mission.id,
@@ -2531,14 +2545,25 @@ router.delete('/:id/mass-fire-orders/:groupId', requireRole('ADMIN', 'FDO'), asy
           OR: contexts.map((context) => ({ firingPointId: context.firingPointId, firingUnitId: context.firingUnitId })),
         },
       });
+      if (deletedFireEventIds.length) {
+        await tx.missionFireEvent.deleteMany({ where: { id: { in: deletedFireEventIds } } });
+      }
+      if (deletedRoundIds.length) {
+        await tx.missionRound.deleteMany({ where: { id: { in: deletedRoundIds } } });
+      }
       for (const setup of groupSetups) {
         await tx.missionFiringPointSetup.update({
           where: { id: setup.id },
           data: { controls: withoutIssuedFireOrder(setup.controls) },
         });
       }
-      const allSheets = await tx.firingSheet.findMany({ where: { missionId: mission.id }, select: { id: true, fireOrder: true } });
-      const groupSheetIds = allSheets.filter((sheet) => massFireGroupId(sheet.fireOrder) === groupId).map((sheet) => sheet.id);
+      const allSheets = await tx.firingSheet.findMany({
+        where: { missionId: mission.id },
+        select: { id: true, massFireGroupId: true, fireOrder: true },
+      });
+      const groupSheetIds = allSheets
+        .filter((sheet) => String(sheet.massFireGroupId || massFireGroupId(sheet.fireOrder)) === groupId)
+        .map((sheet) => sheet.id);
       if (groupSheetIds.length) await tx.firingSheet.deleteMany({ where: { id: { in: groupSheetIds } } });
       const remainingSetups = mission.firingPointSetups.filter((setup) => !groupSetups.some((groupSetup) => groupSetup.id === setup.id));
       const remainingOrder = remainingSetups.map((setup) => getSetupIssuedFireOrder(setup)).find(Boolean) || null;
@@ -2547,7 +2572,19 @@ router.delete('/:id/mass-fire-orders/:groupId', requireRole('ADMIN', 'FDO'), asy
         data: { fireOrder: remainingOrder, status: remainingOrder ? 'FIRE_ORDER_ISSUED' : 'PENDING' },
         include: missionInclude,
       });
-      return { mission: updatedMission, deletedFiringSheetIds: groupSheetIds, groupId };
+      return {
+        mission: updatedMission,
+        deletedFiringSheetIds: groupSheetIds,
+        deletedRoundIds,
+        deletedFireEventIds,
+        deletedCounts: {
+          firingSheets: groupSheetIds.length,
+          records: deletedRoundIds.length,
+          fireEvents: deletedFireEventIds.length,
+        },
+        worksheetSyncRequired: deletedRoundIds.length > 0,
+        groupId,
+      };
     });
   } catch (error) {
     if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
@@ -2557,6 +2594,30 @@ router.delete('/:id/mass-fire-orders/:groupId', requireRole('ADMIN', 'FDO'), asy
   req.io.to(result.mission.scenarioId).emit('mass-fire-order:cancelled', {
     missionId: result.mission.id,
     groupId: result.groupId,
+    deletedFiringSheetIds: result.deletedFiringSheetIds,
+    deletedRoundIds: result.deletedRoundIds,
+    deletedFireEventIds: result.deletedFireEventIds,
+    deletedCounts: result.deletedCounts,
+    worksheetSyncRequired: result.worksheetSyncRequired,
+  });
+  result.deletedRoundIds.forEach((roundId) => {
+    req.io.to(result.mission.scenarioId).emit('round:deleted', {
+      ok: true,
+      missionId: result.mission.id,
+      roundId,
+      deletedRoundId: roundId,
+      deletedRoundIds: result.deletedRoundIds,
+      deletedFireEventIds: result.deletedFireEventIds,
+      massFireGroupId: result.groupId,
+      worksheetSyncRequired: result.worksheetSyncRequired,
+    });
+  });
+  req.io.to(result.mission.scenarioId).emit('firing-sheet:updated', {
+    scenarioId: result.mission.scenarioId,
+    missionId: result.mission.id,
+    massFireGroupId: result.groupId,
+    deletedFiringSheetIds: result.deletedFiringSheetIds,
+    action: 'mass-fire-group-deleted',
   });
   req.io.to(result.mission.scenarioId).emit('gunline:commands:updated', { missionId: result.mission.id, commands: [] });
   req.io.to(result.mission.scenarioId).emit('operational-alerts:refresh', {
@@ -6192,7 +6253,7 @@ router.put('/:id/status', requireRole('ADMIN', 'FDO', 'COMPUTER', 'OBSERVER'), a
 
       if (isObserverUser(req) && isObserverRecordMission(existing)) {
         const observerSignal = buildCanonicalObserverFireSignal(existing, req.body || {});
-        if (Number(observerSignal.latestConfirmedShot || 0) > 0 && !observerSignal.canSubmitCorrection) {
+        if (Number(observerSignal.latestConfirmedShot || 0) > 0 && !observerSignal.canSubmitEndOfMission) {
           const hasPendingObservation = (observerSignal.pendingObservationShots || []).length > 0;
           return {
             blocked: true,

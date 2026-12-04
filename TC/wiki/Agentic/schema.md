@@ -84,6 +84,7 @@ source: TC-3-09.81
 | AN/TPQ-36 Adjust Fire Mode / TPQ burst-grid record / backend projection | `antpq36adjustfiringmode.md` | [[antpq36adjustfiringmode]] |
 | Hip Shoot / emergency FP self-location / FP chart preview activation | `hipshoot.md` | [[hipshoot]] |
 | Firing Sheet / worksheet / cell mapping / underline | `firingsheet.md` | [[firing-sheet]] |
+| Firing Plan / schedule timeline / planning computation | `firingplan.md` | [[firing-plan]] |
 | Delete / cleanup / DB bloat / stale worksheet or Firing Sheet | `cleardata.md` | [[cleardata]] |
 | Ammo count / phase boundary / Shell+Fuze identity | `Ammocount.md` | [[shared/ammo-count]] |
 | Correction choice UI (L/R, signs) | `CorrectionChoice.md` | [[correction-choice]] |
@@ -196,6 +197,7 @@ Operations: `ingest`, `query`, `lint`, `content`, `wikilinks`, `fix` — prepend
 ### Primary Computation Feedback
 - `PRIMARY COMPUTATION` ใช้ state machine ร่วมของ HUB/DUAL: โหลด Firing Table จริงเป็น `COMPUTING` + cyan `#67E8F9` border pulse, ผลคำนวณใหม่สำเร็จเป็น `UPDATED` + neon-green flash ชั่วครู่, Fire Order ที่พร้อมใช้งานเป็น `READY` + neon-green cue คงที่ และ EOM/error เป็นแดง
 - ห้ามสร้างสถานะ `COMPUTING` ปลอมให้ synchronous calculation; การเปลี่ยน input ที่คำนวณจบทันทีต้องข้ามไป `UPDATED`. DUAL MIRROR ไม่แสดง transient compute ของตนเอง แต่ยังแสดง lifecycle `READY/EOM` จาก issued state
+- ข้อความ/กรอบ panel ของ `UPDATED` ยังเป็น feedback ชั่วคราว แต่เมื่อคำนวณสำเร็จแล้ว block ผลลัพธ์ firing data ที่ active ต้อง latch neon-green surface/border glow ไว้โดยไม่จางกลับ จนเปลี่ยน Mission/Firing Point/Firing Unit, กลับสู่ required/incomplete state หรือเข้าสู่ EOM/error semantic; glow อยู่ที่ surface/border เท่านั้นและห้ามใช้ text glow
 - สถานะต้องมีข้อความและ icon/shape ร่วมกับสี, ไม่ใช้ full-panel fill, ไม่ใช้ text glow และภายใต้ `prefers-reduced-motion` ต้องคงสี/ข้อความแต่หยุด animation. Firing-data yellow semantic ยังคงแยกจาก green READY lifecycle
 - Gunline `READY` ใช้ neon-green border และตัวอักษรเขียวแบบคมโดยไม่มี text glow. ใน CFF/TGT list ค่า warning order/location method เช่น `FFE`/`GRD` ใช้ green text แบบไม่มี text glow; record ที่เลือกยังใช้ neon-green fill + black foreground ตาม selection semantic
 
@@ -229,6 +231,12 @@ Operations: `ingest`, `query`, `lint`, `content`, `wikilinks`, `fix` — prepend
 2. เพิ่มใน `cellSourceMap` (keyed by DA form field number)
 3. ใส่ upstream inputs ใน auto-compute `useEffect` dependency array
 4. ไม่มี save step แยก — computation = source of truth
+
+### Firing Plan isolation
+
+- Firing Plan เป็น Scenario planning artifact ของ HUB และต้องตาม [[firing-plan|Firing Plan Rule]]. ห้ามนำ planning snapshot, planning special batch หรือ timeline marker ไปเขียน FireMission, Fire Order, Firing Sheet, Gunline หรือ timed command.
+- Metadata text auto-save ด้วย debounce 350 ms; selector/timeline mutation save ทันที. Remote update ระหว่าง draft ต้องเตือนก่อนโหลดทับ.
+- Timeline/modal ต้องมี horizontal scroll ภายใน, touch target อย่างน้อย 44px, mobile picker เป็น nested fullscreen และ Day/Night/reduced-motion parity.
 
 ## Override Rule
 

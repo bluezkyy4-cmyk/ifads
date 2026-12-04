@@ -99,6 +99,25 @@ CHT RG,HEIGHT_TRAJECTORY_BASE_M,Curve
 1 = มุมยิงใหญ่
 ```
 
+## Table F Elevation Interpolation
+- `TI @ ELEV` in Precision Registration is the standard Table F `fuze_setting_graze` at DHD Elevation; interpolate between the two bounding Table F elevation rows and apply repository Round Half to Even at 0.1.
+- `DHD TI` is actual adjusted firing evidence and is a separate source. Never substitute DHD TI for a missing/out-of-range Table F value, and never copy `TI @ ELEV` back into DHD TI.
+- When Table F has no usable bounding rows, return unavailable (`—`) so the total TI correction and TK are also unavailable.
+
+## Precision Registration Transfer
+
+- Transfer starts only from an original Precision Registration record; a transferred record cannot become a new source. The source record remains immutable.
+- Destination ownership is exact `sourceCorrectionId + destinationFiringUnitId`; repeating the same transfer updates that destination record instead of creating duplicates.
+- A transferred record is a new operational correction owned by the destination Firing Unit. Persist the destination Unit in the database owner, `firingConditions`, `correctionIdentity`, snapshot identity and UCARET/GFT display. Preserve the source Unit only in immutable provenance (`transferredFromCorrectionId`, `sourceSnapshot`, and transfer history); never expose the source correction as the destination Unit's selectable correction.
+- Resolve one authoritative Table F group by the source weapon type, charge, angle/curve and table identity. Missing bounds return unavailable; never extrapolate.
+- Compute destination average MVV minus source average MVV. Negative delta uses Table F column 10, positive delta uses column 11, and zero uses factor `0`.
+- Use the sign from the selected Table F column: `signed MVV effect = |delta MVV| × signed Table F factor`; `range after MVV = source DHD range + signed MVV effect`; `destination Lazy Z = range after MVV × source RK`. The UI may retain the signed delta to show which column was selected, but it must never discard the table sign or render subtraction of a negative correction.
+- `destination RK = destination Lazy Z ÷ source DHD range`. Preserve source TK as the transferred time factor. When destination EL is available, read destination `TI @ ELEV` and `Drift @ ELEV` independently from Table F at the unrounded derived elevation, then compute `destination DHD TI = destination TI @ ELEV × source TK`, `destination total TI correction = destination DHD TI − destination TI @ ELEV`, and `destination DK = source total DF − destination Drift @ ELEV`. Never copy source DHD TI, TI @ ELEV, or Drift into destination evidence.
+- The destination GFT/UCARET label replaces the Unit but retains source Charge and source DHD `RG`; only `EL` is read from Table F at the derived destination Lazy Z. Example outside the table: `ร้อย.ป.472 CHG 6 RG 7590 EL 605 → ร้อย.ป.473 CHG 6 RG 7590 EL —`.
+- Apply Round Half to Even checkpoints from `ROUNDING_RULE.md`: range/Lazy Z at 10 m, RK/TK at .001 and destination elevation at 1 mil when available.
+- A derived Lazy Z outside Table F does not block correction creation: show destination `EL`, `TI @ ELEV`, destination DHD TI, Drift, total TI correction and DK as `—`; retain the derived Lazy Z/RK and source TK, and never extrapolate or substitute source evidence into the destination diagram. Destination FP, AOL, mission state and Common Survey are not inputs.
+- Client preview is informational; the backend recomputes the canonical result during commit.
+
 ## Table J Column Correction
 - Table J CSV columns 6-7 are fuze-setting corrections for air density decrease/increase
 - Table J CSV columns 8-9 are fuze-setting corrections for air temperature decrease/increase

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ScenarioProvider, useScenario } from '../context/ScenarioContext';
+import FiringPlanExecutionAlertDeck from '../components/common/FiringPlanExecutionAlertDeck';
 import { useTheme } from '../hooks/useTheme';
 import useFdoWorkspaceMirror from '../hooks/useFdoWorkspaceMirror';
 import api from '../utils/api';
@@ -67,6 +68,7 @@ import MetSidebar from '../components/MetCorrection/MetSidebar';
 import { MetMessageIndexPanel, MetRecordListPanel } from '../components/MetCorrection/MetRecordBrowser';
 import RegistrationCorrectionDetail from '../components/CorrectionDetail/RegistrationCorrectionDetail';
 import MetCorrectionDetail from '../components/CorrectionDetail/MetCorrectionDetail';
+import RegistrationTransferModal from '../components/CorrectionTransfer/RegistrationTransferModal';
 import {
   WARNING_ORDERS,
   expressRange10m,
@@ -3290,6 +3292,7 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
   const [pendingFireOrderPreviousExecutionId, setPendingFireOrderPreviousExecutionId] = useState('');
   const [fireSopDetail, setFireSopDetail] = useState(null);
   const [correctionDetail, setCorrectionDetail] = useState(null);
+  const [registrationTransferCorrection, setRegistrationTransferCorrection] = useState(null);
   const [correctionDetailMetTab, setCorrectionDetailMetTab] = useState('subsequent');
   const [deletingFireOrder, setDeletingFireOrder] = useState(false);
   const [cancellingEndOfMissionKey, setCancellingEndOfMissionKey] = useState('');
@@ -5158,6 +5161,11 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     setOpenModal('correction-detail');
   }, [metRecords]);
 
+  const openRegistrationTransfer = useCallback((correction) => {
+    if (!correction?.id || correction?.transferredFromCorrectionId) return;
+    setRegistrationTransferCorrection(correction);
+  }, []);
+
   const handleDeleteFireOrder = useCallback(async ({ firingPointId, missionId, confirmationMessage } = {}) => {
     const targetMissionId = missionId || activeMission?.id;
     if (!targetMissionId) return { ok: false };
@@ -5220,7 +5228,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
     } catch (error) {
       const responseData = error.response?.data || {};
       if (responseData.code === 'MASS_FIRE_GROUP_CANCEL_REQUIRED' && responseData.groupId) {
-        const cancelGroup = window.confirm(`คำสั่งนี้เป็น Mass Fire ${responseData.unitToFireName || ''}\nยกเลิก Fire Order และ Firing Sheet ของทั้ง 2 หน่วยพร้อมกันหรือไม่?`);
+        const cancelGroup = window.confirm(
+          `คำสั่งนี้เป็น Mass Fire ${responseData.unitToFireName || ''}\n\nการยืนยันจะลบ Firing Sheet ของ LEFT, RIGHT และ HIGHER พร้อม Record of Fire, ประวัติ FIRE และหลักฐานยิงของทั้ง 2 หน่วยอย่างถาวร\n\nดำเนินการต่อหรือไม่?`,
+        );
         if (!cancelGroup) return { ok: false, cancelled: true };
         try {
           const { data } = await api.delete(`/missions/${targetMissionId}/mass-fire-orders/${responseData.groupId}`);
@@ -5231,7 +5241,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
           }
           await loadScenario();
           if (deletingActiveMission) await loadFiringSheets();
-          toast.success('ยกเลิก Mass Fire ทั้ง 2 หน่วยแล้ว');
+          const sheetCount = Number(data?.deletedCounts?.firingSheets || data?.deletedFiringSheetIds?.length || 0);
+          const recordCount = Number(data?.deletedCounts?.records || data?.deletedRoundIds?.length || 0);
+          toast.success(`ลบ Mass Fire Firing Sheet ${sheetCount} แผ่น และ Record of Fire ${recordCount} รายการแล้ว`);
           return { ok: true, data };
         } catch (groupError) {
           toast.error(groupError.response?.data?.error || 'ยกเลิก Mass Fire ไม่ได้');
@@ -7495,6 +7507,9 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                   onOpenFireOrderIssue={openFireOrderIssue}
                   onOpenFireSopDetail={openFireSopDetail}
                   onOpenCorrectionDetail={openCorrectionDetail}
+                  onOpenRegistrationTransfer={['ADMIN', 'FDO', 'COMPUTER', 'HCO'].includes(user?.role)
+                    ? openRegistrationTransfer
+                    : null}
                   onDeleteFireOrder={handleDeleteFireOrder}
                   onCancelEndOfMission={handleCancelEndOfMission}
                   cancellingEndOfMissionKey={cancellingEndOfMissionKey}
@@ -7933,6 +7948,17 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
             )}
           </div>
         </Modal>
+
+        <RegistrationTransferModal
+          open={Boolean(registrationTransferCorrection)}
+          onClose={() => setRegistrationTransferCorrection(null)}
+          scenario={scenario}
+          correction={registrationTransferCorrection}
+          onTransferred={async () => {
+            await loadScenario();
+            toast.success('สร้างตัวแก้ถ่ายทอดให้หน่วยยิงปลายทางแล้ว');
+          }}
+        />
 
         {/* FIRE COMMAND & ORDER */}
         <Modal
@@ -8450,6 +8476,8 @@ export function ScenarioLayout({ observerMode = false, observerMapping = null })
                 onRecordsChanged={loadMetRecords}
                 firingSheets={firingSheets}
                 onSheetsChanged={loadFiringSheets}
+                activeFiringUnitId={selectedFiringUnitId || ''}
+                activeFiringPointId={currentComputationFiringPointId || ''}
                 primaryCharge={selectedFiringTableCharge?.charge || activeMission?.computedData?.config?.charge || activeMission?.computedData?.charge || ''}
                 primaryFiringConditions={{
                   charge: selectedFiringTableCharge?.charge || activeMission?.computedData?.config?.charge || activeMission?.computedData?.charge || '',
@@ -8857,6 +8885,7 @@ export default function ScenarioPage() {
   const { id } = useParams();
   return (
     <ScenarioProvider scenarioId={id}>
+      <FiringPlanExecutionAlertDeck />
       <ScenarioRenderBoundary>
         <ScenarioLayout />
       </ScenarioRenderBoundary>

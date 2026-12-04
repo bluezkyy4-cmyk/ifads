@@ -19,12 +19,6 @@ function validateGunNumberForUnit(value, unitOrGunCount) {
   };
 }
 
-function canMoveGunUserMapping({ role, scenarioId, mapping }) {
-  if (!mapping || !mapping.active) return true;
-  if (role === 'ADMIN') return true;
-  return String(mapping.scenarioId || '') === String(scenarioId || '');
-}
-
 function publicGunUser(user) {
   const mapping = user?.gunlineDeviceMappings?.[0] || null;
   return {
@@ -64,7 +58,6 @@ function publicGunAssignment(mapping) {
 }
 
 module.exports = {
-  canMoveGunUserMapping,
   normalizeGunNumber,
   publicGunAssignment,
   publicGunUser,

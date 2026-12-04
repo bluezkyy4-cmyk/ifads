@@ -365,17 +365,16 @@ export const BASIS_FOR_CORRECTIONS = ['GFT', 'TFT', 'Digital System', 'Met + VE'
 export function extractChargeValue(value) {
   const text = String(value || '').trim();
   if (!text) return '';
-  const chgMatch = text.match(/\bCHG\s*([0-9]+S?)\b/i);
-  if (chgMatch) return chgMatch[1].toUpperCase();
-  const thaiMatch = text.match(/บจ\.?\s*([0-9]+S?)/i);
-  if (thaiMatch) return thaiMatch[1].toUpperCase();
-  const bareMatch = text.match(/^([0-9]+S?)$/i);
-  return bareMatch ? bareMatch[1].toUpperCase() : '';
+  const chgMatch = text.match(/\bCHG\s*([0-9]+(?:S|P|\+)?)(?![A-Z0-9])/i);
+  const thaiMatch = text.match(/บจ\.?\s*([0-9]+(?:S|P|\+)?)(?![A-Z0-9])/i);
+  const bareMatch = text.match(/^([0-9]+(?:S|P|\+)?)$/i);
+  const charge = chgMatch?.[1] || thaiMatch?.[1] || bareMatch?.[1] || '';
+  return charge.toUpperCase().replace(/\+$/, 'P');
 }
 
 export function formatChargeThaiLabel(value, fallback = '') {
   const charge = extractChargeValue(value);
-  return charge ? `บจ. ${charge}` : fallback;
+  return charge ? `บจ. ${charge.replace(/P$/, '+')}` : fallback;
 }
 
 export function formatChargeCanonicalLabel(value, fallback = null) {
@@ -669,6 +668,8 @@ export function formatFuzeLabel(value) {
   if (normalized === 'Q' || normalized === 'QUICK') return 'ช.ไว';
   if (normalized === 'TI' || normalized === 'TIME' || normalized === 'MTSQ') return 'ช.เวลา';
   if (normalized === 'VT' || normalized === 'PROX') return 'ช.วีที';
+  if (normalized === 'DELAY' || normalized === 'DLY') return 'ช.ถ่วง';
+  if (normalized === 'PD' || normalized === 'POINT DETONATING') return 'ช.กระทบ';
   return raw;
 }
 

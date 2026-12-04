@@ -20,6 +20,8 @@
     "db:backfill-mass-fire-repeat-pairs": "node scripts/backfill-mass-fire-repeat-pairs.js",
     "db:backfill-gunline-initial-evidence": "node scripts/backfill-gunline-initial-evidence.js",
     "db:backfill-platoon-fdcs": "node scripts/backfill-platoon-fdcs.js",
+    "db:reconcile-registration-transfers": "node scripts/reconcile-registration-transfers.js",
+    "db:repair-registration-transfer-identities": "node scripts/reconcile-registration-transfers.js --identity-only",
     "db:regroup-multi-shot-rounds": "node scripts/regroup-multi-shot-rounds.js"
   },
   "dependencies": {

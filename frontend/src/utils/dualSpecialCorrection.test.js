@@ -77,6 +77,7 @@ test('uses the DUAL Linear Target defaults of 400m length and 30m lethal radius'
 test('uses saved gun numbers only when they cover the configured roster', () => {
   assert.deepEqual(dualSpecialGunRoster({ gunCount: 3, gunMvvs: [{ gun: 2 }, { gun: 4 }, { gun: 7 }] }), [2, 4, 7]);
   assert.deepEqual(dualSpecialGunRoster({ gunCount: 3, gunMvvs: [{ gun: 2 }] }), [1, 2, 3]);
+  assert.deepEqual(dualSpecialGunRoster({ gunCount: 3, gunMvvs: [{ gun: 4 }, { gun: 5 }, { gun: 6 }] }), [4, 5, 6]);
 });
 
 test('blocks Special Correction when DUAL panels select different CFF records', () => {

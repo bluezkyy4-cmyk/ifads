@@ -41,6 +41,26 @@ Rule hub สำหรับ rename CSV, import firing tables เข้า DB, pa
 - Low-angle rows persist เป็น `curve: 0`
 - UI ต้องแสดง `0 = มุมยิงเล็ก`, `1 = มุมยิงใหญ่`
 
+## Table F Elevation Interpolation
+
+- Precision Registration ใช้ `TI @ ELEV` จากค่า `fuze_setting_graze` ใน Table F ที่ DHD Elevation โดย interpolate ระหว่าง elevation สองแถวที่คร่อมค่า และปัด Round Half to Even ที่ 0.1
+- `DHD TI` เป็นหลักฐานชนวนจริงคนละ source; ห้ามแทน Table F ที่ขาด/นอกช่วงด้วย DHD TI และห้ามคัดลอก `TI @ ELEV` กลับไปเป็น DHD TI
+- ถ้าไม่มี Table F rows ที่คร่อมค่า ให้แสดง `—` และให้ total TI correction/TK เป็น unavailable เช่นกัน
+
+## Precision Registration Transfer
+
+- ย้ายได้จาก Precision Registration ต้นฉบับเท่านั้น; record ที่รับโอนห้ามเป็น source ต่อ และ source เดิมต้องไม่ถูกแก้ไข.
+- identity ปลายทางคือ `sourceCorrectionId + destinationFiringUnitId`; ส่งซ้ำให้ update record เดิมแบบ idempotent.
+- record ที่ถ่ายทอดเป็น operational correction ใหม่ของหน่วยปลายทาง: database owner, `firingConditions`, `correctionIdentity`, snapshot identity และ UCARET/GFT ต้องเป็นหน่วยปลายทางทั้งหมด. หน่วยต้นทางเก็บได้เฉพาะ provenance (`transferredFromCorrectionId`, `sourceSnapshot`, transfer history) และห้ามหลุดมาเป็นตัวแก้ที่เลือกใช้ของหน่วยปลายทาง.
+- ใช้ Table F ชุดเดียวที่ตรง weapon, charge, curve/angle และ table identity ของ source; ข้อมูลนอกช่วงให้ unavailable และห้าม extrapolate.
+- หา `MVV ปลายทางเฉลี่ย − MVV ต้นทางเฉลี่ย`: ค่าลบใช้ Table F column 10, ค่าบวกใช้ column 11, ค่า 0 ใช้ factor 0.
+- สูตร canonical ยึดเครื่องหมายจากคอลัมน์ Table F: `ผล MVV แบบมีเครื่องหมาย = |ΔMVV| × factor แบบมีเครื่องหมาย`; `ระยะหลัง MVV = DHD range ต้นทาง + ผล MVV แบบมีเครื่องหมาย`; `Lazy Z ปลายทาง = ระยะหลัง MVV × RK ต้นทาง`; `RK ปลายทาง = Lazy Z ÷ DHD range ต้นทาง`. UI อาจแสดง ΔMVV พร้อมเครื่องหมายเพื่อบอกคอลัมน์ที่เลือก แต่ห้ามทิ้งเครื่องหมายจากตารางหรือแสดงเป็นการลบค่าติดลบ.
+- ให้คง TK จากหลักฐานต้นทางเป็น time factor ที่ถ่ายทอด. เมื่อหา EL ปลายทางได้ ให้เปิด Table F ด้วย EL ดิบก่อนปัดเพื่อหา `TI @ ELEV` และ `Drift @ ELEV` ปลายทาง แล้วคำนวณ `DHD TI ปลายทาง = TI @ ELEV ปลายทาง × TK ต้นทาง`, `total TI = DHD TI ปลายทาง − TI @ ELEV ปลายทาง` และ `DK = total DF ต้นทาง − Drift @ ELEV ปลายทาง`; ห้ามคัดลอก DHD TI, TI @ ELEV หรือ Drift ต้นทางไปเป็นหลักฐานปลายทาง.
+- ป้าย GFT/UCARET เปลี่ยน Unit แต่คง Charge และ DHD RG ต้นทาง; เฉพาะ EL ใหม่อ่าน Table F ที่ Lazy Z ใหม่ เช่นกรณีนอกตาราง `ร้อย.ป.472 CHG 6 RG 7590 EL 605 → ร้อย.ป.473 CHG 6 RG 7590 EL —`.
+- ปัด Round Half to Even ตาม checkpoint: ระยะ/Lazy Z ใกล้ 10 m, RK/TK ที่ .001 และ EL ใหม่ใกล้ 1 mil เมื่อมีค่าในตาราง.
+- ถ้า Lazy Z ใหม่อยู่นอก Table F ให้ EL, TI @ ELEV, DHD TI ปลายทาง, Drift, total TI และ DK เป็น `—`; คง Lazy Z/RK ที่คำนวณได้และ TK ต้นทาง, ไม่ block การสร้าง correction แต่ห้าม extrapolate หรือคัดลอกหลักฐานต้นทางลงปลายทาง. FP, AOL, mission status และ Common Survey ของหน่วยรับไม่ใช่ input.
+- Preview ฝั่ง clientเป็นข้อมูลประกอบ; backend ต้องคำนวณ canonical ใหม่ตอน commit.
+
 ## Table J Column Correction
 
 - Table J CSV columns 6-7 = fuze-setting correction for air density decrease/increase

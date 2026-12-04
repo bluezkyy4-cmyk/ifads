@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Check, MapPin, Menu, Pencil, Plus, X } from 'lucide-react';
+import { Check, Map as MapIcon, MapPin, Menu, Pencil, Plus, X } from 'lucide-react';
 import CFFForm from '../components/CFF/CFFForm';
+import ObserverFiringChartModal from '../components/FiringChart/ObserverFiringChartModal';
 import RecordEvidenceModalContent, {
   OBSERVER_RECORD_EVIDENCE_LABEL,
   RECORD_EVIDENCE_FIRE_TYPE,
@@ -29,12 +30,14 @@ import {
   getObserverNextActionOptions,
   getObserverSequentialStage,
   isObserverRepeatFireAction,
+  resolveObserverRepeatFireAmmo,
 } from '../utils/observerSequentialWorkflow';
 import {
   getObserverCorrectionAxisPolicy,
   getObserverObservationAxisPolicy,
   maskObserverCorrectionForFuze,
   maskObserverObservationForFuze,
+  normalizeObserverFuzePhase,
 } from '../utils/observerTimeFuzePolicy';
 import {
   buildObserverCorrectionFieldsForSend,
@@ -286,7 +289,7 @@ function getObserverRecordMode(mission) {
     .toUpperCase();
   if (warningOrder === 'ADJUST FIRE') return 'ADJUST_FIRE';
   if (warningOrder === 'FIRE FOR EFFECT') return 'FIRE_FOR_EFFECT';
-  return '';
+  return warningOrder ? 'END_OF_MISSION_ONLY' : '';
 }
 
 function getLocationMethodLabel(cff = {}) {
@@ -598,6 +601,7 @@ function ObserverShell({
   bodyClassName = 'overflow-y-auto p-4',
   headerActions = null,
   panelStyle = null,
+  panelClassName = '',
 }) {
   const titleId = useId();
   const panelRef = useRef(null);
@@ -608,7 +612,7 @@ function ObserverShell({
     <div className={`fixed inset-0 z-50 flex ${placementClass} justify-center bg-black/80 p-3`}>
       <section
         ref={panelRef}
-        className={`flex ${fillHeight ? 'h-[92dvh]' : 'max-h-[92dvh]'} w-full ${width} min-w-0 flex-col border border-fdc-olive bg-fdc-dark shadow-2xl shadow-black/80`}
+        className={`flex ${fillHeight ? 'h-[92dvh]' : 'max-h-[92dvh]'} w-full ${width} min-w-0 flex-col border border-fdc-olive bg-fdc-dark shadow-2xl shadow-black/80 ${panelClassName}`.trim()}
         style={panelStyle || undefined}
         role="dialog"
         aria-modal="true"
@@ -1506,6 +1510,7 @@ function CffSheet({ warningOrder, observerId, onClose, onSubmitted }) {
       onClose={onClose}
       size="xl"
       fillHeight
+      panelClassName="observer-cff-shell"
       bodyClassName="min-h-0 overflow-hidden p-0"
     >
       <div className="cff-call-fire-modal observer-cff-sheet h-full min-h-0 overflow-hidden">
@@ -1695,6 +1700,7 @@ function SequentialRecordSheet({
   const roundEntries = recordProjection.entries;
   const recordMode = getObserverRecordMode(mission);
   const isFireForEffectWorkflow = recordMode === 'FIRE_FOR_EFFECT';
+  const isEndOfMissionOnlyWorkflow = recordMode === 'END_OF_MISSION_ONLY';
   const nextActionOptions = getObserverNextActionOptions(recordMode);
   const executionContextPayload = observerExecutionContextPayload(fireSignal);
   const firedShotNumbers = Array.isArray(fireSignal?.firedShotNumbers) ? fireSignal.firedShotNumbers : [];
@@ -1827,8 +1833,13 @@ function SequentialRecordSheet({
   }
 
   function prepareNextAction() {
-    const previousDraft = buildRoundDraft(priorCorrectionEntry?.round || {});
-    const sourceFuze = priorCorrectionEntry?.round?.ammo?.fuze || draft.fuze || initialMissionFuze;
+    const previousAmmo = resolveObserverRepeatFireAmmo({
+      previousRound: priorCorrectionEntry?.round,
+      currentDraft: draft,
+      initialShell: initialMissionShell,
+      initialFuze: initialMissionFuze,
+    });
+    const sourceFuze = previousAmmo.fuze || EMPTY_ROUND_DRAFT.fuze;
     const savedObservation = findObserverObservationRound(
       mission?.rounds || [],
       Math.max(1, Number(nextCorrectionShot) - 1),
@@ -1844,7 +1855,7 @@ function SequentialRecordSheet({
         observerOtFactor,
       ),
       fireType: 'ปรับการยิง',
-      shell: previousDraft.shell || current.shell || EMPTY_ROUND_DRAFT.shell,
+      shell: previousAmmo.shell || current.shell || EMPTY_ROUND_DRAFT.shell,
       fuze: sourceFuze,
       count: '1',
       roundLabel: String(nextCorrectionShot),
@@ -1868,7 +1879,7 @@ function SequentialRecordSheet({
       return;
     }
     if (canonicalStage.stage === 'action') prepareNextAction();
-  }, [fireSignal?.canSubmitCorrection, fireSignal?.canSubmitObservation, fireSignal?.requiredShotNumber, mission?.id, mission?.status, stage]);
+  }, [fireSignal?.canSubmitCorrection, fireSignal?.canSubmitEndOfMission, fireSignal?.canSubmitObservation, fireSignal?.requiredShotNumber, mission?.id, mission?.status, stage]);
 
   function updateObservedDeflection(patch) {
     setDraft((current) => {
@@ -1962,7 +1973,12 @@ function SequentialRecordSheet({
     setActionType(type);
     setFormError('');
     if (type === 'ยิงซ้ำ') {
-      const previousDraft = buildRoundDraft(priorCorrectionEntry?.round || {});
+      const previousAmmo = resolveObserverRepeatFireAmmo({
+        previousRound: priorCorrectionEntry?.round,
+        currentDraft: draft,
+        initialShell: initialMissionShell,
+        initialFuze: initialMissionFuze,
+      });
       setDraft((current) => ({
         ...current,
         fireType: type,
@@ -1971,8 +1987,8 @@ function SequentialRecordSheet({
         correctionRange: '',
         correctionBurst: '',
         correctionBurstDirection: '',
-        shell: previousDraft.shell || current.shell,
-        fuze: previousDraft.fuze || current.fuze,
+        shell: previousAmmo.shell || current.shell,
+        fuze: previousAmmo.fuze || current.fuze,
       }));
       return;
     }
@@ -2024,7 +2040,7 @@ function SequentialRecordSheet({
   }
 
   function openRecordEvidence() {
-    const isTime = String(draft.fuze || '').trim().toUpperCase() === 'TIME';
+    const isTime = normalizeObserverFuzePhase(draft.fuze) === 'TIME';
     const hydrated = buildRecordEvidenceOpenState(evidenceData);
     setEvidenceFuze(isTime ? 'TIME' : 'Q');
     setEvidenceRangeSign(draft.correctionRangeSide === 'ลด' ? '-' : '+');
@@ -2383,7 +2399,7 @@ function SequentialRecordSheet({
       >
         <div className="flex h-full min-h-0 flex-col">
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-            <div className={`grid grid-cols-2 gap-2 ${isFireForEffectWorkflow ? '' : 'sm:grid-cols-4'}`} role="radiogroup" aria-label="การปฏิบัติต่อไป">
+            <div className={`grid gap-2 ${isEndOfMissionOnlyWorkflow ? 'grid-cols-1' : `grid-cols-2 ${isFireForEffectWorkflow ? '' : 'sm:grid-cols-4'}`}`} role="radiogroup" aria-label="การปฏิบัติต่อไป">
               {nextActionOptions.map((type) => (
                 <button
                   key={type}
@@ -2397,7 +2413,7 @@ function SequentialRecordSheet({
                 </button>
               ))}
             </div>
-            {!isFireForEffectWorkflow ? (
+            {!isFireForEffectWorkflow && !isEndOfMissionOnlyWorkflow ? (
               <button type="button" onClick={openRecordEvidence} className="min-h-14 w-full border border-fdc-border bg-black/70 px-4 text-button font-bold text-fdc-yellow-text transition-colors active:bg-black/90">
                 บันทึกหลักฐานฯ
               </button>
@@ -2773,7 +2789,7 @@ function RecordSheet({ mission, onClose, onSaved, onAccessDenied, readOnly = fal
 
   function openRecordEvidence({ force = false } = {}) {
     if ((!force && draft.fireType !== RECORD_EVIDENCE_FIRE_TYPE) || !firedShotNumbers.length) return;
-    const isTime = String(draft.fuze || '').trim().toUpperCase() === 'TIME';
+    const isTime = normalizeObserverFuzePhase(draft.fuze) === 'TIME';
     const rangeValue = Number(draft.correctionRange);
     const hydrated = buildRecordEvidenceOpenState(evidenceData);
     setEvidenceFuze(isTime ? 'TIME' : 'Q');
@@ -3623,6 +3639,7 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
   const [sheet, setSheet] = useState('');
   const [pendingWarningOrder, setPendingWarningOrder] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showFiringChart, setShowFiringChart] = useState(false);
   const [busy, setBusy] = useState(false);
   const [acknowledgedFirePrompts, setAcknowledgedFirePrompts] = useState(() => new Set());
   const [pendingFireAlerts, setPendingFireAlerts] = useState([]);
@@ -3632,6 +3649,7 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
   const [executionPickerLoading, setExecutionPickerLoading] = useState(false);
   const [executionPickerError, setExecutionPickerError] = useState('');
   const executionPickerRequestRef = useRef(0);
+  const selectedExecutionRefreshRef = useRef(0);
 
   const observer = mapping?.observer || {};
   const observerCoordinatesMissing = !observerHasUsableCoordinates(observer);
@@ -3690,12 +3708,18 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
   const canCreateRecordSelectedMission = Boolean(
     canOpenRecordSelectedMission
     && !selectedMission?.observerExecution?.readOnly
-    && (selectedFireSignal?.canSubmitObservation || selectedFireSignal?.canSubmitCorrection),
+    && (
+      selectedFireSignal?.canSubmitObservation
+      || selectedFireSignal?.canSubmitCorrection
+      || selectedFireSignal?.canSubmitEndOfMission
+    ),
   );
   const selectedFireButtonStatus = getObserverFireButtonStatus(selectedFireSignal);
   const selectedFirePromptKey = selectedFireSignal?.canSubmitObservation
     ? `${selectedMission?.id || ''}:${positiveInteger(selectedFireSignal.requiredShotNumber, 1)}`
-    : '';
+    : selectedFireSignal?.canSubmitEndOfMission
+      ? `${selectedMission?.id || ''}:eom:${positiveInteger(selectedFireSignal.latestConfirmedShot, 1)}`
+      : '';
   const fireRecordNeedsAttention = Boolean(
     selectedFirePromptKey && !acknowledgedFirePrompts.has(selectedFirePromptKey),
   );
@@ -3710,6 +3734,36 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
     () => selectObserverMessages(selectedMission || {}),
     [selectedMission],
   );
+
+  useEffect(() => {
+    if (!socket || !selectedExecution?.missionId || !selectedExecution?.executionKey) return undefined;
+    const refreshSelectedExecution = async (payload = {}) => {
+      if (payload?.missionId && String(payload.missionId) !== String(selectedExecution.missionId)) return;
+      const requestId = selectedExecutionRefreshRef.current + 1;
+      selectedExecutionRefreshRef.current = requestId;
+      try {
+        const { data } = await api.get(`/missions/${selectedExecution.missionId}`, {
+          params: { includeExecutions: 'true' },
+        });
+        if (selectedExecutionRefreshRef.current !== requestId) return;
+        const histories = Array.isArray(data?.executionHistories) ? data.executionHistories : [];
+        const refreshed = findObserverExecution(histories, selectedExecution.executionKey);
+        if (refreshed) {
+          setSelectedExecution({ ...refreshed, missionId: data.id, executionCount: histories.length });
+        }
+      } catch (error) {
+        if (selectedExecutionRefreshRef.current !== requestId) return;
+        if (isObserverAccessError(error)) handleMissionAccessDenied();
+      }
+    };
+    socket.on('mission:fire-confirmed', refreshSelectedExecution);
+    socket.on('connect', refreshSelectedExecution);
+    return () => {
+      selectedExecutionRefreshRef.current += 1;
+      socket.off('mission:fire-confirmed', refreshSelectedExecution);
+      socket.off('connect', refreshSelectedExecution);
+    };
+  }, [socket, selectedExecution?.executionKey, selectedExecution?.missionId]);
 
   useEffect(() => {
     if (observerCoordinatesMissing) {
@@ -3871,9 +3925,13 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
         activeContext={selectedFireAlertContext}
         onPendingAlertsChange={setPendingFireAlerts}
       />
+      <ObserverFiringChartModal
+        open={showFiringChart}
+        onClose={() => setShowFiringChart(false)}
+      />
       <Modal
         open={coordinateGateView === 'warning'}
-        onClose={() => setCoordinateGateView('positions')}
+        onClose={() => setCoordinateGateView('')}
         title="พิกัดผู้ตรวจการณ์"
         accessible
         ariaLabel="กรุณาใส่พิกัดที่อยู่ของตนเอง"
@@ -3904,11 +3962,11 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
         <ObserverPositionSheet
           mapping={mapping}
           onMappingChange={onMappingChange}
-          onClose={() => setCoordinateGateView(observerCoordinatesMissing ? 'warning' : '')}
+          onClose={() => setCoordinateGateView('')}
         />
       ) : null}
       <header className="sticky top-0 z-30 border-b border-fdc-border bg-fdc-black/95 px-3 py-3 backdrop-blur">
-        <div className="flex items-start gap-2">
+        <div className="observer-mobile-header-main flex items-start gap-2">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
@@ -3941,7 +3999,7 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
               <span className="font-numeric text-fdc-yellow-text">{text(observer.altitude)}</span>
             </div>
           </button>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="observer-mobile-header-actions flex shrink-0 items-center gap-2">
             <AlertSoundSettingsButton
               className="flex min-h-11 min-w-11 items-center justify-center border border-fdc-border text-fdc-muted transition-colors active:bg-fdc-olive/30"
             />
@@ -3952,6 +4010,15 @@ function ObserverMobileSurface({ mapping, onMappingChange, onRefreshMapping }) {
               className="min-h-11 border border-fdc-olive px-3 text-button font-bold text-lime-200 transition-opacity disabled:opacity-45 active:bg-fdc-olive/30"
             >
               SYNC
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFiringChart(true)}
+              className="flex min-h-11 items-center justify-center gap-2 border border-fdc-olive px-3 text-button font-bold text-lime-200 active:bg-fdc-olive/30"
+              aria-label="เปิด Firing Chart"
+            >
+              <MapIcon className="h-4 w-4" aria-hidden="true" />
+              <span>MAP</span>
             </button>
             <button
               type="button"

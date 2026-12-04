@@ -192,6 +192,24 @@ function roundContextKey(round = {}) {
   return `${text(round.firingUnitId)}:${text(round.firingPointId)}`;
 }
 
+function selectMassFireCancellationArtifacts({ rounds = [], fireEvents = [] } = {}, contexts = []) {
+  const contextKeys = new Set(
+    (Array.isArray(contexts) ? contexts : [])
+      .map((context) => ({
+        firingUnitId: text(context?.firingUnitId),
+        firingPointId: text(context?.firingPointId),
+      }))
+      .filter((context) => context.firingUnitId && context.firingPointId)
+      .map(memberContextKey),
+  );
+  const belongsToGroup = (record) => contextKeys.has(roundContextKey(record));
+  const isRecordOfFire = (round) => text(round?.corrections?.recordKind).toLowerCase() !== 'observation';
+  return {
+    rounds: (Array.isArray(rounds) ? rounds : []).filter(belongsToGroup).filter(isRecordOfFire),
+    fireEvents: (Array.isArray(fireEvents) ? fireEvents : []).filter(belongsToGroup),
+  };
+}
+
 function massFireMembers(fireOrder = {}) {
   return (Array.isArray(fireOrder?.massFire?.members) ? fireOrder.massFire.members : [])
     .slice(0, 2)
@@ -904,5 +922,6 @@ module.exports = {
   memberAmmoCount,
   projectMassFireRecordRows,
   resolveMassFireGroup,
+  selectMassFireCancellationArtifacts,
   withMassFireActionMetadata,
 };

@@ -286,6 +286,8 @@ limit 50;
 - Normal Fire Order cancel ใช้ `missionId + firingUnitId + firingPointId` และลบเฉพาะ setup, sheet, commands, dispatches, FIRE events, operational alerts/acknowledgements และ derived artifacts ของ context นั้น. ห้ามใช้ FP อย่างเดียวเมื่อ FP เดียวมีหลาย Unit.
 - ถ้ายังมี issued context อื่น ให้คง CFF, rounds/sheets/commands/events ของ context อื่นและคำนวณ mission status จาก contexts ที่เหลือ. ยกเลิก context สุดท้ายจึงคืน mission lifecycle ตามกฎ cancel เดิม; full CFF delete ยังเป็นคนละ operation.
 - EOM cancel ปกติลบเฉพาะ exact Unit+FP EOM row และไม่ rewind evidence/FIRE ก่อนหน้า; Mass Fire EOM/cancel ต้องจัดการ canonical member contexts ทั้งกลุ่มแบบ atomic.
+- Mass Fire group cancel เป็น destructive Firing Sheet delete ที่ผู้ใช้ต้องยืนยันก่อน: ลบ sheet ทั้ง 3 role (`LEFT`, `RIGHT`, `HIGHER`) และลบ Record-of-Fire `MissionRound`, `MissionFireEvent`, Gun dispatch/command และ operational alert ที่ match exact Unit+FP ของสมาชิกสองฝั่ง. ต้องเลือกรวม legacy record round ที่ไม่มี `massFireGroupId` ด้วย exact context แต่คง observation-only round กับ CFF ไว้ และห้ามแตะ context อื่น, Target, Unit, FP, correction/MET ต้นทาง หรือ audit log.
+- Response ต้องคืน `deletedFiringSheetIds`, `deletedRoundIds`, `deletedFireEventIds`, `deletedCounts` และ `worksheetSyncRequired`; หลัง commit ต้อง emit Firing Sheet/round/group invalidation เพื่อให้ทุก surface ปิดข้อมูลที่ถูกลบและ refresh โดยไม่ค้าง stale record.
 - Legacy record ที่ owner/context ไม่ครบต้องรายงาน orphan/warning และ fail closed; ห้าม cleanup ด้วย newest/active UI fallback. ใช้ audit read-only ก่อน repair: `cd backend && npm run db:audit-mission-flow -- --scenario=<scenarioId> --strict`.
 
 ## ADMIN Scenario Target Clear (2026-11-30)

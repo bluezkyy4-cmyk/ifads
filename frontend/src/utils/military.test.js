@@ -1,12 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  extractChargeValue,
   expandScenarioGridCoord,
+  formatChargeCanonicalLabel,
+  formatChargeThaiLabel,
+  formatFuzeLabel,
   formatUnitToFireLabel,
   formatScenarioGridCoord,
   normalizeScenarioGridInput,
   sanitizeScenarioGridInput,
 } from './military.js';
+
+test('charge labels translate CHG 3P and CHG 4P to Thai plus notation', () => {
+  assert.equal(extractChargeValue('CHG 3P'), '3P');
+  assert.equal(extractChargeValue('บจ. 4+'), '4P');
+  assert.equal(formatChargeThaiLabel('CHG 3P'), 'บจ. 3+');
+  assert.equal(formatChargeThaiLabel('CHG 4P'), 'บจ. 4+');
+  assert.equal(formatChargeCanonicalLabel('บจ. 4+'), 'CHG 4P');
+});
+
+test('fuze labels use Thai planning terminology', () => {
+  assert.equal(formatFuzeLabel('QUICK'), 'ช.ไว');
+  assert.equal(formatFuzeLabel('TIME'), 'ช.เวลา');
+  assert.equal(formatFuzeLabel('DELAY'), 'ช.ถ่วง');
+  assert.equal(formatFuzeLabel('PD'), 'ช.กระทบ');
+});
 
 test('battery Unit to Fire label follows the selected firing unit', () => {
   assert.equal(formatUnitToFireLabel('BATTERY', {

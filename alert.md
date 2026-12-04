@@ -42,6 +42,7 @@ Persistent alerts ปัจจุบัน:
 
 - สร้างหนึ่ง alert ต่อ canonical `MissionFireEvent`; ห้ามสร้างต่อการกด FIRE รายกระบอก
 - Gun หลายกระบอกต้องครบ eligible gun group ก่อน ส่วน FDO/ADMIN group FIRE สร้างหลัง transaction สำเร็จ
+- ถ้า evidence row ครอบคลุมหลาย actual shots ให้ READY/FIRE และสร้าง `MissionFireEvent`/alert แยกทีละนัด; ห้าม batch alert ของนัดอนาคตจาก FIRE ครั้งแรก
 - Recipient ต้อง match active `Scenario + Observer` mapping ของ CFF เท่านั้น; Observer อื่นและ Scenario อื่นห้ามรับ
 - ข้อความหลักใช้ `นัดที่ XX ยิงไปแล้ว` และแสดง Target/CFF เป็นข้อมูลรอง
 - คิวต้องกลับมาหลัง refresh/reconnect/visibility restore จนกว่าบัญชีนั้นจะรับทราบ
@@ -70,6 +71,13 @@ Persistent alerts ปัจจุบัน:
 - motion ใช้เฉพาะ signal/header และต้องปิด animation ภายใต้ `prefers-reduced-motion`
 - FIRE-confirmed สำหรับ Observer ใช้ red command surface; alert จาก Observer/CFF ไป staff ใช้ green command surface
 
+## Firing Plan execution alert
+
+- Firing Plan execution ใช้ centered non-blocking Alert deck แยกจาก blocking mission command deck เพราะเป็น planning/advisory workflow; ห้ามสร้าง Fire Mission, Fire Order, Gunline command หรือ delivery ตามสาย FDC จาก alert นี้.
+- Execution snapshot แตกเป็น stream แยกต่อ exact `Target + Firing Unit + Firing Point`; impact time/ลำดับนัดของ target เดียวกันใช้ร่วมกัน แต่ fire-command time ของแต่ละ stream เท่ากับ impact time ลบ TOF ของคู่นั้น. Card ต้องแสดง Unit, FP และ TOF ของ stream อย่างชัดเจน ห้ามรวมเวลาสั่งยิงของหลายคู่เป็นค่าเดียว.
+- Card เรียงตาม next event ข้ามทุก pair stream และทุกแผนใน Scenario โดยใช้ server-derived clock. ลำดับเสียง/ข้อความต่อหนึ่ง pair-shot คือ `T−15 … T−1 → ยิง → 0 … 4`; เสียงดังเฉพาะ live transition ใหม่ที่ `T−15` และ `ยิง` โดยไม่ backfill จาก REST/reconnect/visibility restore.
+- Completed card เป็น persistent personal acknowledgement: บัญชีหนึ่งรับทราบแล้วให้ทุก device ของบัญชีนั้นปิด แต่ห้ามปิดของ staff บัญชีอื่น. Ongoing status ใช้ non-interrupting live region; เฉพาะ FIRE/complete transition เท่านั้นที่ใช้ assertive cue.
+
 ## FDC Chain of Command Delivery
 
 - ใช้กับ CFF, mission-operation event จาก Observer และ FIRE ที่มี FDC ปลายทาง. CFF ก่อนมี execution context ใช้ Destination FDC เป็น `ปฏิบัติ` และส่งขึ้น Higher ancestor เท่านั้น. Event หลังมี execution context ของภารกิจปกติใช้ Direct FDC ของ exact Unit+FP เป็น `ปฏิบัติ` แล้วส่งขึ้น Higher ancestor. Mass Fire ใช้ persisted `massFire.higherFireStationId` เป็น `ปฏิบัติ` และเพิ่ม `เฝ้าฟัง` เฉพาะ Direct Lower FDC ของ exact Unit+FP ที่ทำให้เกิด event พร้อมเส้นทางจาก Lower นั้นขึ้นถึง Higher; ห้ามลงอีกขา, sibling หรือ descendant อื่น. ข้อยกเว้น: Staff Fire Order/หลักฐานส่ง `EXACT` ไป Direct FDC ของ Unit ผู้รับเท่านั้น; ส่วนผล FIRE ที่เกิดขึ้นแล้วใช้ Direct FDC ของ exact Firing Unit เป็น routing context แต่ทุก FDC recipient รับแบบ `เฝ้าฟัง/รับทราบ` เท่านั้น ห้ามสร้าง `ปฏิบัติ/รับปฏิบัติ`.
@@ -92,6 +100,7 @@ Persistent alerts ปัจจุบัน:
 - Stable ID ต้องทำให้ socket event, API reconciliation และ retry merge เป็นรายการเดียว
 - Delete parent Mission/Fire Event ต้อง cascade alert และ acknowledgement ตาม schema
 - Socket delivery failure หลัง commit ห้ามย้อน canonical FIRE; หาก Observer identity เก่าหรือไม่ถูกต้องให้ skip alert และคง FIRE result
+- Observer FIRE alert รับ `observer:fire-alert` เป็น fast path และใช้ `mission:fire-confirmed` เรียก pending reconcile เป็น recovery path ทันที. การแตะฉากหลังต้อง block interaction แต่ห้าม ACK; รับทราบเฉพาะแตะการ์ดหน้า หรือใช้ Enter/Space/Escape เพื่อไม่ให้ alert หายจากการแตะ control อื่นโดยไม่ตั้งใจ.
 
 ## Verification
 
@@ -119,6 +128,7 @@ Persistent alerts ปัจจุบัน:
 ## Gun Global Command Alert
 
 - หน้า Gun สร้าง persistent alert ทุกครั้งที่มีการ issue/re-issue Fire Order, dispatch/re-dispatch หลักฐาน, จบภารกิจ, ยกเลิกจบภารกิจ หรือ set/change/clear Active FP ที่ส่งมาถึง mapping ปัจจุบัน. สำหรับ Mass Fire การสร้าง/ยกเลิก EOM ต้องสร้าง alert แยกตาม exact context ของ member ทั้ง 2 หน่วยใน transaction เดียวกับ lifecycle write. ไม่ backfill เหตุการณ์เก่าก่อน deploy ยกเว้น migration repair ที่ระบุเป้าหมายชัดเจน.
+- เมื่อยืนยัน Mass Fire group cancel ต้องลบ operational alerts/acknowledgements และ Gun command/evidence ของ exact member Unit+FP ทั้งสองใน transaction เดียวกับ Firing Sheet/Record cleanup; emit refresh หลัง commit เท่านั้นและห้ามเหลือ pending card ที่เปิดข้อมูลซึ่งถูกลบแล้ว.
 - Recipient ต้อง match exact `Scenario + Unit + Gun Number + Active FP`; alert ของ Gun อื่น, Unit อื่น, FP อื่น หรือ Scenario อื่นห้ามเข้าคิว. Active FP clear ใช้ `firingPointId = null` และส่งได้เฉพาะเมื่อ canonical Active FP ถูก clear แล้ว.
 - ห้ามสร้าง Gun alert จาก background polling, manual SYNC, chart/entity refresh, raw Firing Sheet write หรือ READY/FIRE ที่ Gun คนนั้นเป็นผู้กดเอง. Target List `NEW`/unread คงเป็นอีก signal หนึ่งและไม่ถูกล้างจาก acknowledgement ของ Alert.
 - Fire Order/หลักฐานใช้ฟ้า, EOM ใช้แดง, ยกเลิก EOM และ Active FP ใช้ฟ้า. Active FP ใช้บรรทัด primary `FP <ชื่อ>` แทนหมายเลขเป้าหมาย.

@@ -27,6 +27,8 @@ export function subscribeMutationRefresh(handler) {
 function mutationEntityType(url) {
   const path = String(url || '').split('?')[0];
   const known = [
+    ['firing-plan-engagements', 'firing-plan'],
+    ['firing-plans', 'firing-plan'],
     ['gunline', 'gunline-command'],
     ['safety-block-executions', 'safety-block-execution'],
     ['special-corrections', 'special-correction'],
@@ -60,7 +62,7 @@ function isPersistentMutation(config) {
   const method = String(config?.method || '').toLowerCase();
   const path = String(config?.url || '').split('?')[0];
   if (!['post', 'put', 'patch', 'delete'].includes(method)) return false;
-  if (path.includes('/preview') || path.startsWith('/compute')) return false;
+  if (path.includes('/preview') || path.endsWith('-preview') || path.startsWith('/compute')) return false;
   return true;
 }
 

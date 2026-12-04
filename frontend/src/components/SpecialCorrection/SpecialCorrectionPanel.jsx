@@ -8,6 +8,7 @@ import {
   getConcurrentRecordDisplayParts,
   getCorrectionDisplayName,
   getCorrectionIdentity,
+  filterRegistrationCorrectionsForUnit,
 } from '../../utils/correctionIdentity';
 import { formatDtgStamp } from '../../utils/dtg';
 import { isLegacyBadMetTemperatureEvidence, normalizeMetTemperature } from '../../utils/metTemperature';
@@ -970,6 +971,11 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   externalAimpointsByGun = null,
   plottingIndexMilsOverride = null,
   plotToTargetOverride = null,
+  planningMode = false,
+  planningActiveBatch = null,
+  planningSourceSignature = null,
+  onPlanningBatchSaved = null,
+  onPlanningDeactivate = null,
 }, ref) {
   const { activeMission: scenarioActiveMission, scenario, missions } = useScenario();
   const activeMission = activeMissionOverride || scenarioActiveMission;
@@ -1022,7 +1028,12 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
     })
   ), [activeSpecialFiringPointId, activeSpecialFiringUnitId, scenario?.firingPoints, scenario?.firingUnits]);
   const firingUnit = selectedSpecialCorrectionContext.firingUnit;
-  const regCorrections = scenario?.registrationCorrections || [];
+  const regCorrections = useMemo(() => (
+    filterRegistrationCorrectionsForUnit(
+      scenario?.registrationCorrections,
+      activeSpecialFiringUnitId
+    )
+  ), [activeSpecialFiringUnitId, scenario?.registrationCorrections]);
   const selectedRegCorr = regCorrections.find((item) => item.id === selectedRegCorrId) || null;
   const selectedSpecialRegCorr = regCorrections.find((item) => item.id === selectedSpecialRegCorrId) || null;
   const selectedSpecialRegFactors = useMemo(
@@ -1078,6 +1089,11 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   }, [scenario?.id]);
 
   const refreshDedicatedSpecialCorrections = useCallback(async () => {
+    if (planningMode) {
+      setDedicatedSpecialBatches(planningActiveBatch ? [planningActiveBatch] : []);
+      setDedicatedSpecialApplied(planningActiveBatch ? { batch: planningActiveBatch } : null);
+      return;
+    }
     if (!activeMission?.id || !selectedSpecialCorrectionContext.ready) {
       setDedicatedSpecialBatches([]);
       setDedicatedSpecialApplied(null);
@@ -1096,7 +1112,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         console.warn('load dedicated special corrections failed', error);
       }
     }
-  }, [activeMission?.id, selectedSpecialCorrectionContext]);
+  }, [activeMission?.id, planningActiveBatch, planningMode, selectedSpecialCorrectionContext]);
 
   useEffect(() => {
     refreshDedicatedSpecialCorrections();
@@ -1157,15 +1173,26 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   }, [concurrentRecordOptions, selectedConcurrentRecordId, specialResults]);
 
   useEffect(() => {
+    if (selectedRegCorrId && !regCorrections.some((item) => String(item.id) === String(selectedRegCorrId))) {
+      setSelectedRegCorrId('');
+    }
+    if (selectedSpecialRegCorrId && !regCorrections.some((item) => String(item.id) === String(selectedSpecialRegCorrId))) {
+      setSelectedSpecialRegCorrId('');
+    }
+  }, [regCorrections, selectedRegCorrId, selectedSpecialRegCorrId]);
+
+  useEffect(() => {
     const sourceRegId = firstPresent(
       selectedConcurrentMeta?.regCorrectionId,
       selectedConcurrentMeta?.regCorr?.id,
       selectedConcurrentMeta?.specialCorrection?.sourceRegistrationIdentity?.source?.registrationCorrectionId
     );
-    if (sourceRegId && sourceRegId !== selectedRegCorrId) {
+    if (sourceRegId
+      && sourceRegId !== selectedRegCorrId
+      && regCorrections.some((item) => String(item.id) === String(sourceRegId))) {
       setSelectedRegCorrId(sourceRegId);
     }
-  }, [selectedConcurrentMeta, selectedRegCorrId]);
+  }, [regCorrections, selectedConcurrentMeta, selectedRegCorrId]);
 
   const chartData = useMemo(() => {
     if (
@@ -3635,6 +3662,24 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
         gunResults,
       };
       if (!persist) return payload;
+      if (planningMode) {
+        if (typeof onPlanningBatchSaved !== 'function') {
+          throw new Error('Planning Special Correction ไม่มีตัวบันทึกผล');
+        }
+        const planningPayload = {
+          ...payload,
+          sourceSignature: planningSourceSignature || null,
+          gunResults: payload.gunResults.map(({ firingSheet, ...result }) => result),
+        };
+        const data = await onPlanningBatchSaved(planningPayload);
+        if (data) {
+          setDedicatedSpecialBatches([data]);
+          setDedicatedSpecialApplied({ batch: data });
+        }
+        setManualCorrectionPolicySelection(false);
+        toast.success('คำนวณและใช้ตัวแก้พิเศษกับแผนแล้ว');
+        return data;
+      }
       const { data } = await api.post(`/missions/${activeMission.id}/special-corrections/batches`, payload);
       await refreshDedicatedSpecialCorrections();
       if (typeof onRecordsChanged === 'function') {
@@ -4411,18 +4456,20 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
               })}
             </div>
           </div>
-          <button
-            type="button"
-            className="rounded border border-sky-400/70 bg-sky-400/15 px-3 py-2 text-xs font-bold uppercase tracking-wider text-sky-300 transition-colors hover:bg-sky-400/25 disabled:cursor-not-allowed disabled:opacity-40 md:col-span-3"
-                disabled={savingBatch || computingSpecial || computingSubsequent || !batchReady}
-            onClick={handleComputeAndSave}
-          >
-            {savingBatch
-              ? 'Saving'
-              : computingSpecial || computingSubsequent || pendingAutoSaveRunId
-                ? 'Computing'
-                : 'Compute'}
-          </button>
+          {!planningMode && (
+            <button
+              type="button"
+              className="rounded border border-sky-400/70 bg-sky-400/15 px-3 py-2 text-xs font-bold uppercase tracking-wider text-sky-300 transition-colors hover:bg-sky-400/25 disabled:cursor-not-allowed disabled:opacity-40 md:col-span-3"
+              disabled={savingBatch || computingSpecial || computingSubsequent || !batchReady}
+              onClick={handleComputeAndSave}
+            >
+              {savingBatch
+                ? 'Saving'
+                : computingSpecial || computingSubsequent || pendingAutoSaveRunId
+                  ? 'Computing'
+                  : 'Compute'}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -4437,7 +4484,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
   }
 
   return (
-    <div className="panel flex h-full min-h-0 flex-col overflow-hidden p-3">
+    <div className={`panel flex h-full min-h-0 flex-col overflow-hidden p-3 ${planningMode ? 'fp-planning-special-engine' : ''}`.trim()}>
       <div className="mb-3 flex shrink-0 items-center justify-between border-b border-fdc-grid/70 pb-2">
         <div className="min-w-0">
           <div className="text-detail font-bold uppercase tracking-widest text-fdc-lime">Special Correction</div>
@@ -4478,7 +4525,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
               setSpecialMode('converge');
             }}
           >
-            Converge
+            {planningMode ? 'กรวยปิด' : 'Converge'}
           </button>
           <button
             type="button"
@@ -4492,7 +4539,7 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
               setSpecialMode('linear');
             }}
           >
-            Linear Target
+            {planningMode ? 'เป้าหมายเป็นแนว' : 'Linear Target'}
           </button>
           <button
             type="button"
@@ -4506,13 +4553,55 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
               setSpecialMode('specialSheaf');
             }}
           >
-            Special Sheaf
+            {planningMode ? 'กรวยพิเศษ' : 'Special Sheaf'}
           </button>
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">
         <section>
+          {planningMode && (
+            <div className="fp-planning-special-source" aria-label="แหล่งตัวแก้พิเศษ">
+              <div className="fp-planning-special-source-tabs" role="group" aria-label="เลือกแหล่งตัวแก้">
+                <button type="button" aria-pressed={correctionSourceMode === SPECIAL_CORRECTION_SOURCE_NONE} onClick={() => selectCorrectionSourceMode(SPECIAL_CORRECTION_SOURCE_NONE)}>ไม่ใช้ตัวแก้</button>
+                <button type="button" aria-pressed={correctionSourceMode === SPECIAL_CORRECTION_SOURCE_REGISTRATION} onClick={() => selectCorrectionSourceMode(SPECIAL_CORRECTION_SOURCE_REGISTRATION)}>ตัวแก้ทะเบียน</button>
+                <button type="button" aria-pressed={correctionSourceMode === SPECIAL_CORRECTION_SOURCE_MET} onClick={() => selectCorrectionSourceMode(SPECIAL_CORRECTION_SOURCE_MET)}>ตัวแก้อุตุนิยม</button>
+              </div>
+              {correctionSourceMode === SPECIAL_CORRECTION_SOURCE_REGISTRATION && (
+                <label>ตัวแก้ทะเบียน
+                  <select value={selectedSpecialRegCorrId} onChange={(event) => selectSpecialRegCorrId(event.target.value)}>
+                    <option value="">— เลือกตัวแก้ทะเบียน —</option>
+                    {regCorrections.map((item) => <option key={item.id} value={item.id}>{regLabel(item)}</option>)}
+                  </select>
+                </label>
+              )}
+              {correctionSourceMode === SPECIAL_CORRECTION_SOURCE_MET && (
+                <>
+                  <div className="fp-planning-special-source-tabs" role="group" aria-label="เลือกรูปแบบตัวแก้อุตุนิยม">
+                    <button type="button" aria-pressed={metCorrectionSubtype === SPECIAL_CORRECTION_MET_VE} onClick={() => selectMetCorrectionSubtype(SPECIAL_CORRECTION_MET_VE)}>MET + VE</button>
+                    <button type="button" aria-pressed={metCorrectionSubtype === SPECIAL_CORRECTION_SUBSEQUENT} onClick={() => selectMetCorrectionSubtype(SPECIAL_CORRECTION_SUBSEQUENT)}>SUBSEQUENT MET</button>
+                  </div>
+                  {metCorrectionSubtype === SPECIAL_CORRECTION_MET_VE && (
+                    <>
+                      <label>ข่าวอุตุนิยม
+                        <select value={metVeMetMsgId} onChange={(event) => selectMetVeMetMsgId(event.target.value)}>
+                          <option value="">— เลือกข่าวอุตุนิยม —</option>
+                          {metMessages.map((item) => <option key={item.id} value={item.id}>{msgLabel(item)}</option>)}
+                        </select>
+                      </label>
+                      <div className="fp-planning-special-temp-grid" aria-label="อุณหภูมิดินส่งรายปืน">
+                        {specialGunRows.map((row) => (
+                          <label key={`planning-temp-${row.gun}`}>SUB TEMP #{row.gun}
+                            <input type="text" inputMode="decimal" value={getSubPropTemp(row.gun)} onChange={(event) => handleSubPropTempChange(row.gun, event.target.value)} />
+                          </label>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           {azimuthOfLay == null ? (
             <div className="rounded border border-dashed border-fdc-grid/70 bg-fdc-black/25 px-4 py-8 text-center text-xs text-fdc-muted">
               ต้องการ AOL — กรอก Azimuth of Lay ใน Firing Unit
@@ -4715,7 +4804,33 @@ const SpecialCorrectionPanel = forwardRef(function SpecialCorrectionPanel({
 	              </div>
 	            </div>
 	          )}
-        </section>
+	        </section>
+	        {planningMode && (
+	          <div className="fp-planning-special-footer">
+	            {planningActiveBatch && typeof onPlanningDeactivate === 'function' && (
+	              <button
+	                type="button"
+	                className="fp-planning-deactivate-action"
+	                disabled={savingBatch || computingSpecial || computingSubsequent}
+	                onClick={onPlanningDeactivate}
+	              >
+	                ยกเลิกการใช้ตัวแก้พิเศษ
+	              </button>
+	            )}
+	            <button
+	              type="button"
+	              className="fp-planning-compute-action"
+	              disabled={savingBatch || computingSpecial || computingSubsequent || !batchReady}
+	              onClick={handleComputeAndSave}
+	            >
+	              {savingBatch
+	                ? 'กำลังบันทึก…'
+	                : computingSpecial || computingSubsequent || pendingAutoSaveRunId
+	                  ? 'กำลังคำนวณ…'
+	                  : 'คำนวณและใช้กับแผน'}
+	            </button>
+	          </div>
+	        )}
         <div className="hidden">
           {specialResults.map((row) => (
             <React.Fragment key={`report-${row.runId}-${row.gun}`}>

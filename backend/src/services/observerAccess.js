@@ -109,6 +109,58 @@ const observerMissionSelect = {
 const observerFiringUnitSelect = {
   id: true, scenarioId: true, callSign: true, unitName: true, shortName: true,
 };
+const observerChartFiringUnitSelect = {
+  ...observerFiringUnitSelect,
+  easting: true,
+  northing: true,
+  altitude: true,
+  azimuthOfLay: true,
+  deflection: true,
+  activeFiringPointId: true,
+  activeFiringPoint: {
+    select: {
+      id: true,
+      name: true,
+      easting: true,
+      northing: true,
+      altitude: true,
+      azimuthOfLay: true,
+      deflection: true,
+    },
+  },
+};
+
+function publicObserverChartFiringUnit(unit = {}) {
+  const activePoint = unit.activeFiringPoint || null;
+  return {
+    ...unit,
+    easting: activePoint?.easting ?? unit.easting ?? null,
+    northing: activePoint?.northing ?? unit.northing ?? null,
+    altitude: activePoint?.altitude ?? unit.altitude ?? null,
+    azimuthOfLay: activePoint?.azimuthOfLay ?? unit.azimuthOfLay ?? null,
+    deflection: activePoint?.deflection ?? unit.deflection ?? null,
+  };
+}
+
+function publicObserverChartMission(mission = {}) {
+  const cff = mission?.cff && typeof mission.cff === 'object' ? mission.cff : {};
+  return {
+    id: mission.id,
+    targetNumber: mission.targetNumber || null,
+    status: mission.status || null,
+    cff: {
+      targetNumber: cff.targetNumber || mission.targetNumber || null,
+      targetDescription: cff.targetDescription || null,
+      targetEasting: cff.targetEasting ?? null,
+      targetNorthing: cff.targetNorthing ?? null,
+      targetAltitude: cff.targetAltitude ?? null,
+      targetVisible: cff.targetVisible !== false,
+      fuze: cff.fuze || null,
+      observer: cff.observer?.id ? { id: cff.observer.id } : null,
+      firingUnit: cff.firingUnit?.id ? { id: cff.firingUnit.id } : null,
+    },
+  };
+}
 
 function selectFields(record, selection) {
   if (!record) return record;
@@ -169,6 +221,7 @@ function emptyLegacyFireSignal(group = {}) {
     latestConfirmedShot: 0,
     canSubmitObservation: false,
     canSubmitCorrection: false,
+    canSubmitEndOfMission: false,
     activeGroup: null,
     firedAt: null,
     source: null,
@@ -263,7 +316,7 @@ function buildObserverExecutionHistories(mission) {
     const ended = group.rounds.some(isObserverEndOfMissionRound);
     const status = ended
       ? 'END_OF_MISSION'
-      : signal.canSubmitObservation || signal.canSubmitCorrection
+      : signal.canSubmitObservation || signal.canSubmitCorrection || signal.canSubmitEndOfMission
         ? 'ACTION_REQUIRED'
         : group.fireEvents.length
           ? 'FIRED'
@@ -372,15 +425,31 @@ async function findObserverScenario(prisma, mapping) {
       id: true, name: true, llhcEasting: true, llhcNorthing: true,
       positions: true,
       fireStations: true,
-      firingUnits: { select: observerFiringUnitSelect, orderBy: { createdAt: 'asc' } },
-      observers: { where: { id: mapping.observerId } },
+      firingUnits: { select: observerChartFiringUnitSelect, orderBy: { createdAt: 'asc' } },
+      firingPoints: {
+        select: {
+          id: true, scenarioId: true, firingUnitId: true, sortOrder: true,
+          name: true, easting: true, northing: true, altitude: true,
+          azimuthOfLay: true, deflection: true,
+        },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      },
+      observers: true,
       missions: { select: observerMissionSelect, orderBy: { createdAt: 'asc' } },
     },
   });
   if (!scenario) return null;
   const missions = scenario.missions.filter((mission) => missionMatchesObserverMapping(mission, mapping))
     .map(publicObserverMission);
-  return { ...scenario, missions, _count: { missions: missions.length } };
+  const chartMissions = scenario.missions.map(publicObserverChartMission);
+  const { missions: _allMissions, ...scenarioFields } = scenario;
+  return {
+    ...scenarioFields,
+    firingUnits: (scenarioFields.firingUnits || []).map(publicObserverChartFiringUnit),
+    missions,
+    chartMissions,
+    _count: { missions: missions.length },
+  };
 }
 
 async function ensureObserverScenarioAccess(prisma, req, res, scenarioId) {

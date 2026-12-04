@@ -217,6 +217,7 @@ test('single FIRE route applies the same DUAL FDC authority guard as READY and H
       missionId: 'mission-1',
       expectedFiringUnitId: 'unit-right',
       expectedFiringPointId: 'fp-right',
+      expectedShotNumber: 1,
       fireStationId: 'fdc-right',
       simulationSurface: 'DUAL_CONTROL',
     },
@@ -239,6 +240,7 @@ test('DUAL single FIRE fails closed when the operator FDC is omitted', async () 
       missionId: 'mission-1',
       expectedFiringUnitId: 'unit-left',
       expectedFiringPointId: 'fp-left',
+      expectedShotNumber: 1,
       simulationSurface: 'DUAL_CONTROL',
     },
   });
@@ -249,4 +251,26 @@ test('DUAL single FIRE fails closed when the operator FDC is omitted', async () 
   assert.equal(res.statusCode, 400);
   assert.equal(res.body.code, 'GUNLINE_FDC_REQUIRED');
   assert.equal(transactionCalls, 1);
+});
+
+test('single FIRE rejects a missing expected shot before opening a transaction', async () => {
+  transactionCalls = 0;
+  const handler = routeHandler(gunlineRouter, '/status/fire', 'post');
+  const req = requestFor({ id: 'fdo-left', role: 'FDO', status: 'APPROVED' }, {
+    body: {
+      scenarioId,
+      missionId: 'mission-1',
+      expectedFiringUnitId: 'unit-left',
+      expectedFiringPointId: 'fp-left',
+      fireStationId: 'fdc-left',
+      simulationSurface: 'DUAL_CONTROL',
+    },
+  });
+  const res = responseRecorder();
+
+  await handler(req, res);
+
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, 'FIRE_CONTEXT_REQUIRED');
+  assert.equal(transactionCalls, 0);
 });

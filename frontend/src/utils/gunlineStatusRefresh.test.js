@@ -5,6 +5,7 @@ import {
   getGunlineReadyGatePresentation,
   gunlineStatusEventMatchesContext,
   hasCompleteGunlineStatusContext,
+  isGunEvidenceDispatchMutation,
   isGunlineStatusContextRequiredError,
 } from './gunlineStatusRefresh.js';
 
@@ -19,6 +20,18 @@ test('gunline events refresh only the matching Dual pair', () => {
 test('gunline event scope can be inferred from its command rows', () => {
   assert.equal(gunlineStatusEventMatchesContext({ commands: [{ missionId: 'm1', firingUnitId: 'u1', firingPointId: 'fp1' }] }, context), true);
   assert.equal(gunlineStatusEventMatchesContext({ commands: [{ missionId: 'm1', firingUnitId: 'u2', firingPointId: 'fp1' }] }, context), false);
+});
+
+test('local evidence dispatch refreshes only panels for the same mission', () => {
+  const detail = {
+    source: 'api',
+    method: 'POST',
+    url: '/missions/m1/firing-sheets/fs1/rounds/r1/gun-dispatch',
+  };
+  assert.equal(isGunEvidenceDispatchMutation(detail, context), true);
+  assert.equal(isGunEvidenceDispatchMutation(detail, { ...context, missionId: 'm2' }), false);
+  assert.equal(isGunEvidenceDispatchMutation({ ...detail, method: 'GET' }, context), false);
+  assert.equal(isGunEvidenceDispatchMutation({ ...detail, url: '/missions/m1/firing-sheets/fs1' }, context), false);
 });
 
 test('gunline status waits for the complete exact pair before loading', () => {

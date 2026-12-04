@@ -24,6 +24,7 @@ tags: [agentic, mirror, alert, realtime, observer]
 - Recipient ต้อง match active `Scenario + Observer` mapping ของ CFF เท่านั้น.
 - ข้อความหลัก `นัดที่ XX ยิงไปแล้ว` พร้อม Target/CFF เป็นข้อมูลรอง และเรียงคิวเก่าไปใหม่.
 - Socket เป็น fast path; pending API reconcile เมื่อ reconnect/กลับเข้า foreground. รับทราบหนึ่ง device ต้อง sync ไป device อื่นของบัญชีเดียวกัน.
+- `observer:fire-alert` เป็น fast path และ `mission:fire-confirmed` ต้อง trigger pending reconcile ทันทีเป็น recovery path. ฉากหลัง block interaction แต่ห้าม ACK; รับทราบเฉพาะแตะการ์ดหน้า หรือ Enter/Space/Escape เพื่อกันการหายจากการแตะ control อื่นโดยไม่ตั้งใจ.
 - Persistent alert API ต้องอนุญาต pending read และ acknowledgement write แก่ role ผู้รับโดยตรง ขณะที่ method/route อื่นยัง fail-closed.
 - `mission:fire-confirmed` ใช้ refresh state เท่านั้น ห้ามสร้าง toast ซ้ำ และไม่ backfill FIRE เก่าก่อน migration.
 - หน้า Observer เปิด modal เฉพาะ FIRE alert ที่ `missionId + Firing Unit + Firing Point` ตรงกับ Target/execution ที่กำลังดู. Alert ของ Target หรือ `#` อื่นต้องไม่ block งานปัจจุบัน แต่แสดง tag แดง `ใหม่ · N` บนปุ่ม CFF list, แถว CFF และ execution picker; เลือก context นั้นแล้วจึงเปิด modal เดิม. การเลือก Target ไม่ใช่ acknowledgement และ tag หายเมื่อ ACK สำเร็จเท่านั้น. Payload เก่าไม่มี Unit/FP ให้ fallback ด้วย `missionId`.
@@ -38,6 +39,7 @@ tags: [agentic, mirror, alert, realtime, observer]
 - HUB persistent card ใช้ portal, focus trap, alertdialog semantics, safe-area, 375px และ reduced-motion ตาม [[responsive-web|Responsive Web Rule]]. DUAL direct owner ACTION ใช้ global portal/focus trap แบบเดียวกัน; WATCH/proxy/unit-context ใช้ contained alert semantics และ pointer blocking เฉพาะ sideโดยไม่มี global focus trap.
 - CFF ก่อนมี execution context ใช้ Destination FDC แล้วส่งขึ้น Higher ancestors เท่านั้น. Observer event หลังมี context ของภารกิจปกติใช้ Direct FDC ของ exact Unit+FP แล้วส่งขึ้น Higher ancestors. Mass Fire ใช้ persisted `massFire.higherFireStationId` เป็น ACTION และส่ง WATCH เฉพาะ explicit Lower branch ของ exact Unit+FP ที่ทำให้เกิด eventพร้อมเส้นทางขึ้น Higher; ห้ามลงอีกขา/sibling/descendant อื่น. Staff Fire Order/หลักฐานส่ง `EXACT` เฉพาะ Direct FDC ของ Unit. ผล FIRE ใช้ Direct FDC ของ exact Firing Unit เป็น routing contextแต่ทุก FDC recipientรับ `WATCH/รับทราบ` เท่านั้น. ADMIN/COMMANDER ยังคง global เฉพาะ policy ที่ไม่ใช่ EXACT และ HCO global เฉพาะ operational alert เดิม.
 - FIRE-confirmed ใช้ red command surface; CFF/Observer-to-FDO ใช้ green command surface. สีต้องมี text/icon/border ประกอบ.
+- Evidence row ที่ครอบคลุมหลาย actual shots ต้อง READY/FIRE และสร้าง `MissionFireEvent`/FIRE alert แยกทีละนัดหลัง eligible guns ของนัดนั้นครบ; ห้าม batch alert ของนัดอนาคตจาก FIRE ครั้งแรก.
 - Persist alert ใน transaction เดียวกับ canonical write; emit หลัง commit. Socket delivery failure ห้ามย้อน canonical FIRE.
 - FIRE จาก Gun ต้อง commit/rollback `GunlineCommand.FIRED`, `MissionFireEvent` และ `ObserverFireAlert` ใน transaction เดียวกัน; ห้ามคง command เป็น FIRED หาก canonical event หรือ alert สร้างไม่สำเร็จ เพราะ FDO จะไม่เห็นนัดนั้นและ Gun จะลองใหม่ไม่ได้.
 
@@ -59,6 +61,13 @@ tags: [agentic, mirror, alert, realtime, observer]
 - Web Audio ต้อง unlock จาก user gesture ตามข้อจำกัดของ browser. หาก browser ยังไม่อนุญาต autoplay ให้ข้ามเสียงครั้งนั้นโดยไม่ block alert, ไม่ delay acknowledgement และไม่ queue เสียงมาดังย้อนหลัง. Preview เล่นได้เฉพาะเมื่อผู้ใช้กดปุ่มทดลองและต้องไม่เปลี่ยนสถานะเปิด/ปิดโดยอัตโนมัติ.
 - เสียงเป็น presentation เสริมเท่านั้น: ห้ามใช้แทน card, badge, ข้อความ, `aria-live`, focus handling หรือ persistent acknowledgement และห้ามเพิ่ม socket listener/polling เพื่อเสียงโดยเฉพาะ.
 
+## Firing Plan execution alert
+
+- Firing Plan execution ใช้ centered non-blocking Alert deck แยกจาก blocking mission command deck เพราะเป็น planning/advisory workflow; ห้ามสร้าง Fire Mission, Fire Order, Gunline command หรือ delivery ตามสาย FDC จาก alert นี้.
+- Execution snapshot แตกเป็น stream แยกต่อ exact `Target + Firing Unit + Firing Point`; impact time/ลำดับนัดของ target เดียวกันใช้ร่วมกัน แต่ fire-command time ของแต่ละ stream เท่ากับ impact time ลบ TOF ของคู่นั้น. Card ต้องแสดง Unit, FP และ TOF ของ stream อย่างชัดเจน ห้ามรวมเวลาสั่งยิงของหลายคู่เป็นค่าเดียว.
+- Card เรียงตาม next event ข้ามทุก pair stream และทุกแผนใน Scenario โดยใช้ server-derived clock. ลำดับเสียง/ข้อความต่อหนึ่ง pair-shot คือ `T−15 … T−1 → ยิง → 0 … 4`; เสียงดังเฉพาะ live transition ใหม่ที่ `T−15` และ `ยิง` โดยไม่ backfill จาก REST/reconnect/visibility restore.
+- Completed card เป็น persistent personal acknowledgement: บัญชีหนึ่งรับทราบแล้วให้ทุก device ของบัญชีนั้นปิด แต่ห้ามปิดของ staff บัญชีอื่น. Ongoing status ใช้ non-interrupting live region; เฉพาะ FIRE/complete transition เท่านั้นที่ใช้ assertive cue.
+
 ## ดูเพิ่มเติม / See Also
 
 - [[fire-mission-processing|Fire Mission Processing Rule]]
@@ -77,6 +86,7 @@ tags: [agentic, mirror, alert, realtime, observer]
 - สีต้องมี icon/text/border ประกอบ: incoming เขียวนีออน, dispatch ฟ้า, READY เขียวอ่อน, HOLD เหลืองนีออน, FIRE/EOM แดง. Pending API กู้คิวหลัง refresh/reconnect; Classic/Observer ไม่เปลี่ยน.
 - CONTROL ใช้ปุ่ม `ส่งหลักฐานยิง` และแบบกลุ่ม `ส่งหลักฐานยิงรวม`; exact `Mission + Unit + FP + execution` ที่มี evidence รอส่ง/stale/recheck ใช้เขียวนีออนสลับดำโดยไม่ขยับ geometry และ reduced motion ใช้ cue คงที่. MIRROR คง `ดูแผ่นบันทึกการยิง` และไม่มี action ส่ง.
 - หน้า Gun สร้าง persistent alert ทุก issue/re-issue Fire Order, dispatch/re-dispatch หลักฐาน, EOM, ยกเลิก EOM และ set/change/clear Active FP; route exact `Scenario + Unit + Gun Number + Active FP`, เรียงเก่าสุดก่อน และเฉพาะ card หน้าเท่านั้นที่รับ interaction. ห้ามรับ event ของ mapping/FP อื่น. สำหรับ Mass Fire การสร้าง/ยกเลิก EOM ต้องสร้าง alert แยกตาม exact context ของ member ทั้ง 2 หน่วยใน transaction เดียวกับ lifecycle write.
+- Mass Fire group cancel ที่ยืนยันแล้วต้องลบ alert/acknowledgement และ Gun command/evidence ของ member Unit+FP ทั้งสอง atomically กับ sheet/record cleanup และ emit refresh หลัง commit เพื่อไม่เหลือ pending card ของข้อมูลที่ถูกลบ.
 - Gun ใช้ global Command Alert เดียวกับ FDO/Observer: backdrop สีดำ block ทั้ง viewport, card กลาง `720 × 270px` บน desktop/สูง `250px` บน mobile, safe-area, ซ้อนสูงสุด 3 ชั้นและ `+N ALERTS`. แตะ card/backdrop หรือกด Enter/Space/Escape เพื่อ ACK พร้อม focus trap, body scroll lock, fade `150 ms` และ restore พร้อม error เมื่อ ACK ล้มเหลว.
 - ห้ามสร้าง alert จาก polling, manual SYNC, chart/entity refresh, raw Firing Sheet หรือ READY/FIRE ของตนเอง. Target List `NEW`/unread คงแยกจาก acknowledgement; target ปัจจุบัน flash เขียวและสลับนัดล่าสุด ส่วน target อื่น flash เหลืองนีออนและไม่สลับ โดย command alert ต้องอยู่เหนือ flash ขณะ pending.
 - EOM ใช้แดงและ kicker `END OF MISSION`; Fire Order/หลักฐาน/ยกเลิก EOM/Active FP ใช้ฟ้า โดยยกเลิก EOM ใช้ `END OF MISSION CANCELLED` และ Active FP ใช้ `FIRING POINT UPDATE` พร้อม primary `FP <ชื่อ>`. Persist ใน transaction เดียวกับ canonical write, emit หลัง commit, socket เป็น fast path และ pending API กู้คิวหลัง refresh/reconnect โดยไม่ backfill เหตุการณ์เก่า.

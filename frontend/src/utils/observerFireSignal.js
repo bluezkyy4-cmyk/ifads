@@ -24,6 +24,14 @@ export function getObserverFireButtonStatus(signal = null) {
     };
   }
 
+  if (signal?.canSubmitEndOfMission) {
+    return {
+      state: 'end-of-mission-ready',
+      shotNumber: positiveShotNumber(signal?.latestConfirmedShot),
+      summaryLabel: 'ยิงครบแล้ว · เลือกจบภารกิจ',
+    };
+  }
+
   if (waitingReason === 'WAITING FIRE ORDER') {
     return {
       state: 'waiting-order',

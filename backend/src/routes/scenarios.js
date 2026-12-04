@@ -31,6 +31,10 @@ const {
   classifyTargetOwnedMetRecords,
   sanitizeWorkspaceStateForTargetClear,
 } = require('../services/targetClear');
+const {
+  buildRegistrationTransferPreview,
+  buildTransferredCorrectionData,
+} = require('../services/registrationTransfer');
 
 const router = express.Router();
 
@@ -48,6 +52,7 @@ const REGISTRATION_CORRECTION_CLIENT_SELECT = {
   scenarioId: true,
   sourceMissionId: true,
   firingUnitId: true,
+  transferredFromCorrectionId: true,
   weaponType: true,
   charge: true,
   curve: true,
@@ -296,6 +301,122 @@ function nullableString(value) {
   if (typeof value !== 'string') return value == null ? null : String(value);
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
+}
+
+function normalizeFiringTableIdentity(value) {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/^(CHG|CHARGE|บจ\.?)\s*/i, '')
+    .replace(/[^0-9A-Zก-๙]/g, '');
+}
+
+async function loadRegistrationTransferContext({ scenarioId, correctionId, destinationFiringUnitId }) {
+  const destinationId = nullableString(destinationFiringUnitId);
+  if (!destinationId) {
+    const error = new Error('กรุณาเลือกหน่วยยิงปลายทาง');
+    error.code = 'REGISTRATION_TRANSFER_DESTINATION_REQUIRED';
+    error.status = 400;
+    throw error;
+  }
+
+  const sourceCorrection = await prisma.registrationCorrection.findFirst({
+    where: { id: correctionId, scenarioId },
+  });
+  if (!sourceCorrection) {
+    const error = new Error('ไม่พบหลักฐาน Precision Registration ต้นทาง');
+    error.code = 'REGISTRATION_TRANSFER_SOURCE_NOT_FOUND';
+    error.status = 404;
+    throw error;
+  }
+  if (sourceCorrection.transferredFromCorrectionId) {
+    const error = new Error('หลักฐานที่ย้ายมาแล้วไม่สามารถใช้เป็นต้นทางย้ายต่อได้');
+    error.code = 'REGISTRATION_TRANSFER_SOURCE_INVALID';
+    error.status = 409;
+    throw error;
+  }
+
+  const sourceData = sourceCorrection.data && typeof sourceCorrection.data === 'object'
+    ? sourceCorrection.data
+    : {};
+  const sourceUnitId = nullableString(
+    sourceCorrection.firingUnitId
+      || sourceData?.firingConditions?.firingUnitId
+      || sourceData?.snapshot?.firingConditions?.firingUnitId,
+  );
+  if (!sourceUnitId) {
+    const error = new Error('หลักฐานต้นทางไม่ระบุหน่วยยิง');
+    error.code = 'REGISTRATION_TRANSFER_SOURCE_UNIT_NOT_FOUND';
+    error.status = 409;
+    throw error;
+  }
+
+  const [sourceUnit, destinationUnit] = await Promise.all([
+    prisma.firingUnit.findFirst({
+      where: { id: sourceUnitId, scenarioId },
+    }),
+    prisma.firingUnit.findFirst({
+      where: { id: destinationId, scenarioId },
+    }),
+  ]);
+  if (!sourceUnit) {
+    const error = new Error('ไม่พบหน่วยยิงต้นทางใน Scenario นี้');
+    error.code = 'REGISTRATION_TRANSFER_SOURCE_UNIT_NOT_FOUND';
+    error.status = 409;
+    throw error;
+  }
+  if (!destinationUnit) {
+    const error = new Error('ไม่พบหน่วยยิงปลายทางใน Scenario นี้');
+    error.code = 'REGISTRATION_TRANSFER_DESTINATION_NOT_FOUND';
+    error.status = 404;
+    throw error;
+  }
+  if (String(sourceUnit.id) === String(destinationUnit.id)) {
+    const error = new Error('หน่วยยิงปลายทางต้องต่างจากหน่วยต้นทาง');
+    error.code = 'REGISTRATION_TRANSFER_SAME_UNIT';
+    error.status = 400;
+    throw error;
+  }
+
+  const weaponType = nullableString(
+    sourceCorrection.weaponType
+      || sourceData?.firingConditions?.weaponType
+      || sourceData?.snapshot?.firingConditions?.weaponType,
+  );
+  const charge = nullableString(
+    sourceCorrection.charge
+      || sourceData?.firingConditions?.charge
+      || sourceData?.snapshot?.firingConditions?.charge,
+  );
+  if (!weaponType || !charge) {
+    const error = new Error('หลักฐานต้นทางไม่มี Weapon/Charge สำหรับเปิด Table F');
+    error.code = 'REGISTRATION_TRANSFER_TABLE_CONTEXT';
+    error.status = 409;
+    throw error;
+  }
+
+  const tableCandidates = await prisma.firingTable.findMany({
+    where: { tableType: 'F' },
+    select: { id: true, name: true, weaponType: true, charge: true, data: true },
+  });
+  const table = tableCandidates.find((candidate) => (
+    normalizeFiringTableIdentity(candidate.weaponType) === normalizeFiringTableIdentity(weaponType)
+      && normalizeFiringTableIdentity(candidate.charge) === normalizeFiringTableIdentity(charge)
+  ));
+  if (!table || !Array.isArray(table.data)) {
+    const error = new Error(`ไม่พบ Table F ของ ${weaponType} / CHG ${normalizeFiringTableIdentity(charge)}`);
+    error.code = 'REGISTRATION_TRANSFER_TABLE_NOT_FOUND';
+    error.status = 409;
+    throw error;
+  }
+
+  const preview = buildRegistrationTransferPreview({
+    sourceCorrection,
+    sourceUnit,
+    destinationUnit,
+    tableRows: table.data,
+  });
+  return { sourceCorrection, sourceUnit, destinationUnit, table, preview };
 }
 
 function nullableBoolean(value) {
@@ -598,6 +719,7 @@ router.post('/:id/targets/clear', requireRole('ADMIN'), async (req, res) => {
         })
         : { count: 0 };
 
+      const deletedFiringPlans = await tx.firingPlan.deleteMany({ where: { scenarioId } });
       const deletedPositions = await tx.position.deleteMany({
         where: { scenarioId, type: { in: TARGET_POSITION_TYPES } },
       });
@@ -616,6 +738,7 @@ router.post('/:id/targets/clear', requireRole('ADMIN'), async (req, res) => {
         metCorrectionRecords: metCleanup.deleteIds.length,
         workspaceStates: workspaceStateCount,
         entityNodeDismissals: dismissed.count,
+        firingPlans: deletedFiringPlans.count,
       };
       await tx.auditLog.create({
         data: {
@@ -977,6 +1100,14 @@ router.put('/:scenarioId/positions/:posId', requireRole('ADMIN', 'FDO', 'COMPUTE
 });
 
 router.delete('/:scenarioId/positions/:posId', requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'), async (req, res) => {
+  const linkedPlanCount = await prisma.firingPlanEngagement.count({ where: { positionId: req.params.posId } });
+  if (linkedPlanCount > 0) {
+    return res.status(409).json({
+      error: `ลบเป้าหมายไม่ได้: ถูกใช้ในแผนการยิง ${linkedPlanCount} รายการ`,
+      code: 'FIRING_PLAN_TARGET_IN_USE',
+      firingPlanEngagementCount: linkedPlanCount,
+    });
+  }
   await prisma.position.delete({ where: { id: req.params.posId } });
   req.io.to(req.params.scenarioId).emit('chart:update', { action: 'position_deleted', positionId: req.params.posId });
   res.json({ ok: true });
@@ -1019,16 +1150,32 @@ router.post('/:id/registration-corrections', requireRole('ADMIN', 'FDO', 'COMPUT
       return res.status(404).json({ error: 'Source CFF ไม่อยู่ใน scenario นี้' });
     }
 
-    const existing = await prisma.registrationCorrection.findFirst({
+    const normalizedFiringUnitId = nullableString(firingUnitId);
+    let existing = await prisma.registrationCorrection.findFirst({
       where: {
         scenarioId: req.params.id,
         sourceMissionId,
+        transferredFromCorrectionId: null,
+        firingUnitId: normalizedFiringUnitId,
       },
       orderBy: { createdAt: 'desc' },
     });
+    // Preserve legacy original corrections that predate firingUnitId without ever
+    // selecting a transferred destination record as the write target.
+    if (!existing && normalizedFiringUnitId) {
+      existing = await prisma.registrationCorrection.findFirst({
+        where: {
+          scenarioId: req.params.id,
+          sourceMissionId,
+          transferredFromCorrectionId: null,
+          firingUnitId: null,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
 
     const correctionPayload = {
-      firingUnitId: nullableString(firingUnitId),
+      firingUnitId: normalizedFiringUnitId,
       weaponType: nullableString(weaponType),
       charge: nullableString(charge),
       curve: nullableString(curve),
@@ -1057,6 +1204,109 @@ router.post('/:id/registration-corrections', requireRole('ADMIN', 'FDO', 'COMPUT
     res.status(400).json({ error: 'บันทึกตัวแก้เข้า Chart ไม่ได้' });
   }
 });
+
+router.post(
+  '/:id/registration-corrections/:correctionId/transfer-preview',
+  requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'),
+  async (req, res) => {
+    try {
+      if (!await canAccessScenario(prisma, req.user, req.params.id)) {
+        return res.status(403).json({ error: 'ไม่มีสิทธิ์เข้าถึง Scenario นี้' });
+      }
+      const context = await loadRegistrationTransferContext({
+        scenarioId: req.params.id,
+        correctionId: req.params.correctionId,
+        destinationFiringUnitId: req.body?.destinationFiringUnitId,
+      });
+      return res.json({
+        ...context.preview,
+        table: {
+          id: context.table.id,
+          name: context.table.name,
+          weaponType: context.table.weaponType,
+          charge: context.table.charge,
+        },
+      });
+    } catch (error) {
+      console.error('registration correction transfer preview failed', error);
+      return res.status(error.status || 400).json({
+        error: error.message || 'คำนวณการถ่ายทอดตัวแก้ไม่ได้',
+        code: error.code || 'REGISTRATION_TRANSFER_PREVIEW_FAILED',
+      });
+    }
+  },
+);
+
+router.post(
+  '/:id/registration-corrections/:correctionId/transfer',
+  requireRole('ADMIN', 'FDO', 'COMPUTER', 'HCO'),
+  async (req, res) => {
+    try {
+      if (!await canAccessScenario(prisma, req.user, req.params.id)) {
+        return res.status(403).json({ error: 'ไม่มีสิทธิ์เข้าถึง Scenario นี้' });
+      }
+      const context = await loadRegistrationTransferContext({
+        scenarioId: req.params.id,
+        correctionId: req.params.correctionId,
+        destinationFiringUnitId: req.body?.destinationFiringUnitId,
+      });
+      const transferredAt = new Date().toISOString();
+      const data = buildTransferredCorrectionData({
+        sourceCorrection: context.sourceCorrection,
+        destinationUnit: context.destinationUnit,
+        preview: context.preview,
+        transferredAt,
+      });
+      const correctionPayload = {
+        scenarioId: req.params.id,
+        sourceMissionId: context.sourceCorrection.sourceMissionId,
+        sourceSnapshot: context.sourceCorrection.sourceSnapshot,
+        firingUnitId: context.destinationUnit.id,
+        transferredFromCorrectionId: context.sourceCorrection.id,
+        weaponType: context.sourceCorrection.weaponType,
+        charge: context.sourceCorrection.charge,
+        curve: context.sourceCorrection.curve,
+        projectile: context.sourceCorrection.projectile,
+        fuze: context.sourceCorrection.fuze,
+        data,
+      };
+      const uniqueWhere = {
+        transferredFromCorrectionId_firingUnitId: {
+          transferredFromCorrectionId: context.sourceCorrection.id,
+          firingUnitId: context.destinationUnit.id,
+        },
+      };
+      const existing = await prisma.registrationCorrection.findUnique({ where: uniqueWhere });
+      const correction = await prisma.registrationCorrection.upsert({
+        where: uniqueWhere,
+        create: correctionPayload,
+        update: {
+          sourceMissionId: correctionPayload.sourceMissionId,
+          sourceSnapshot: correctionPayload.sourceSnapshot,
+          weaponType: correctionPayload.weaponType,
+          charge: correctionPayload.charge,
+          curve: correctionPayload.curve,
+          projectile: correctionPayload.projectile,
+          fuze: correctionPayload.fuze,
+          data: correctionPayload.data,
+        },
+        select: REGISTRATION_CORRECTION_CLIENT_SELECT,
+      });
+
+      req.io.to(req.params.id).emit('chart:update', {
+        action: existing ? 'registration_correction_transfer_updated' : 'registration_correction_transfer_added',
+        correction,
+      });
+      return res.status(existing ? 200 : 201).json({ correction, preview: context.preview });
+    } catch (error) {
+      console.error('registration correction transfer failed', error);
+      return res.status(error.status || 400).json({
+        error: error.message || 'ถ่ายทอดตัวแก้ไปหน่วยยิงอื่นไม่ได้',
+        code: error.code || 'REGISTRATION_TRANSFER_FAILED',
+      });
+    }
+  },
+);
 
 router.delete('/:scenarioId/registration-corrections/:correctionId', requireRole('ADMIN', 'FDO', 'COMPUTER'), async (req, res) => {
   const existing = await prisma.registrationCorrection.findUnique({

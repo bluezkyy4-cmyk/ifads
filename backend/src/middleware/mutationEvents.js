@@ -61,6 +61,8 @@ function entityTypeFromPath(req) {
   const path = String(req.originalUrl || '').split('?')[0].replace(/^\/api\//, '');
   const segments = path.split('/').filter(Boolean);
   const known = [
+    ['firing-plan-engagements', 'firing-plan'],
+    ['firing-plans', 'firing-plan'],
     ['safety-block-executions', 'safety-block-execution'],
     ['special-corrections', 'special-correction'],
     ['firing-point-setups', 'firing-point-setup'],

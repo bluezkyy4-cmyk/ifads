@@ -1,5 +1,215 @@
 # Change Log
 
+## 2026-12-04 | backend/frontend/docs | preserve platoon gun roster in Mass Fire validation
+
+- แก้ Mass Fire pre-issue validation ให้ query `gunMvvs` พร้อม `gunCount` ก่อนตรวจ applied DUAL Special Correction; child `ร้อย.ป. มว.2` จึงใช้ physical roster `#4–#6` ตรงกับผลที่ Compute/Apply แล้ว แทน fallback ผิดเป็น `#1–#3`.
+- เพิ่ม error detail แบบ expected/actual roster และ regression tests ครอบคลุม มว.1 `#1–#3`, มว.2 `#4–#6`, ลำดับผลที่สลับได้ และ frontend shared roster projection.
+- Validation: actual current มว.2 Unit/batch ตรงกันที่ `#4–#6`; backend targeted tests ผ่าน `3/3`, frontend full suite ผ่าน `455/455`, production build, yellow-family color audit, backend syntax check และ targeted `git diff --check` ผ่าน. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-12-04 | frontend/backend/docs | destructive Mass Fire Firing Sheet cancellation
+
+- เปลี่ยน DUAL `ยกเลิกทั้งกลุ่ม` จากการ block เมื่อมี Record of Fire/FIRE history เป็น accessible destructive confirmation ที่แจ้งขอบเขต `LEFT + RIGHT + HIGHER`, Record of Fire, FIRE history และหลักฐานยิงก่อนลบถาวร; mobile stack และ error อยู่ใน modal เดียวกัน.
+- Backend ลบ exact canonical Unit+FP ของสมาชิกสองฝั่งแบบ serializable atomic transaction ครอบคลุม 3 Firing Sheets, Record-of-Fire rounds, FIRE events, Gun dispatch/commands และ operational alerts พร้อมคืน deleted ids/counts, worksheet sync และ emit realtime invalidation; คง observation-only round, CFF/Target/Unit/FP/source correction/MET/audit และ context อื่น.
+- เพิ่ม regression test สำหรับ exact-context selection รวม legacy round ที่ไม่มี `massFireGroupId`; อัปเดตกฎ Fire Mission Processing, Firing Sheet, Clear Data, Alert และ Responsive Web ให้เป็น canonical behavior เดียวกัน.
+- Validation: Mass Fire targeted tests ผ่าน `13/13`, frontend full suite ผ่าน `454/454`, production build, yellow-family color audit, backend syntax check และ targeted `git diff --check` ผ่าน. Backend full suite รอบแรกผ่าน `328/328`; ระหว่างตรวจซ้ำมี untracked `backend/test/firingPlanExecution.test.js` จากงานอื่นเพิ่มเข้ามาและทำให้รอบล่าสุด fail `1` เคสด้วย missing `../src/services/firingPlanExecution` (นอกขอบเขตและไม่ได้แก้). Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-12-03 | backend/frontend/docs | Observer EOM after non-record FIRE
+
+- แก้ AA1004-equivalent `SUPPRESSION`: หลัง FIRE-confirmed ของ exact Unit+FP ระบบเปิด `การปฏิบัติต่อไป` พร้อม `จบภารกิจ` ปุ่มเดียว โดยไม่บังคับผลตรวจหรือผลแก้; CFF list แสดง `รอ จภ.` และปุ่มสรุปแสดง `ยิงครบแล้ว · เลือกจบภารกิจ`.
+- Backend แยก `canSubmitEndOfMission` ออกจาก correction gate, อนุญาต canonical zero-ammo EOM หลังยิงครบ และยังคง sync FDO/Firing Sheet/alert เดิม. AF/FFE ยังคงต้องบันทึก observation ครบชุดก่อน จภ.
+- Validation: backend targeted tests ผ่าน 40/40, frontend utility tests ผ่าน 451/451, production build และ targeted diff check ผ่าน. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size; fixture tests คง expected alert-delivery warning จาก mock ที่ไม่มี hierarchy table.
+
+## 2026-12-03 | frontend/docs | dismissible Observer coordinate reminder
+
+- เปลี่ยนคำเตือนพิกัดหลัง Observer login จาก blocking gate เป็น reminder ที่ปิดได้ด้วยปุ่มปิด, backdrop หรือ Escape; modal รายการพิกัดปิดกลับหน้า Observer ได้เช่นกันแม้ยังไม่มี ACTIVE position.
+- การปิดไม่สร้างหรือเดาพิกัด และไม่เปลี่ยน validation เดิม: Grid CFF ยังคงส่งไม่ได้จนมี Easting/Northing ที่ใช้ได้. พื้นผิวจำกัดเฉพาะ Observer responsive route ทุก viewport และ Day/Night.
+- Validation: frontend tests ผ่าน 448/448, production build และ targeted git diff check ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-12-03 | frontend/docs | compact correction factors and expand Lazy Z
+
+- ตัดปุ่ม `DELETE` ออกจาก HUB CORRECTION summary โดยไม่เปลี่ยน API, payload, persisted correction หรือ workflow การคำนวณ.
+- กำหนดแถว `RK / TK / DK` เป็น single surface สูง `26px` เท่ากันทั้งสามช่อง และคืนพื้นที่แนวตั้งที่เหลือให้ Lazy Z ภายใน panel geometry เดิม; ปุ่ม `ถ่ายทอดตัวแก้` ยังคงเดิม.
+- ใช้กฎ responsive/shared surface เดียวกันใน Day/Night และ breakpoint เดิม พร้อมคง Chakra Petch, semantic color และ internal overflow ownership.
+- Validation: frontend tests `448/448`, production build และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-12-02 | frontend/backend/data/docs | destination-owned transferred correction
+
+- แก้ Precision Registration Transfer ให้ record ใหม่เป็น operational correction ของหน่วยปลายทางจริงทั้ง database owner, `firingConditions`, `correctionIdentity`, snapshot identity และ UCARET/GFT; คงหน่วยต้นทางเฉพาะ provenance/history โดยไม่คำนวณ ballistic evidence ใหม่.
+- รวมกฎ resolve/filter owner กลางแล้วใช้ร่วมกันใน HUB, DUAL, Classic และ Special Correction; ownerless/ข้ามหน่วยไม่ปรากฏใน selector และเปลี่ยน Unit แล้ว stale correction selection ถูก clear.
+- เพิ่ม defensive display สำหรับ legacy transferred record ให้เลือก destination GFT label ก่อน stale source identity และเพิ่ม identity-only reconciliation script.
+- ซ่อม local transferred record `d8e3119a-cbea-4123-b985-b7587bbc034b` จาก `ร้อย.ป.472 CHG 6 RG 4600 EL 273` เป็น `ร้อย.ป.473 CHG 6 RG 4600 EL 330`; dry-run พบ 1, apply 1, verify 1, mismatch 0.
+- Validation: backend transfer tests `10/10`, backend full suite `321/321`, frontend correction-identity tests `3/3`, frontend full suite `448/448`, production build และ `git diff --check` ผ่าน; identity-only dry-run หลังซ่อมได้ `changed: 0`. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-12-02 | frontend/backend/data/docs | preserve source TK and rebuild destination TI/DK
+
+- แก้ canonical Precision Registration transfer ที่เคยคำนวณ TK ใหม่จาก DHD TI ต้นทาง: ให้คง TK ต้นทาง แล้วสร้าง `DHD TI ปลายทาง = TI @ ELEV ปลายทาง × TK ต้นทาง`; total TI และ Lazy Z ปลายทางจึงอ้างหลักฐานชุดเดียวกัน.
+- เปลี่ยน DK ให้ใช้ `total DF ต้นทาง − Drift @ ELEV ปลายทาง` โดยอ่าน TI/Drift จาก Table F ที่ EL ดิบของ Lazy Z ปลายทางก่อนปัด; กรณีนอกตารางให้ DHD TI/Drift/DK เป็น unavailable โดยไม่ extrapolate.
+- เคสจริง AA1008 จาก ร้อย.ป.472 ไป ร้อย.ป.473 ได้ `Lazy Z 5420`, `EL 330`, `RK 1.178`, `TK 1.064`, `TI @ ELEV 20.7`, `DHD TI 22.0`, `ΔTI +1.3`, `Drift 8` และ `DK ขวา 12`; supersede ค่า interim `TK 0.889 / DHD TI 18.4 / Drift 7 / DK ขวา 11` ใน entry ก่อนหน้า.
+- Modal single-surface เพิ่มบล็อก audit สูตร RK/TI/DK ในคอลัมน์กลางและอัปเดต Lazy Z/ข้อมูลยิงปลายทางให้แสดงค่า derived จริง พร้อม responsive stack, accessible formula label และ Chakra Petch/theme เดิมตาม `ui-ux-pro-max` review.
+- เพิ่ม guarded reconciliation สำหรับ transferred correction เดิมและ regression tests ครอบคลุม preview, persisted snapshot, out-of-table guardrail และ source immutability.
+- Reconcile ฐานข้อมูลจริงแล้ว `1` transferred correction และตรวจซ้ำแบบ dry-run ได้ `changed: 0`; AA1008 persist เป็น DHD TI `22.0`, TI @ ELEV `20.7`, TK `1.064`, Drift `8`, total DF `ขวา 4` และ DK `ขวา 12` ทั้ง canonical data, snapshot และ audit metadata. Validation ผ่าน backend tests `321/321`, frontend tests `445/445`, production build, color audit, syntax check และ `git diff --check`; build คง warning เดิมเรื่อง Browserslist data กับ bundle chunk size.
+- เพิ่มสมการ DK แบบอ่านทิศทางครบเป็น `ขวา 4 − ขวา 8 = ขวา 12` และ accessible label เดียวกัน; footer modal เหลือปุ่มข้อความ `สร้างตัวแก้ใหม่` ปุ่มเดียวเต็มความกว้างโดยไม่มี icon ข้างข้อความ. Validation ผ่าน transfer tests `10/10`, frontend tests `445/445`, production build และ `git diff --check`.
+
+## 2026-12-02 | frontend/backend/docs | transfer Precision Registration correction by source evidence
+
+- เปลี่ยนแนวคิดจาก “ย้ายหลักฐานตามบริบทปลายทาง” เป็น `ถ่ายทอดตัวแก้`: หน่วยรับระบุเฉพาะ ownership และ ตร.เฉลี่ย โดยไม่ผูก Active FP, AOL, mission status หรือ Common Survey.
+- กำหนด UCARET/GFT identity ให้คง Charge กับ RG ของหลักฐานต้นทางและเปลี่ยน Unit/EL เท่านั้น เช่นกรณีนอกตาราง `ร้อย.ป.472 CHG 6 RG 7590 EL 605 → ร้อย.ป.473 CHG 6 RG 7590 EL —`; EL ใหม่อ่านจาก Table F ที่ Lazy Z ใหม่ และใช้ `—` โดยไม่ extrapolate เมื่ออยู่นอกตาราง.
+- สูตร canonical ใช้ `ΔMVV = ปลาย − ต้น`, Table F column 10/11 ที่ DHD RG ต้นทาง, `RG หลังแก้ ตร.`, คูณ RK ต้นทางเป็น Lazy Z และหา RK ใหม่; TK ใช้ DHD TI ต้นทางเทียบ TI @ ELEV ของ Lazy Z ปลายทาง ส่วน DK ยังคงอ้าง Drift/Total DF ของหลักฐานต้นทาง.
+- แก้ TI ฝั่งปลายทางไม่ให้คัดลอก `TI @ ELEV` ต้นทาง: เมื่อ Lazy Z ปลายทางยังอยู่ใน Table F ระบบใช้ EL ดิบที่ derive ได้เปิด `fuze_setting_graze` ใหม่ ปัด TI ที่ 0.1 แล้วคำนวณ `TOT TI CORR/TK` ใหม่; เคสจริง AA1008 `Lazy Z 5420 → EL 330 → TI @ ELEV 20.7`, `18.4 − 20.7 = −2.3`, `TK 0.889`. การบันทึกตัวแก้ใช้ EL/TI/TK ชุดเดียวกับ preview; กรณีนอกตารางแสดง EL/TI เป็น `—` โดยไม่คัดลอกค่าต้นทาง.
+- ซ่อม saved transfer ของ AA1008 จาก ร้อย.ป.472 ไป ร้อย.ป.473 แบบ guarded repair โดยคง source/ownership/created record เดิม แล้วแทนเฉพาะ derived destination evidence เป็น `EL 330`, `TI @ ELEV 20.7`, `TOT TI CORR −2.3`, `TK 0.889`; เปิด correction เดิมใหม่จึงไม่ย้อนกลับไปค่า stale.
+- แก้ sign convention ของการถ่ายทอดให้ Table F เป็นเจ้าของเครื่องหมาย: ใช้ `|ΔMVV| × signed factor` แล้วนำ signed effect ไปเพิ่ม/ลด DHD RG โดยตรง เช่น `−37.16 × +19.100 = +710 m` และ `4600 + (710) = 5310 m`; ไม่แสดงรูป `4600 − (−710)` อีก.
+- ปรับ modal เป็น single surface แบบ `ต้นทาง → วิธีคำนวณ → ปลายทาง` ด้วย grid line สีดำชุดเดียว ไม่มี card/table ซ้อนหรือกล่อง neon ย่อย; ทุกแถวของสองฝั่งตรงกัน ได้แก่ Lazy Z, ตร.เฉลี่ย, `ส่วนบรรจุ/ระยะ/มุมสูง/เวลาชนวน` และ `RK/TK/DK` พร้อมสถานะ EL นอกตารางและ mobile flow แนวตั้ง.
+- แผนภาพ Lazy Z ทั้งต้นทาง/ปลายทางใช้ geometry กลางชุดเดียว: แสดงเฉพาะค่าหลักกับ `ΔRG/ΔTI` ซึ่งวางตามแนวเส้นเอียง และตัดคำซ้ำ `RG`, `ELEV`, `TI @ ELEV`, `DHD TI` ภายในภาพออก โดยคงคำอธิบายเต็มใน accessible label.
+- ใช้ `ui-ux-pro-max` ตรวจ directional hierarchy, responsive flow, contrast, touch target และ accessibility โดยยึด Chakra Petch/semantic token ของระบบเหนือ font/palette ทั่วไปจาก skill.
+- เพิ่ม regression tests ครอบคลุม MVV เพิ่ม/ลด/ศูนย์, raw precision, การไม่พึ่ง FP/AOL, source RG นอก Table F, destination Lazy Z นอก Table F, destination TI/TK lookup และ immutable source correction; เคส 472→473 ที่อยู่นอกตารางยืนยัน `Table F 32.04`, `−1190`, `8780`, `Lazy Z 8940`, `DHD TI 34.8`, `TI @ ELEV —`, `EL —` และเคส AA1008 ที่อยู่ในตารางยืนยัน `5420 / EL 330 / TI 20.7 / TK 0.889`.
+- Validation ผ่าน frontend tests `445/445`, backend tests `321/321`, targeted transfer tests `10/10`, production build และ `git diff --check`; build คง warningเดิมเรื่อง Browserslist data กับ bundle chunk size. Browser visual QA ไม่พร้อมใช้งานเพราะ browser access hostไม่ได้เปิด แต่ layout ผ่าน compile และ responsive static review.
+
+## 2026-12-02 | frontend/docs | resize and recolor Firing Chart POL readout
+
+- ปรับ shared POL popup ของ Firing Chart จาก `236×112px` เป็น `300×126px` ให้ข้อมูล Direction/Deflection/Chart Range อ่านง่ายขึ้นและวางสามช่องขนาดเท่ากัน โดย geometry สำหรับ placement/collision ใช้ขนาดใหม่ตรงกับ DOM.
+- เปลี่ยน solid-yellow Chart Range เป็น tactical dark card แล้วใช้สีตามความหมาย: Direction cyan, Deflection prominent neon green และ Chart Range yellow เฉพาะ label/value; ค่าและหน่วยอยู่บรรทัดเดียวและไม่มี text glow.
+- เพิ่ม responsive sizing สำหรับ viewport ไม่เกิน `420px`, จำกัด popup ไม่ให้กว้างเกิน chart และใช้ component/CSS เดียวกันใน HUB, DUAL, Classic, fullscreen และ Day/Night.
+- ใช้ `ui-ux-pro-max` ตรวจ visual hierarchy, semantic color, typography และ cross-surface parity โดยยึด Chakra Petch กับ token ของระบบ.
+- Visual QA ผ่าน HUB Firing Chart: title/value/unit ไม่ wrap, ทั้งสาม card มีขนาดเท่ากันและ popup อยู่ภายใน chart. Validation ผ่าน frontend tests `444/444`, production build และ `git diff --check`; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size. Yellow-family audit ถูก block ด้วย fallback `#f2efc4` 4 จุดใน registration-transfer CSS ที่มีอยู่ใน dirty worktreeและอยู่นอก scope งาน POL รอบนี้.
+
+## 2026-12-01 | frontend/docs | latch Primary Computation output glow
+
+- แยก transient `UPDATED` feedback ออกจาก block highlight: ข้อความ/กรอบ panel ยังจบหลัง `1.1s` แต่ firing-data output ที่คำนวณสำเร็จแล้วคง neon-green surface/border glow ไว้โดยไม่จางกลับ.
+- เพิ่ม latched state ใน shared `PrimaryComputation` จึงใช้ร่วมกันทั้ง HUB/DUAL และทุก viewport; reset เมื่อเปลี่ยน Mission/Firing Point/Firing Unit, กลับสู่ required/incomplete state หรือ component context ถูกเปลี่ยน ส่วน issued `READY` ยังใช้ glow คงที่และ EOM ยัง override เป็นแดง.
+- ถอด text-shadow จาก output value ที่ active เพื่อให้เรืองเฉพาะพื้น/กรอบและตัวอักษรยังคม พร้อมอัปเดตกฎ schema, typography และ responsive parity.
+- ใช้ `ui-ux-pro-max` ตรวจ motion meaning, persistent state, reduced-motion และ cross-surface parity โดยยึด Chakra Petch กับ semantic tokens ของระบบเหนือ palette/font ทั่วไปจาก skill.
+- Validation ผ่าน frontend tests `444/444`, production build และ `git diff --check`; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size. Yellow-family audit ถูก block ด้วย fallback `#f2efc4` 4 จุดใน registration-transfer CSS ที่มีอยู่ใน dirty worktree และอยู่นอก scope การแก้ glow รอบนี้.
+
+## 2026-12-01 | frontend/docs | align active Primary Computation correction blocks
+
+- เปลี่ยน Correction selection หลังเลือกส่วนบรรจุให้ใช้ prominent neon-green surface กับตัวอักษรดำแบบเดียวกันทั้ง `ไม่ใช้ตัวแก้` และ record ตัวแก้ที่เลือก พร้อมยกระดับแถว `RK/TK/DK` ที่ active เป็น semantic เดียวกันแทน green tint เดิม.
+- ใช้ state class ร่วมกันใน HUB/DUAL, CONTROL/MIRROR, editable/read-only และ Day/Night; คง red override ของ EOM และไม่มี text glow จึงไม่ทำให้สถานะอันตรายหรือ lifecycle สับสนกับ selected correction.
+- อัปเดตกฎ typography/responsive ให้การเลือกตัวแก้และ correction-factor line รักษา parity ทุก surface/device โดยยังคง native select, `aria-pressed` และ black-on-green contrast `13.52:1`.
+- ใช้ `ui-ux-pro-max` ตรวจ semantic color, interaction state, contrast และ cross-surface parity โดยยึด Chakra Petch กับ token ของระบบเหนือ palette/font ทั่วไปจาก skill.
+- Validation ผ่าน frontend tests `444/444`, yellow-family color audit, production build และ `git diff --check`; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-12-01 | frontend/backend/database/docs | add advisory Firing Plan live execution
+
+- เพิ่ม `FiringPlanExecution` revision snapshot และ acknowledgement ต่อบัญชี พร้อม API activate/cancel/list/acknowledge, realtime sync และ lock การแก้แผน/เป้าหมาย/ตัวแก้พิเศษระหว่างทำงาน โดยคง boundary ว่าไม่สร้าง Fire Mission, Fire Order, Firing Sheet, Gunline command หรือบันทึกกระสุน.
+- เพิ่ม timeline pre-roll อย่างน้อย 1 นาที, cyan current-time line, auto-follow/manual resume และ footer สำหรับจำลอง `1×/5×/10×/30×`, play/pause/restart/stop, เปิดใช้งานและยกเลิก พร้อม confirmation และ immutable revision ใหม่ทุกครั้งที่เปิดใช้งาน.
+- เพิ่ม centered non-blocking Alert deck สำหรับหลายแผน เรียงตามเหตุเร่งด่วน ใช้ลำดับ `T−15 … T−1 → ยิง → 0 … 4`, แสดงข้อมูลยิง/ข้อมูลรายปืน, เล่น shared sound ที่ T−15/FIRE โดยไม่ backfill และเก็บ completed card จนบัญชีนั้นรับทราบ.
+- กรณีเปิดช้าให้เป้าหมายปัจจุบันเริ่มนัด 1 หลังเตรียมเต็ม 15 วินาที, คงเวลาเป้าหมายถัดไป และ block เมื่อช่วงใหม่ชนกัน; simulation ใช้ state engine/Alert เดียวกันแต่ไม่ persist หรือ emit งาน operational.
+- ใช้ `ui-ux-pro-max` ตรวจ hierarchy, semantic color, contrast, responsive footer/alert, reduced motion และ accessibility โดยยึด Chakra Petch กับ semantic tokens ของระบบ. Validation ผ่าน frontend tests `444/444`, backend tests `310/310`, Prisma validate/generate/migrate deploy (`45` migrations), color audit, production build และ desktop visual QA ของ simulation/current-time/Alert; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-12-01 | frontend/database/docs | separate DHD TI from Table F TI at elevation
+
+- แก้ความเข้าใจจากรายการก่อนหน้า: `DHD TI` เป็นค่าชนวนจริงหลังนำหลักฐานกะกำหนด จภ. มาปรับ ส่วน `TI @ ELEV` เป็นค่ามาตรฐานที่ interpolate จาก Table F ด้วย DHD Elevation จึงห้ามอ่านจาก Cell เดียวกันหรือบังคับให้เท่ากัน.
+- AA1007 ใช้ DHD TI `34.8` จาก Cell `229`; Table F CHG 6 ที่ DHD Elev `605` ให้ TI @ ELEV `35.7`, TOT TI correction `-0.9` และ TK `0.975`.
+- แยก source metadata/badge เป็น Firing Sheet Cell สำหรับ DHD TI และ `TABLE F · EL` สำหรับ TI @ ELEV พร้อม legacy fallback สำหรับ saved correction เก่า.
+- ใช้ `ui-ux-pro-max` ตรวจ source hierarchy/tooltip/contrast โดยคง geometry, Chakra Petch, Day/Night และ HUB/DUAL surface เดิม.
+- Validation ผ่าน frontend tests `444/444`, production build, database audit ของ Registration Correction ทั้งหมด และ `git diff --check`; AA1007 เป็น evidence-EOM case เดียวและถูกซ่อมเป็น `34.8 / 35.7 / -0.9 / 0.975` แล้ว. Build คง warning เดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-12-01 | frontend/database/docs | stop Precision Registration before evidence EOM
+
+- แก้ Precision Registration worksheet resolver ให้ใช้ EOM label กลางและหยุดก่อนทั้ง `จภ.` กับ `บันทึกหลักฐานฯ/จภ.` จึงไม่อ่าน Fire Data ที่ mirror อยู่ในแถวปิดภารกิจมาแทนแถวยิงจริงสุดท้าย.
+- เพิ่ม regression จาก AA1007: Elev `605` ต้องอ้างฐาน Cell `208`, TI Cell `213` ค่า `35.7`; ห้ามอ้างฐาน Cell `224` / TI Cell `229` ค่า `34.8` ของแถว EOM.
+- ซ่อม saved Registration Correction ของ AA1007 เฉพาะ record ที่มี guard ตรงกับ source เดิม ให้ `DHD TI` และ `TI @ ELEV` เป็น `35.7` พร้อมย้าย source metadata กลับไปยังแถวยิงจริง โดยคง correction id และ worksheet input เดิม.
+- Validation ผ่าน frontend tests `436/436`, actual-sheet resolver audit ของ AA1007, production build และ `git diff --check`; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-12-01 | frontend/docs | recolor Precision Registration detail modal
+
+- เปลี่ยน Precision Registration detail modal ที่ใช้ร่วมกันใน HUB/DUAL จากกรอบ/หัวข้อ olive-yellow เป็น tactical-green surface, green frame/divider/title/label และ neon-green สำหรับ segmented selection กับปุ่ม `บันทึกตัวแก้`; ถอด text glow และเพิ่ม `aria-pressed`/focus-visible ให้ control.
+- คง yellow semantic เฉพาะ firing-data value ใน worksheet/Lazy Z และคง cyan สำหรับเส้น diagram เพื่อให้โครงสร้าง, interaction และข้อมูลยิงแยกกันชัด; เพิ่ม token Day/Night ชุดเดียวกันและ touch target 44px บน mobile/coarse pointer.
+- ใช้ `ui-ux-pro-max` ตรวจ hierarchy, contrast, color-only state และ responsive parity โดยยึด Chakra Petch กับ semantic token ของระบบเหนือ palette/font ทั่วไปจาก skill.
+- Visual QA ผ่าน HUB modal ทั้ง Night/Day และคืนหน้าจอเป็น Night พร้อมเปิด Precision Registration ไว้ตามเดิม; contrast ต่ำสุด `6.38:1` ใน Day muted text และ active black-on-green `13.52:1`.
+- Validation ผ่าน frontend tests `435/435`, production build, color audit และ `git diff --check`; build คง warning เดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-12-01 | frontend/docs | align Firing Plan shot crosses to scale
+
+- เอาเครื่องหมาย `+` ที่มองเห็นออกจาก `above the scale` และเปลี่ยนคำแนะนำใน empty state เป็นการเลือกขีดเวลาบนสเกล โดยไม่กระทบ workflow เลือกเป้าหมาย.
+- ย้ายพื้นที่คลิกของแต่ละ tick มาที่จุดตัดสเกลและคง hit area `44×44px`, accessible name, keyboard navigation และ focus ring ไว้ แม้ไม่มี plus glyph.
+- ย้ายกากบาทแดงของทุกนัดจากแถวใต้สเกลขึ้นมากึ่งกลาง `vertical tick × horizontal baseline` ด้วยพิกัดแกนเดียวกับ baseline/target bracket จึงไม่เหลื่อมหรือคลาดครึ่งเส้น.
+- ใช้ `ui-ux-pro-max` ตรวจ chart clutter, direct interaction, touch target และ focus accessibility โดยคง Chakra Petch กับ semantic tokens ของระบบ. Visual QA ผ่าน Night/Day และคืนหน้าจอเป็น Night หลังตรวจ.
+- Validation ผ่าน frontend tests `428/428`, production build, color audit และ `git diff --check`; build คง warning เดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-12-01 | frontend/backend/database/docs | Firing Plan H-hour scale
+
+- เอาช่องอัตราการยิงออกจาก `DETAIL` และล็อกค่าทั้ง frontend projection, API/service และฐานข้อมูลไว้ที่ `3` นัด/นาที; migration ปรับแผนเดิมและเพิ่ม check constraint ไม่ให้เก็บค่าอื่น.
+- เพิ่ม `เวลา น.` เป็น timestamp กลางของแผนที่บันทึกจริงและต้องอยู่ภายในห้วงเริ่ม–สิ้นสุด; migration เติมค่าแผนเดิมด้วย midpoint แบบนาทีเต็ม และ helper รองรับห้วงเวลาข้ามเที่ยงคืน.
+- แสดง offset ใต้ `เวลาเริ่ม`/`เวลาสิ้นสุด` เป็นแดงนีออน (`น-10`, `น`, `น+10`) โดยค่า absolute ภายใน textbox ยังเป็นสีขาว และเปลี่ยน major timeline label เป็นสเกล H-hour เดียวกัน.
+- เปลี่ยน baseline/tick ของตารางก้างปลาเป็นเทาจาง แล้ววาดช่วงเป้าหมายเขียวนีออนด้วยพิกัด tick/baseline ชุดเดียวกันทั้งเส้นนอนและขอบเริ่ม–จบ เพื่อให้เส้นทับตรงกันโดยไม่เหลื่อม.
+- ใช้ `ui-ux-pro-max` ตรวจ direct labeling, label/input/helper hierarchy, chart salience, semantic color และ Day/Night parity โดยคง Chakra Petch กับ token ของระบบ. Visual QA ผ่านทั้ง Night/Day และคืนหน้าจอเป็น Night หลังตรวจ; contrast ของ relative red ผ่าน `6.86:1` Night และ `8.38:1` Day.
+- Validation ผ่าน Firing Plan frontend tests `8/8`, frontend tests `428/428`, backend schedule tests `7/7`, backend tests `306/306`, Prisma validate/migration status `44` รายการ, route load, production build, color audit, database audit และ `git diff --check`. Build คง warning เดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-12-01 | frontend/docs | Firing Plan neon-green and white input hierarchy
+
+- เปลี่ยน Firing Plan ทั้ง HUB panel, editor/choice/special/confirm modal, form, timeline และ scrollbar ให้ใช้ tactical/neon-green presentation โดยไม่มี yellow token ใน Firing Plan stylesheet; คง cyan เฉพาะ `COMPUTING` และ red สำหรับ error/destructive/shot marks.
+- แยก hierarchy ตามภาพอ้างอิง: field label ใช้ muted green, ค่าใน input/select/read-only field ใช้ white และ computed value นอก textbox ใช้ neon green. เพิ่ม global semantic `--fdc-input-value-*`; Day mode ใช้ dark-green input surface เพื่อให้ข้อความขาวอ่านได้โดยไม่เปลี่ยนพื้น tonal-green ของหน้าหลัก.
+- ทำให้ shared Modal รับ frame/accent/title/header ผ่าน optional CSS custom properties โดยค่าเริ่มต้นของ modal อื่นไม่เปลี่ยน จากนั้นกำหนด green semantic เฉพาะ Firing Plan; กรอบ HUB panel และ selected timeline ใช้ dark-green mapping ใน Day เพื่อรักษา contrast.
+- ใช้ `ui-ux-pro-max` ตรวจ label/value hierarchy, focus/touch target, semantic state, Day/Night contrast และ visual parity โดยคง Chakra Petch และ design tokens ของ repository เหนือคำแนะนำ font/palette ทั่วไปจาก skill.
+- Contrast ผ่าน WCAG AA: Night label `7.39:1`, Night textbox value `19.23:1`, Day label `6.38:1`, Day textbox value `10.43:1` และ Day selected timeline `6.82:1`. Visual QA ผ่านทั้ง Night/Day และคืนหน้าจอเป็น Night หลังตรวจ.
+- Validation ผ่าน frontend tests `426/426`, production build, color audit และ `git diff --check`; build คง warning เดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | replace Firing Plan UX/UI with system design
+
+- แทน presentation เดิมของ Firing Plan ทั้ง HUB panel, editor modal, target picker, Computation และ Planning Special Correction ด้วย shared `HubPanel`/`Modal`, Chakra Petch และ semantic tokens ของระบบ โดยคง business logic, API, persistence และสูตรคำนวณเดิม.
+- ลบ local Firing Plan palette/token remap และ text glow; ใช้ yellow สำหรับ base surface/value, neon green สำหรับ active/selected/primary/success, cyan สำหรับ `COMPUTING` และ red สำหรับ error/destructive พร้อม icon/text ไม่พึ่งสีอย่างเดียว.
+- เปลี่ยนการลบแผน/engagement จาก native `window.confirm` เป็น confirmation modal ของระบบที่ focus ปุ่มยกเลิกก่อน, รองรับ keyboard/focus stack และ disabled state ระหว่างดำเนินการ.
+- ปรับ responsive contract: desktop สองคอลัมน์, tablet stacked, mobile fullscreen + safe-area, timeline scroll ภายในตัวเอง และ Planning Special Correction แปลงตารางเป็น per-gun cards พร้อม touch target อย่างน้อย 44px.
+- ลบ `FiringPlanDemoPanel.jsx/.css` ที่ไม่ถูกใช้งานแล้ว และอัปเดตกฎใน `firingplan.md`, wiki mirror กับ `responsive-web.md` ให้เป็น contract ของระบบเดียวกัน.
+- ใช้ `ui-ux-pro-max` ตรวจ hierarchy, semantic color, focus/touch target, modal overflow และ responsive behavior โดยให้ design tokens ของ repository มีลำดับเหนือ palette/font ทั่วไปจาก skill.
+- Validation ผ่าน Firing Plan tests `6/6`, frontend tests `426/426`, color audit, production build และ `git diff --check`; visual QA ผ่าน Night desktop และ iPhone SE สำหรับ panel, Detail/TGT List/Computation, timeline, Special Correction mobile cards และ delete confirmation. Build คง warning เดิมเรื่อง Browserslist data กับ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | move Firing Plan target controls into Computation
+
+- ย้าย target identity context, `ขีดเริ่ม`, `ยิงนาน (นาที)`, clamped notice และปุ่มลบของ engagement ที่เลือกจากแถวใต้ timeline เข้าแท็บ `COMPUTATION` ใน rail ซ้าย.
+- ฝั่ง timeline เหลือเฉพาะสเกล, target bracket, total-round circle, จุดยิงและเวลายิง; ไม่สร้าง editor row หรือ nested surface ใต้สเกล.
+- Control ใน rail ใช้กริดสอง input + destructive action, label ชัดเจน, touch target 44px และ disabled state ระหว่างบันทึก โดยคง API/computation workflow เดิม.
+- ย้าย horizontal scrollbar ไปชิด footer ของ right workspace และรองรับ mouse wheel เพื่อเลื่อน timeline แนวนอน; เมื่อถึงขอบซ้าย/ขวาจะคืน wheel ให้ modal/page scroll ตามปกติ.
+- ตัด header ซ้ำในแท็บ `DETAIL` (`PLAN PARAMETERS`, ชื่อแผน และคำอธิบาย) เพื่อให้ rail เริ่มที่ field grid ทันที; ชื่อแผนยังอยู่ใน input และ modal title เดิม.
+- ใช้ `ui-ux-pro-max` ตรวจ form grouping, destructive-action separation และ responsive rail density โดยคง Chakra Petch กับ semantic tokens ของ repository.
+- Validation ผ่าน frontend tests `424/424`, color audit, production build และ visual QA ของ Night desktop สำหรับ `DETAIL`, `COMPUTATION` และ footer scrollbar. Wheel handler ผ่าน compile/code review; ไม่ได้จับภาพผล wheel รอบสุดท้ายเพราะ Chrome มีการใช้งานพร้อมกัน. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | Firing Plan single-surface timeline and header mode switch
+
+- ย้ายตัวสลับ `TARGET & CFF SUMMARY / FIRING PLAN` จาก toggle ก้อนใหญ่เหนือ panel ไปเป็น segmented control แบบ compact ใน header ของ panel ที่กำลังแสดง โดยคง preference ต่อ User+Scenario และไม่เปลี่ยน Observer/DUAL.
+- ลด editor timeline เป็น single surface: ตัด `FIRING TIMELINE`, ชื่อแผน, สรุปหน่วย/อัตรา/ระยะเวลา และ legend ออกจากฝั่งขวา; หมายเลขเป้าหมายอยู่เหนือขีด bracket เขียวนีออนแบบโปร่ง และยอดนัดรวมกลับมาอยู่ในวงกลมใต้ bracket ส่วนจุดยิง `×` กับเวลายิงคงอยู่บนสเกลเดียวกัน.
+- ถอด lane/card ซ้อนจากภาพ timeline; ขีดใหญ่รายนาทียังคงขีดย่อยตามอัตราการยิงระหว่างกัน และ marker editor ใช้ divider ภายใน surface เดียวแทนกรอบ card ซ้อน.
+- ใช้ `ui-ux-pro-max` ตรวจ direct labeling, focus/touch target, restrained chart density และ responsive behavior โดยคง Chakra Petch กับ semantic tokens ของ repository แทน font/palette ทั่วไปจาก skill.
+- Validation ผ่าน frontend tests `424/424`, color audit, production build และ visual QA ของ Night desktop timeline. Header switch ผ่าน compile/code review; ไม่ได้ตรวจภาพหลังปิด modal รวมถึง Day/mobile เพราะ Chrome มีการใช้งานพร้อมกันระหว่างตรวจรับ. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | Firing Plan hierarchy, compute action and shot timing
+
+- ปรับเฉพาะ Firing Plan surface โดยไม่แก้ global typography หรือ color tokens: แยก visual hierarchy ด้วย Chakra Petch, neutral surfaces และจำกัด neon green ไว้ที่ active tab, selection, primary action และ success state.
+- ขยาย editor modal เป็น `90vw`; ย้ายข้อมูลแผนตั้งแต่ชื่อแผนถึงระยะเวลาไว้ใน rail ซ้าย พร้อม header tabs `DETAIL / TGT LIST / COMPUTATION` และให้ timeline อยู่ฝั่งขวา โดย mobile ยังคง fullscreen/stacked layout.
+- เพิ่มปุ่ม `COMPUTE FIRING DATA` ที่มองเห็นได้ใน Computation tab โดยคง auto-compute/debounced persistence เดิม และแสดงสถานะ compute/error ด้วยข้อความควบคู่สี.
+- เพิ่มเวลายิงของแต่ละนัดบน timeline จากสูตร `เวลาจุดตัด - เวลาแล่น`; เวลาแล่นใช้ผล Table F ใน computation snapshot และแสดง placeholder เมื่อยังไม่มีค่าแทนการสมมติข้อมูล.
+- ใช้ `ui-ux-pro-max` ตรวจ typography hierarchy, restrained semantic color, focus/touch target และ responsive parity. Validation ผ่าน frontend tests `424/424`, color audit และ production build; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+## 2026-11-30 | frontend/docs | Special Correction pending-strip color repair
+
+- แก้ `PRIMARY COMPUTATION` เมื่อเปิด Special Correction: ถอด yellow fill และ yellow text glow จากแถบรายปืน `NEED APPLY`; ใช้ tactical-green surface, neon-green status text และ theme-aware border/label แทน.
+- คง yellow เฉพาะ firing-data value และเปลี่ยน lateral cyan เป็น semantic token เพื่ออ่านได้ทั้ง Day/Night; shared CSS ทำให้ HUB/DUAL และ responsive consumers ใช้สีเดียวกันโดยไม่เปลี่ยน workflow หรือ computation logic.
+- ใช้ `ui-ux-pro-max` ตรวจ semantic color, contrast, color-not-only และ cross-surface parity; คง Chakra Petch ตาม `fontset.md`.
+- Validation ผ่าน production build, color audit และ `git diff --check`; `NEED APPLY` contrast ที่จุด gradient เข้มสุดผ่าน WCAG AA: Night `9.52:1`, Day `6.52:1`.
+
+## 2026-11-30 | backend/database/docs | align Firing Plan engagement schema
+
+- แก้ Prisma schema drift ที่ผูก `FiringPlanEngagement` เข้ากับ `Observer` โดยไม่ตั้งใจ จน generated client พยายามอ่านคอลัมน์ `firing_plan_engagements.observerId` ที่ migration และฐานข้อมูลไม่มี.
+- ตัด relation/field `Observer` และ `observerId` ออกจาก engagement แล้วกำหนด inverse relation ที่ `Position.firingPlanEngagements` ให้ตรงกับ contract เดิม: หนึ่ง engagement เลือกเป้าหมายจาก `FireMission` หรือ `Position` เท่านั้น.
+- ไม่เพิ่ม migration ชดเชยเพราะฐานข้อมูลถูกต้องอยู่แล้ว; format/validate/generate Prisma Client ใหม่, ตรวจ migration status 42 รายการว่า up to date, query Firing Plan พร้อม engagements ผ่าน PostgreSQL จริง และทดสอบ `firingPlan.create()` พร้อม include ภายใน transaction ที่ rollback สำเร็จโดยไม่มีข้อมูล probe ค้าง.
+- Validation ผ่าน backend tests `305/305`, route load และ generated-client schema audit.
+
+## 2026-11-30 | frontend/docs | neon-green Firing Plan palette
+
+- เปลี่ยน Firing Plan ทั้ง HUB panel, toggle, record, modal, form, timeline, engagement, target picker, computation rail และ planning special workspace จาก yellow/blue/cyan-heavy palette เป็น tactical green surface + neon-green interaction system.
+- Primary CTA, selected tab/engagement, plus controls, total-round circle, focus/hover/pressed states ใช้ shared prominent green tokens; คงแดงเฉพาะ destructive/error/shot-cross และคง cyan เฉพาะสถานะจริง `COMPUTING` ตาม Primary Computation state machine.
+- เพิ่ม local semantic token remap สำหรับ Night/Day โดยไม่กระทบ panel อื่น, typography, geometry, workflow หรือ API. ใช้ `ui-ux-pro-max` ตรวจ color-not-only, contrast, 44px targets และ interaction-state parity.
+
+## 2026-11-30 | frontend/backend/database/docs | production HUB Firing Plan
+
+- แทน demo เดิมด้วย Firing Plan แบบ Scenario-persisted ใน HUB: toggle ร่วมพื้นที่ `TARGET & CFF SUMMARY`, record list เรียง upcoming/past, modal metadata, timeline ก้างปลาที่มี major/minor tick ตามอัตรายิง, visible plus ทุก tick, drag-to-snap และ circled total rounds.
+- เพิ่ม Prisma models/migration สำหรับ plan, engagement และ planning-only Special Correction batch; ใช้ integer tick, endpoint-inclusive shot count, requested/effective duration projection, rate/duration bounds, same-unit schedule conflict และระยะห่างเป้าหมายอย่างน้อย 1 นาที.
+- เพิ่ม REST API พร้อม Scenario/FDC authority, read-only role support, last-write-wins auto-save, source fingerprint/STALE projection, isolated Primary Computation controls/output และ planning Special Correction modes/sources/per-gun results โดยไม่เขียน Mission, Fire Order, Firing Sheet หรือ Gunline.
+- บล็อกการลบ Unit/FP/CFF/manual target ที่ยังถูก plan อ้างถึง; `Clear Targets` ลบ Firing Plans ก่อนใน transaction เดียวกันและรายงาน `summary.firingPlans`. แผนใหม่ที่ไม่มีเป้าหมายถูกลบเมื่อปิด และการลบ engagement สุดท้ายถามลบทั้งแผน.
+- Responsive editor ใช้ two-column desktop, fullscreen/nested picker บน mobile, horizontal scroll ภายใน timeline, 44px controls, Chakra Petch, Day/Night tokens, focus/disabled semantics และ reduced-motion parity. Toggle จำต่อ User+Scenario; Observer ไม่มี toggle และ DUAL ไม่เปลี่ยน.
+- เพิ่มกฎ `firingplan.md` + wiki mirror พร้อมอัปเดต schema, responsive, cleanup, Fire Mission Processing และ index. Validation: Prisma schema valid/client generated, backend schedule tests 6/6, frontend tests 423/423 และ production buildผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
 ## 2026-11-30 | frontend/docs | selectable realtime Alert sounds
 
 - เพิ่ม shared Alert Sound system แบบ Web Audio โดยไม่เพิ่ม audio asset, network request, backend payload หรือ listener/polling ใหม่; มีเสียงปิ๊ง 10 แบบ พร้อมเปิด/ปิด ปรับระดับ และกดลองฟัง. กำหนดค่าเริ่มต้นทั้งระบบเป็นตัวเลือก `03 ดิจิทัล` โดยยังคง preference ที่ผู้ใช้เลือกและบันทึกไว้เองแล้ว.
@@ -4430,3 +4640,214 @@
 - ใช้กติกาเดียวกันกับ Gun User, HUB/DUAL control และ DUAL Mass Fire พร้อมสร้าง Observer FIRE alert, operational progress และ socket confirmation ต่อ actual shot เพื่อให้ผลการตรวจ, Log และยอดจำหน่ายกระสุนนับครบ.
 - รองรับข้อมูลเก่าที่เคยยิงบางนัดในกลุ่มแล้วโดยเติมเฉพาะนัดที่เหลือและไม่สร้าง event ซ้ำ; เพิ่ม regression สำหรับกลุ่ม 3 นัดและ legacy partial 7–8.
 - ตรวจข้อมูลจริง AA1006: correction ช่วง `7–8` เก็บ `ammo.count=2`, worksheet สะสมถึง `⑧` และมี Fire Event ทั้งนัด 7/8; defect คือ runtime บังคับแยก READY/FIRE ทำให้ดูเหมือนยิงได้ครั้งละนัด. Validation: backend full suite `299/299`, frontend full suite `420/420`, production build, syntax checks และ `git diff --check` ผ่าน.
+
+# 2026-11-30 — Firing Plan detail window and computation pickers
+
+- จัด `DETAIL` เป็น 4 บรรทัดคงที่: ชื่อแผน; หน่วยยิง/ที่ตั้งยิง; อัตราการยิง/วันที่; เวลาเริ่ม/เวลาสิ้นสุด/ระยะเวลา พร้อมคำนวณค่าที่สามจากสองค่าที่แก้ล่าสุดและรองรับข้ามเที่ยงคืน.
+- ใช้ label เขียวนีออนแบบไม่มี text glow และค่า input high-contrast จัดกึ่งกลาง โดยจำกัด style เฉพาะ Firing Plan และคง Day/Night semantic token.
+- เปลี่ยน `CHARGE / CURVE / SHELL / FUZE / SAVED CORRECTION` จาก native dropdown เป็น nested accessible choice modal; ถอดข้อความแนะนำ COMPUTE และ `PLANNING ONLY · ไม่มี Fire Order / Worksheet / EOM` ออกจาก Computation rail โดยไม่เปลี่ยน planning-only backend boundary.
+- ใช้ `ui-ux-pro-max` กำกับ field grouping, focus return, touch target และ responsive layout. Validation: frontend full suiteผ่าน `426/426`, color audit และ production buildผ่าน; Chrome visual pass ยืนยัน DETAIL desktop จริง. การสั่งเปิด COMPUTATION ผ่าน native UI automation timeout จึงตรวจส่วน picker ด้วย build/static accessibility แทนและบันทึกข้อจำกัดนี้ไว้.
+
+# 2026-11-30 — Firing Plan compact labels and picker icons
+
+- แก้ความหมายตามผู้ใช้: คงขนาด label/value เดิม แต่ลดความสูงกล่อง input ใน `Firing Plan > DETAIL` desktop เหลือ 70% ของ control เดิม (`44px → 31px`) พร้อมลด padding; touch breakpoint คืนขั้นต่ำ `44px`.
+- เปลี่ยน native date/time picker indicator เป็นสีขาวใน Night; Day คง indicator สีเข้มเพื่อรักษา contrast บนพื้นขาว. จำกัด selector ไว้เฉพาะ Firing Plan DETAIL.
+- Chrome visual pass ยืนยัน geometry และขนาด label; pass แรกตรวจพบ filter ซ้อนกับ `color-scheme: dark` จนไอคอนกลับเป็นดำ จึงถอด filter และใช้ native white indicator จาก dark scheme. การจับภาพซ้ำถูกขัดด้วยผู้ใช้สลับไปแท็บอื่น จึงปิดการตรวจด้วย production build, color audit และ source inspection.
+
+# 2026-12-01 — Firing Plan computation, planning Special Correction, and shot tables
+
+- จัด Computation rail ใหม่เป็น 6 บรรทัดตามลำดับงาน: เวลาเริ่ม–สิ้นสุดแบบ `HH:mm:ss` ที่คำนวณจาก tick + ระยะเวลา, ส่วนบรรจุ/มุมยิง, กระสุน/ชนวนภาษาไทย, ตัวแก้, ตัวแก้พิเศษ และผลยิงภาษาไทย; ค่าใน control เป็นสีขาว แยกจาก label เขียวหม่น และใช้ sticky footer `คำนวณข้อมูลยิง` พร้อม auto-compute 350 ms เดิม.
+- แทน modal ตัวแก้พิเศษแบบกรอกมือด้วย M17/per-gun Special Correction engine เต็มใน planning mode. Compute-and-activate เป็น action เดียว, persist v2 snapshot ใน `FiringPlanSpecialBatch` JSON, validate source ตาม Registration/MET+VE/Subsequent, แสดงผล `# / ท. / ย.-QE` รายปืน และเพิ่ม soft deactivate ที่เก็บ history โดยไม่เขียน FireMission, mission computedData, Fire Order หรือ Firing Sheet.
+- ปรับ TGT picker เป็น single-line row ทุก breakpointและแยก contrast ของประเภท/หมายเลข/คำอธิบาย/พิกัด. Timeline เพิ่มตารางของแต่ละเป้าหมาย 3 คอลัมน์ `นัดที่ / เวลากระสุนตก / เวลาสั่งยิง`; tick เดิน 20 วินาที, เวลาสั่งยิงลบ Table F TOF, หมายเลขนัดเริ่ม 1 ต่อเป้าหมายและวงกลมแสดง shot count ไม่คูณจำนวนปืน.
+- ใช้ `ui-ux-pro-max` กำกับ hierarchy, contrast, sticky actions, focus/touch target และ responsive overflow โดย override ข้อเสนอ font/glow ให้ยึด Chakra Petch และ no text glow ของระบบ. Validation: frontend full suite `431/431`, backend full suite `306/306`, production build, color audit และ backend syntax ผ่าน. In-app browser host ไม่พร้อม จึงบันทึกข้อจำกัด visual automation และปิดงานด้วย build/static responsive inspection แทน.
+
+# 2026-12-01 — Firing Plan total-ammunition circle correction
+
+- แยกความหมายตัวเลขบน timeline ให้ชัดเจน: ตารางรายเป้าหมายยังนับลำดับนัด `1..N` ทีละหนึ่ง แต่เลขในวงกลมเป็นยอดกระสุนรวมของหน่วยยิง `shotCount × gunCount`; ตัวอย่าง 10 นัด × 6 กระบอก แสดง `60`.
+- เพิ่ม `title` และ `aria-label` อธิบายตัวคูณโดยไม่เพิ่มข้อความรบกวนสเกล และเพิ่ม regression test สำหรับ `10 × 6 = 60`; UI/UX review ยังคง Chakra Petch, semantic green และ no text glow ตามระบบ.
+- Validation: Firing Plan targeted tests `11/11`, production build และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Fixed Firing Plan shot-table geometry
+
+- กำหนด shot table ของทุกเป้าหมายให้ใช้ขนาดเดียวกันโดยไม่ยืดตาม span: กว้าง `576px`, คอลัมน์ `104 / 236 / 236px`, header `64px` และแถวข้อมูล `60px` ตาม reference.
+- จัดตารางกึ่งกลางใต้ช่วงเป้าหมายและ clamp ภายใน timeline; viewport แคบคงขนาดตารางแล้วเลื่อนใน timeline scroll owner แทนการย่อหรือ reflow แต่ละตาราง. ใช้ Chakra Petch/semantic tokens เดิมและไม่มี text glow.
+- Validation: Firing Plan targeted tests `11/11`, production build และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Compact Firing Plan shot-table geometry
+
+- ลด shot table ทุกเป้าหมายลงครึ่งหนึ่งเป็นกว้าง `288px`, คอลัมน์ `52 / 118 / 118px`, header `32px` และแถวข้อมูล `30px`; ลด padding ภายในแต่คง Chakra Petch semantic font sizes เพื่อรักษาความอ่านง่าย.
+- ปรับ timeline height budget ให้สอดคล้องกับแถว `30px`, โดยคงการจัดกึ่งกลาง/clamp และ timeline scroll ownership เดิมทุก breakpoint. สี, ข้อมูล, สูตรเวลา และ interaction ไม่เปลี่ยน.
+- Validation: Firing Plan targeted tests `11/11`, production build, geometry audit และ `git diff --check` ผ่าน. Browser access host ไม่พร้อมสำหรับ visual automation จึงตรวจ responsive ownership/overflow จากโครงสร้างและบันทึกข้อจำกัดไว้; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Firing Plan TOF, charge ranges, and evidence target boxes
+
+- เพิ่ม `เวลาแล่น (วินาที)` จาก Table F ในผล Computation ฝั่งซ้าย โดยใช้ source เดียวกับเวลาสั่งยิงและไม่สร้าง fallback เมื่อไม่มีหลักฐาน.
+- แทน charge choice list ของ Firing Plan ด้วยแถวส่วนบรรจุ + ช่วง `มุมยิงเล็ก/มุมยิงใหญ่` จาก live Firing Table metadata, highlight ระยะเรขาที่อยู่ในช่วง และ reflow เป็นสองช่วงบน mobile/coarse pointer. แปล `CHG 3P/4P` เป็น `บจ. 3+/4+` ผ่าน formatter กลางเพื่อให้ทุก consumer ตรงกัน.
+- ขยายกล่องหมายเลขเป้าหมายบน timeline ให้กว้างหนึ่ง major-minute slotและ clamp ภายในขอบ timeline โดยไม่ขยับ bracket; `READY/UPDATED` ที่ไม่ stale และมี Table F TOF ใช้เขียวนีออน/ตัวดำ + ready icon ส่วนสถานะอื่นใช้แดงนีออน/ตัวดำ + alert icon.
+- Validation: frontend full suite `434/434`, production build, color audit และ `git diff --check` ผ่าน. Browser access host ไม่พร้อมสำหรับ visual automation จึงบันทึกข้อจำกัดและตรวจ responsive overflow/static geometry จาก source; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Detached Firing Plan target boxes in Above band
+
+- ยกกล่องหมายเลขเป้าหมายขึ้น `48px` ไปอยู่ Above band, เหลือช่องว่างจาก bracket/fishbone grid และไม่มี connector; เส้นก้างปลา, tick, กากบาท, วงกลมกระสุนและตารางเวลาไม่ขยับ.
+- คงความกว้างหนึ่ง major-minute slot, edge clamp, สีหลักฐานพร้อม/ไม่พร้อม, icon และ accessible label เดิมทุก breakpoint.
+- Validation: Firing Plan targeted tests `12/12`, production build และ `git diff --check` ผ่าน. Browser access host ยังไม่พร้อมสำหรับ visual automation; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Extended Firing Plan ticks and Below ammunition band
+
+- ขยายเส้น tick แนวตั้งและปลาย bracket ให้ทะลุ baseline ลงมา `16px` โดยคงกากบาทสีแดงไว้ที่จุดตัดเดิม.
+- ย้ายวงกลมจำนวนกระสุนรวมลงไปใน Below band หลังป้ายเวลา และเลื่อนตารางเวลาลงตามพร้อมเพิ่ม timeline height budget เพื่อไม่ให้ข้อมูลซ้อนหรือตัดขอบทุก breakpoint.
+- Validation: Firing Plan targeted tests `12/12`, production build, doctrine mirror parity และ `git diff --check` ผ่าน. Browser access host ยังไม่พร้อมสำหรับ visual automation; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Symmetric Firing Plan vertical scale
+
+- ปรับ tick สั้น, tick ใหญ่ และปลาย bracket ให้ระยะที่ล้ำลงใต้ baseline เท่ากับระยะที่แทงขึ้นเหนือ baseline ของเส้นชนิดเดียวกัน (`19/19px`, `33/33px`, `45/45px`).
+- เลื่อนป้ายเวลา, วงกลมกระสุนรวมและตารางเวลาลงตาม โดยเว้นอย่างน้อย `8px` จากเส้นที่ยาวที่สุดและเพิ่ม timeline height budget เพื่อรักษา responsive scroll ownership เดิม.
+- Validation: geometry audit ยืนยัน symmetry รอบ `y=99px`; Firing Plan targeted tests `12/12`, production build, doctrine mirror parity และ `git diff --check` ผ่าน. Browser access host ยังไม่พร้อมสำหรับ visual automation; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Firing Plan result contrast and whole-second TOF
+
+- สลับ visual hierarchy ของผลคำนวณ Firing Plan ทั้ง Primary และ Special Correction ให้หัวข้อเป็นเขียวนีออนและ data เป็นสีขาว โดยคง stale/error เป็นแดงตาม semantic เดิม.
+- ปัด `เวลาแล่น` จาก Table F เป็นวินาทีเต็มด้วย Round Half to Even ตาม `ROUNDING_RULE.md` และใช้ค่าที่ปัดเดียวกันทั้งแสดงผลและคำนวณ `เวลาสั่งยิง`; ตัวอย่าง `17.99 → 18`.
+- Validation: Firing Plan targeted tests `13/13`, frontend full suite `435/435`, production build, color audit, doctrine mirror parity และ `git diff --check` ผ่าน. Browser access host ยังไม่พร้อมสำหรับ visual automation; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Neon Firing Plan labels and enlarged ammunition circle
+
+- ปรับ form label ภายนอก textbox/read-only/choice box ของ Firing Plan และ Planning Special Correction เป็นเขียวนีออน โดยคงค่าภายในกล่องเป็นสีขาวและให้ warning/error/stale ใช้ semantic แดงเดิม.
+- ขยายวงกลมจำนวนกระสุนรวมจาก `34px` เป็น `56px`, เพิ่ม border เป็น `2px` และวางตำแหน่งสุดท้ายที่ `top: 170px` ซึ่งยังสูงกว่าตำแหน่งเดิม `178px`; คงช่องว่าง `8px` จากปลายสเกล.
+- ย้าย label `น-10 … น … น+10` ไปอยู่ Above scale แถวล่างใต้กล่องหมายเลขเป้าหมาย พร้อมเลื่อน geometry ของ scale/cross/circle/table ลงร่วมกันโดยคง symmetry รอบจุดตัดเดิมเชิงสัมพันธ์.
+- เปลี่ยน textbox/read-only/choice box เป็นพื้นดำทั้ง Day/Night และถอด downward chevron ออกจาก choice trigger ทั้ง 5 ช่อง; คง whole-control interaction, focus และ `aria-haspopup="dialog"` เดิม.
+- เพิ่มหัวข้อ `ตารางเวลาสั่งยิง` ระหว่างวงกลมกับตาราง โดยเว้น `12px` จากวงกลมและ `8px` ก่อนตาราง พร้อมเพิ่ม timeline height budget โดยไม่เปลี่ยน geometry คอลัมน์/แถว.
+- ถอด selected white outline รอบกล่องหมายเลขเป้าหมาย และเปลี่ยนขอบ timeline scroll workspace เป็นเขียวนีออนครบ 4 ด้าน.
+- Validation: frontend full suite `435/435`, production build, color audit, final geometry audit, absence audit สำหรับ downward chevron/selected white outline, doctrine mirror parity และ `git diff --check` ผ่าน. Browser access host ยังไม่พร้อมสำหรับ visual automation; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Removed Firing Plan timeline outer frame
+
+- ถอดกรอบ static เขียวนีออนรอบ `fp-timeline-scroll` ตามภาพอ้างอิง โดยไม่เปลี่ยน scale, circle, table หรือ scroll ownership.
+- คง keyboard focus feedback เป็น inset green ring ภายในพื้นที่แทน outer outline เพื่อรักษา accessibility โดยไม่ทำให้กรอบนอกกลับมา.
+- เพิ่ม background-click deselection บนพื้นที่ว่าง/เส้นสเกล/ป้ายเวลา และ `Escape` เมื่อ timeline มี focus; กล่องเป้าหมาย, tick button, วงกลม, หัวข้อตาราง, ตาราง และ scrollbar ไม่ถูกนับเป็น background.
+
+# 2026-12-01 — Fullscreen Firing Plan editor with Drawer
+
+- ขยาย Firing Plan editor จากกรอบจำกัด `90vw/90dvh` เป็น modal เต็ม `100vw × 100dvh` ทุก breakpoint พร้อม safe-area บน Mobile.
+- เปลี่ยน Panel ซ้าย `DETAIL | TGT LIST | COMPUTATION` เป็น off-canvas Drawer: เปิด/ปิดจาก header, เปิดอัตโนมัติเมื่อเลือกเป้าหมายหรือ tick, และคง timeline เป็นพื้นที่หลักเต็มความกว้างเมื่อปิด Drawer.
+- Drawer scrim ใช้ปิด Panel, ยกเลิก target-pick ที่ค้าง และ deselect เป้าหมาย; control มี `aria-controls`, `aria-expanded`, touch target 44px และรองรับ Reduced Motion.
+- Validation: frontend full suite `435/435`, production build, color audit, responsive/static interaction audit และ `git diff --check` ผ่าน. Browser access host ยังไม่พร้อมสำหรับ visual automation; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Single-line Firing Plan detail Header
+
+- ถอดปุ่มและลูกศร `เปิด PANEL` ออกจาก Header ของ Firing Plan.
+- เปลี่ยน Header เป็นข้อมูลบรรทัดเดียวตามลำดับ `ชื่อแผนการยิง / หน่วยยิง / วันที่ / เวลา น. / ตั้งแต่ / ถึง / รวมเวลา`; ชื่อแผนใช้กล่องเขียวนีออน+ตัวดำ, label อื่นใช้เขียวนีออน และ data ใช้สีขาว.
+- ใช้กล่องชื่อแผนเป็น Drawer trigger ที่มี `aria-controls`/`aria-expanded`; Header จอแคบเลื่อนภายในแนวนอนโดยไม่ wrap หรือสร้าง page overflow.
+- Validation: frontend full suite `435/435`, production build, color audit, Header absence/static audit, responsive contract และ `git diff --check` ผ่าน. Browser access host ยังไม่พร้อมสำหรับ visual automation; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — HUB summary toggle emoji cues
+
+- เพิ่ม emoji หน้า segmented toggle เฉพาะ HUB โดยสลับตาม surface ที่เลือก: `🎯` สำหรับ Target/CFF Summary และ `🗓️` สำหรับ Firing Plan; DUAL, Classic และ workflow เดิมไม่เปลี่ยน.
+- กำหนด emoji เป็น decorative (`aria-hidden`) และคง accessible label/title เป็นข้อความเดิม; แยก label เป็น ellipsis owner เพื่อไม่ให้ header ล้นบน viewport แคบ พร้อมคง Chakra Petch ของข้อความและ semantic active state เดิม.
+- Validation: frontend full suite `435/435`, production build, color audit และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Restyled HUB/DUAL Correction summary and repaired Lazy Z contrast
+
+- ปรับ shared `CORRECTION` summary ของ HUB/DUAL ให้ selector, metadata, Lazy Z และ RK/TK/DK ใช้ tactical-green surface เดียวกันทั้ง Night/Day; firing data คง theme-aware yellow, geometry คง cyan, active factors คง green state และ DELETE คง danger red โดยไม่ใช้ text glow.
+- เปลี่ยน compact Lazy Z ให้ render structured `diagramData` แบบ theme-aware ก่อน และใช้ persisted SVG เฉพาะ legacy fallback. SVG ใหม่ฝัง standalone palette โดยไม่อ้าง document CSS variable; SVG เก่าถูก normalize ตอนแสดงผลโดยไม่แก้ persisted record.
+- Touch/coarse pointer ยก correction selector เป็น `44px`; Special Correction ไม่รับ class/style ใหม่. อัปเดตกฎใน fontset mirror และ responsive-web.
+- Validation: Lazy Z targeted tests `2/2`, frontend full suite `444/444`, production build, WCAG contrast audit (`4.83:1–17.67:1`) และ `git diff --check` ผ่าน. Color audit ของไฟล์ที่แก้ในงานนี้สะอาด แต่ทั้ง repo ยังคงรายงาน raw color เดิม `9` จุดใน untracked Firing Plan files. Browser access host ไม่พร้อม จึงไม่สามารถทำ visual automation ของ HUB/DUAL ได้และตรวจ parity จาก shared component/CSS scope แทน.
+
+# 2026-12-01 — Removed Correction outer frame and enlarged Lazy Z
+
+- ถอด outer border, corner frame และ outer shadow เฉพาะ shared `CORRECTION` summary ของ HUB/DUAL ทั้ง Night/Day โดยคง header divider, internal section borders และ focus-visible ของ selector ไว้.
+- ขยาย Lazy Z ภายใน overflow owner เป็น `1.08×` และลด inset เล็กน้อย จึงอ่านกราฟได้ใหญ่ขึ้นโดยไม่เพิ่มความสูง panel หรือเบียด RK/TK/DK และ DELETE footer; structured SVG กับ legacy image ใช้ geometry เดียวกัน.
+- Validation: production build และ `git diff --check` ผ่าน; ตรวจ selector focus/hover และ shared HUB/DUAL scope จาก source. Browser access host ยังคงไม่พร้อมสำหรับ visual automation.
+
+# 2026-12-01 — Simplified Correction registration framing
+
+- คืนกรอบนอกของ shared `CORRECTION` summary เป็นเส้นเขียวปกติชั้นเดียวโดยไม่มี corner frame, shadow หรือ glow ทั้ง HUB/DUAL และ Day/Night.
+- เปลี่ยน Registration metadata เป็นหัวข้อไทย `ประเภท / หมู่วันเวลา / หมายเลขเป้าหมาย`; หัวข้อใช้เขียวนีออนและข้อมูล `ยิงหาหลักฐานประณีต / DTG / Target Number` ใช้สีขาวบน tactical-dark surface.
+- ถอดกรอบของ Lazy Z ทั้ง structured และ legacy snapshot; RK/TK/DK เหลือกรอบรวมเขียวปกติหนึ่งชั้นกับ divider บาง โดยไม่มีกล่องย่อยหรือ active glow.
+- Validation: frontend full suite `444/444`, production build และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Localized and refined Correction header controls
+
+- เปลี่ยนหัวข้อ shared CORRECTION เป็น `ตัวแก้` ทั้ง HUB/DUAL และให้สีข้อความ/ไอคอนรับ semantic เดียวกับหัวข้อ SAFETY-T; เพิ่ม header surface token ที่เข้มกว่า raised surface เล็กน้อยทั้ง Night/Day.
+- เปลี่ยน record selector เป็นปุ่มพื้นเขียวนีออน ตัวอักษรดำ จัดข้อความกึ่งกลาง และถอด native dropdown chevron ด้วย `appearance: none` โดยคง `<select>`, keyboard behavior, focus-visible และ touch target `44px` เดิม.
+- Validation: frontend full suite `444/444`, production build และ `git diff --check` ผ่าน; contrast เท่ากับ `16.65:1` สำหรับ Night header, `6.90:1` สำหรับ Day header และ `13.52:1` สำหรับ selector. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Lazy Z green data and white geometry
+
+- ปรับ Lazy Z ทุก consumer ที่ใช้ shared palette ทั้ง HUB, DUAL และ Precision Registration detail: ข้อมูลหลักใช้เขียวนีออน, ข้อความผลต่าง `ΔRG/ΔTI` ใช้สีขาว และเส้น diagram ใช้สีขาวบนพื้น tactical-dark โดยไม่มี text glow.
+- อัปเดต standalone SVG palette และ legacy normalization ให้ snapshot ที่สร้างด้วย yellow/cyan palette เดิมแสดงผลด้วย palette ใหม่โดยไม่แก้ persisted record.
+- Validation: Lazy Z targeted tests `2/2`, frontend full suite `444/444`, production build และ `git diff --check` ผ่าน; contrast บน `#061109` เท่ากับ `12.76:1` สำหรับ neon green และ `19.23:1` สำหรับ white. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Matched Correction and Safety-T panel borders
+
+- เพิ่ม shared `--fdc-hub-panel-border` token สำหรับกรอบมาตรฐานของ HUB/DUAL และให้ทั้ง base `hub-panel`, CORRECTION และ SAFETY-T ใช้สีเดียวกันจริงใน Night/Day.
+- คง CORRECTION เป็นกรอบเส้นเดียวโดยไม่มี corner frame, shadow หรือ glow และไม่เปลี่ยนกรอบภายใน, layout, interaction หรือ workflow.
+- Validation: frontend full suite `444/444`, production build และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-01 — Precision Registration transfer between firing units
+
+- เพิ่ม action `ย้ายหลักฐาน` สำหรับ Precision Registration ต้นฉบับ: HUB วางใต้ RK/TK/DK ก่อน DELETE และ DUAL แสดงเฉพาะ CONTROL ใน header ของ PRIMARY COMPUTATION; MIRROR คง read-only.
+- เพิ่ม single-surface modal ขนาด `92vw × 88dvh`/mobile fullscreen สำหรับเลือกหน่วยปลายทาง, แสดงสูตรทีละขั้น, ผล RK/TK/DK, ตรวจ AOL octant และยืนยัน Common Survey ก่อน commit.
+- เพิ่ม backend preview/commit ที่คำนวณ canonical จากค่า ตร.เฉลี่ย, Table F column 10/11, DHD range และ RK ต้นทาง โดยใช้ Round Half to Even ตาม checkpoint และไม่ extrapolate Table F.
+- เก็บ provenance ด้วย `transferredFromCorrectionId`; source เดิมไม่ถูกแก้, transferred record ห้ามใช้เป็น source ต่อ และ unique `sourceCorrectionId + destinationFiringUnitId` ทำให้ submit ซ้ำเป็น idempotent upsert.
+- Preview ถูกตัดออกจาก mutation refresh เพื่อไม่ reset HUB/DUAL state ระหว่างเปิด modal.
+- Validation: Prisma schema validate/generate ผ่านและ migration `20261201000400_registration_correction_transfer` ถูก apply กับ local `fdc_db`; backend full suite `315/315` (รวม transfer tests `5/5`), frontend full suite `444/444` และ production build ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-02 — Sequential Gunline READY/FIRE per actual shot
+
+- เปลี่ยน grouped Gun evidence `shotSpan` ให้ FIRE หนึ่งครั้งปิดเฉพาะ actual shot ปัจจุบัน; ถ้ายังเหลือนัดให้เลื่อนไปนัดถัดไปเป็น `NOT_READY` และบังคับ eligible guns ทำ `READY → FIRE` ใหม่ทั้ง HUB, DUAL, Mass Fire และ Gun User.
+- FDO group FIRE รับ `expectedShotNumber` และตรวจซ้ำใน transaction; FireEvent, Observer/FDO alert และยอดกระสุนเกิดทีละ actual shot ห้าม materialize นัดอนาคตล่วงหน้า.
+- ปรับ progress label เป็น `นัดที่ X · รอบ i/N`, toast ยืนยันเฉพาะนัดที่เพิ่งยิง และคง shared panel geometry/responsive behavior เดิม.
+- แก้กฎที่ขัดกันใน Fire Mission Processing, Ammo Count, Firing Sheet, Gun App และ Alert พร้อม wiki mirrors; grouped row ยังคงใช้ dispatch snapshot เดียวและ legacy `FIRED` ที่ไม่มี per-shot state ยังถือว่าครบชุด.
+- Validation: Gunline/Fire confirmation/authority targeted backend tests `44/44`, frontend full suite `444/444`, production build, syntax check และ `git diff --check` ผ่าน. Backend full suite ผ่าน `310` แต่มี failure นอกขอบเขต `5` รายการใน `registrationTransfer.test.js` จาก source snapshot fixture ที่ไม่ครบ.
+
+# 2026-12-03 — Immediate READY refresh and durable Observer FIRE alert
+
+- แก้คอขวดหลัง FDO กดหัวลูกศรส่งหลักฐาน: HUB/DUAL CONTROL ที่อยู่ใน browser เดียวกัน refresh `GUNLINE STATUS` ของ Mission ตรงกันทันทีจาก API mutation แทนการรอ Socket หรือ polling รอบถัดไป.
+- ใช้ refresh queue ชุดเดิมร่วมกับ Socket เพื่อ coalesce event และไม่สร้าง concurrent status request; panel ของ Mission อื่นไม่ถูก refresh และ state Unit/FP/Mission/DUAL side เดิมไม่ถูก reset. กำหนด `GET /gunline/status` เป็น `Cache-Control: no-store` เพื่อไม่รับ READY gate เก่าจาก public proxy.
+- ตรวจ AA1000 พบ canonical `MissionFireEvent` และ `ObserverFireAlert` ครบทุกนัด แต่ alert ถูก ACK ภายในประมาณ `1.4–9.2 วินาที` เพราะฉากหลังทั้งจอรับ pointer เพื่อปิด. แก้ให้ฉากหลัง block อย่างเดียวและ ACK เฉพาะการแตะ card/keyboard; เพิ่ม `mission:fire-confirmed` เป็น pending reconcile fallback หาก direct user-room socket พลาด.
+- Validation: frontend targeted tests `19/19`, backend Observer alert tests `7/7`, backend syntax check และ frontend production build ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-03 — Repaired grouped-shot Observer unlock
+
+- แก้ canonical FIRE confirmation ของ grouped `shotSpan`: หลังปืนยิง actual shot แล้ว progress จะชี้ไปนัดถัดไป แต่ backend ต้องตรวจสถานะของเลขนัดที่เพิ่งยิงโดยตรงและสร้าง `MissionFireEvent`/`ObserverFireAlert` แยกนัด ไม่เช่นนั้น Observer จะค้างที่ `WAITING FIRE` แม้ปืนยิงครบ.
+- ส่ง `shotNumberOverride` จาก Gun FIRE transaction เข้า fire-action resolver และแยก exact-shot status ออกจาก group progress metadata; READY/FIRE ของนัดถัดไปและยอด progress เดิมไม่เปลี่ยน.
+- หน้า Observer ที่เปิด execution `#` จากประวัติ refresh execution history ตรงนั้นเมื่อรับ `mission:fire-confirmed`; จึงไม่ค้างด้วย snapshot เก่าขณะ modal ผลการตรวจเปิดอยู่.
+- เพิ่ม dry-run/apply repair `backend/scripts/reconcile-missing-fire-events.js` สำหรับตรวจ command ที่ exact eligible guns เป็น `FIRED` แต่ event หาย. ตรวจ AA1000 พบช่องว่างนัด 11–13 และ reconcile แล้ว; การตรวจทั้งฐานหลังซ่อมเหลือ `0` missing event. สถานะล่าสุดมี event/alert ครบ 1–13 และ Observer เปิดผลตรวจนัด 13 ได้.
+- Validation: backend Fire Confirmation + Observer Alert targeted tests `26/26`, backend full suite `322/322`, frontend full suite `449/449`, production build และฐานข้อมูล dry-run audit (`0` missing event) ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-04 — Observer Firing Chart and map coordinate picker
+
+- เพิ่ม `MAP` ถัดจาก `SYNC` ใน Observer เพื่อเปิด Firing Chart แบบ read-only และแตะอ่าน Easting/Northing โดย reuse chart projection เดิม.
+- เพิ่ม `เลือกจากแผนที่` ที่ header ของ Transmission 2; จุดที่ยืนยันเติม Grid Easting/Northing ใน draft และคำนวณ DIR ผ่าน flow เดิม โดยยังไม่ persist CFF ก่อน confirm.
+- ปรับ Observer header, CFF shell และ chart modal สำหรับ iPad portrait/landscape; controls อย่างน้อย 44px, internal scroll, sticky footer และไม่มี page-level horizontal overflow.
+- เพิ่ม drag pan, two-finger pinch, mouse wheel/trackpad zoom, ปุ่ม `− / reset / +` และ keyboard controls ให้ Firing Chart viewer/picker; แยก drag threshold ไม่ให้การเลื่อน chart บันทึกพิกัดโดยไม่ตั้งใจ.
+- Validation: frontend full suite `454/454`, production build, viewport utility tests `3/3`, yellow-family color audit และ `git diff --check` ผ่าน; build คง warningเดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-04 — Global Gun User pool in Firing Unit
+
+- แก้สาเหตุที่ UNIT DETAIL เห็น Gun User ไม่ครบ: `GET /gunline/assignments` เลิกกรอง approved GUN ตาม Scenario ของ mapping เดิม และส่ง global pool พร้อมตำแหน่ง `Scenario / Unit / Gun Number` ปัจจุบันให้ทุกผู้มีสิทธิ์.
+- ยกเลิก cross-Scenario rejection ของ assignment; ADMIN/FDO/COMPUTER/XO ที่มีสิทธิ์ต่อปลายทางย้าย unique `GunlineDeviceMapping` เดียวแบบ atomic ได้ โดย UI confirmation เดิมบอกต้นทาง/ปลายทางและ Socket refresh ทั้ง Scenario เดิมกับใหม่. สิทธิ์หน้า Gun ยังคง exact mapping ล่าสุด.
+- ถอด Scenario/Unit/Gun controls ของ role GUN ออกจาก User Approval/Edit; backend ignore mapping ที่แนบตอน approve และคง operational mapping เดิมเมื่อแก้ข้อมูลบัญชี. ตำแหน่งปืนกำหนดจาก UNIT DETAIL เท่านั้น.
+- Read-only DB audit พบ approved GUN `27` บัญชีซึ่งกระจายหลาย Scenario จึงยืนยัน root cause. Validation: backend full suite `327/327`, frontend full suite `454/454`, production build, backend syntax check และ `git diff --check` ผ่าน. Browser access host ไม่พร้อม จึงตรวจ UI จาก shared component/source และ automated tests.
+
+# 2026-12-04 — Multi-unit Firing Plan pairs
+
+- เปลี่ยน Firing Plan จาก Unit/FP เดียวเป็น ordered pair set: หน่วยยิงหนึ่งหน่วยอยู่ในแผนได้ครั้งเดียว, เลือกที่ตั้งยิงใดก็ได้ที่ลงทะเบียนใน Scenario โดยไม่บังคับ Active FP/administrative owner และแผนใหม่ต้องเพิ่มคู่อย่างน้อยหนึ่งคู่ด้วยตนเอง.
+- แต่ละเป้าหมายต้องเลือกคู่ที่เข้าร่วมอย่างน้อยหนึ่งคู่โดย explicit assignment; ใช้ impact sequence ร่วมกัน แต่เก็บ Primary Computation, source signature, status, Special Correction, TOF, เวลาสั่งยิง และยอดกระสุนแยกต่อ `Target + Unit + FP`.
+- Timeline แสดงตารางเวลาสั่งยิงแยกต่อคู่ใต้เป้าหมายเดียวกัน พร้อม pair tabs/checkboxes ใน Drawer. Execution snapshot v2 และ simulation/Alert แตกเป็น stream แยกต่อคู่เพื่อให้เวลาสั่งยิงต่างกันตาม TOF แต่ยังตรงเวลากระสุนตกเดียวกัน.
+- เพิ่มและ apply Prisma migration `20261204000100_firing_plan_multi_unit_pairs` กับ local `fdc_db` พร้อม backfill แผนเดิมเป็นคู่แรกและ assignment เดิม; legacy scalar Unit/FP คงเป็น compatibility projection ของคู่แรก.
+- Validation: Prisma validate/generate, backend syntax check, backend full suite `330/330`, frontend full suite `456/456`, yellow-family color audit, production build และ `git diff --check` ผ่าน; local backfill audit พบ `1` plan / `1` pair / `7` engagements / `7` assignments และ `0` target ที่ไม่มี pair. Build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-04 — Added CFF destination/source Call Sign routes
+
+- ปรับ shared HUB/DUAL `CFF LIST` row ให้แสดง `Call Sign ปลายทาง จาก Call Sign ต้นทาง` แทนชื่อ Observer เดี่ยว โดย resolve Fire Station/Observer ปัจจุบันจาก Scenario และ fallback embedded CFF สำหรับ legacy records.
+- คง layout แบบ single-line พร้อม ellipsis/title จึงไม่เพิ่มความสูง record หรือทำให้ panel ล้น; ไม่เปลี่ยน CFF payload, selection, alert, Fire Order หรือ permission.
+- Validation: CFF route unit tests `4/4`, frontend full suite `460/460`, production build และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.
+
+# 2026-12-04 — Observer all-scenario map layers and time-fuze repeat
+
+- ขยาย Observer Firing Chart ให้รับ snapshot สำหรับแผนที่ซึ่งมีหน่วยยิง, Active FP, ผู้ตรวจการณ์, จุดอ้างอิง และเป้าหมายทุกอันใน Scenario ขณะที่ CFF list operational ยังคง own-only; target ข้าม Observer ถูก sanitize ไม่ส่ง Fire Order/computation/Gun-control data.
+- เพิ่ม Layer Drawer ฝั่งซ้ายเพื่อซ่อน/แสดงหน่วยยิง, ผู้ตรวจการณ์, เป้าหมาย และจุดอ้างอิงได้ทั้งกลุ่มและรายรายการ; iPad ใช้ docked drawer และ mobile แคบใช้ overlay พร้อม touch target `44px`.
+- แก้ `ช.เวลา → ยิงซ้ำ` ให้ raw immutable record ก่อนหน้าเป็น source ของ กส./ชนวน/ค่าตั้งชนวน, normalize alias เป็น `TIME`, คง fuze setting เดิม และไม่ reuse ตัวแก้ก่อนหน้า.
+- Validation: backend targeted `28/28`, frontend targeted `15/15`, backend full suite `331/331`, frontend full suite `461/461`, production build, yellow-family color audit, backend syntax check และ `git diff --check` ผ่าน; build คง warning เดิมเรื่อง Browserslist data และ bundle chunk size.

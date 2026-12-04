@@ -56,11 +56,19 @@ export function resolveObserverCffListStatus(mission = {}) {
   const requiresResult = Boolean(
     fireSignal?.canSubmitObservation
     || fireSignal?.canSubmitCorrection
+    || fireSignal?.canSubmitEndOfMission
     || executionStatuses.includes('ACTION_REQUIRED')
   );
 
   if (missionStatus === 'CANCELLED') {
     return { key: 'cancelled', label: 'ยกเลิก', requiresAction: false };
+  }
+  if (
+    fireSignal?.canSubmitEndOfMission
+    && !fireSignal?.canSubmitObservation
+    && !fireSignal?.canSubmitCorrection
+  ) {
+    return { key: 'action-required', label: 'รอ จภ.', requiresAction: true };
   }
   if (requiresResult) {
     return { key: 'action-required', label: 'รอส่งผลการแก้', requiresAction: true };

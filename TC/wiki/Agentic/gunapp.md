@@ -121,8 +121,8 @@ source: session
 - เมื่อปุ่ม `READY/HOLD` disabled ให้คงชื่อ action บรรทัดแรก และแทน progress บรรทัดรองด้วย `รอคำสั่งจากศูนย์อำนวยการยิง`; ปุ่มยิงที่ disabled แสดงเพียง `FIRE` โดยไม่มีบรรทัดรอง และหลังยิงแล้วแสดงเพียง `FIRED`. กฎนี้เปลี่ยนเฉพาะข้อความ ไม่เปลี่ยน workflow หรือ backend gate
 - เมื่อกด `READY` แล้ว status เป็น `READY`, ปุ่มซ้ายเปลี่ยนเป็น `HOLD`, และเปิดปุ่ม `FIRE`
 - `HOLD` หมายถึงยกเลิก Ready กลับเป็น `NOT_READY`
-- `FIRE` เพิ่ม `completedRounds` ครั้งละ 1 เป็น Phase 2A status-only ยังไม่กระทบ Record of Fire หรือ computation; ถ้ายังไม่ครบจำนวนต่อกระบอกให้กลับ `NOT_READY` และบังคับ `READY → FIRE` ใหม่
-- จำนวนที่ต้องยิงอ่านจาก active record ก่อน แล้ว fallback ไป Fire Order; ตัวอย่าง `③` หมายถึงปืน eligible กระบอกนั้นต้องกด `READY → FIRE` ครบ 3 รอบ และหน้า Gun ต้องแสดง progress `รอบ n/3`
+- `FIRE` ปิดเฉพาะ actual shot ปัจจุบันและเพิ่ม `completedRounds` ครั้งละ 1; ถ้ายังไม่ครบจำนวนต่อกระบอกให้เลื่อนไป actual shot ถัดไป กลับ `NOT_READY` และบังคับ `READY → FIRE` ใหม่
+- จำนวนที่ต้องยิงอ่านจาก active record ก่อน แล้ว fallback ไป Fire Order; ตัวอย่าง `③` หมายถึงปืน eligible กระบอกนั้นต้องกด `READY → FIRE` ครบ 3 รอบ และหน้า Gun/HUB/DUAL แสดง `นัดที่ X · รอบ n/3`
 - ตั้ง `FIRED` เฉพาะเมื่อ `completedRounds === requiredRounds`; status เดิมที่เป็น `FIRED` ก่อนมี counter ให้ถือว่าครบจำนวนเพื่อ backward compatibility
 - สำหรับภารกิจ `ADJUST FIRE` ปุ่ม `FIRE` เปิดเฉพาะเครื่องปืนที่ gun number ตรงกับ `Adjusting Element`; เครื่องปืนอื่นใน Unit to Fire กดได้เฉพาะ `READY/HOLD`
 - Mobile Web ไม่แสดงข้อความ block เช่น `FIRE เฉพาะปืน ...` บนหน้าหลัก เพราะใช้สี DF/QE ควบคุมความหมายแทน แต่ backend ยังต้องตรวจสิทธิ์ซ้ำ
@@ -134,8 +134,8 @@ source: session
 - HUB `GUNLINE STATUS` ใช้ข้อมูลเดิมจาก `/api/gunline/status` และ event `gunline:commands:updated`; HUB ไม่เปลี่ยน Fire Order, Record of Fire หรือ computation
 - เมื่ออยู่ใน HUB ให้ส่ง `missionId` เข้า `/api/gunline/status` เพื่อให้ tile grid แสดงสถานะของ active mission เดียวกับปุ่ม `RESET`; caller เก่าที่ไม่ส่ง `missionId` ยังได้ behavior latest command เดิม
 - ปุ่ม `RESET` ใน header ขวาเป็น FDC display/control action สำหรับ active mission + active firing unit เท่านั้น; ต้อง confirm ก่อน และเรียก `POST /api/gunline/status/reset`
-- ปุ่ม `FIRE` ใน HUB `GUNLINE STATUS` ยิงหนึ่งรอบของกลุ่มปืน eligible ที่ READY ครบ; ถ้าจำนวนมากกว่า 1 ทุกปืนต้อง READY ใหม่ก่อน group FIRE รอบถัดไป และ persist `MissionFireEvent`/แจ้ง Observer เฉพาะรอบสุดท้ายที่ทุกกระบอกครบจำนวน
-- FIRE รายกระบอกจาก Gun page สร้าง event เดียวกันเมื่อปืน eligible ทุกกระบอกมี `completedRounds === requiredRounds`; red `mission:fire-alert` ยังคงส่งทุกครั้งที่ FIRE สำเร็จแต่ไม่ปลด Observer ก่อนครบ
+- ปุ่ม `FIRE` ใน HUB/DUAL `GUNLINE STATUS` ยิง actual shot ปัจจุบันหนึ่งนัดของกลุ่มปืน eligible ที่ READY ครบ; ถ้าจำนวนมากกว่า 1 ทุกปืนต้อง READY ใหม่ก่อน group FIRE รอบถัดไป และ persist `MissionFireEvent`/แจ้ง Observer แยกทันทีต่อนัดจริง
+- FIRE รายกระบอกจาก Gun page สร้าง event ของ actual shot นั้นเมื่อปืน eligible ทุกกระบอกยิงนัดเดียวกันครบ; ห้ามรอจนจบทั้ง `shotSpan` และห้ามสร้าง event ของนัดถัดไปล่วงหน้า
 - `RESET` เปลี่ยน readiness ของ command ที่ match `scenarioId + firingUnitId + missionId (+ firingPointId)` กลับเป็น `NOT_READY` และล้าง `readyAt` แต่ต้องคง `completedRounds` ของนัดปัจจุบัน; การส่งหลักฐานทดแทน/ตรวจใหม่เท่านั้นที่ rewind counter ของ shot นั้น
 - Panel ต้องแสดงเป็น grid 4 column ต่อแถว และ wrap แถวใหม่เมื่อมีมากกว่า 4 กระบอก โดยห้ามล้นแนวนอน
 - Panel body และ tile ต้องย่ออยู่ในกรอบ panel; ถ้าแถวเยอะให้ scroll ภายใน grid ไม่ดัน panel ออก

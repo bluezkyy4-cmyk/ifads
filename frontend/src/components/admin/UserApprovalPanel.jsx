@@ -7,7 +7,7 @@ import Modal from '../common/Modal';
 
 const STATUSES = ['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'];
 const EDITABLE_ROLES = ['ADMIN', 'FDO', 'COMMANDER', 'COMPUTER', 'HCO', 'GUN', 'XO', 'OBSERVER'];
-const SPECIAL_ROLES = new Set(['GUN', 'XO', 'OBSERVER']);
+const SPECIAL_ROLES = new Set(['XO', 'OBSERVER']);
 const STATUS_STYLE = {
   PENDING: 'border-fdc-yellow-border bg-fdc-yellow-accent text-fdc-on-yellow',
   APPROVED: 'border-lime-500/50 bg-lime-950/25 text-lime-300',
@@ -44,7 +44,6 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
     reviewNote: '',
     scenarioId: '',
     firingUnitId: '',
-    gunNumber: '1',
     mappingActive: true,
   });
   const [scenarioDetail, setScenarioDetail] = useState(null);
@@ -67,8 +66,7 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
   useEffect(() => { loadUsers(); }, [loadUsers, refreshRevision]);
 
   useEffect(() => {
-    const needsUnitDetail = reviewForm.role === 'XO'
-      || (review?.action === 'edit' && reviewForm.role === 'GUN');
+    const needsUnitDetail = reviewForm.role === 'XO';
     if (!['approve', 'edit'].includes(review?.action) || !needsUnitDetail || !reviewForm.scenarioId) {
       setScenarioDetail(null);
       return;
@@ -91,14 +89,11 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
   const pendingCount = users.filter((item) => item.status === 'PENDING').length;
   const filteredUsers = filter === 'ALL' ? users : users.filter((item) => item.status === filter);
   const units = scenarioDetail?.firingUnits || [];
-  const selectedUnit = units.find((unit) => unit.id === reviewForm.firingUnitId);
-  const gunNumbers = Array.from({ length: Math.max(1, Number(selectedUnit?.gunCount) || 4) }, (_, index) => index + 1);
   const editingSelf = review?.action === 'edit' && String(review?.target?.id) === String(currentUser?.id);
   const editMappingRequired = review?.action === 'edit'
     && reviewForm.status === 'APPROVED'
     && ['XO', 'OBSERVER'].includes(reviewForm.role);
-  const editUnitRequired = editMappingRequired
-    || (review?.action === 'edit' && reviewForm.role === 'GUN' && Boolean(reviewForm.scenarioId));
+  const editUnitRequired = editMappingRequired;
 
   function openReview(target, action) {
     const role = target.requestedRole || target.role || 'FDO';
@@ -114,7 +109,6 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
       reviewNote: '',
       scenarioId,
       firingUnitId: '',
-      gunNumber: '1',
       mappingActive: true,
     });
   }
@@ -132,7 +126,6 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
       reviewNote: target.reviewNote || '',
       scenarioId: mapping?.scenarioId || '',
       firingUnitId: mapping?.firingUnitId || '',
-      gunNumber: String(mapping?.gunNumber || 1),
       mappingActive: mapping?.active !== false,
     });
   }
@@ -155,8 +148,7 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
         payload.mapping = {
           scenarioId: reviewForm.scenarioId,
           active: Boolean(reviewForm.mappingActive),
-          ...(['GUN', 'XO'].includes(reviewForm.role) ? { firingUnitId: reviewForm.firingUnitId } : {}),
-          ...(reviewForm.role === 'GUN' ? { gunNumber: Number(reviewForm.gunNumber) } : {}),
+          ...(reviewForm.role === 'XO' ? { firingUnitId: reviewForm.firingUnitId } : {}),
         };
       }
     }
@@ -346,7 +338,7 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
                       className="input-field"
                       value={reviewForm.role}
                       disabled={editingSelf}
-                      onChange={(event) => setReviewForm((form) => ({ ...form, role: event.target.value, firingUnitId: '', gunNumber: '1' }))}
+                      onChange={(event) => setReviewForm((form) => ({ ...form, role: event.target.value, firingUnitId: '' }))}
                     >
                       {EDITABLE_ROLES.map((role) => <option key={role} value={role}>{role}</option>)}
                     </select>
@@ -383,7 +375,7 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
                           {scenarios.map((scenario) => <option key={scenario.id} value={scenario.id}>{scenario.name}</option>)}
                         </select>
                       </div>
-                      {['GUN', 'XO'].includes(reviewForm.role) && (
+                      {reviewForm.role === 'XO' && (
                         <div>
                           <label className="field-label" htmlFor="edit-unit">Firing Unit</label>
                           <select
@@ -391,18 +383,10 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
                             className="input-field"
                             value={reviewForm.firingUnitId}
                             required={editUnitRequired}
-                            onChange={(event) => setReviewForm((form) => ({ ...form, firingUnitId: event.target.value, gunNumber: '1' }))}
+                            onChange={(event) => setReviewForm((form) => ({ ...form, firingUnitId: event.target.value }))}
                           >
                             <option value="">เลือก Firing Unit</option>
                             {units.map((unit) => <option key={unit.id} value={unit.id}>{unit.callSign} / {unit.unitName}</option>)}
-                          </select>
-                        </div>
-                      )}
-                      {reviewForm.role === 'GUN' && (
-                        <div>
-                          <label className="field-label" htmlFor="edit-gun">Gun Number</label>
-                          <select id="edit-gun" className="input-field" value={reviewForm.gunNumber} onChange={(event) => setReviewForm((form) => ({ ...form, gunNumber: event.target.value }))}>
-                            {gunNumbers.map((number) => <option key={number} value={number}>GUN {number}</option>)}
                           </select>
                         </div>
                       )}
@@ -413,6 +397,12 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
                     </div>
                     {reviewForm.role === 'OBSERVER' && <div className="mt-2 text-label text-fdc-muted">Observer identity เดิมจะคงอยู่เมื่อ Scenario เดิม; หากย้าย Scenario ระบบจะสร้าง Observer identity ของบัญชีนี้ใน Scenario ใหม่</div>}
                   </fieldset>
+                )}
+
+                {reviewForm.role === 'GUN' && (
+                  <div className="border border-fdc-border/70 bg-black/20 px-3 py-2 text-detail text-fdc-muted">
+                    บัญชี GUN ไม่ผูก Scenario จากหน้าสมาชิก ตำแหน่ง Unit และหมายเลขปืนกำหนดจาก UNIT DETAIL เท่านั้น
+                  </div>
                 )}
 
                 <div className="grid grid-cols-1 gap-x-4 gap-y-2 border border-fdc-border/70 bg-black/20 p-3 text-detail sm:grid-cols-2">
@@ -460,7 +450,7 @@ export default function UserApprovalPanel({ scenarios = [], refreshRevision = 0,
                 )}
                 {reviewForm.role === 'GUN' && (
                   <div className="border border-fdc-border/70 bg-black/20 px-3 py-2 text-detail text-fdc-muted">
-                    อนุมัติบัญชีได้โดยยังไม่กำหนด Unit และ Gun Number จากนั้นจึงกำหนด Gun User รายกระบอกใน UNIT DETAIL
+                    บัญชี GUN ไม่ผูก Scenario, Unit หรือ Gun Number ในขั้นอนุมัติ จากนั้นจึงกำหนด Gun User รายกระบอกใน UNIT DETAIL
                   </div>
                 )}
               </div>

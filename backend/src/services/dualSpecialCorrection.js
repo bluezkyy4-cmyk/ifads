@@ -17,8 +17,10 @@ function assertDualSpecialGunRoster(unit, gunResults = []) {
     .sort((left, right) => left - right);
   if (!expected.length || expected.length !== actual.length
     || expected.some((gun, index) => gun !== actual[index])) {
+    const expectedLabel = expected.length ? expected.map((gun) => `#${gun}`).join(', ') : 'ไม่มี roster';
+    const actualLabel = actual.length ? actual.map((gun) => `#${gun}`).join(', ') : 'ไม่มีผลคำนวณ';
     throw Object.assign(new Error(
-      `ผล Special Correction ไม่ครบตาม gun roster ของ ${unit?.callSign || unit?.unitName || unit?.id || 'Unit'}`
+      `ผล Special Correction ไม่ครบตาม gun roster ของ ${unit?.callSign || unit?.unitName || unit?.id || 'Unit'}: ต้องมี ${expectedLabel} แต่ได้รับ ${actualLabel}`
     ), {
       status: 409,
       code: 'DUAL_SPECIAL_CORRECTION_GUN_ROSTER_MISMATCH',

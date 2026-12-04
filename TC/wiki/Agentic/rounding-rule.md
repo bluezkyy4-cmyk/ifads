@@ -54,6 +54,7 @@ function roundHalfToEven(value, step = 1) {
 ## ใช้ที่ไหนใน FDC
 
 - Safety Block Cell 5 `= RG ENTRY` = `TOT RG × K` ปัด nearest 10 ด้วย Banker's Rounding → [[safety/safety-rule|Safety Rule]]
+- Precision Registration Correction Transfer ใช้ checkpoint: ผล MVV/ระยะ/Lazy Z ใกล้ `10 m`, RK/TK ที่ `0.001`, EL ใหม่ใกล้ `1 mil` เมื่อมีใน Table F และ Drift/TI ของหลักฐานต้นทางที่ `1 mil`/`0.1 s`; ห้ามปัดค่าดิบก่อน checkpoint. Lazy Z นอก Table F ให้ EL เป็น `—` โดยไม่ extrapolate และไม่ยกเลิก RK/TK/DK.
 
 ## ดูเพิ่มเติม / See Also
 
